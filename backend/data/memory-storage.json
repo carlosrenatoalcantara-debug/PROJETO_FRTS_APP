@@ -217,14 +217,41 @@
         "updatedAt": "2026-05-13T13:34:36.650Z"
       }
     ],
-    "projetos_fv": [],
+    "projetos_fv": [
+      {
+        "_id": "proj-fv-1",
+        "clienteId": "cliente-teste-1",
+        "nome": "Test Project",
+        "status": "rascunho",
+        "endereco_completo": "Rua de Teste, 500 - Natal/RN",
+        "latitude": -5.7942,
+        "longitude": -35.2094,
+        "geocoding_origem": null,
+        "geocoding_confianca": null,
+        "geocodificado_em": null,
+        "irradiancia_local": 131.44,
+        "createdAt": "2026-05-23T20:46:31.388Z",
+        "updatedAt": "2026-05-23T20:47:32.219Z",
+        "dimensionamentoV3": {
+          "potencia_kwp": 1.08,
+          "geracao_mensal_kwh": 155,
+          "geracao_anual_kwh": 1854,
+          "num_paineis": 2,
+          "num_strings": 1,
+          "num_inversores": 1,
+          "performance_ratio": 0.8,
+          "fator_capacidade": 0.196,
+          "area_total_m2": 4
+        }
+      }
+    ],
     "configuracoes": []
   },
   "idCounters": {
     "clientes": 1,
     "equipamentos": 1,
     "projetos_ev": 1,
-    "projetos_fv": 1
+    "projetos_fv": 2
   },
-  "lastSaved": "2026-05-16T18:42:42.074Z"
+  "lastSaved": "2026-05-23T20:47:32.219Z"
 }
