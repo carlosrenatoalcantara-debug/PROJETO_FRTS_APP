@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 
 /** "Trifásico 380V" lido da fatura precisa aparecer no select do projeto. Dados fictícios. */
 let projetoAtual
@@ -37,7 +37,27 @@ describe('select "Tipo de ligação"', () => {
   it('a sugestão de tensão ainda lê o texto gravado ("380V" não se perde na normalização)', () => {
     projetoAtual = { ...projeto('Trifásico 380V'), fatura_extracao: { tipo_ligacao: 'Trifásico 380V', concessionaria: 'Outra Distribuidora' } }
     render(<EtapaProjeto />)
-    expect(document.body.textContent).toMatch(/Sugestão 380 V/)
+    // Agora a tensão derivada já vem no campo (rascunho, gravada só ao salvar).
+    expect(screen.getByLabelText('Tensão (V)').value).toBe('380')
+    expect(screen.getByTestId('tensao-derivada').textContent).toMatch(/lida do tipo de ligação/)
+  })
+  it('Neoenergia COSERN monofásico já vem com 220 V, e salvar fica disponível', () => {
+    projetoAtual = { ...projeto('Monofásico'), fatura_extracao: { tipo_ligacao: 'Monofásico', concessionaria: 'Neoenergia COSERN' } }
+    render(<EtapaProjeto />)
+    expect(screen.getByLabelText('Tensão (V)').value).toBe('220')
+    expect(screen.getByTestId('tensao-derivada').textContent).toMatch(/monofásico na COSERN\/RN = 220 V/)
+  })
+  it('tensão já gravada não é trocada pela regra', () => {
+    projetoAtual = { ...projeto('Monofásico'), fatura_extracao: { tipo_ligacao: 'Monofásico', concessionaria: 'COSERN', tensao_v: 127 } }
+    render(<EtapaProjeto />)
+    expect(screen.getByLabelText('Tensão (V)').value).toBe('127')
+    expect(screen.queryByTestId('tensao-derivada')).toBeNull()
+  })
+  it('apagar a tensão derivada respeita o operador (não repõe)', () => {
+    projetoAtual = { ...projeto('Monofásico'), fatura_extracao: { tipo_ligacao: 'Monofásico', concessionaria: 'COSERN' } }
+    render(<EtapaProjeto />)
+    fireEvent.change(screen.getByLabelText('Tensão (V)'), { target: { value: '' } })
+    expect(screen.getByLabelText('Tensão (V)').value).toBe('')
   })
   it('sem dado, continua vazio', () => {
     projetoAtual = projeto(null)

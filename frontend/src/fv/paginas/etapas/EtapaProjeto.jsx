@@ -110,10 +110,27 @@ export default function EtapaProjeto() {
   const [erroSalvar, setErroSalvar] = useState(null)
   const [salvo, setSalvo] = useState(false)
 
-  const valores = rascunho ?? original
+  // O operador mexeu na tensão (inclusive apagou)? Então a derivação não volta.
+  const [tensaoTocada, setTensaoTocada] = useState(false)
+  const base = rascunho ?? original
+
+  // Tensão derivada (regra da rede): PREENCHE o campo vazio como rascunho, com a
+  // origem declarada embaixo. Só é gravada quando o operador salva.
+  const sugestaoTensao = resolverTensaoRede({
+    // Não editado: usa o texto gravado ("Trifásico 380V" carrega a tensão); o select
+    // mostra só a opção normalizada.
+    tipoLigacao: base.tipo_ligacao === original.tipo_ligacao
+      ? (projeto?.fatura_extracao?.tipo_ligacao ?? base.tipo_ligacao)
+      : base.tipo_ligacao,
+    concessionaria: base.concessionaria,
+    uf: base.estado,
+  })
+  const tensaoDerivada = !base.tensao_v && !tensaoTocada && sugestaoTensao.valor ? sugestaoTensao.valor : null
+  const valores = tensaoDerivada ? { ...base, tensao_v: tensaoDerivada } : base
   const alterados = CAMPOS.filter((c) => valores[c.chave] !== original[c.chave])
 
   function editar(chave, valor) {
+    if (chave === 'tensao_v') setTensaoTocada(true)
     setRascunho({ ...valores, [chave]: valor })
     setSalvo(false)
   }
@@ -170,17 +187,6 @@ export default function EtapaProjeto() {
   // projetos não muda o diagrama — a tela avisa em vez de fingir que mudou.
   const distribuidoraRaiz = projeto.distribuidora ?? null
 
-  // Tensão derivada: só SUGERE. Não é gravada até o operador aceitar.
-  const sugestaoTensao = resolverTensaoRede({
-    // Não editado: usa o texto gravado ("Trifásico 380V" carrega a tensão); o select
-    // mostra só a opção normalizada.
-    tipoLigacao: valores.tipo_ligacao === original.tipo_ligacao
-      ? (projeto.fatura_extracao?.tipo_ligacao ?? valores.tipo_ligacao)
-      : valores.tipo_ligacao,
-    concessionaria: valores.concessionaria,
-    uf: valores.estado,
-  })
-
   return (
     <section className="mx-auto max-w-2xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Projeto</h2>
@@ -225,6 +231,11 @@ export default function EtapaProjeto() {
               )}
               {campo.ajuda && (
                 <span className="mt-1 block text-xs text-slate-500">{campo.ajuda}</span>
+              )}
+              {campo.chave === 'tensao_v' && tensaoDerivada && (
+                <span className="mt-1 block text-xs text-amber-700" data-testid="tensao-derivada">
+                  Preenchida: {ROTULO_ORIGEM_TENSAO[sugestaoTensao.origem]}. Salve para gravar.
+                </span>
               )}
               {campo.chave === 'tensao_v' && sugestaoTensao.valor && !valores.tensao_v && (
                 <span className="mt-1 block text-xs text-amber-700">

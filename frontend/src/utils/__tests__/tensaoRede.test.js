@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { resolverTensaoRede, tensaoDoTexto, ehTrifasico } from '../tensaoRede'
 
+describe('tensaoRede — monofásico na COSERN/RN é 220 V (fase-neutro)', () => {
+  it('Neoenergia COSERN monofásico → 220, com origem declarada', () => {
+    expect(resolverTensaoRede({ tipoLigacao: 'Monofásico', concessionaria: 'Neoenergia COSERN' }))
+      .toEqual({ valor: '220', origem: 'regra_rn_mono' })
+    expect(resolverTensaoRede({ tipoLigacao: 'monofasico', uf: 'RN' }).valor).toBe('220')
+  })
+  it('tensão informada continua vencendo a regra', () => {
+    expect(resolverTensaoRede({ tensao: '127', tipoLigacao: 'Monofásico', concessionaria: 'COSERN' }).valor).toBe('127')
+  })
+})
+
 describe('tensaoRede — trifásico na COSERN/RN é 380 V', () => {
   it('trifásico + COSERN → 380 (caso do vídeo: aparecia 220)', () => {
     expect(resolverTensaoRede({ tipoLigacao: 'Trifásico', concessionaria: 'COSERN' }))
@@ -24,7 +35,9 @@ describe('tensaoRede — trifásico na COSERN/RN é 380 V', () => {
       .toEqual({ valor: '220', origem: 'informada' })
   })
   it('sem regra aplicável NÃO há default: null', () => {
-    expect(resolverTensaoRede({ tipoLigacao: 'Monofásico', concessionaria: 'COSERN' }).valor).toBeNull()
+    // Bifásico na COSERN e monofásico fora do RN: sem padrão.
+    expect(resolverTensaoRede({ tipoLigacao: 'Bifásico', concessionaria: 'COSERN' }).valor).toBeNull()
+    expect(resolverTensaoRede({ tipoLigacao: 'Monofásico', concessionaria: 'Enel', uf: 'SP' }).valor).toBeNull()
     expect(resolverTensaoRede({ tipoLigacao: 'Trifásico', concessionaria: 'Enel', uf: 'SP' }).valor).toBeNull()
     expect(resolverTensaoRede({}).valor).toBeNull()
     expect(resolverTensaoRede().valor).toBeNull()
