@@ -11,6 +11,39 @@ const jwtService = new JWTService();
  * Middleware: Valida JWT token
  * Requer: Authorization: Bearer <token>
  */
+/**
+ * Cache curto de "usuário ativo?" — evita uma ida ao banco em TODA requisição
+ * autenticada (o banco fica em São Paulo e o servidor nos EUA; numa tela que
+ * dispara 5 chamadas juntas, eram 5 consultas extras na mesma fila).
+ *
+ * Só guarda o veredito por ATIVO_TTL_MS. Desativar um usuário passa a valer em
+ * até esse prazo para quem já está logado — o login novo continua bloqueado na
+ * hora, porque ele não passa por aqui.
+ */
+const ATIVO_TTL_MS = 60_000
+const cacheAtivo = new Map()   // id → { ativo:boolean, ate:number }
+
+export function invalidarCacheAtivo(id) {
+  if (id === undefined) cacheAtivo.clear()
+  else cacheAtivo.delete(String(id))
+}
+
+async function usuarioInativo(id) {
+  const chave = String(id)
+  const agora = Date.now()
+  const memo = cacheAtivo.get(chave)
+  if (memo && memo.ate > agora) return memo.ativo === false
+  const mongoose = (await import('mongoose')).default
+  if (mongoose.connection.readyState !== 1) return false
+  const { default: User } = await import('../models/User.js')
+  const u = await User.findById(chave).select('ativo').lean()
+  // Usuário inexistente não é "inativo" aqui (comportamento anterior preservado).
+  const ativo = !(u && u.ativo === false)
+  if (cacheAtivo.size > 5000) cacheAtivo.clear()
+  cacheAtivo.set(chave, { ativo, ate: agora + ATIVO_TTL_MS })
+  return !ativo
+}
+
 export const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers['authorization'];
@@ -29,13 +62,8 @@ export const authenticateToken = async (req, res, next) => {
 
     // S8.3.1: usuário inativo → 401 mesmo com JWT válido (não-bloqueante se DB off)
     try {
-      const mongoose = (await import('mongoose')).default;
-      if (mongoose.connection.readyState === 1 && (decoded.sub || decoded.id)) {
-        const { default: User } = await import('../models/User.js');
-        const u = await User.findById(decoded.sub || decoded.id).select('ativo').lean();
-        if (u && u.ativo === false) {
-          return res.status(401).json({ success: false, error: 'Usuário inativo', code: 'USER_INACTIVE' });
-        }
+      if ((decoded.sub || decoded.id) && await usuarioInativo(decoded.sub || decoded.id)) {
+        return res.status(401).json({ success: false, error: 'Usuário inativo', code: 'USER_INACTIVE' });
       }
     } catch { /* DB indisponível → não bloqueia (compat) */ }
 
