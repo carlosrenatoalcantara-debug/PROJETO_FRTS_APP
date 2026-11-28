@@ -8,6 +8,7 @@ import { Vendedor } from '../models/Vendedor.js'
 import { MATRIZ_RBAC, PERFIS, MODULOS, ACOES, LABEL_PERFIL } from '../services/rbac.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { calcularDelta, filtroEmailUnico } from '../utils/gestaoDelta.js'
+import { invalidarCacheAtivo } from '../security/auth-middleware.js'
 // P0-AUTH-MAIL-01
 import { gerarToken, enviarEmail, smtpConfigurado, verificarTransporte } from '../services/mailService.js'
 import { templateConvite, templateReset } from '../services/emailTemplates.js'
@@ -143,10 +144,12 @@ router.put('/usuarios/:id', async (req, res) => {
     const doc = await User.findOneAndUpdate(aplicarEscopo({ _id: id }, req, { contexto: 'gestao.user' }), { $set: mudancas }, { new: true, runValidators: true }).select('-senha_hash')
     if (Object.keys(delta).length) await auditarDelta(req, 'USUARIO_EDITADO', antes.nome || id, delta)
     if (delta.ativo) await auditarDelta(req, 'STATUS_ALTERADO', antes.nome || id, { ativo: delta.ativo })
+    if (delta.ativo) invalidarCacheAtivo(id)   // desativação vale na hora, não em 60 s
     res.json({ sucesso: true, item: doc, alteracoes: delta })
   } catch (e) { res.status(400).json({ erro: e.message }) }
 })
-router.delete('/usuarios/:id', usuarios.remover)
+// Limpa o cache de "ativo" DEPOIS de gravar (antes, uma chamada no meio recolocaria "ativo" por 60 s).
+router.delete('/usuarios/:id', (req, res, next) => { res.on('finish', () => invalidarCacheAtivo(req.params.id)); next() }, usuarios.remover)
 
 // ── P0-AUTH-MAIL-01: Reset de senha / Reenvio de convite ──────────────────────
 // POST /api/gestao/usuarios/:id/reset-password

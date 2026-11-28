@@ -59,13 +59,19 @@ router.get('/projetos-recentes', async (req, res) => {
       return res.json([])
     }
 
+    // Só os campos que a lista mostra. Antes vinha o projeto INTEIRO (fatura,
+    // arranjos, unifilar...) do banco em São Paulo até o servidor nos EUA, para
+    // exibir nome e status — 0,7 s quente e 2 s na primeira carga.
+    const CAMPOS = 'nome status updatedAt clienteId'
     const [fvRecentes, evRecentes] = await Promise.all([
       ProjetoFV.find(aplicarEscopo({}, req, { contexto: 'dashboard.recentes' }))
+        .select(CAMPOS)
         .sort({ updatedAt: -1 })
         .limit(limite)
         .populate('clienteId', 'nome')
         .lean(),
       ProjetoEV.find(aplicarEscopo({}, req, { contexto: 'dashboard.recentes' }))
+        .select(CAMPOS)
         .sort({ updatedAt: -1 })
         .limit(limite)
         .populate('clienteId', 'nome')
