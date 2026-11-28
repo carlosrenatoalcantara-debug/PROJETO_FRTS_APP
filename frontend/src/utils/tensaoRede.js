@@ -1,8 +1,9 @@
 /**
  * tensaoRede — tensão de fornecimento da instalação.
  *
- * Regra de domínio: trifásico na COSERN/RN é 380 V (fase-fase). Para qualquer
- * outra combinação NÃO há padrão: devolve `null` e a tela mostra a lacuna.
+ * Regra de domínio (rede da COSERN/RN, 220/380 V, 60 Hz): monofásico é 220 V
+ * (fase-neutro) e trifásico é 380 V (fase-fase). Bifásico e qualquer outra
+ * combinação NÃO têm padrão: devolve `null` e a tela mostra a lacuna.
  * Um '220' de reserva foi exatamente o defeito de produção (trifásico exibido
  * como 220 V).
  *
@@ -10,7 +11,8 @@
  *   1. tensão explícita informada (campo próprio);
  *   2. número no texto do tipo de ligação ("Trifásico 380V");
  *   3. trifásico + concessionária COSERN ou UF RN → 380;
- *   4. nada → null.
+ *   4. monofásico + concessionária COSERN ou UF RN → 220;
+ *   5. nada → null.
  *
  * Puro: sem React, sem I/O. Valor derivado — nunca persistir.
  */
@@ -28,6 +30,10 @@ function semAcento(t) {
 
 export function ehTrifasico(tipoLigacao) {
   return semAcento(tipoLigacao).includes('trifas')
+}
+
+export function ehMonofasico(tipoLigacao) {
+  return semAcento(tipoLigacao).includes('monofas')
 }
 
 function ehRN({ concessionaria, uf }) {
@@ -48,6 +54,7 @@ export function resolverTensaoRede(d = {}) {
   if (doTexto) return { valor: doTexto, origem: 'texto_ligacao' }
 
   if (ehTrifasico(d.tipoLigacao) && ehRN(d)) return { valor: '380', origem: 'regra_rn' }
+  if (ehMonofasico(d.tipoLigacao) && ehRN(d)) return { valor: '220', origem: 'regra_rn_mono' }
 
   return { valor: null, origem: null }
 }
@@ -56,4 +63,5 @@ export const ROTULO_ORIGEM_TENSAO = {
   informada: 'informada',
   texto_ligacao: 'lida do tipo de ligação',
   regra_rn: 'derivada: trifásico na COSERN/RN = 380 V',
+  regra_rn_mono: 'derivada: monofásico na COSERN/RN = 220 V',
 }

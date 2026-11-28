@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 /**
- * Trifásico na COSERN/RN é 380 V. No vídeo de produção a tela mostrava 220 V.
- * No fluxo canônico a tensão derivada é SUGESTÃO: só é gravada se o operador
- * aceitar, e sem regra aplicável nada é assumido. Dados fictícios.
+ * Trifásico na COSERN/RN é 380 V; monofásico, 220 V. No vídeo de produção a
+ * tela mostrava 220 V para trifásico.
+ * Decisão de 2026-11-28 (operador): a tensão derivada já VEM NO CAMPO, com a
+ * origem declarada — mas só é gravada quando o operador salva. Sem regra
+ * aplicável nada é assumido. Dados fictícios.
  */
 const salvarEtapa = vi.fn()
 let projetoAtual
@@ -25,17 +27,17 @@ const projeto = (fatura, estado = null) => ({
 beforeEach(() => { salvarEtapa.mockReset().mockResolvedValue({}) })
 
 describe('tensão sugerida na etapa Projeto', () => {
-  it('trifásico + COSERN: sugere 380 V, sem preencher o campo sozinho', () => {
+  it('trifásico + COSERN: o campo já vem com 380 V e a origem declarada', () => {
     projetoAtual = projeto({ concessionaria: 'COSERN', tipo_ligacao: 'Trifásico' })
     render(<EtapaProjeto />)
-    expect(screen.getByText(/Sugestão 380 V/)).toBeTruthy()
-    expect(screen.getByLabelText('Tensão (V)').value).toBe('')
+    expect(screen.getByLabelText('Tensão (V)').value).toBe('380')
+    expect(screen.getByTestId('tensao-derivada').textContent).toMatch(/trifásico na COSERN\/RN = 380 V/)
+    expect(salvarEtapa).not.toHaveBeenCalled()   // preenchido ≠ gravado
   })
 
-  it('aceitar a sugestão grava 380 em fatura.tensao_v', async () => {
+  it('salvar grava 380 em fatura.tensao_v', async () => {
     projetoAtual = projeto({ concessionaria: 'COSERN', tipo_ligacao: 'Trifásico' })
     render(<EtapaProjeto />)
-    fireEvent.click(screen.getByText('Usar 380 V'))
     expect(screen.getByLabelText('Tensão (V)').value).toBe('380')
     fireEvent.click(screen.getByText('Salvar dados técnicos'))
     await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
@@ -46,7 +48,7 @@ describe('tensão sugerida na etapa Projeto', () => {
   it('UF RN também deriva 380 para trifásico', () => {
     projetoAtual = projeto({ tipo_ligacao: 'Trifásico' }, 'RN')
     render(<EtapaProjeto />)
-    expect(screen.getByText(/Sugestão 380 V/)).toBeTruthy()
+    expect(screen.getByLabelText('Tensão (V)').value).toBe('380')
   })
 
   it('sem regra aplicável: não sugere e diz que nada é assumido', () => {
