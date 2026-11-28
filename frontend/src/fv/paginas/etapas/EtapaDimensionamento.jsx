@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { calcularDimensionamento, consultarIrradiancia } from '../../api/agregadosFvApi'
+import { resolverCoordenadas, ROTULO_ORIGEM_COORDENADAS } from '../../coordenadasDoProjeto'
+import { geocodificarEndereco } from '../../../services/geocodingApi'
 import { eficienciaPadraoConfigurada } from '../../../services/fvPadroesApi'
 import {
   resolverEficienciaPadrao, perdasPctDaEficiencia, ROTULO_ORIGEM_EFICIENCIA, eficienciaUsada,
@@ -137,9 +139,45 @@ export default function EtapaDimensionamento() {
   }), [projeto, perdasPadrao])
 
   // ── Irradiância: consulta pela localização do projeto ──────────────────────
-  const lat = num(projeto?.localizacao?.latitude)
-  const lon = num(projeto?.localizacao?.longitude)
+  // Sem coordenadas gravadas, o projeto ainda sabe onde fica: conta de energia,
+  // endereço ou, no mínimo, cidade/UF. Resolve-se uma vez e grava-se a origem.
+  const [coordsDerivadas, setCoordsDerivadas] = useState(null)  // { latitude, longitude, origem }
+  const [localizando, setLocalizando] = useState(false)
+  const [semLocal, setSemLocal] = useState(false)
+  const lat = num(projeto?.localizacao?.latitude) ?? coordsDerivadas?.latitude ?? null
+  const lon = num(projeto?.localizacao?.longitude) ?? coordsDerivadas?.longitude ?? null
   const temCoordenadas = lat !== null && lon !== null
+  const origemCoordenadas = num(projeto?.localizacao?.latitude) !== null
+    ? (projeto?.localizacao?.geocoding_origem ?? 'gravada')
+    : coordsDerivadas?.origem ?? null
+
+  useEffect(() => {
+    if (!projeto || temCoordenadas || localizando || semLocal) return
+    let vivo = true
+    setLocalizando(true)
+    resolverCoordenadas(projeto, geocodificarEndereco)
+      .then(async (c) => {
+        if (!vivo) return
+        if (!c) { setSemLocal(true); return }
+        setCoordsDerivadas(c)
+        if (c.gravar) {
+          // `localizacao` substitui o subdocumento: parte-se do que existe.
+          try {
+            await acoes.salvarEtapa('localizacao', {
+              ...(projeto.localizacao ?? {}),
+              latitude: c.latitude, longitude: c.longitude,
+              geocoding_origem: c.origemGravar !== undefined ? c.origemGravar : c.origem,
+              geocoding_confianca: c.confianca ?? null,
+              geocodificado_em: new Date().toISOString(),
+            })
+          } catch { /* gravar é conveniência; a consulta segue com as coordenadas em memória */ }
+        }
+      })
+      .catch(() => vivo && setSemLocal(true))
+      .finally(() => vivo && setLocalizando(false))
+    return () => { vivo = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projeto?._id, temCoordenadas])
 
   const [hspFonte, setHspFonte] = useState(null)   // { valor, origem, mensagem }
   const [consultando, setConsultando] = useState(false)
@@ -315,11 +353,19 @@ export default function EtapaDimensionamento() {
           )}
         </div>
 
-        {!temCoordenadas ? (
+        {temCoordenadas && origemCoordenadas && (
+          <p className="mt-1 text-xs text-slate-500" data-testid="origem-coordenadas">
+            Local: {ROTULO_ORIGEM_COORDENADAS[origemCoordenadas] ?? origemCoordenadas}
+            {' '}({lat.toFixed(4)}, {lon.toFixed(4)}).
+          </p>
+        )}
+        {!temCoordenadas && localizando ? (
+          <p className="mt-2 text-sm text-slate-500">Localizando pelo endereço / cidade do projeto…</p>
+        ) : !temCoordenadas ? (
           <p className="mt-2 text-sm text-amber-700">
-            O projeto não tem latitude/longitude — sem elas não há o que consultar.
-            Informe o HSP manualmente abaixo, ou registre a localização na etapa
-            Projeto.
+            Não foi possível localizar o projeto: sem coordenadas, endereço ou
+            cidade/UF reconhecíveis. Informe o HSP manualmente abaixo, ou a
+            cidade e a UF na etapa Projeto.
           </p>
         ) : consultando ? (
           <p className="mt-2 text-sm text-slate-500">Consultando a fonte…</p>
