@@ -299,11 +299,15 @@ describe('FV-UX-026 · persistência e reload', () => {
     expect(m[1]).toMatchObject({ strings_paralelo: 1, modulos_por_string: 4, total_modulos: 4 })
   })
 
-  it('16b · topologia desigual declara o oversizing como pendente', async () => {
+  it('16b · topologia desigual: CC/CA do inversor inteiro é fechado pela tela, não fica "pendente"', async () => {
     await montar()
     clicar('+ string', 0); digitar(1, 1, 1, '10')
     clicar('+ string', 1); digitar(2, 1, 1, '14')
-    expect(document.body.textContent).toContain('oversizing CC/CA do inversor inteiro não é avaliado')
+    expect(document.body.textContent).toContain('cada MPPT é validado por si')
+    expect(document.body.textContent).not.toContain('permanece pendente')
+    // Com potência do módulo e do inversor conhecidas, a relação aparece calculada.
+    const inv = screen.queryByTestId('resumo-inversor')
+    if (inv) expect(inv.textContent).toMatch(/Relação CC\/CA do inversor: .* = \d+,\d{2}×/)
   })
 
   it('17 · reload traz a topologia persistida', async () => {

@@ -21,6 +21,7 @@ import {
   preliminarCompleta, coerenciaDeModulos, paraArranjoPreliminar, totalDeModulos,
 } from '../../topologiaPreliminar'
 import EtapaMicroinversores from './EtapaMicroinversores'
+import { resumoDoMppt, resumoDoInversor } from '../../resumoValidacao'
 import {
   STATUS_SUGESTAO, climaDoProjeto, sugestaoParaInversor, rotuloDistribuicao, topologiaDaSugestao,
 } from '../../sugestaoStrings'
@@ -941,6 +942,27 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                   <button type="button" onClick={() => addEntrada(i)}
                     className="mt-3 text-xs text-slate-700 underline">+ entrada física</button>
 
+                  {(() => {
+                    // Veredito por MPPT — antes, arranjo todo certo não mostrava nada.
+                    const res = resumoDoMppt(r)
+                    if (!res) return null
+                    return (
+                      <div className={`mt-3 rounded border p-2 text-xs ${res.compativel && !erroMppt ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50'}`}
+                        data-testid={`resumo-mppt-${i + 1}`}>
+                        <p className={`font-semibold ${res.compativel && !erroMppt ? 'text-emerald-800' : 'text-red-800'}`}>
+                          {res.compativel && !erroMppt ? '✓ Compatível' : '⛔ Incompatível'}
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-slate-700">
+                          {res.linhas.map((ln) => (
+                            <li key={ln.rotulo}>
+                              {ln.ok === true ? '✓' : ln.ok === false ? '⛔' : '·'} <span className="text-slate-500">{ln.rotulo}:</span> {ln.texto}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  })()}
+
                   {diags.length > 0 && (
                     <ul className="mt-3 space-y-1">
                       {diags.map((d, k) => (
@@ -975,11 +997,25 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             </div>
           </dl>
 
+          {(() => {
+            // CC/CA do inversor INTEIRO — fecha o que o validador por MPPT não fecha.
+            const inv = resumoDoInversor({
+              modulosDistribuidos: distribuido,
+              potenciaModuloW: eletricoMod?.potencia_w,
+              potenciaCaKw: eletricoInv?.potencia_ca_kw,
+              oversizingMax: eletricoInv?.oversizing_max ?? null,
+            })
+            if (!inv) return null
+            return (
+              <p className={`mt-3 text-sm ${inv.ok === false ? 'text-red-700' : inv.ok === null ? 'text-amber-700' : 'text-emerald-800'}`}
+                data-testid="resumo-inversor">
+                {inv.ok === false ? '⛔' : inv.ok === null ? '⚠' : '✓'} Relação CC/CA do inversor: {inv.texto}
+              </p>
+            )
+          })()}
           {desigual && (
-            <p className="mt-3 text-xs text-slate-500">
-              MPPTs com configurações diferentes. Cada um é validado por si; o
-              oversizing CC/CA do inversor inteiro não é avaliado pelo validador
-              canônico nesse caso e permanece pendente.
+            <p className="mt-1 text-xs text-slate-500">
+              MPPTs com quantidades diferentes: cada MPPT é validado por si (tensão e corrente).
             </p>
           )}
 
