@@ -407,6 +407,9 @@ export function extrairFabricanteModelo(texto) {
     { regex: /\b(SP[I1]\s?-?\d{3,4}-?B\d?)\b/i, fabricante: 'Kehua' },                                // SPI6000-B2 / OCR SP13000-B2
     // P1-PARSER-SAJ-01: SAJ R5/R6-…-S2 — os datasheets SAJ não escrevem "SAJ" no corpo.
     { regex: /\b(R[56]-\d{1,2}(?:\.\d)?K[-\w]*)\b/i, fabricante: 'SAJ' },                              // R5-5K-S2
+    // 2026-11-29: micros Deye — SUN2000G3-US-220, SUN1300G-220Vca, SUN-M225G4-EU-Q0
+    // (G[n] logo após a potência; o SUN2000-…KTL da Huawei não tem esse G).
+    { regex: /\b(SUN-?M?\d{3,4}\s?G\d?(?:-[A-Z]{2}-(?:\d{3}|Q\d))?)/i, fabricante: 'Deye' },
     // P1-HUAWEI-50KTL-RCA-01: SUN2000 sem "Huawei" no OCR (marca só em imagem/logo).
     { regex: /\b(SUN2000-\d{1,3}K?TL[-A-Z0-9]*)\b/i, fabricante: 'Huawei' },                           // SUN2000-50KTL-M0
   ]
