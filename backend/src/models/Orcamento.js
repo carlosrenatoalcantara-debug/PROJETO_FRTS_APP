@@ -72,6 +72,9 @@ const OrcamentoSchema = new mongoose.Schema({
 
   itens:      { type: [ItemOrcamentoSchema], default: [] },
   condicoes:  { type: CondicoesSchema, default: () => ({}) },
+  // FV-COM-001: memória do preço (insumos + resultado do motor no salvamento).
+  // Não é fonte de total — o total é a soma dos itens. Validado no serviço.
+  precificacao: { type: mongoose.Schema.Types.Mixed, default: null },
 
   // Marcos do ciclo — escritos pelo serviço, um por transição.
   emitido_em:   { type: Date,   default: null },

@@ -102,6 +102,9 @@ export function montarConteudoBaseline({ orcamento, cotacao, em = new Date() }) 
       },
       // Derivados congelados — deliberado (ver cabeçalho do model Baseline).
       totais: calcularTotais(orcamento.itens),
+      // FV-COM-001: como o preço foi formado (margem, comissão, desconto) —
+      // base do Financeiro pós-aceite. Null em orçamentos anteriores.
+      precificacao: orcamento.precificacao ?? null,
     },
 
     cotacao: {
