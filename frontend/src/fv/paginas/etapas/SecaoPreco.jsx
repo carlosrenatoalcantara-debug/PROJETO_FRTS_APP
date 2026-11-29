@@ -12,21 +12,55 @@ import { lerPreliminar } from '../../topologiaPreliminar'
 import { ultimaCotacao } from '../../necessidade'
 import {
   precoDaOpcao, itensDoPreco, kitDoOrcamento, composicaoDaOpcao, composicaoParaCotacao,
-  planoDeGravacao,
+  planoDeGravacao, lerDesconto, textoDoDesconto, precificacaoDoPreco,
 } from '../../orcamentoOpcao'
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const reais = (v) => (v === null || v === undefined ? '—' : MOEDA.format(v))
 const BASE = { por_modulo: 'por módulo', fixo: 'fixo', pct: '% sobre kit + estrutura' }
+const pctTxt = (v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`)
+
+/**
+ * Tarja de margem — FV-COM-001. Nunca trava: projeto pró bono ou bonificado
+ * pode ficar abaixo do mínimo, é risco calculado do operador.
+ */
+function TarjaMargem({ margem }) {
+  if (!margem) return null
+  const { faixa, lucro_r: lucro, lucro_pct: pct, lucro_minimo_pct: min, piso_r: piso, custo_base_r: custo } = margem
+  if (faixa === 'vermelho') {
+    return (
+      <div role="alert" data-testid="tarja-margem" data-faixa="vermelho"
+        className="mt-2 rounded border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800">
+        <strong>Sem lucro:</strong> o preço {lucro < 0 ? 'fica abaixo' : 'só cobre'} do custo ({reais(custo)}).
+        Lucro {reais(lucro)}. Projeto de alto risco — pode seguir se for decisão (pró bono, bonificação).
+      </div>
+    )
+  }
+  if (faixa === 'laranja') {
+    return (
+      <div role="alert" data-testid="tarja-margem" data-faixa="laranja"
+        className="mt-2 rounded border border-orange-300 bg-orange-50 px-4 py-2 text-sm text-orange-800">
+        <strong>Abaixo do lucro mínimo:</strong> lucro {reais(lucro)} ({pctTxt(pct)} sobre o custo);
+        mínimo {pctTxt(min)} = total de {reais(piso)} sem comissão. Imprevistos consomem essa margem.
+      </div>
+    )
+  }
+  return (
+    <p data-testid="tarja-margem" data-faixa="ok" className="mt-2 text-xs text-emerald-700">
+      Lucro {reais(lucro)} ({pctTxt(pct)} sobre o custo){min !== null && ` — acima do mínimo de ${pctTxt(min)}`}.
+    </p>
+  )
+}
 
 /**
  * SecaoPreco — preço, orçamento e opções — FV-COM-001 F1c/F1d.
  *
  * Último passo da página Orçamento. O operador digita o valor do kit do
- * distribuidor; o motor canônico soma o extra de estrutura e o valor Forte
- * Solar (% + custos de Configurações). "Salvar orçamento" grava a cotação da
- * opção (necessidade + equipamentos) e o orçamento. "Nova opção" repete o rito
- * com outros equipamentos, herdando cadastro e necessidade.
+ * distribuidor (o cliente paga direto a ele); o motor canônico soma estrutura
+ * e o valor Forte Solar (% + custos + impostos de Configurações). Desconto sai
+ * só da parte Forte Solar; comissão é interna. "Salvar orçamento" grava a
+ * cotação da opção e o orçamento com a memória do preço. "Nova opção" repete
+ * o rito com outros equipamentos, herdando cadastro e necessidade.
  */
 export default function SecaoPreco() {
   const { projetoId, projeto, carregando, erro, recarregar } = useProjeto()
@@ -41,20 +75,29 @@ export default function SecaoPreco() {
     return () => { vivo = false }
   }, [])
 
-  const salvoNoOrcamento = useMemo(() => kitDoOrcamento(orcamentos.vigente), [orcamentos.vigente])
-  const [kitRasc, setKitRasc] = useState(null)
-  const [fornecedorRasc, setFornecedorRasc] = useState(null)
-  const [pctRasc, setPctRasc] = useState('')
-  const valorKit = kitRasc ?? (salvoNoOrcamento.valorKitR === null ? '' : String(salvoNoOrcamento.valorKitR))
-  const fornecedor = fornecedorRasc ?? salvoNoOrcamento.fornecedor
+  // Rascunho: null = "como está gravado".
+  const salvo = useMemo(() => kitDoOrcamento(orcamentos.vigente), [orcamentos.vigente])
+  const [rasc, setRasc] = useState({})
+  const editar = (campo, valor) => { setRasc((r) => ({ ...r, [campo]: valor })); setMensagem(null) }
+  const valorKit = rasc.kit ?? (salvo.valorKitR === null ? '' : String(salvo.valorKitR))
+  const fornecedor = rasc.fornecedor ?? salvo.fornecedor
+  const pctTexto = rasc.pct ?? (salvo.ajustePacotePct === null ? '' : String(salvo.ajustePacotePct))
+  const descontoTexto = rasc.desconto ?? textoDoDesconto(salvo.desconto)
+  const comissaoAtiva = rasc.comissao ?? salvo.comissaoAtiva
 
-  const pctDigitado = pctRasc.trim() === '' ? null : Number(pctRasc.replace(',', '.'))
+  const pctDigitado = pctTexto.trim() === '' ? null : Number(pctTexto.replace(',', '.'))
   const pctInvalido = pctDigitado !== null && (!Number.isFinite(pctDigitado) || pctDigitado < 0)
-  const ajustes = pctDigitado === null || pctInvalido ? {} : { pacote_pct: pctDigitado }
-  const preco = useMemo(
-    () => (projeto && politica ? precoDaOpcao({ projeto, valorKitR: valorKit, politica, ajustes }) : null),
+  const desconto = lerDesconto(descontoTexto)
+  const descontoInvalido = Number.isNaN(desconto)
+
+  const preco = useMemo(() => {
+    if (!projeto || !politica) return null
+    const ajustes = { comissao_ativa: comissaoAtiva }
+    if (pctDigitado !== null && !pctInvalido) ajustes.pacote_pct = pctDigitado
+    if (desconto && !descontoInvalido) ajustes.desconto = desconto
+    return precoDaOpcao({ projeto, valorKitR: valorKit, politica, ajustes })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projeto, politica, valorKit, pctRasc])
+  }, [projeto, politica, valorKit, pctTexto, descontoTexto, comissaoAtiva])
 
   const [salvando, setSalvando] = useState(false)
   const [mensagem, setMensagem] = useState(null)
@@ -78,9 +121,10 @@ export default function SecaoPreco() {
   const vigente = orcamentos.vigente
   const politicaVazia = politica && Object.keys(politica).length === 0
   const totalSalvo = vigente?.totais?.total_venda_r ?? null
-  const alterado = kitRasc !== null || fornecedorRasc !== null || pctRasc.trim() !== ''
-    || (preco?.total_r !== null && preco?.total_r !== undefined && totalSalvo !== null
-      && Math.abs(preco.total_r - totalSalvo) > 0.005)
+  const temComissao = typeof politica?.comissao_pct === 'number' && politica.comissao_pct > 0
+  const alterado = Object.keys(rasc).length > 0
+    || (preco?.total_r != null && totalSalvo !== null && Math.abs(preco.total_r - totalSalvo) > 0.005)
+  const podeSalvar = !salvando && !pctInvalido && !descontoInvalido && preco?.total_r != null
 
   async function salvar() {
     setSalvando(true); setErroAcao(null); setMensagem(null)
@@ -91,6 +135,10 @@ export default function SecaoPreco() {
         tecnologia: lerPreliminar(projeto).tipo,
         composicao: composicaoParaCotacao(composicaoDaOpcao(projeto)),
         itens: itensDoPreco(preco, { fornecedor: fornecedor ?? '' }),
+        precificacao: precificacaoDoPreco(preco, {
+          valorKitR: valorKit, fornecedor: fornecedor ?? '', desconto: desconto || null,
+          comissaoAtiva, ajustePacotePct: pctDigitado,
+        }),
       })
       if (passos[0]?.tipo === 'bloqueado') { setErroAcao(passos[0].motivo); return }
       let cotacaoNova = null
@@ -102,12 +150,12 @@ export default function SecaoPreco() {
         } else if (p.tipo === 'cancelar_orcamento') {
           await orcamentos.acoes.cancelar(p.id, p.motivo)
         } else if (p.tipo === 'atualizar_orcamento') {
-          await orcamentos.acoes.editar(p.id, { itens: p.itens })
+          await orcamentos.acoes.editar(p.id, { itens: p.itens, precificacao: p.precificacao })
         } else if (p.tipo === 'criar_orcamento') {
-          await orcamentos.acoes.criar({ cotacao_ref: p.cotacaoRef ?? cotacaoNova, itens: p.itens })
+          await orcamentos.acoes.criar({ cotacao_ref: p.cotacaoRef ?? cotacaoNova, itens: p.itens, precificacao: p.precificacao })
         }
       }
-      setKitRasc(null); setFornecedorRasc(null); setPctRasc('')
+      setRasc({})
       setMensagem(`Orçamento salvo: ${reais(preco.total_r)}.`)
     } catch (e) {
       setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
@@ -148,13 +196,14 @@ export default function SecaoPreco() {
   const linhas = preco?.linhas ?? []
   const memoria = preco?.memoria ?? null
   const pctPolitica = politica?.pacote_pct ?? null
+  const entrada = 'mt-1 w-full rounded border border-slate-300 px-2 py-1'
 
   return (
     <section className="mx-auto max-w-3xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Preço</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Digite o valor do kit da cotação do distribuidor. Extra de estrutura, mão de
-        obra, material, impostos e o % Forte Solar vêm de{' '}
+        Digite o valor do kit da cotação do distribuidor. Estrutura, mão de obra, material,
+        impostos, comissão e o % Forte Solar vêm de{' '}
         <Link to="/configuracoes" className="underline hover:text-slate-800">Configurações</Link>.
       </p>
       <ResumoOpcao className="mt-3 block" />
@@ -167,37 +216,52 @@ export default function SecaoPreco() {
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <label className="text-sm sm:col-span-1">
+        <label className="text-sm">
           <span className="text-slate-600">Distribuidor</span>
-          <input aria-label="Distribuidor" value={fornecedor ?? ''}
-            onChange={(e) => { setFornecedorRasc(e.target.value); setMensagem(null) }}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+          <input aria-label="Distribuidor" value={fornecedor ?? ''} className={entrada}
+            onChange={(e) => editar('fornecedor', e.target.value)} />
         </label>
         <label className="text-sm">
           <span className="text-slate-600">Valor do kit (R$)</span>
           <input aria-label="Valor do kit" inputMode="decimal" value={valorKit}
-            onChange={(e) => { setKitRasc(e.target.value); setMensagem(null) }}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-lg font-semibold" />
+            onChange={(e) => editar('kit', e.target.value)} className={`${entrada} text-lg font-semibold`} />
         </label>
         <label className="text-sm">
           <span className="text-slate-600">% Forte Solar nesta opção</span>
-          <input aria-label="% Forte Solar nesta opção" inputMode="decimal" value={pctRasc}
+          <input aria-label="% Forte Solar nesta opção" inputMode="decimal" value={pctTexto}
             placeholder={pctPolitica === null ? 'não configurado' : `${pctPolitica} (padrão)`}
-            onChange={(e) => { setPctRasc(e.target.value); setMensagem(null) }}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+            onChange={(e) => editar('pct', e.target.value)} className={entrada} />
         </label>
+        <label className="text-sm">
+          <span className="text-slate-600">Desconto (sobre a parte Forte Solar)</span>
+          <input aria-label="Desconto" value={descontoTexto} placeholder="ex.: 10% ou 500"
+            onChange={(e) => editar('desconto', e.target.value)} className={entrada} />
+        </label>
+        {temComissao && (
+          <label className="flex items-end gap-2 pb-1.5 text-sm text-slate-700">
+            <input type="checkbox" aria-label="Comissão" checked={comissaoAtiva}
+              onChange={(e) => editar('comissao', e.target.checked)} className="h-4 w-4" />
+            Comissão de venda ({pctTxt(politica.comissao_pct)})
+          </label>
+        )}
       </div>
-
-      {pctInvalido && (
-        <p role="alert" className="mt-2 text-xs text-red-600">% inválido — usando o padrão de Configurações.</p>
+      {pctInvalido && <p role="alert" className="mt-2 text-xs text-red-600">% Forte Solar inválido.</p>}
+      {descontoInvalido && (
+        <p role="alert" className="mt-2 text-xs text-red-600">Desconto inválido: use “10%” ou um valor em R$ (ex.: 500).</p>
       )}
 
-      {/* O que o cliente vê */}
+      {/* Visão do operador: inclui comissão e desconto. O cliente vê kit, estrutura,
+          Forte Solar (com a comissão embutida), desconto e total. */}
       <dl className="mt-4 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm" data-testid="linhas-preco">
+        {politica === null && (
+          <div className="px-4 py-2 text-xs text-slate-500">Carregando preço e custos de Configurações…</div>
+        )}
         {linhas.map((l) => (
           <div key={l.categoria} className="flex justify-between gap-4 px-4 py-2">
-            <dt className="text-slate-600">{l.descricao}</dt>
-            <dd className="tabular-nums text-slate-900">{reais(l.valor_r)}</dd>
+            <dt className={l.categoria === 'comissao' ? 'text-slate-500' : 'text-slate-600'}>
+              {l.descricao}{l.categoria === 'comissao' && <span className="ml-1 text-xs">(interno)</span>}
+            </dt>
+            <dd className={`tabular-nums ${l.categoria === 'desconto' ? 'text-red-700' : 'text-slate-900'}`}>{reais(l.valor_r)}</dd>
           </div>
         ))}
         <div className="flex justify-between gap-4 bg-slate-50 px-4 py-3">
@@ -207,6 +271,7 @@ export default function SecaoPreco() {
           </dd>
         </div>
       </dl>
+      <TarjaMargem margem={preco?.margem} />
 
       {/* Só para o operador: de onde saiu o valor Forte Solar */}
       {memoria && memoria.modo_pacote && (
@@ -215,11 +280,14 @@ export default function SecaoPreco() {
           <ul className="mt-1 space-y-0.5 pl-4">
             <li>{memoria.quantidade_modulos ?? '—'} módulos · estrutura {memoria.tipo_estrutura ?? '—'} ({reais(memoria.extra_estrutura_r_por_modulo)}/módulo)</li>
             {memoria.pacote_pct !== null && (
-              <li>{memoria.pacote_pct}% sobre {reais(memoria.base_pacote_r)} = {reais(memoria.pacote_base_r)}</li>
+              <li>{pctTxt(memoria.pacote_pct)} sobre {reais(memoria.base_pacote_r)} = {reais(memoria.pacote_base_r)}</li>
             )}
             {memoria.custos_adicionais.map((c, i) => (
               <li key={i}>{c.descricao} ({BASE[c.base] ?? c.base}: {c.valor}) = {reais(c.valor_r)}</li>
             ))}
+            {memoria.impostos_pct !== null && (
+              <li>Impostos {pctTxt(memoria.impostos_pct)} sobre o que a Forte Solar recebe = {reais(memoria.impostos_r)}</li>
+            )}
           </ul>
         </details>
       )}
@@ -231,7 +299,7 @@ export default function SecaoPreco() {
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={salvar} disabled={salvando || pctInvalido || preco?.total_r === null || preco?.total_r === undefined}
+        <button type="button" onClick={salvar} disabled={!podeSalvar}
           className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
           {salvando ? 'Salvando…' : 'Salvar orçamento'}
         </button>
@@ -268,7 +336,7 @@ export default function SecaoPreco() {
             })}
           </ul>
         ) : (
-          <p className="mt-1 text-xs text-slate-500">Por enquanto, só esta opção.</p>
+          <p className="mt-1 text-xs text-slate-500">{opcoes === null ? 'Carregando opções…' : 'Por enquanto, só esta opção.'}</p>
         )}
         <p className="mt-3 text-xs text-slate-500">
           Outra combinação de equipamentos para o mesmo cliente: cadastro e necessidade

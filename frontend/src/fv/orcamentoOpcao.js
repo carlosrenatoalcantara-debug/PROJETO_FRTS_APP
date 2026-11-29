@@ -68,29 +68,99 @@ export function precoDaOpcao({ projeto, valorKitR, politica, ajustes = {} }) {
   })
 }
 
-/** Linhas do motor → itens do Orçamento. Só quando o preço fechou (sem nulos). */
+/**
+ * Linhas do motor → itens do Orçamento. Só quando o preço fechou (sem nulos).
+ * Desconto e comissão NÃO viram itens: entram no item Forte Solar (líquido),
+ * para que nada interno chegue a quem lê os itens (proposta, PDF). O detalhe
+ * fica em `precificacao`. A soma dos itens é sempre o total.
+ */
 export function itensDoPreco(preco, { fornecedor = '' } = {}) {
   if (!preco || preco.total_r === null) return null
-  return preco.linhas.map((l) => {
+  const centavos = (cat) => preco.linhas
+    .filter((l) => l.categoria === cat)
+    .reduce((s, l) => s + Math.round(l.valor_r * 100), 0)
+  const itens = []
+  for (const l of preco.linhas) {
     if (l.categoria === 'kit') {
       const f = fornecedor.trim()
-      return { descricao: f ? `${PREFIXO_KIT} — ${f}` : PREFIXO_KIT, tipo: 'material', quantidade: 1, valor_unitario_r: l.valor_r }
+      itens.push({ descricao: f ? `${PREFIXO_KIT} — ${f}` : PREFIXO_KIT, tipo: 'material', quantidade: 1, valor_unitario_r: l.valor_r })
+    } else if (l.categoria === 'estrutura_extra') {
+      itens.push({ descricao: l.descricao, tipo: 'material', quantidade: 1, valor_unitario_r: l.valor_r })
+    } else if (l.categoria === 'pacote_forte_solar') {
+      const liquido = Math.round(l.valor_r * 100) + centavos('desconto') + centavos('comissao')
+      itens.push({ descricao: DESCRICAO_PACOTE, tipo: 'servico', quantidade: 1, valor_unitario_r: liquido / 100 })
     }
-    if (l.categoria === 'estrutura_extra') {
-      return { descricao: l.descricao, tipo: 'material', quantidade: 1, valor_unitario_r: l.valor_r }
-    }
-    return { descricao: DESCRICAO_PACOTE, tipo: 'servico', quantidade: 1, valor_unitario_r: l.valor_r }
-  })
+  }
+  return itens
 }
 
-/** Reabertura: valor do kit e fornecedor lidos do orçamento gravado. */
+/**
+ * Texto do campo único de desconto → { tipo, valor }. "10%" é percentual;
+ * "500", "1.000,50" ou "R$ 500" é em reais. Vazio → null; inválido → NaN.
+ */
+export function lerDesconto(texto) {
+  const t = String(texto ?? '').trim()
+  if (t === '') return null
+  const pct = t.endsWith('%')
+  let n = t.replace(/%$/, '').replace(/R\$/i, '').replace(/\s/g, '')
+  if (n.includes(',')) n = n.replace(/\./g, '').replace(',', '.')
+  const v = Number(n)
+  if (n === '' || !Number.isFinite(v) || v < 0 || (pct && v > 100)) return NaN
+  return { tipo: pct ? 'pct' : 'r', valor: v }
+}
+
+/** Desconto gravado → texto do campo. */
+export const textoDoDesconto = (d) => (!d ? '' : d.tipo === 'pct' ? `${d.valor}%` : String(d.valor))
+
+/** Memória do preço gravada no Orçamento (ver backend dominio/orcamento/precificacao). */
+export function precificacaoDoPreco(preco, {
+  valorKitR, fornecedor = '', desconto = null, comissaoAtiva = true, ajustePacotePct = null, em = new Date(),
+} = {}) {
+  const m = preco?.margem ?? null
+  const mem = preco?.memoria ?? {}
+  return {
+    valor_kit_r: num(valorKitR) ?? 0,
+    fornecedor: fornecedor.trim() || null,
+    desconto: desconto || null,
+    comissao_ativa: comissaoAtiva !== false,
+    ajuste_pacote_pct: ajustePacotePct ?? null,
+    resultado: {
+      faixa: m?.faixa ?? null,
+      lucro_r: m?.lucro_r ?? null,
+      lucro_pct: m?.lucro_pct ?? null,
+      lucro_minimo_pct: m?.lucro_minimo_pct ?? null,
+      custo_base_r: m?.custo_base_r ?? null,
+      piso_r: m?.piso_r ?? null,
+      impostos_r: mem.impostos_r ?? null,
+      comissao_r: mem.comissao_r ?? null,
+      desconto_r: mem.desconto_r ?? null,
+    },
+    calculado_em: em.toISOString(),
+  }
+}
+
+/**
+ * Reabertura: kit, fornecedor, desconto, comissão e % lidos do orçamento.
+ * Fonte: a memória `precificacao`; orçamentos anteriores a ela caem no item do kit.
+ */
 export function kitDoOrcamento(orcamento) {
+  const p = orcamento?.precificacao
+  if (p && typeof p === 'object') {
+    return {
+      valorKitR: num(p.valor_kit_r),
+      fornecedor: p.fornecedor ?? '',
+      desconto: p.desconto ?? null,
+      comissaoAtiva: p.comissao_ativa !== false,
+      ajustePacotePct: p.ajuste_pacote_pct ?? null,
+    }
+  }
+  const vazio = { valorKitR: null, fornecedor: '', desconto: null, comissaoAtiva: true, ajustePacotePct: null }
   const item = (orcamento?.itens ?? []).find((i) => String(i?.descricao ?? '').startsWith(PREFIXO_KIT))
-  if (!item) return { valorKitR: null, fornecedor: '' }
+  if (!item) return vazio
   const [, fornecedor = ''] = String(item.descricao).split(' — ')
   const valor = num(item.valor_unitario_r)
   const q = num(item.quantidade) ?? 1
-  return { valorKitR: valor === null ? null : valor * q, fornecedor }
+  return { ...vazio, valorKitR: valor === null ? null : valor * q, fornecedor }
 }
 
 const chaveComposicao = (itens) => JSON.stringify(
@@ -106,7 +176,7 @@ const chaveComposicao = (itens) => JSON.stringify(
  *   { tipo: 'atualizar_orcamento', id, itens }
  *   { tipo: 'criar_orcamento', itens }          (cotação = a recém-criada ou a reaproveitada)
  */
-export function planoDeGravacao({ vigente, cotacoes, tecnologia, composicao, itens }) {
+export function planoDeGravacao({ vigente, cotacoes, tecnologia, composicao, itens, precificacao = null }) {
   if (!itens?.length) return [{ tipo: 'bloqueado', motivo: 'Preço incompleto: confira o valor do kit e as lacunas.' }]
   if (vigente?.estado === 'APROVADO') {
     return [{ tipo: 'bloqueado', motivo: 'Esta opção já tem orçamento aprovado — ele está congelado.' }]
@@ -136,12 +206,12 @@ export function planoDeGravacao({ vigente, cotacoes, tecnologia, composicao, ite
   }
   const mesmaOrigem = cotacaoServe && vigente && String(vigente.cotacao_ref) === String(necessidade._id)
   if (vigente?.estado === 'RASCUNHO' && mesmaOrigem) {
-    passos.push({ tipo: 'atualizar_orcamento', id: vigente._id, itens })
+    passos.push({ tipo: 'atualizar_orcamento', id: vigente._id, itens, precificacao })
     return passos
   }
   if (vigente && ['RASCUNHO', 'EMITIDO'].includes(vigente.estado)) {
     passos.push({ tipo: 'cancelar_orcamento', id: vigente._id, motivo: 'Substituído: equipamentos, necessidade ou preço mudaram' })
   }
-  passos.push({ tipo: 'criar_orcamento', itens, cotacaoRef: cotacaoServe ? necessidade._id : null })
+  passos.push({ tipo: 'criar_orcamento', itens, precificacao, cotacaoRef: cotacaoServe ? necessidade._id : null })
   return passos
 }

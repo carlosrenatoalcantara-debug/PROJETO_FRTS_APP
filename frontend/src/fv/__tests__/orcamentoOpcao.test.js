@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   precoDaOpcao, itensDoPreco, kitDoOrcamento, composicaoParaCotacao, planoDeGravacao,
+  lerDesconto, textoDoDesconto, precificacaoDoPreco,
   PREFIXO_KIT, DESCRICAO_PACOTE,
 } from '../orcamentoOpcao'
 
@@ -53,11 +54,11 @@ describe('itens e reabertura', () => {
       { descricao: 'Estrutura Solo', tipo: 'material', quantidade: 1, valor_unitario_r: 2000 },
       { descricao: DESCRICAO_PACOTE, tipo: 'servico', quantidade: 1, valor_unitario_r: 17300 },
     ])
-    expect(kitDoOrcamento({ itens })).toEqual({ valorKitR: 20000, fornecedor: 'Distribuidora X' })
+    expect(kitDoOrcamento({ itens })).toMatchObject({ valorKitR: 20000, fornecedor: 'Distribuidora X', desconto: null, comissaoAtiva: true })
   })
   it('orçamento sem kit reconhecível: nada inventado', () => {
     expect(kitDoOrcamento({ itens: [{ descricao: 'Outro', valor_unitario_r: 5, quantidade: 1 }] }))
-      .toEqual({ valorKitR: null, fornecedor: '' })
+      .toMatchObject({ valorKitR: null, fornecedor: '' })
   })
   it('composição da cotação: só itens de catálogo com quantidade', () => {
     expect(composicaoParaCotacao({
@@ -84,7 +85,7 @@ describe('planoDeGravacao', () => {
   })
   it('mesmo equipamento, rascunho da mesma cotação: só atualiza os itens', () => {
     const p = planoDeGravacao({ vigente: { _id: 'o1', estado: 'RASCUNHO', cotacao_ref: 'c2' }, cotacoes: [NECESSIDADE, PRONTA], tecnologia: 'string', composicao: COMP, itens: ITENS })
-    expect(p).toEqual([{ tipo: 'atualizar_orcamento', id: 'o1', itens: ITENS }])
+    expect(p).toEqual([{ tipo: 'atualizar_orcamento', id: 'o1', itens: ITENS, precificacao: null }])
   })
   it('equipamento mudou: nova cotação, rascunho antigo cancelado (não apagado)', () => {
     const outra = [{ equipamento_ref: 'm2', quantidade: 18, papel: 'modulo' }]
@@ -101,5 +102,50 @@ describe('planoDeGravacao', () => {
     expect(planoDeGravacao({ vigente: null, cotacoes: [PRONTA], composicao: [], itens: ITENS })[0].motivo).toMatch(/equipamentos/)
     expect(planoDeGravacao({ vigente: null, cotacoes: [], composicao: COMP, itens: ITENS })[0].motivo).toMatch(/Necessidade/)
     expect(planoDeGravacao({ vigente: null, cotacoes: [PRONTA], composicao: COMP, itens: null })[0].motivo).toMatch(/Preço incompleto/)
+  })
+})
+
+describe('desconto, comissão e memória do preço (FV-COM-001)', () => {
+  const POL = { ...POLITICA, comissao_pct: 3, impostos_pct: 6, lucro_minimo_pct: 20,
+    custos_adicionais: POLITICA.custos_adicionais.filter((c) => c.descricao !== 'Impostos') }
+
+  it('campo único de desconto: % ou R$, formato brasileiro aceito', () => {
+    expect(lerDesconto('')).toBeNull()
+    expect(lerDesconto('10%')).toEqual({ tipo: 'pct', valor: 10 })
+    expect(lerDesconto('10,5 %')).toEqual({ tipo: 'pct', valor: 10.5 })
+    expect(lerDesconto('500')).toEqual({ tipo: 'r', valor: 500 })
+    expect(lerDesconto('R$ 1.000,50')).toEqual({ tipo: 'r', valor: 1000.5 })
+    expect(Number.isNaN(lerDesconto('abc'))).toBe(true)
+    expect(Number.isNaN(lerDesconto('120%'))).toBe(true)
+    expect(textoDoDesconto({ tipo: 'pct', valor: 10 })).toBe('10%')
+  })
+
+  it('itens: desconto e comissão entram no item Forte Solar; soma = total; nada interno vira item', () => {
+    const p = precoDaOpcao({ projeto: PROJETO, valorKitR: 20000, politica: POL, ajustes: { desconto: { tipo: 'pct', valor: 10 } } })
+    const itens = itensDoPreco(p)
+    expect(itens.map((i) => i.descricao)).toEqual([PREFIXO_KIT, 'Estrutura Solo', DESCRICAO_PACOTE])
+    const soma = itens.reduce((s, i) => s + Math.round(i.valor_unitario_r * 100), 0) / 100
+    expect(soma).toBe(p.total_r)
+  })
+
+  it('memória grava insumos e margem; reabre igual', () => {
+    const desconto = { tipo: 'r', valor: 500 }
+    const p = precoDaOpcao({ projeto: PROJETO, valorKitR: 20000, politica: POL, ajustes: { desconto, comissao_ativa: false } })
+    const mem = precificacaoDoPreco(p, { valorKitR: '20000', fornecedor: 'TVI', desconto, comissaoAtiva: false, em: new Date('2026-11-29T15:00:00Z') })
+    expect(mem).toMatchObject({ valor_kit_r: 20000, fornecedor: 'TVI', desconto, comissao_ativa: false, calculado_em: '2026-11-29T15:00:00.000Z' })
+    expect(mem.resultado.faixa).toBe(p.margem.faixa)
+    expect(mem.resultado.comissao_r).toBeNull()
+    expect(kitDoOrcamento({ itens: [], precificacao: mem })).toEqual({
+      valorKitR: 20000, fornecedor: 'TVI', desconto, comissaoAtiva: false, ajustePacotePct: null,
+    })
+  })
+
+  it('plano de gravação leva a memória ao orçamento novo', () => {
+    const COMP = [{ equipamento_ref: 'm1', quantidade: 16, papel: 'modulo' }]
+    const cot = { _id: 'c2', createdAt: '2026-11-29', tecnologia: 'string', composicao: COMP, premissas: {} }
+    const mem = { valor_kit_r: 1 }
+    const p = planoDeGravacao({ vigente: null, cotacoes: [cot], tecnologia: 'string', composicao: COMP,
+      itens: [{ descricao: PREFIXO_KIT, tipo: 'material', quantidade: 1, valor_unitario_r: 1 }], precificacao: mem })
+    expect(p).toEqual([expect.objectContaining({ tipo: 'criar_orcamento', precificacao: mem, cotacaoRef: 'c2' })])
   })
 })
