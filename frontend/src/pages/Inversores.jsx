@@ -8,6 +8,7 @@ import AssistenteImportacaoDatasheet from '../components/equipamentos/Assistente
 // P1-INV-UI-01: edição manual dirigida pelo MESMO esquema do SSOT (sem dialeto).
 import EdicaoInversor from '../components/equipamentos/EdicaoInversor'
 import ConfirmarExclusao from '../components/equipamentos/ConfirmarExclusao'
+import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
 // Sprint E3 (§5/§6): a corrente acumulada do ramal vem do motor de micro — era
 // a única aritmética aqui que duplicava regra existente.
 import { correnteDoRamal } from '@fortesolar/fv-shared/engenharia/corrente-micro'
@@ -278,6 +279,7 @@ export default function Inversores() {
   const [arquivosModal, setArquivosModal] = useState([])
   const [inversorEditar, setInversorEditar] = useState(null)
   const [excluir, setExcluir] = useState(null)
+  const [versaoLista, setVersaoLista] = useState(0)   // avisa o painel de repetidos
   const [erroLista, setErroLista] = useState(null)
   const [expandido, setExpandido]       = useState(null)   // _id do card expandido
 
@@ -376,6 +378,11 @@ export default function Inversores() {
         <input ref={inputRef} type="file" accept=".pdf" multiple className="hidden"
           onChange={e => { abrirComArquivos(e.target.files); e.target.value = '' }} />
       </div>
+
+      {/* AE: repetidos e erros de digitação — só sugere */}
+      <PainelRepetidos tipo="inversor" versaoLista={versaoLista}
+        aoRemover={(i) => setExcluir({ _id: i._id, fabricante: i.fabricante, modelo: i.modelo })}
+        aoEditar={(id) => { const inv = inversores.find((x) => String(x._id) === String(id)); if (inv) setInversorEditar(inv) }} />
 
       {/* Filtros */}
       <Card>
@@ -499,7 +506,7 @@ export default function Inversores() {
 
       {excluir && (
         <ConfirmarExclusao equipamento={excluir} onFechar={() => setExcluir(null)}
-          onExcluido={() => { setExcluir(null); carregarInversores() }} />
+          onExcluido={() => { setExcluir(null); carregarInversores(); setVersaoLista((v) => v + 1) }} />
       )}
 
       {/* Modal edição manual simples */}

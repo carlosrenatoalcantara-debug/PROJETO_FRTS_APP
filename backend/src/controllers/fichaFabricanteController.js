@@ -10,6 +10,8 @@ import { Equipamento } from '../models/Equipamento.js'
 import { buscarFicha, ErroFicha } from '../services/fichaFabricanteService.js'
 import { extrairVariantesDoPdf } from './datasheetMultiController.js'
 import { fichaParaMarkdown, FORMATO_FICHA } from '../dominio/equipamento/fichaTexto.js'
+import { agruparRepetidos } from '../dominio/equipamento/identidade.js'
+import { projetosQueUsam } from '../services/usoEquipamento.js'
 
 const STATUS = {
   URL_RECUSADA: 400, NAO_E_PDF: 422, SEM_FICHA: 422, EXTRACAO_VAZIA: 422, PDF_GRANDE: 413, DOWNLOAD_FALHOU: 502,
@@ -66,5 +68,27 @@ export async function baixarFichaTexto(req, res) {
   } catch (err) {
     console.error('[ficha-fabricante] download falhou:', err?.message)
     res.status(500).json({ erro: 'Não foi possível gerar a ficha.' })
+  }
+}
+
+/**
+ * GET /api/equipamentos/repetidos?tipo=inversor — o AE aponta cadastros
+ * repetidos ou com provável erro de digitação e SUGERE quem remover.
+ * Só leitura: a remoção é do operador, pelo excluir normal (que já recusa
+ * equipamento em uso).
+ */
+export async function listarRepetidos(req, res) {
+  try {
+    const tipo = typeof req.query?.tipo === 'string' ? req.query.tipo : 'inversor'
+    const lista = await Equipamento.find({ tipo })
+      .select('tipo fabricante modelo especificacoes ficha_fabricante.formato createdAt').lean()
+    const grupos = agruparRepetidos(lista)
+    const ids = grupos.flatMap((g) => g.itens.map((i) => i._id))
+    const usos = {}
+    for (const id of ids) usos[id] = (await projetosQueUsam([id], req.auth?.empresa_id ?? null)).total
+    res.json({ ok: true, tipo, grupos: agruparRepetidos(lista, usos) })
+  } catch (err) {
+    console.error('[repetidos] falha:', err?.message)
+    res.status(500).json({ ok: false, erro: 'Não foi possível verificar repetidos.' })
   }
 }

@@ -9,7 +9,7 @@ import {
   excluirEquipamento,
   extrairDatasheet,
 } from '../controllers/equipamentosController.js'
-import { buscarFichaDoEquipamento, baixarFichaTexto } from '../controllers/fichaFabricanteController.js'
+import { buscarFichaDoEquipamento, baixarFichaTexto, listarRepetidos } from '../controllers/fichaFabricanteController.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 
 const router = Router()
@@ -119,6 +119,7 @@ router.get('/engenharia', async (req, res) => {
 })
 
 router.get('/', listarEquipamentos)
+router.get('/repetidos', listarRepetidos)   // AE: sugere remoção de repetidos (antes de /:id)
 router.get('/:id', buscarEquipamento)
 router.post('/', criarEquipamento)
 router.post('/lote-inversores', criarInversoresLote)  // P0-INV-01B
