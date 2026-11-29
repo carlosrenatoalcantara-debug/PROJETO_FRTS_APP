@@ -1,0 +1,140 @@
+/**
+ * identidade.js — quando dois cadastros do catálogo são o MESMO equipamento.
+ *
+ * Casos reais (2026-11-29):
+ *   • "SUN2000 G3-US-220" × "SUN2000G3-US-220"  → mesmo modelo, grafia diferente;
+ *   • "SUN2000G-US-220"   × "SUN2000G3-US-220"  → provável erro de digitação;
+ *   • fabricante "Não especificado no documento" × "Deye" → fabricante ausente.
+ *
+ * E o que NÃO é o mesmo: SUN1600G3 × SUN1800G3 (outra potência), US-220 × EU-230
+ * (outra versão), M200G4 × M2000G4 (número diferente). Por isso a "digitação" só
+ * aceita caractere a MAIS/a MENOS, e os números do menor têm de estar todos no
+ * maior, na mesma ordem.
+ *
+ * Puro. Nada aqui apaga: o AE só SUGERE quem remover.
+ */
+
+const PLACEHOLDER_FABRICANTE = [
+  /^n[ãa]o\s+(especificad|informad|identificad|consta|dispon|encontrad)/i,
+  /^(not\s+specified|unspecified|unknown|desconhecid[oa]|sem\s+fabricante|fabricante|n\/?[ad]|na|nd|-+|\?+)$/i,
+]
+
+/** Fabricante que não diz nada ("Não especificado no documento", "Desconhecido"…). */
+export function fabricanteAusente(f) {
+  const s = String(f ?? '').trim()
+  return !s || PLACEHOLDER_FABRICANTE.some((re) => re.test(s))
+}
+
+export const chaveModelo = (m) => String(m ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const chaveFabricante = (f) => (fabricanteAusente(f) ? null : String(f).toLowerCase().replace(/[^a-z0-9]/g, ''))
+
+const numeros = (chave) => (chave.match(/\d+/g) ?? [])
+
+/** Diferença só por inserção/remoção de UM trecho contíguo curto (≤ 2 caracteres). */
+function soInsercao(curta, longa) {
+  if (longa.length - curta.length < 1 || longa.length - curta.length > 2) return false
+  let i = 0
+  while (i < curta.length && curta[i] === longa[i]) i++
+  return curta.slice(i) === longa.slice(i + (longa.length - curta.length))
+}
+
+/** Números do menor são subsequência dos números do maior (2000,220 ⊂ 2000,3,220). */
+function numerosCompativeis(curta, longa) {
+  const a = numeros(curta); const b = numeros(longa)
+  let j = 0
+  for (const n of a) { while (j < b.length && b[j] !== n) j++; if (j === b.length) return false; j++ }
+  return true
+}
+
+/**
+ * Relação entre dois cadastros do MESMO tipo.
+ * @returns {null | 'duplicado' | 'provavel_digitacao'}
+ */
+export function relacaoEntre(a, b) {
+  if (!a || !b || (a.tipo && b.tipo && a.tipo !== b.tipo)) return null
+  const fa = chaveFabricante(a.fabricante); const fb = chaveFabricante(b.fabricante)
+  if (fa && fb && fa !== fb) return null
+  const ka = chaveModelo(a.modelo); const kb = chaveModelo(b.modelo)
+  if (ka.length < 4 || kb.length < 4) return null
+  if (ka === kb) return 'duplicado'
+  const [curta, longa] = ka.length < kb.length ? [ka, kb] : [kb, ka]
+  if (curta.length >= 8 && soInsercao(curta, longa) && numerosCompativeis(curta, longa)) return 'provavel_digitacao'
+  return null
+}
+
+const presente = (v) => v !== null && v !== undefined && !(typeof v === 'string' && !v.trim()) && !(Array.isArray(v) && !v.length)
+
+/** Quantos campos técnicos o cadastro tem preenchidos. */
+export const completude = (e) => Object.values(e?.especificacoes ?? {}).filter(presente).length
+
+/**
+ * Agrupa repetidos e sugere quem manter. Critério, nesta ordem: em uso em
+ * projeto, tem ficha do fabricante guardada, fabricante informado, mais campos
+ * preenchidos, mais recente. Em uso NUNCA é sugerido para remoção.
+ *
+ * @param {Array} equipamentos  [{_id, tipo, fabricante, modelo, especificacoes, ficha_fabricante?, createdAt?}]
+ * @param {Record<string, number>} [usos]  _id → nº de projetos que usam
+ */
+export function agruparRepetidos(equipamentos = [], usos = {}) {
+  const lista = equipamentos.filter((e) => e && e._id)
+  const pai = new Map(lista.map((e) => [String(e._id), String(e._id)]))
+  const raiz = (x) => { while (pai.get(x) !== x) x = pai.get(x); return x }
+  const relacoes = new Map()
+  // Agrupa por prefixo para não comparar o catálogo inteiro par a par.
+  const porPrefixo = new Map()
+  for (const e of lista) {
+    const k = `${e.tipo ?? ''}|${chaveModelo(e.modelo).slice(0, 4)}`
+    if (!porPrefixo.has(k)) porPrefixo.set(k, [])
+    porPrefixo.get(k).push(e)
+  }
+  for (const grupo of porPrefixo.values()) {
+    for (let i = 0; i < grupo.length; i++) {
+      for (let j = i + 1; j < grupo.length; j++) {
+        const r = relacaoEntre(grupo[i], grupo[j])
+        if (!r) continue
+        const a = raiz(String(grupo[i]._id)); const b = raiz(String(grupo[j]._id))
+        if (a !== b) pai.set(b, a)
+        relacoes.set(`${grupo[i]._id}|${grupo[j]._id}`, r)
+      }
+    }
+  }
+  const grupos = new Map()
+  for (const e of lista) {
+    const r = raiz(String(e._id))
+    if (!grupos.has(r)) grupos.set(r, [])
+    grupos.get(r).push(e)
+  }
+  const nota = (e) => [
+    (usos[String(e._id)] ?? 0) > 0 ? 1 : 0,
+    e.ficha_fabricante?.formato ? 1 : 0,
+    fabricanteAusente(e.fabricante) ? 0 : 1,
+    completude(e),
+    new Date(e.createdAt ?? 0).getTime() || 0,
+  ]
+  const compara = (x, y) => { const a = nota(x); const b = nota(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return b[i] - a[i]; return 0 }
+
+  const saida = []
+  for (const membros of grupos.values()) {
+    if (membros.length < 2) continue
+    const ordenados = [...membros].sort(compara)
+    const manter = ordenados[0]
+    const tipos = new Set([...relacoes.entries()]
+      .filter(([k]) => membros.some((m) => k.startsWith(`${m._id}|`)))
+      .map(([, v]) => v))
+    saida.push({
+      relacao: tipos.has('provavel_digitacao') ? 'provavel_digitacao' : 'duplicado',
+      manter: String(manter._id),
+      itens: ordenados.map((e) => {
+        const uso = usos[String(e._id)] ?? 0
+        const eManter = e === manter
+        return {
+          _id: String(e._id), fabricante: e.fabricante, modelo: e.modelo,
+          completude: completude(e), tem_ficha: !!e.ficha_fabricante?.formato,
+          fabricante_ausente: fabricanteAusente(e.fabricante), em_uso: uso,
+          sugestao: eManter ? 'manter' : (uso > 0 ? 'trocar_nos_projetos' : 'remover'),
+        }
+      }),
+    })
+  }
+  return saida.sort((a, b) => String(a.itens[0].modelo).localeCompare(String(b.itens[0].modelo)))
+}
