@@ -12,6 +12,8 @@ import {
   ORIGEM_DOCUMENTO, escolherVariante, urlPermitida, ehPdf, fontesDaFicha,
 } from '../dominio/equipamento/fichaFabricante.js'
 import { localizarFichaNaWeb, pdfsDaPagina } from './buscaWebFicha.js'
+import { createHash } from 'node:crypto'
+import { montarFichaTexto, dataDoDocumento, FORMATO_FICHA } from '../dominio/equipamento/fichaTexto.js'
 
 const LIMITE_BYTES = 25 * 1024 * 1024
 const MAX_REDIRECIONAMENTOS = 3
@@ -62,7 +64,7 @@ export async function baixarDocumento(url, { timeoutMs = 20000, fetchFn = fetch,
       if (tamanho > LIMITE_BYTES) throw new ErroFicha('PDF_GRANDE', 'O PDF do link passa de 25 MB.')
       const buf = Buffer.from(await res.arrayBuffer())
       if (buf.length > LIMITE_BYTES) throw new ErroFicha('PDF_GRANDE', 'O PDF do link passa de 25 MB.')
-      if (ehPdf(buf)) return { pdf: buf, url: v.url }
+      if (ehPdf(buf)) return { pdf: buf, url: v.url, lastModified: res.headers.get('last-modified') ?? null }
       if (aceitarHtml && /html/i.test(String(res.headers.get('content-type') ?? ''))) {
         return { html: buf.toString('utf8'), url: v.url }
       }
@@ -79,44 +81,81 @@ export async function baixarPdf(url, opcoes = {}) {
   return (await baixarDocumento(url, { ...opcoes, aceitarHtml: false })).pdf
 }
 
-const MAX_EXTRACOES_WEB = 2
+const MAX_PDFS_WEB = 4          // PDFs baixados por busca (para comparar versões)
+const MAX_EXTRACOES_WEB = 3     // leituras por IA por busca (~1 min cada)
+
+const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const sha256 = (b) => createHash('sha256').update(b).digest('hex')
+
+/** Fonte da ficha a partir do documento lido. */
+function fonteDe(doc, extra = {}) {
+  return {
+    origem: doc.origem, url: doc.url ?? null,
+    sha256: doc.bytes ? sha256(doc.bytes) : null, tamanho_bytes: doc.bytes?.length ?? null,
+    data_documento: doc.data ?? dataDoDocumento({ url: doc.url, bytes: doc.bytes, lastModified: doc.lastModified }),
+    lido_em: new Date().toISOString(), ...extra,
+  }
+}
 
 /**
- * Busca na web (AE): tenta os candidatos em ordem; página HTML vira os PDFs que
- * ela linka. Só aceita PDF cuja variante case com o modelo; o primeiro ambíguo
- * fica de reserva. No máximo 2 extrações (cada uma custa ~1 min de IA).
+ * Busca na web (AE). Baixa até 4 PDFs (página HTML vira os PDFs que ela linka),
+ * ordena do MAIS NOVO para o mais antigo e lê em ordem. A versão mais nova que
+ * casa com o modelo é a adotada; outra versão do mesmo modelo entra como
+ * "considerada" com as diferenças. PDF de outro modelo é descartado; ficha da
+ * mesma família sem casar fica de reserva (o operador escolhe a variante).
  */
 async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc }) {
   const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo }
   const { candidatos, buscadores } = await localizar(alvo)
   const fila = candidatos.map((c) => c.url)
   const tentados = new Set()
-  let reserva = null
-  let extracoes = 0
-  while (fila.length && extracoes < MAX_EXTRACOES_WEB && tentados.size < 12) {
+  const pdfs = []
+  const hashes = new Set()
+  while (fila.length && pdfs.length < MAX_PDFS_WEB && tentados.size < 12) {
     const url = fila.shift()
     if (tentados.has(url)) continue
     tentados.add(url)
     let doc
     try { doc = await baixarDoc(url) } catch { continue }
     if (doc.html) { fila.unshift(...pdfsDaPagina(doc.html, doc.url, alvo.modelo)); continue }
+    const h = sha256(doc.pdf)
+    if (hashes.has(h)) continue          // mesmo arquivo em dois endereços
+    hashes.add(h)
+    const d = { bytes: doc.pdf, url: doc.url, lastModified: doc.lastModified, origem: ORIGEM_DOCUMENTO.BUSCA_WEB }
+    d.data = dataDoDocumento(d)
+    pdfs.push(d)
+  }
+  pdfs.sort((a, b) => String(b.data ?? '').localeCompare(String(a.data ?? '')))
+
+  const familia = _chave(alvo.modelo).slice(0, 6)
+  let adotada = null
+  const outras = []
+  let reserva = null
+  let extracoes = 0
+  for (const d of pdfs) {
+    if (extracoes >= MAX_EXTRACOES_WEB || (adotada && outras.length)) break
     extracoes++
-    const variantes = ((await extrair(doc.pdf))?.itens ?? []).filter((v) => v && v.modelo)
+    const variantes = ((await extrair(d.bytes))?.itens ?? []).filter((v) => v && v.modelo)
     if (!variantes.length) continue
     const escolhida = escolherVariante(variantes, alvo.modelo, variante)
-    const r = { documento: { origem: ORIGEM_DOCUMENTO.BUSCA_WEB, url: doc.url }, variantes, escolhida }
-    if (escolhida) return { ...r, buscadores }
-    // Reserva só se a ficha for da MESMA família (ex.: SUN2000G… ↔ SUN2000G3…);
-    // nunca oferecer modelo alheio para o operador escolher.
-    const familia = String(alvo.modelo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
-    if (familia.length >= 4 && variantes.some((v) => String(v.modelo).toUpperCase().replace(/[^A-Z0-9]/g, '').startsWith(familia))) {
-      reserva ??= r
+    if (escolhida) {
+      if (!adotada) adotada = { documento: d, variantes, escolhida }
+      else outras.push({ fonte: fonteDe(d), especificacoes: escolhida.especificacoes })
+    } else if (!reserva && familia.length >= 4 && variantes.some((v) => _chave(v.modelo).startsWith(familia))) {
+      reserva = { documento: d, variantes, escolhida: null }
     }
   }
-  if (reserva) return { ...reserva, buscadores }
+  const r = adotada ?? reserva
+  if (r) return { ...r, outras, buscadores }
   throw new ErroFicha('SEM_FICHA',
     `A busca na web (${buscadores.join(' + ') || 'indisponível'}) não achou a ficha deste modelo em PDF. `
     + 'Anexe o PDF da ficha do fabricante ou cole o link direto do arquivo.')
+}
+
+/** A ficha já guardada no equipamento vale como fonte primária (sem IA, sem rede). */
+function fichaGuardada(equipamento) {
+  const f = equipamento?.ficha_fabricante
+  return f?.formato === FORMATO_FICHA && f.especificacoes && Object.keys(f.especificacoes).length ? f : null
 }
 
 /**
@@ -125,13 +164,23 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
  * @param {Buffer} [p.pdf]              PDF enviado pelo operador
  * @param {string} [p.url]              link informado pelo operador
  * @param {string} [p.variante]         modelo escolhido quando o PDF tem vários
+ * @param {boolean} [p.refazer]         ignora a ficha guardada e busca de novo (nova versão)
  * @param {Function} p.extrair          (buffer) => Promise<{itens:[{modelo, especificacoes}]}>
  * @param {Function} [p.baixar]         (url) => Promise<Buffer>
  */
 export async function buscarFicha({
-  equipamento, pdf = null, url = null, variante = null, extrair, baixar = baixarPdf,
+  equipamento, pdf = null, url = null, variante = null, refazer = false, extrair, baixar = baixarPdf,
   localizar = localizarFichaNaWeb, baixarDoc = (u) => baixarDocumento(u, { aceitarHtml: true }),
 }) {
+  const guardada = fichaGuardada(equipamento)
+  if (guardada && !pdf && !url && !refazer) {
+    return {
+      origem: ORIGEM_DOCUMENTO.FICHA_GUARDADA, url: guardada.fonte?.url ?? null, buscadores: null,
+      variantes: guardada.variantes_no_documento ?? [], modelo_ficha: guardada.modelo,
+      fabricante_ficha: guardada.fabricante, especificacoes: guardada.especificacoes, motivo: null, ficha: guardada,
+    }
+  }
+
   let documento = null
   if (pdf) {
     if (!ehPdf(pdf)) throw new ErroFicha('NAO_E_PDF', 'O arquivo enviado não é um PDF.')
@@ -153,7 +202,7 @@ export async function buscarFicha({
     }
     if (!documento && localizar && !url) {
       const web = await fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc })
-      return resposta(equipamento, web.documento, web.variantes, web.escolhida, web.buscadores)
+      return resposta(equipamento, web.documento, web.variantes, web.escolhida, { buscadores: web.buscadores, outras: web.outras })
     }
     if (!documento) {
       throw new ErroFicha('SEM_FICHA',
@@ -168,7 +217,8 @@ export async function buscarFicha({
   return resposta(equipamento, documento, variantes, escolherVariante(variantes, equipamento?.modelo, variante))
 }
 
-function resposta(equipamento, documento, variantes, escolhida, buscadores = null) {
+function resposta(equipamento, documento, variantes, escolhida, { buscadores = null, outras = [] } = {}) {
+  const fonte = fonteDe(documento, { buscadores })
   return {
     origem: documento.origem,
     url: documento.url ?? null,
@@ -179,5 +229,10 @@ function resposta(equipamento, documento, variantes, escolhida, buscadores = nul
     especificacoes: escolhida?.especificacoes ?? null,
     motivo: escolhida ? null
       : `A ficha traz ${variantes.length} modelo(s) e nenhum corresponde sem dúvida a ${equipamento?.modelo}. Escolha qual é.`,
+    // Leitura em texto para guardar no equipamento (só no Salvar, se o operador aceitar).
+    ficha: escolhida ? montarFichaTexto({
+      fabricante: escolhida.fabricante || equipamento?.fabricante, modelo: escolhida.modelo,
+      especificacoes: escolhida.especificacoes, fonte, variantes: variantes.map((v) => v.modelo), versoes: outras,
+    }) : null,
   }
 }

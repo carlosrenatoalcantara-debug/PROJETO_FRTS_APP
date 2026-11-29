@@ -20,7 +20,8 @@ export const ORIGEM_DOCUMENTO = Object.freeze({
   URL_INFORMADA: 'url_informada',          // o operador colou o link agora
   CATALOGO: 'datasheet_do_catalogo',       // já guardado no equipamento
   URL_CADASTRO: 'url_do_cadastro',         // datasheet_url do equipamento
-  BUSCA_WEB: 'busca_web',                  // achado pelo AE na web (Gemini/Google, Claude)
+  BUSCA_WEB: 'busca_web',
+  FICHA_GUARDADA: 'ficha_guardada',        // ficha_fabricante (texto) já gravada no equipamento                  // achado pelo AE na web (Gemini/Google, Claude)
 })
 
 const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
