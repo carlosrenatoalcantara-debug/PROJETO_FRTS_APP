@@ -12,6 +12,7 @@ const COR = {
 const ORIGEM = {
   pdf_enviado: 'PDF anexado', url_informada: 'link informado',
   datasheet_do_catalogo: 'ficha guardada no cadastro', url_do_cadastro: 'link do cadastro',
+  busca_web: 'achada pelo AE na web',
 }
 const mostrar = (v) => (v == null ? '—' : Array.isArray(v) ? v.join('/') : String(v))
 
@@ -34,7 +35,9 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
     setErro(null)
     const fd = new FormData()
     if (arquivo) fd.append('pdf', arquivo)
-    if (url.trim()) fd.append('url', url.trim())
+    // Escolha de variante reaproveita o PDF já achado (não refaz a busca na web).
+    const link = url.trim() || (variante && !arquivo ? resp?.url : '') || ''
+    if (link) fd.append('url', link)
     if (variante) fd.append('variante', variante)
     try {
       const res = await fetch(`/api/equipamentos/${equipamentoId}/ficha`, { method: 'POST', body: fd })
@@ -80,7 +83,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
       </div>
 
       {estado === 'lendo' && (
-        <p className="text-sm text-slate-600 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Lendo a ficha… pode levar até um minuto.</p>
+        <p className="text-sm text-slate-600 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Procurando e lendo a ficha (cadastro, site do fabricante, Google)… pode levar até 2 minutos.</p>
       )}
 
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
