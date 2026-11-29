@@ -22,13 +22,25 @@ export const EFICIENCIA_FALLBACK = 0.8
  *   pagador_extra_estrutura        'distribuidora' | 'forte_solar' | null
  *   custos_adicionais              [{ descricao, base: 'por_modulo'|'fixo'|'pct', valor ≥ 0 }]
  *
+ * Absorvidos do antigo CFG-04 (que vivia só no navegador):
+ *   impostos_pct, comissao_pct     % (0–100) — imposto sobre o que a Forte Solar recebe
+ *   lucro_minimo_pct               % sobre o custo — piso do alerta de margem
+ *   validade_proposta_dias, reajuste_tarifa_aa_pct, tarifa_kwh_padrao,
+ *   degradacao_aa_pct, boleto_taxa_am_pct
+ *   financiamento                  { taxa_am_pct, parcelas, carencia_meses }
+ *   cartao                         { parcelas_max, parcelas_padrao, acrescimo_pct[n−1] }
+ *                                  acréscimo TOTAL sobre o valor para n parcelas
+ *
  * Valor ausente é null (lacuna declarada), nunca um padrão inventado aqui.
  */
 export const BASES_CUSTO = Object.freeze(['por_modulo', 'fixo', 'pct'])
 export const PAGADORES_EXTRA = Object.freeze(['distribuidora', 'forte_solar'])
 const LIMITE_CUSTOS = 30
 
+const LIMITE_PARCELAS_CARTAO = 24
+
 const numeroOuNulo = (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0)
+const inteiroOuNulo = (v, min) => v === null || (Number.isInteger(v) && v >= min)
 
 export function validarPoliticaComercial(c) {
   const erro = (m) => ({ ok: false, erro: `comercial: ${m}` })
@@ -46,6 +58,39 @@ export function validarPoliticaComercial(c) {
   if ('pagador_extra_estrutura' in c && c.pagador_extra_estrutura !== null
     && !PAGADORES_EXTRA.includes(c.pagador_extra_estrutura)) {
     return erro(`pagador_extra_estrutura deve ser ${PAGADORES_EXTRA.join(' ou ')}.`)
+  }
+  // FV-COM-001 — campos absorvidos do antigo CFG-04 (2026-11-29).
+  for (const k of ['impostos_pct', 'comissao_pct']) {
+    if (k in c && !(numeroOuNulo(c[k]) && (c[k] === null || c[k] < 100))) return erro(`${k} deve ser número entre 0 e 100 ou vazio.`)
+  }
+  for (const k of ['lucro_minimo_pct', 'reajuste_tarifa_aa_pct', 'tarifa_kwh_padrao', 'degradacao_aa_pct', 'boleto_taxa_am_pct']) {
+    if (k in c && !numeroOuNulo(c[k])) return erro(`${k} deve ser número ≥ 0 ou vazio.`)
+  }
+  if ('validade_proposta_dias' in c && !inteiroOuNulo(c.validade_proposta_dias, 0)) {
+    return erro('validade_proposta_dias deve ser inteiro ≥ 0 ou vazio.')
+  }
+  if ('financiamento' in c) {
+    const f = c.financiamento
+    if (f === null || typeof f !== 'object' || Array.isArray(f)) return erro('financiamento deve ser um objeto.')
+    if ('taxa_am_pct' in f && !numeroOuNulo(f.taxa_am_pct)) return erro('financiamento.taxa_am_pct deve ser número ≥ 0 ou vazio.')
+    if ('parcelas' in f && !inteiroOuNulo(f.parcelas, 1)) return erro('financiamento.parcelas deve ser inteiro ≥ 1 ou vazio.')
+    if ('carencia_meses' in f && !inteiroOuNulo(f.carencia_meses, 0)) return erro('financiamento.carencia_meses deve ser inteiro ≥ 0 ou vazio.')
+  }
+  if ('cartao' in c) {
+    const k = c.cartao
+    if (k === null || typeof k !== 'object' || Array.isArray(k)) return erro('cartao deve ser um objeto.')
+    if ('parcelas_max' in k && !(inteiroOuNulo(k.parcelas_max, 1) && (k.parcelas_max ?? 0) <= LIMITE_PARCELAS_CARTAO)) {
+      return erro(`cartao.parcelas_max deve ser inteiro de 1 a ${LIMITE_PARCELAS_CARTAO}.`)
+    }
+    if ('parcelas_padrao' in k && !inteiroOuNulo(k.parcelas_padrao, 1)) return erro('cartao.parcelas_padrao deve ser inteiro ≥ 1.')
+    if (k.parcelas_padrao != null && k.parcelas_max != null && k.parcelas_padrao > k.parcelas_max) {
+      return erro('cartao.parcelas_padrao não pode passar de parcelas_max.')
+    }
+    if ('acrescimo_pct' in k) {
+      const l = k.acrescimo_pct
+      if (!Array.isArray(l) || l.length > LIMITE_PARCELAS_CARTAO) return erro('cartao.acrescimo_pct deve ser uma lista (1 valor por nº de parcelas).')
+      if (!l.every((v) => numeroOuNulo(v))) return erro('cartao.acrescimo_pct: cada valor deve ser número ≥ 0 ou vazio.')
+    }
   }
   if ('custos_adicionais' in c) {
     const l = c.custos_adicionais
