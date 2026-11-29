@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { financeiroDaPolitica } from '../fv/politicaComercial'
 
 const CHAVE_LS = 'forte_solar_empresa_v1'
 
@@ -181,7 +182,12 @@ export function EmpresaProvider({ children }) {
       .then(data => {
         if (!vivo || !data?.config) return
         const flat = deGrupos(data.config)
-        if (Object.keys(flat).length) setEmpresa(prev => ({ ...prev, ...flat }))
+        // FV-COM-001: os parâmetros financeiros vêm do banco (Configurações →
+        // Orçamento FV — preço e custos). O antigo CFG-04 só no navegador saiu.
+        const fin = financeiroDaPolitica(data.config?.fv_padroes?.comercial)
+        if (Object.keys(flat).length || Object.keys(fin).length) {
+          setEmpresa(prev => ({ ...prev, ...flat, financeiro: { ...prev.financeiro, ...fin } }))
+        }
       })
       .catch(() => { /* offline → mantém localStorage */ })
     return () => { vivo = false }
@@ -209,9 +215,10 @@ export function EmpresaProvider({ children }) {
     salvar({ responsavelTecnico: { ...empresa.responsavelTecnico, ...dados } })
   }
 
-  // CFG-04: salva subconjunto financeiro
-  function salvarFinanceiro(dados) {
-    salvar({ financeiro: { ...PADRAO_EMPRESA.financeiro, ...empresa.financeiro, ...dados } })
+  // FV-COM-001: depois de salvar a política no banco, as telas legadas passam
+  // a ler os mesmos valores sem recarregar. (O CFG-04 do navegador foi removido.)
+  function aplicarPoliticaFv(politica) {
+    setEmpresa(prev => ({ ...prev, financeiro: { ...prev.financeiro, ...financeiroDaPolitica(politica) } }))
   }
 
   // S7.1: salvadores institucionais
@@ -239,7 +246,7 @@ export function EmpresaProvider({ children }) {
   }
 
   return (
-    <EmpresaCtx.Provider value={{ empresa, salvar, salvarRT, salvarFinanceiro, salvarEmpresa, salvarBranding, salvarUploads, salvarDadosBancarios, resetar }}>
+    <EmpresaCtx.Provider value={{ empresa, salvar, salvarRT, aplicarPoliticaFv, salvarEmpresa, salvarBranding, salvarUploads, salvarDadosBancarios, resetar }}>
       {children}
     </EmpresaCtx.Provider>
   )
