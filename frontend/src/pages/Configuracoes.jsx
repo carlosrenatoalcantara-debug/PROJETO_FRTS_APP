@@ -3,6 +3,7 @@ import { ArrowLeft, Save, Check, ExternalLink, ToggleLeft, ToggleRight, Lock, Al
 import { useNavigate } from 'react-router-dom'
 import PoliticaComercialConfig from '../components/configuracoes/PoliticaComercialConfig'
 import FvPadroesConfig from '../components/configuracoes/FvPadroesConfig'
+import PoliticaComercialFvConfig from '../components/configuracoes/PoliticaComercialFvConfig'
 import Card, { CardHeader, CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
@@ -740,6 +741,9 @@ export default function Configuracoes() {
 
       {/* Padrões do módulo FV (eficiência padrão) */}
       <FvPadroesConfig />
+
+      {/* FV-COM-001 — preço e custos do orçamento FV, gravados no banco */}
+      <PoliticaComercialFvConfig />
 
       {/* Alertas */}
       {erro && (
