@@ -8,6 +8,13 @@
  *   ───────────────────
  *   total instalado
  *
+ * FV-COM-001 (2026-11-29), quando configurados:
+ *   imposto  = % sobre o que a Forte Solar RECEBE (não sobre o kit, que o
+ *              cliente paga direto à distribuidora) — embutido na linha Forte Solar
+ * − desconto = só sobre a linha Forte Solar (R$ ou %)
+ * + comissão = % sobre o total vendido após o desconto; nunca aparece ao cliente
+ *   margem   = lucro × piso (custo × (1 + lucro mínimo)); só AVISA, nunca trava
+ *
  * O % e os R$/módulo vêm de Configurações; cada proposta pode sobrescrever.
  * Uma opção também pode ter o pacote FIXO (valor em R$) — o modo fica gravado
  * na saída para que nunca se misture regra sem aviso (erro nº 4 do diagnóstico).
@@ -33,6 +40,8 @@ export const CATEGORIA = Object.freeze({
   KIT: 'kit',
   ESTRUTURA_EXTRA: 'estrutura_extra',
   PACOTE_FORTE_SOLAR: 'pacote_forte_solar',
+  DESCONTO: 'desconto',
+  COMISSAO: 'comissao',
 })
 export const PAGADOR = Object.freeze({ DISTRIBUIDORA: 'distribuidora', FORTE_SOLAR: 'forte_solar' })
 
@@ -179,11 +188,78 @@ export function precificarOpcao({
   const custosC = custos.some((c) => c.valor_r === null) ? null
     : custos.reduce((s, c) => s + paraCentavos(c.valor_r), 0)
 
-  const pacote = pacoteBase === null || custosC === null ? null : pacoteBase + custosC
-
-  // ── Linhas que o cliente vê ───────────────────────────────────────────────
   const pagadorExtra = Object.values(PAGADOR).includes(pol.pagador_extra_estrutura)
     ? pol.pagador_extra_estrutura : null
+
+  // ── Impostos, comissão, desconto (FV-COM-001) ─────────────────────────────
+  // Imposto incide sobre o que a FORTE SOLAR recebe (o kit o cliente paga
+  // direto à distribuidora): extra de estrutura (se passa pela Forte Solar) +
+  // linha Forte Solar − desconto + comissão. A comissão é % sobre o total
+  // vendido (kit + estrutura + Forte Solar − desconto), e entra e sai: o
+  // cliente paga, a Forte Solar repassa. Por isso não é lucro.
+  //
+  // A linha Forte Solar L embute o imposto por gross-up, para que, sem
+  // desconto, o lucro seja exatamente o pacote base (% + nada mais):
+  //   L = (P + Cx + t·(E_fs + c·(K + E))) / (1 − t·(1 + c))
+  const tPct = _num(pol.impostos_pct)
+  const cPctCfg = _num(pol.comissao_pct)
+  const lucroMin = _num(pol.lucro_minimo_pct)
+  if (pol.impostos_pct != null && (tPct === null || tPct < 0 || tPct >= 100)) lacunas.push('% de impostos inválido.')
+  if (pol.comissao_pct != null && (cPctCfg === null || cPctCfg < 0 || cPctCfg >= 100)) lacunas.push('% de comissão inválido.')
+  const t = tPct !== null && tPct >= 0 && tPct < 100 ? tPct / 100 : 0
+  const comissaoAtiva = pol.comissao_ativa !== false && cPctCfg !== null && cPctCfg > 0 && cPctCfg < 100
+  const c = comissaoAtiva ? cPctCfg / 100 : 0
+  if (t > 0 && custos.some((x) => /impost/i.test(x.descricao))) {
+    lacunas.push('Impostos aparecem duas vezes: no campo de impostos e na lista de custos adicionais.')
+  }
+  const extraFs = extra === null ? null : (pagadorExtra === PAGADOR.DISTRIBUIDORA ? 0 : extra)
+
+  let pacote = null
+  const den = 1 - t * (1 + c)
+  if (pacoteBase !== null && custosC !== null && t === 0 && c === 0) {
+    pacote = pacoteBase + custosC   // sem imposto nem comissão: regra original
+  } else if (pacoteBase !== null && custosC !== null && kit !== null && extra !== null) {
+    if (den <= 0) lacunas.push('Impostos e comissão somam 100% ou mais: preço impossível.')
+    else pacote = Math.round(Number(((pacoteBase + custosC + t * (extraFs + c * (kit + extra))) / den).toFixed(6)))
+  }
+
+  // Desconto: só sobre a linha Forte Solar. { tipo: 'pct' | 'r', valor }.
+  let desconto = 0
+  const dsc = pol.desconto
+  if (dsc && dsc.valor !== null && dsc.valor !== undefined && dsc.valor !== '') {
+    const v = _num(dsc.valor)
+    if (v === null || v < 0) { lacunas.push('Desconto inválido.'); desconto = null }
+    else if (pacote !== null) {
+      desconto = dsc.tipo === 'pct' ? _fracaoCentavos(pacote, v / 100) : paraCentavos(v)
+      if (desconto > pacote) { lacunas.push('Desconto maior que o valor Forte Solar.'); desconto = null }
+    }
+  }
+
+  const vendaSemComissao = pacote === null || desconto === null || kit === null || extra === null
+    ? null : kit + extra + pacote - desconto
+  const comissao = vendaSemComissao === null ? null : _fracaoCentavos(vendaSemComissao, c)
+  const recebidoFs = vendaSemComissao === null ? null : extraFs + pacote - desconto + comissao
+  const impostos = recebidoFs === null ? null : _fracaoCentavos(recebidoFs, t)
+
+  // ── Margem: lucro = o que sobra da linha Forte Solar após custos e impostos.
+  // Piso = custo × (1 + lucro mínimo). Nunca trava: é aviso ao operador.
+  let margem = null
+  if (vendaSemComissao !== null) {
+    const custoBase = kit + extra + custosC + impostos
+    const lucro = pacote - desconto - custosC - impostos
+    const lucroPiso = lucroMin === null ? null : _fracaoCentavos(custoBase, lucroMin / 100)
+    const faixa = lucro <= 0 ? 'vermelho' : (lucroPiso !== null && lucro < lucroPiso ? 'laranja' : 'ok')
+    margem = {
+      faixa,
+      lucro_r: paraReais(lucro),
+      lucro_pct: custoBase > 0 ? Number(((lucro / custoBase) * 100).toFixed(2)) : null,
+      lucro_minimo_pct: lucroMin,
+      custo_base_r: paraReais(custoBase),
+      piso_r: lucroPiso === null ? null : paraReais(custoBase + lucroPiso),
+    }
+  }
+
+  // ── Linhas (visão do operador) ────────────────────────────────────────────
   const linhas = [
     { categoria: CATEGORIA.KIT, descricao: 'Kit / equipamentos', pagador: PAGADOR.DISTRIBUIDORA, valor_r: paraReais(kit) },
   ]
@@ -202,9 +278,33 @@ export function precificarOpcao({
     pagador: PAGADOR.FORTE_SOLAR,
     valor_r: paraReais(pacote),
   })
+  if (desconto === null || desconto > 0) {
+    linhas.push({ categoria: CATEGORIA.DESCONTO, descricao: 'Desconto', pagador: PAGADOR.FORTE_SOLAR,
+      valor_r: desconto === null ? null : -paraReais(desconto) })
+  }
+  if (c > 0) {
+    linhas.push({ categoria: CATEGORIA.COMISSAO, descricao: `Comissão (${cPctCfg}%)`, pagador: PAGADOR.FORTE_SOLAR,
+      valor_r: paraReais(comissao) })
+  }
 
   const total = linhas.some((l) => l.valor_r === null) ? null
     : linhas.reduce((s, l) => s + paraCentavos(l.valor_r), 0)
+
+  // ── O que o CLIENTE vê: comissão embutida na linha Forte Solar; o desconto
+  // é a queda real do total (inclui a comissão que deixou de incidir). ──────
+  let visaoCliente = null
+  if (total !== null) {
+    const comissaoCheia = _fracaoCentavos(kit + extra + pacote, c)
+    const forteCliente = pacote + comissaoCheia
+    const totalSemDesconto = kit + extra + forteCliente
+    visaoCliente = {
+      kit_r: paraReais(kit),
+      estrutura_r: extra > 0 ? paraReais(extra) : null,
+      forte_solar_r: paraReais(forteCliente),
+      desconto_r: paraReais(totalSemDesconto - total),
+      total_r: paraReais(total),
+    }
+  }
 
   // ── Parcelas do pacote Forte Solar ────────────────────────────────────────
   let pagamento = null
@@ -219,7 +319,14 @@ export function precificarOpcao({
     linhas,
     total_r: paraReais(total),
     pagamento,
+    margem,
+    visao_cliente: visaoCliente,
     memoria: {
+      impostos_pct: t > 0 ? tPct : null,
+      impostos_r: t > 0 ? paraReais(impostos) : null,
+      comissao_pct: c > 0 ? cPctCfg : null,
+      comissao_r: c > 0 ? paraReais(comissao) : null,
+      desconto_r: desconto === null ? null : paraReais(desconto),
       modo_pacote: modo,
       pacote_pct: modo === MODO_PACOTE.PERCENTUAL ? pct : null,
       base_pacote_r: paraReais(baseC),
