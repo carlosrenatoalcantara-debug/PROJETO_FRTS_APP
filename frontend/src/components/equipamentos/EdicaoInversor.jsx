@@ -3,6 +3,8 @@ import { X, CheckCircle, AlertCircle } from 'lucide-react'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
 import CamposAgrupados from './CamposAgrupados'
+import PainelFichaFabricante from './PainelFichaFabricante'
+import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos, errosDeCampos, STATUS } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { ehMicroinversor } from '@fortesolar/fv-shared/inversores/dicionario'
 
@@ -20,6 +22,9 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
   const [form, setForm] = useState({ ...inversor })
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState(null)
+  // Proveniência só dos campos aceitos da ficha nesta edição (o PUT mescla).
+  const [fonteFicha, setFonteFicha] = useState({})
+  const [avisoFicha, setAvisoFicha] = useState(null)
 
   const espec = form.especificacoes || {}
   const micro = espec.subtipo === 'microinversor' || ehMicroinversor(espec, { fabricante: form.fabricante, modelo: form.modelo })
@@ -31,9 +36,11 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
     if (invalidos.length) { setErro(invalidos.join(' ')); return }
     setSalvando(true)
     setErro(null)
+    const { fonte_dados: _fd, ...resto } = form
+    const corpoPut = Object.keys(fonteFicha).length ? { ...resto, fonte_dados: fonteFicha } : resto
     try {
       const res = await fetch(`/api/equipamentos/${inversor._id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpoPut),
       })
       const corpo = await res.json().catch(() => null)
       if (!res.ok) throw new Error(corpo?.erro || `Erro ${res.status} ao salvar.`)
@@ -62,6 +69,16 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
             {campoTopo('Fabricante', 'fabricante')}
             {campoTopo('Modelo', 'modelo')}
           </div>
+          {inversor?._id && (
+            <PainelFichaFabricante equipamentoId={inversor._id} tipo="inversor" especAtual={espec} micro={micro}
+              aoAplicar={(linhas, meta) => {
+                const r = aplicarFicha(form.especificacoes, linhas, meta)
+                setForm((f) => ({ ...f, especificacoes: r.especificacoes }))
+                setFonteFicha((x) => ({ ...x, ...r.fonte }))
+                setAvisoFicha(`${r.aplicados} campo(s) da ficha aplicados. Confira e clique em Salvar.`)
+              }} />
+          )}
+          {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
           <CamposAgrupados tipo="inversor" campos={campos} marcador={marcador}
             aoMudar={(c, v) => setForm((f) => ({ ...f, especificacoes: aplicarCampo(f.especificacoes, c, v) }))} />
         </div>
