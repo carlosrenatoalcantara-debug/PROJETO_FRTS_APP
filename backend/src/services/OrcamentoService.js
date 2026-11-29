@@ -19,6 +19,7 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import { OrcamentoRepository } from '../repositories/OrcamentoRepository.js'
 import { BaselineRepository } from '../repositories/BaselineRepository.js'
 import { montarConteudoBaseline } from '../dominio/baseline/congelarOrcamento.js'
+import { validarPrecificacao } from '../dominio/orcamento/precificacao.js'
 import {
   conteudoTravado, validarTransicaoOrcamento, ehEstadoOrcamentoValido,
 } from '@fortesolar/fv-shared/estados/orcamento'
@@ -43,7 +44,7 @@ export class ErroDominioOrcamento extends Error {
 }
 
 /** Campos que descrevem o CONTEÚDO comercial — travados a partir de EMITIDO. */
-const CAMPOS_CONTEUDO = ['itens', 'condicoes', 'cotacao_ref', 'numero', 'versao']
+const CAMPOS_CONTEUDO = ['itens', 'condicoes', 'cotacao_ref', 'numero', 'versao', 'precificacao']
 
 export const OrcamentoService = {
   async validar(dados) {
@@ -58,6 +59,9 @@ export const OrcamentoService = {
     }
 
     const plano = doc.toObject()
+
+    // FV-COM-001: memória do preço (Mixed) — forma validada à mão.
+    erros.push(...validarPrecificacao(plano.precificacao))
 
     // M-4: Projeto da MESMA organização.
     if (plano.projeto_ref) {

@@ -322,11 +322,11 @@ export const criarOrcamento = async (req, res) => {
     const { erro, projeto } = await projetoNoEscopo(req)
     if (erro) return res.status(erro.status).json(erro.corpo)
 
-    const { cotacao_ref, numero, itens, condicoes } = req.body || {}
+    const { cotacao_ref, numero, itens, condicoes, precificacao } = req.body || {}
     const doc = await OrcamentoService.criar({
       empresa_id: tenantDoReq(req),
       projeto_ref: projeto._id,
-      cotacao_ref, numero, itens, condicoes,
+      cotacao_ref, numero, itens, condicoes, precificacao,
       criado_por: autorDe(req),
     })
     res.status(201).json(envelope(projeto, { orcamento: serializarOrcamento(doc) }))
@@ -353,7 +353,7 @@ export const atualizarOrcamento = async (req, res) => {
     if (erro) return res.status(erro.status).json(erro.corpo)
 
     const patch = {}
-    for (const campo of ['itens', 'condicoes', 'numero']) {
+    for (const campo of ['itens', 'condicoes', 'numero', 'precificacao']) {
       if (req.body?.[campo] !== undefined) patch[campo] = req.body[campo]
     }
     const atualizado = await OrcamentoService.atualizarConteudo(doc._id, patch)
@@ -447,6 +447,7 @@ function serializarOrcamento(o) {
     baseline_ref: o.baseline_ref,
     itens,
     condicoes: o.condicoes,
+    precificacao: o.precificacao ?? null,
     totais: { total_material_r, total_servicos_r, total_venda_r: total_material_r + total_servicos_r },
     emitido_em: o.emitido_em,
     aprovado_em: o.aprovado_em,
