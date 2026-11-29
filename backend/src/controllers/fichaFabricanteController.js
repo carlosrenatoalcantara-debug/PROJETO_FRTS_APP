@@ -9,6 +9,7 @@ import mongoose from 'mongoose'
 import { Equipamento } from '../models/Equipamento.js'
 import { buscarFicha, ErroFicha } from '../services/fichaFabricanteService.js'
 import { extrairVariantesDoPdf } from './datasheetMultiController.js'
+import { fichaParaMarkdown, FORMATO_FICHA } from '../dominio/equipamento/fichaTexto.js'
 
 const STATUS = {
   URL_RECUSADA: 400, NAO_E_PDF: 422, SEM_FICHA: 422, EXTRACAO_VAZIA: 422, PDF_GRANDE: 413, DOWNLOAD_FALHOU: 502,
@@ -30,6 +31,7 @@ export async function buscarFichaDoEquipamento(req, res) {
       pdf: req.file?.buffer ?? null,
       url: texto(req.body?.url),
       variante: texto(req.body?.variante),
+      refazer: ['1', 'true', 'sim'].includes(String(req.body?.refazer ?? '').toLowerCase()),
       extrair: async (buf) => (await extrairVariantesDoPdf(buf, { tipoEsperado: equipamento.tipo })).r,
     })
     res.json({ ok: true, ...r })
@@ -39,5 +41,30 @@ export async function buscarFichaDoEquipamento(req, res) {
     }
     console.error('[ficha-fabricante] falha:', err?.message)
     res.status(502).json({ ok: false, codigo: 'EXTRACAO_FALHOU', erro: 'A leitura da ficha falhou. Tente de novo em instantes.' })
+  }
+}
+
+/**
+ * GET /api/equipamentos/:id/ficha.md | ficha.json — a ficha guardada em texto.
+ * O MD é derivado na hora (nunca guardado).
+ */
+export async function baixarFichaTexto(req, res) {
+  try {
+    const { id, formato } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido.' })
+    const eq = await Equipamento.findById(id).select('fabricante modelo ficha_fabricante').lean()
+    const ficha = eq?.ficha_fabricante
+    if (!ficha || ficha.formato !== FORMATO_FICHA) return res.status(404).json({ erro: 'Este equipamento ainda não tem ficha do fabricante guardada.' })
+    const nome = `${eq.fabricante ?? ''} ${eq.modelo ?? ''}`.trim().replace(/[^\w.-]+/g, '_') || 'ficha'
+    if (formato === 'md') {
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+      res.setHeader('Content-Disposition', `attachment; filename="${nome}.md"`)
+      return res.send(fichaParaMarkdown(ficha))
+    }
+    res.setHeader('Content-Disposition', `attachment; filename="${nome}.json"`)
+    return res.json(ficha)
+  } catch (err) {
+    console.error('[ficha-fabricante] download falhou:', err?.message)
+    res.status(500).json({ erro: 'Não foi possível gerar a ficha.' })
   }
 }

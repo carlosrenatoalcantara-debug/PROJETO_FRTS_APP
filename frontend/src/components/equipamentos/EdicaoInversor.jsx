@@ -18,6 +18,19 @@ const marcador = (c) => (c.status === STATUS.OK
  * (camposEquipamento). Abre na página de Inversores e também dentro da topologia
  * de micros, para corrigir o cadastro sem sair do projeto.
  */
+/** Baixa a ficha guardada (MD gerado na hora pelo servidor). */
+async function baixarFicha(id, formato) {
+  const res = await fetch(`/api/equipamentos/${id}/ficha.${formato}`)
+  if (!res.ok) return
+  const blob = await res.blob()
+  const nome = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || `ficha.${formato}`
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = nome
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
 export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
   const [form, setForm] = useState({ ...inversor })
   const [salvando, setSalvando] = useState(false)
@@ -25,6 +38,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
   // Proveniência só dos campos aceitos da ficha nesta edição (o PUT mescla).
   const [fonteFicha, setFonteFicha] = useState({})
   const [avisoFicha, setAvisoFicha] = useState(null)
+  const [fichaNova, setFichaNova] = useState(null) // ficha_fabricante/v1 a guardar no Salvar
 
   const espec = form.especificacoes || {}
   const micro = espec.subtipo === 'microinversor' || ehMicroinversor(espec, { fabricante: form.fabricante, modelo: form.modelo })
@@ -36,8 +50,10 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
     if (invalidos.length) { setErro(invalidos.join(' ')); return }
     setSalvando(true)
     setErro(null)
-    const { fonte_dados: _fd, ...resto } = form
-    const corpoPut = Object.keys(fonteFicha).length ? { ...resto, fonte_dados: fonteFicha } : resto
+    const { fonte_dados: _fd, ficha_fabricante: _ff, ...resto } = form
+    const corpoPut = { ...resto }
+    if (Object.keys(fonteFicha).length) corpoPut.fonte_dados = fonteFicha
+    if (fichaNova) corpoPut.ficha_fabricante = fichaNova
     try {
       const res = await fetch(`/api/equipamentos/${inversor._id}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpoPut),
@@ -75,10 +91,18 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
                 const r = aplicarFicha(form.especificacoes, linhas, meta)
                 setForm((f) => ({ ...f, especificacoes: r.especificacoes }))
                 setFonteFicha((x) => ({ ...x, ...r.fonte }))
-                setAvisoFicha(`${r.aplicados} campo(s) da ficha aplicados. Confira e clique em Salvar.`)
+                if (meta.ficha) setFichaNova(meta.ficha)
+                setAvisoFicha(`${r.aplicados} campo(s) da ficha aplicados${meta.ficha ? ' e a ficha em texto será guardada' : ''}. Confira e clique em Salvar.`)
               }} />
           )}
           {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
+          {inversor?.ficha_fabricante?.formato && (
+            <p className="text-xs text-slate-500">
+              Ficha do fabricante guardada{inversor.ficha_fabricante.fonte?.data_documento ? ` (${inversor.ficha_fabricante.fonte.data_documento})` : ''}:{' '}
+              <button type="button" className="underline" onClick={() => baixarFicha(inversor._id, 'md')}>baixar MD</button>{' · '}
+              <button type="button" className="underline" onClick={() => baixarFicha(inversor._id, 'json')}>baixar JSON</button>
+            </p>
+          )}
           <CamposAgrupados tipo="inversor" campos={campos} marcador={marcador}
             aoMudar={(c, v) => setForm((f) => ({ ...f, especificacoes: aplicarCampo(f.especificacoes, c, v) }))} />
         </div>

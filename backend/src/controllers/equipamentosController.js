@@ -1,5 +1,6 @@
 import { Equipamento } from '../models/Equipamento.js'
 import { mesclarFonteDados } from '../dominio/equipamento/fichaFabricante.js'
+import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
 import { CarregadorEV } from '../models/CarregadorEV.js'
 import { PDFParse } from 'pdf-parse'
 import multer from 'multer'
@@ -340,7 +341,7 @@ export const criarInversoresLote = async (req, res) => {
 export const atualizarEquipamento = async (req, res) => {
   try {
     const { id } = req.params
-    const { fabricante, modelo, especificacoes, garantia_produto, garantia_performance, preco_sugerido, ativo, fonte_dados } = req.body
+    const { fabricante, modelo, especificacoes, garantia_produto, garantia_performance, preco_sugerido, ativo, fonte_dados, ficha_fabricante } = req.body
 
     // P0-MOD-FV-QUALITY-ENGINE-01: findByIdAndUpdate CONTORNA o pre('save') hook,
     // impedindo que processarEquipamento recalcule qualidade/score após edição manual.
@@ -364,6 +365,13 @@ export const atualizarEquipamento = async (req, res) => {
     if (fonte_dados !== undefined) {
       equipamento.fonte_dados = mesclarFonteDados(equipamento.fonte_dados, fonte_dados)
       equipamento.markModified('fonte_dados')
+    }
+    // Ficha do fabricante (texto) aceita pelo operador. A anterior vira versão considerada.
+    if (ficha_fabricante !== undefined && ficha_fabricante !== null) {
+      const v = validarFichaTexto(ficha_fabricante)
+      if (!v.ok) return res.status(400).json({ erro: v.erro, codigo: 'FICHA_INVALIDA' })
+      equipamento.ficha_fabricante = sucederFicha(equipamento.ficha_fabricante, v.ficha)
+      equipamento.markModified('ficha_fabricante')
     }
 
     // Se a origem era desconhecida e o usuário está editando manualmente, promove para 'manual'

@@ -12,7 +12,7 @@ const COR = {
 const ORIGEM = {
   pdf_enviado: 'PDF anexado', url_informada: 'link informado',
   datasheet_do_catalogo: 'ficha guardada no cadastro', url_do_cadastro: 'link do cadastro',
-  busca_web: 'achada pelo AE na web',
+  busca_web: 'achada pelo AE na web', ficha_guardada: 'ficha do fabricante já guardada (texto)',
 }
 const mostrar = (v) => (v == null ? '—' : Array.isArray(v) ? v.join('/') : String(v))
 
@@ -30,7 +30,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
   const [resp, setResp] = useState(null)
   const [linhas, setLinhas] = useState([])
 
-  async function buscar(variante = null) {
+  async function buscar(variante = null, { refazer = false } = {}) {
     setEstado('lendo')
     setErro(null)
     const fd = new FormData()
@@ -39,6 +39,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
     const link = url.trim() || (variante && !arquivo ? resp?.url : '') || ''
     if (link) fd.append('url', link)
     if (variante) fd.append('variante', variante)
+    if (refazer) fd.append('refazer', '1')
     try {
       const res = await fetch(`/api/equipamentos/${equipamentoId}/ficha`, { method: 'POST', body: fd })
       const corpo = await res.json().catch(() => null)
@@ -58,7 +59,9 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
   }
 
   function aplicar() {
-    aoAplicar(linhas, { url: resp?.url ?? null, modelo: resp?.modelo_ficha ?? null })
+    // A ficha (texto) vai junto para ser guardada no Salvar — exceto se já é a guardada.
+    const ficha = resp?.origem === 'ficha_guardada' ? null : (resp?.ficha ?? null)
+    aoAplicar(linhas, { url: resp?.url ?? null, modelo: resp?.modelo_ficha ?? null, ficha })
     setAberto(false)
     setEstado('ocioso')
   }
@@ -120,7 +123,20 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
           <p className="text-xs text-slate-500">
             Modelo na ficha: <strong>{resp.modelo_ficha}</strong> · fonte: {ORIGEM[resp.origem] ?? resp.origem}
             {resp.url && <> · <a href={resp.url} target="_blank" rel="noreferrer" className="underline">abrir</a></>}
+            {resp.ficha?.fonte?.data_documento && <> · ficha de {resp.ficha.fonte.data_documento}</>}
           </p>
+          {resp.origem === 'ficha_guardada' && (
+            <button type="button" onClick={() => buscar(null, { refazer: true })} className="text-xs text-blue-700 underline">
+              Procurar versão mais nova da ficha (web)
+            </button>
+          )}
+          {(resp.ficha?.versoes_consideradas ?? []).filter((v) => v.divergencias?.length).map((v, i) => (
+            <div key={i} role="note" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Existe outra versão da ficha{v.fonte?.data_documento ? ` (${v.fonte.data_documento})` : ''} com valores diferentes:{' '}
+              {v.divergencias.map((d) => `${d.campo}: ${mostrar(d.adotado)} (adotado) × ${mostrar(d.anterior)}`).join('; ')}.
+              Foi adotada a versão mais nova.
+            </div>
+          ))}
           {linhas.length === 0
             ? <p className="text-sm text-slate-600">A ficha não trouxe nenhum campo deste cadastro.</p>
             : (
@@ -153,8 +169,10 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
               </div>
             )}
           <div className="flex items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-slate-500">Divergências vêm desmarcadas. Nada é gravado até você clicar em Salvar.</p>
-            <Button onClick={aplicar} disabled={!marcados}>Aplicar {marcados || ''} ao formulário</Button>
+            <p className="text-xs text-slate-500">Divergências vêm desmarcadas. A ficha em texto e os campos marcados só são gravados no Salvar.</p>
+            <Button onClick={aplicar} disabled={!marcados && !(resp.ficha && resp.origem !== 'ficha_guardada')}>
+              {marcados ? `Aplicar ${marcados} ao formulário` : 'Guardar só a ficha'}
+            </Button>
           </div>
         </div>
       )}
