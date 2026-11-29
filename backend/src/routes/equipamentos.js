@@ -9,7 +9,7 @@ import {
   excluirEquipamento,
   extrairDatasheet,
 } from '../controllers/equipamentosController.js'
-import { buscarFichaDoEquipamento } from '../controllers/fichaFabricanteController.js'
+import { buscarFichaDoEquipamento, baixarFichaTexto } from '../controllers/fichaFabricanteController.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 
 const router = Router()
@@ -125,6 +125,7 @@ router.post('/lote-inversores', criarInversoresLote)  // P0-INV-01B
 router.put('/:id', atualizarEquipamento)
 // AE (modo web): lê a ficha do fabricante e PROPÕE campos — não grava.
 router.post('/:id/ficha', uploadDatasheet('pdf'), buscarFichaDoEquipamento)
+router.get('/:id/ficha.:formato(md|json)', baixarFichaTexto)
 router.delete('/:id', excluirEquipamento)
 router.post('/datasheet/extrair', upload.single('pdf'), extrairDatasheet)
 

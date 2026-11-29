@@ -90,6 +90,40 @@ describe('modal Editar Inversor', () => {
     expect(fetch.mock.calls[1][1].body.get('variante')).toBe('MIC-2000X')
   })
 
+  it('ficha lida vai junto no Salvar (texto v1) e o aviso de outra versão aparece', async () => {
+    const ficha = {
+      formato: 'ficha_fabricante/v1', modelo: 'MIC-2000', especificacoes: FICHA,
+      fonte: { data_documento: '2024-04-10', sha256: 'a'.repeat(64) },
+      versoes_consideradas: [{ fonte: { data_documento: '2021-09-16' }, divergencias: [{ campo: 'corrente_isc_max', adotado: 25, anterior: 16 }] }],
+    }
+    fetch
+      .mockReturnValueOnce(resposta({ ok: true, origem: 'busca_web', url: 'https://x.com/a.pdf', variantes: ['MIC-2000'], modelo_ficha: 'MIC-2000', especificacoes: FICHA, ficha }))
+      .mockReturnValueOnce(resposta({ _id: 'm1' }))
+    const onSalvar = vi.fn()
+    render(<EdicaoInversor inversor={MICRO} onClose={() => {}} onSalvar={onSalvar} />)
+    fireEvent.click(screen.getByRole('button', { name: /Buscar na ficha do fabricante/ }))
+    expect((await screen.findByRole('note')).textContent).toMatch(/2021-09-16.*corrente_isc_max/)
+    fireEvent.click(screen.getByRole('button', { name: /Aplicar 2 ao formulário/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(onSalvar).toHaveBeenCalled())
+    const corpo = JSON.parse(fetch.mock.calls[1][1].body)
+    expect(corpo.ficha_fabricante.formato).toBe('ficha_fabricante/v1')
+    expect(corpo.ficha_fabricante.fonte.data_documento).toBe('2024-04-10')
+  })
+
+  it('ficha já guardada: usa a guardada, não reenvia, e oferece procurar versão mais nova', async () => {
+    const guardada = { formato: 'ficha_fabricante/v1', modelo: 'MIC-2000', especificacoes: FICHA, fonte: { data_documento: '2024-04-10' } }
+    fetch
+      .mockReturnValueOnce(resposta({ ok: true, origem: 'ficha_guardada', variantes: ['MIC-2000'], modelo_ficha: 'MIC-2000', especificacoes: FICHA, ficha: guardada }))
+      .mockReturnValueOnce(resposta({ ok: true, origem: 'busca_web', variantes: ['MIC-2000'], modelo_ficha: 'MIC-2000', especificacoes: FICHA, ficha: guardada }))
+    render(<EdicaoInversor inversor={{ ...MICRO, ficha_fabricante: guardada }} onClose={() => {}} onSalvar={() => {}} />)
+    expect(screen.getByRole('button', { name: 'baixar MD' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Buscar na ficha do fabricante/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Procurar versão mais nova/ }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(fetch.mock.calls[1][1].body.get('refazer')).toBe('1')
+  })
+
   it('sem nada da ficha aplicado, o Salvar não envia fonte_dados', async () => {
     fetch.mockReturnValueOnce(resposta({ _id: 'm1' }))
     const onSalvar = vi.fn()

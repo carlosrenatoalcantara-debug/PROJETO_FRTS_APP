@@ -136,6 +136,9 @@ const EquipamentoSchema = new mongoose.Schema(
     },
     // Proveniência por campo: { campo: { fonte, confianca } }
     fonte_dados: { type: mongoose.Schema.Types.Mixed, default: null },
+    // Ficha do fabricante em TEXTO (ficha_fabricante/v1): leitura do datasheet
+    // com fonte, data e versões. O PDF não é guardado. Fonte primária do AE.
+    ficha_fabricante: { type: mongoose.Schema.Types.Mixed, default: null },
     // Flag de uso seguro em projeto (orçamento) — calculada por regras de campos
     utilizavel_em_projeto: { type: Boolean, default: true },
     bloqueio_engenharia:   { type: [String], default: [] },
