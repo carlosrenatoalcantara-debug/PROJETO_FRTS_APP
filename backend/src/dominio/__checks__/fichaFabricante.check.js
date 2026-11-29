@@ -59,7 +59,33 @@ const r = await buscarFicha({ equipamento: { modelo: 'SUN2000G3-US-220' }, pdf: 
 ok(r.origem === ORIGEM_DOCUMENTO.ENVIADO && r.especificacoes.tensao_partida === 25 && r.variantes.length === 3, 'PDF enviado → proposta da variante certa')
 const amb = await buscarFicha({ equipamento: { modelo: 'SUN2000G-US-220' }, pdf: PDF, extrair })
 ok(amb.especificacoes === null && /Escolha/.test(amb.motivo), 'ambíguo: devolve as variantes e pede a escolha')
-ok(await rejeita(buscarFicha({ equipamento: deye, extrair }), 'SEM_FICHA'), 'sem ficha e sem link: diz o que anexar')
+ok(await rejeita(buscarFicha({ equipamento: deye, extrair, localizar: null }), 'SEM_FICHA'), 'sem ficha, sem link e sem busca: diz o que anexar')
+
+// ── busca na web (buscadores e download injetados) ──────────────────────────
+const PAGINA = '<a href="/files/SUN2000G3-US-220-datasheet.pdf">Datasheet</a><a href="/x/catalogo.pdf">x</a>'
+const web = await buscarFicha({
+  equipamento: deye, extrair,
+  localizar: async () => ({ candidatos: [{ url: 'https://www.deyeinverter.com/produto/sun-g3' }], buscadores: ['gemini'] }),
+  baixarDoc: async (u) => (u.endsWith('.pdf') ? { pdf: PDF, url: u } : { html: PAGINA, url: u }),
+})
+ok(web.origem === ORIGEM_DOCUMENTO.BUSCA_WEB && web.url === 'https://www.deyeinverter.com/files/SUN2000G3-US-220-datasheet.pdf'
+  && web.especificacoes?.tensao_partida === 25, 'busca web: página do produto → PDF do modelo → proposta')
+const outroModelo = async () => ({ itens: [{ modelo: 'XYZ-9000', especificacoes: {} }] })
+let extracoes = 0
+ok(await rejeita(buscarFicha({
+  equipamento: deye, extrair: async (b) => { extracoes++; return outroModelo(b) },
+  localizar: async () => ({ candidatos: ['a', 'b', 'c'].map((n) => ({ url: `https://x.com/${n}.pdf` })), buscadores: ['gemini', 'claude'] }),
+  baixarDoc: async (u) => ({ pdf: PDF, url: u }),
+}), 'SEM_FICHA'), 'busca web achou só PDF de outro modelo: NÃO propõe nem oferece dado alheio')
+const fam = await buscarFicha({
+  equipamento: { modelo: 'SUN2000G-US-220' }, extrair,
+  localizar: async () => ({ candidatos: [{ url: 'https://x.com/g3.pdf' }], buscadores: ['gemini'] }),
+  baixarDoc: async (u) => ({ pdf: PDF, url: u }),
+})
+ok(fam.especificacoes === null && fam.variantes.length === 3 && fam.url === 'https://x.com/g3.pdf', 'mesma família sem casar: pede a escolha e devolve o link achado')
+ok(extracoes === 2, 'no máximo 2 leituras de PDF por busca (custo de IA)')
+const naoAcha = buscarFicha({ equipamento: deye, extrair, localizar: async () => ({ candidatos: [], buscadores: ['gemini', 'claude'] }) })
+ok(await rejeita(naoAcha, 'SEM_FICHA'), 'busca web sem resultado: pede o PDF')
 ok(await rejeita(buscarFicha({ equipamento: deye, pdf: Buffer.from('oi'), extrair }), 'NAO_E_PDF'), 'arquivo que não é PDF é recusado')
 ok(await rejeita(buscarFicha({ equipamento: deye, url: 'http://10.0.0.1/a.pdf', extrair }), 'URL_RECUSADA'), 'link interno é recusado antes de baixar')
 const viaLink = await buscarFicha({ equipamento: deye, url: 'https://x.com/a.pdf', extrair, baixar: async () => PDF })

@@ -11,6 +11,7 @@ import { isIP } from 'node:net'
 import {
   ORIGEM_DOCUMENTO, escolherVariante, urlPermitida, ehPdf, fontesDaFicha,
 } from '../dominio/equipamento/fichaFabricante.js'
+import { localizarFichaNaWeb, pdfsDaPagina } from './buscaWebFicha.js'
 
 const LIMITE_BYTES = 25 * 1024 * 1024
 const MAX_REDIRECIONAMENTOS = 3
@@ -31,8 +32,11 @@ async function hostPublico(hostname) {
   return enderecos.every(({ address }) => urlPermitida(`http://${address.includes(':') ? `[${address}]` : address}/`).ok)
 }
 
-/** Baixa um PDF com timeout, limite de tamanho e redirecionamento revalidado. */
-export async function baixarPdf(url, { timeoutMs = 20000, fetchFn = fetch } = {}) {
+/**
+ * Baixa um documento com timeout, limite de tamanho e redirecionamento
+ * revalidado. PDF → `{ pdf }`; página HTML (só com `aceitarHtml`) → `{ html }`.
+ */
+export async function baixarDocumento(url, { timeoutMs = 20000, fetchFn = fetch, aceitarHtml = false } = {}) {
   let atual = url
   for (let i = 0; i <= MAX_REDIRECIONAMENTOS; i++) {
     const v = urlPermitida(atual)
@@ -42,7 +46,7 @@ export async function baixarPdf(url, { timeoutMs = 20000, fetchFn = fetch } = {}
     const t = setTimeout(() => ctrl.abort(), timeoutMs)
     let res
     try {
-      res = await fetchFn(v.url, { signal: ctrl.signal, redirect: 'manual' })
+      res = await fetchFn(v.url, { signal: ctrl.signal, redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FichaTecnica/1.0)' } })
     } catch {
       clearTimeout(t)
       throw new ErroFicha('DOWNLOAD_FALHOU', 'Não foi possível baixar o link (fora do ar ou demorou demais).')
@@ -58,13 +62,61 @@ export async function baixarPdf(url, { timeoutMs = 20000, fetchFn = fetch } = {}
       if (tamanho > LIMITE_BYTES) throw new ErroFicha('PDF_GRANDE', 'O PDF do link passa de 25 MB.')
       const buf = Buffer.from(await res.arrayBuffer())
       if (buf.length > LIMITE_BYTES) throw new ErroFicha('PDF_GRANDE', 'O PDF do link passa de 25 MB.')
-      if (!ehPdf(buf)) throw new ErroFicha('NAO_E_PDF', 'O link não entrega um PDF. Use o link direto do arquivo da ficha técnica.')
-      return buf
+      if (ehPdf(buf)) return { pdf: buf, url: v.url }
+      if (aceitarHtml && /html/i.test(String(res.headers.get('content-type') ?? ''))) {
+        return { html: buf.toString('utf8'), url: v.url }
+      }
+      throw new ErroFicha('NAO_E_PDF', 'O link não entrega um PDF. Use o link direto do arquivo da ficha técnica.')
     } finally {
       clearTimeout(t)
     }
   }
   throw new ErroFicha('DOWNLOAD_FALHOU', 'Redirecionamentos demais no link.')
+}
+
+/** Baixa um PDF (link direto). */
+export async function baixarPdf(url, opcoes = {}) {
+  return (await baixarDocumento(url, { ...opcoes, aceitarHtml: false })).pdf
+}
+
+const MAX_EXTRACOES_WEB = 2
+
+/**
+ * Busca na web (AE): tenta os candidatos em ordem; página HTML vira os PDFs que
+ * ela linka. Só aceita PDF cuja variante case com o modelo; o primeiro ambíguo
+ * fica de reserva. No máximo 2 extrações (cada uma custa ~1 min de IA).
+ */
+async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc }) {
+  const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo }
+  const { candidatos, buscadores } = await localizar(alvo)
+  const fila = candidatos.map((c) => c.url)
+  const tentados = new Set()
+  let reserva = null
+  let extracoes = 0
+  while (fila.length && extracoes < MAX_EXTRACOES_WEB && tentados.size < 12) {
+    const url = fila.shift()
+    if (tentados.has(url)) continue
+    tentados.add(url)
+    let doc
+    try { doc = await baixarDoc(url) } catch { continue }
+    if (doc.html) { fila.unshift(...pdfsDaPagina(doc.html, doc.url, alvo.modelo)); continue }
+    extracoes++
+    const variantes = ((await extrair(doc.pdf))?.itens ?? []).filter((v) => v && v.modelo)
+    if (!variantes.length) continue
+    const escolhida = escolherVariante(variantes, alvo.modelo, variante)
+    const r = { documento: { origem: ORIGEM_DOCUMENTO.BUSCA_WEB, url: doc.url }, variantes, escolhida }
+    if (escolhida) return { ...r, buscadores }
+    // Reserva só se a ficha for da MESMA família (ex.: SUN2000G… ↔ SUN2000G3…);
+    // nunca oferecer modelo alheio para o operador escolher.
+    const familia = String(alvo.modelo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+    if (familia.length >= 4 && variantes.some((v) => String(v.modelo).toUpperCase().replace(/[^A-Z0-9]/g, '').startsWith(familia))) {
+      reserva ??= r
+    }
+  }
+  if (reserva) return { ...reserva, buscadores }
+  throw new ErroFicha('SEM_FICHA',
+    `A busca na web (${buscadores.join(' + ') || 'indisponível'}) não achou a ficha deste modelo em PDF. `
+    + 'Anexe o PDF da ficha do fabricante ou cole o link direto do arquivo.')
 }
 
 /**
@@ -76,7 +128,10 @@ export async function baixarPdf(url, { timeoutMs = 20000, fetchFn = fetch } = {}
  * @param {Function} p.extrair          (buffer) => Promise<{itens:[{modelo, especificacoes}]}>
  * @param {Function} [p.baixar]         (url) => Promise<Buffer>
  */
-export async function buscarFicha({ equipamento, pdf = null, url = null, variante = null, extrair, baixar = baixarPdf }) {
+export async function buscarFicha({
+  equipamento, pdf = null, url = null, variante = null, extrair, baixar = baixarPdf,
+  localizar = localizarFichaNaWeb, baixarDoc = (u) => baixarDocumento(u, { aceitarHtml: true }),
+}) {
   let documento = null
   if (pdf) {
     if (!ehPdf(pdf)) throw new ErroFicha('NAO_E_PDF', 'O arquivo enviado não é um PDF.')
@@ -96,6 +151,10 @@ export async function buscarFicha({ equipamento, pdf = null, url = null, variant
         falhas.push(e.message)
       }
     }
+    if (!documento && localizar && !url) {
+      const web = await fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc })
+      return resposta(equipamento, web.documento, web.variantes, web.escolhida, web.buscadores)
+    }
     if (!documento) {
       throw new ErroFicha('SEM_FICHA',
         'Este equipamento não tem a ficha técnica guardada nem um link válido. '
@@ -106,10 +165,14 @@ export async function buscarFicha({ equipamento, pdf = null, url = null, variant
   const extraido = await extrair(documento.bytes)
   const variantes = (extraido?.itens ?? []).filter((v) => v && v.modelo)
   if (!variantes.length) throw new ErroFicha('EXTRACAO_VAZIA', 'Não foi possível ler modelos nesta ficha.')
-  const escolhida = escolherVariante(variantes, equipamento?.modelo, variante)
+  return resposta(equipamento, documento, variantes, escolherVariante(variantes, equipamento?.modelo, variante))
+}
+
+function resposta(equipamento, documento, variantes, escolhida, buscadores = null) {
   return {
     origem: documento.origem,
-    url: documento.url,
+    url: documento.url ?? null,
+    buscadores,
     variantes: variantes.map((v) => v.modelo),
     modelo_ficha: escolhida?.modelo ?? null,
     fabricante_ficha: escolhida?.fabricante ?? null,
