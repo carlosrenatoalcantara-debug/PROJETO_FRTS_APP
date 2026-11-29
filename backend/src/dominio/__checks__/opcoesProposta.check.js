@@ -176,8 +176,11 @@ secao('6 · A UX espelha, não decide')
   ok(/PROPOSTA_JA_ACEITA/.test(t) === false, 'não reimplementa a regra 8 — exibe o erro do servidor')
   const fluxo = ler('frontend/src/fv/fluxo.js')
   const ordem = [...fluxo.matchAll(/chave: '([a-z_]+)'/g)].map((m) => m[1])
-  ok(ordem.indexOf('proposta') > ordem.indexOf('aprovacao'),
-    'Proposta vem DEPOIS da Aprovação — aceitar é ato separado')
+  // FV-COM-001 (2026-11-28, decisão do operador): Orçamento → Proposta →
+  // Aprovação. A proposta é gerada das opções salvas e ENVIADA na Aprovação;
+  // aceitar continua sendo ato separado (endpoint próprio).
+  ok(ordem.indexOf('proposta') > ordem.indexOf('orcamentos') && ordem.indexOf('proposta') < ordem.indexOf('aprovacao'),
+    'Proposta vem entre Orçamento e Aprovação — aceitar é ato separado')
   ok(ler('frontend/src/fv/rotas.jsx').includes('path="proposta"'), 'rota registrada')
 }
 
