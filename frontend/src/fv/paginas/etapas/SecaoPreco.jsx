@@ -8,6 +8,7 @@ import {
   listarOpcoes, criarOpcao, criarCotacao, salvarEtapaProjeto,
 } from '../../api/agregadosFvApi'
 import ResumoOpcao from '../../componentes/ResumoOpcao'
+import { excluirProjeto } from '../../../services/projetosFvLifecycleApi'
 import { lerPreliminar } from '../../topologiaPreliminar'
 import { ultimaCotacao } from '../../necessidade'
 import {
@@ -105,6 +106,7 @@ export default function SecaoPreco() {
 
   const [opcoes, setOpcoes] = useState(null)
   const [criandoOpcao, setCriandoOpcao] = useState(false)
+  const [excluindo, setExcluindo] = useState(null) // { id, rotulo, ocupado }
   useEffect(() => {
     if (!projetoId) return
     let vivo = true
@@ -169,6 +171,21 @@ export default function SecaoPreco() {
    * A NECESSIDADE é do cliente, não do equipamento — vai junto: a cotação de
    * necessidade e o dimensionamento são copiados. Equipamentos nascem vazios.
    */
+  /** Tira uma opção da proposta (soft delete: o histórico fica e dá para restaurar). */
+  async function excluirOpcao(id) {
+    setExcluindo((x) => ({ ...x, ocupado: true })); setErroAcao(null)
+    try {
+      await excluirProjeto(id)
+      const restantes = (opcoes ?? []).filter((o) => String(o._id) !== String(id))
+      setOpcoes(restantes)
+      setExcluindo(null)
+      if (String(id) === String(projetoId) && restantes[0]) navegar(`/fv/projetos/${restantes[0]._id}/orcamentos`)
+    } catch (e) {
+      setErroAcao(e.message)
+      setExcluindo(null)
+    }
+  }
+
   async function novaOpcao() {
     setCriandoOpcao(true); setErroAcao(null)
     try {
@@ -326,17 +343,44 @@ export default function SecaoPreco() {
                   <span className={atual ? 'font-medium text-slate-900' : 'text-slate-700'}>
                     {o.opcao_rotulo ?? o.nome}{atual && ' (esta)'}
                   </span>
-                  {!atual && (
-                    <Link to={`/fv/projetos/${o._id}/orcamentos`} className="text-xs text-slate-600 underline hover:text-slate-900">
-                      abrir
-                    </Link>
-                  )}
+                  <span className="flex items-baseline gap-3">
+                    {!atual && (
+                      <Link to={`/fv/projetos/${o._id}/orcamentos`} className="text-xs text-slate-600 underline hover:text-slate-900">
+                        abrir
+                      </Link>
+                    )}
+                    {opcoes.length > 1 && !o.proposta_aceite?.aceita && (
+                      <button type="button" onClick={() => setExcluindo({ id: o._id, rotulo: o.opcao_rotulo ?? o.nome })}
+                        className="text-xs text-red-700 underline hover:text-red-900">
+                        excluir
+                      </button>
+                    )}
+                  </span>
                 </li>
               )
             })}
           </ul>
         ) : (
           <p className="mt-1 text-xs text-slate-500">{opcoes === null ? 'Carregando opções…' : 'Por enquanto, só esta opção.'}</p>
+        )}
+        {excluindo && (
+          <div role="alertdialog" aria-label="Confirmar exclusão da opção"
+            className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+            <p>
+              Excluir a <strong>{excluindo.rotulo}</strong> da proposta? Ela sai da lista e não vai ao cliente;
+              o orçamento dela fica no histórico e pode ser restaurado pela lixeira de projetos.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" onClick={() => excluirOpcao(excluindo.id)} disabled={excluindo.ocupado}
+                className="rounded bg-red-700 px-3 py-1 text-white hover:bg-red-800 disabled:opacity-60">
+                {excluindo.ocupado ? 'Excluindo…' : 'Excluir opção'}
+              </button>
+              <button type="button" onClick={() => setExcluindo(null)} disabled={excluindo.ocupado}
+                className="rounded border border-slate-300 bg-white px-3 py-1 text-slate-800 hover:bg-slate-50">
+                Cancelar
+              </button>
+            </div>
+          </div>
         )}
         <p className="mt-3 text-xs text-slate-500">
           Outra combinação de equipamentos para o mesmo cliente: cadastro e necessidade
