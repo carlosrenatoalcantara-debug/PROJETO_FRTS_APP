@@ -45,35 +45,38 @@
  * continuam existindo — o link antigo abre a página do pai rolada até a seção.
  * Só o pai aparece na navegação. A ordem do array (o fluxo) não mudou.
  */
+/*
+ * ── FV-COM-001 (2026-11-28): o comercial é UMA página ───────────────────────
+ * Equipamentos, Cotações/Opções e Orçamentos viraram seções da página
+ * "Orçamento", na ordem em que o operador trabalha: necessidade do cliente →
+ * equipamentos (topologia → inversor → módulos → estrutura) → MPPT → preço.
+ * A cotação deixou de ser digitada: é criada pelo sistema a partir da
+ * necessidade. Chaves e rotas antigas continuam valendo — abrem a página nova
+ * rolada até a seção. Ver docs/FV-COM-001-FLUXO-COMERCIAL.md.
+ */
 export const ETAPAS_FLUXO = Object.freeze([
   { chave: 'projeto',       rotulo: 'Cadastro',       grupo: 'origem',    agregado: 'ProjetoFV' },
-  // FV-UX-020: o dimensionamento é gravado em `ProjetoFV.dimensionamento` e
-  // calculado pelo motor existente no servidor. Sem agregado próprio.
-  // Sprint A: vem ANTES de Equipamentos — é ele que estabelece a potência
-  // mínima necessária e a quantidade mínima de módulos.
-  { chave: 'dimensionamento', rotulo: 'Dimensionamento', grupo: 'origem', agregado: 'ProjetoFV', secaoDe: 'projeto' },
   { chave: 'beneficiarias', rotulo: 'Beneficiárias',  grupo: 'origem',    agregado: 'UnidadeBeneficiaria', secaoDe: 'projeto' },
-  // FV-UX-019: a seleção de equipamentos vive no próprio ProjetoFV
-  // (`equipamentos.paineis[]` / `equipamentos.inversor`) e referencia o
-  // catálogo por `equipamento_id`. Não tem agregado próprio.
-  { chave: 'equipamentos',  rotulo: 'Equipamentos',   grupo: 'comercial', agregado: 'ProjetoFV' },
-  // FV-UX-026: topologia AUTORAL do projetista, gravada em
-  // `engenharia_eletrica.arranjo.mppts[]`. Sem agregado proprio.
-  { chave: 'mppt', rotulo: 'Topologia', grupo: 'comercial', agregado: 'ProjetoFV', subDe: 'equipamentos', secaoDe: 'equipamentos' },
-  // FV-UX-030: a estrutura de fixação vive em `equipamentos.estrutura`, campo
-  // que já existia no schema. Descreve como a composição escolhida se fixa —
-  // por isso é configuração de Equipamentos, não etapa própria.
-  { chave: 'estrutura',     rotulo: 'Estrutura',      grupo: 'comercial', agregado: 'ProjetoFV', subDe: 'equipamentos', secaoDe: 'equipamentos' },
-  // Cotações/Opções voltou a ser item próprio da navegação: é a próxima página
-  // depois da composição, não uma configuração dela.
-  { chave: 'cotacao',    rotulo: 'Cotações / Opções', grupo: 'comercial', agregado: 'Cotacao' },
-  { chave: 'orcamentos', rotulo: 'Orçamentos',        grupo: 'comercial', agregado: 'Orcamento' },
-  { chave: 'aprovacao',  rotulo: 'Aprovação',         grupo: 'comercial', agregado: 'Orcamento' },
+  // FV-UX-020: gravado em `ProjetoFV.dimensionamento`, calculado pelo motor do
+  // servidor. FV-COM-001: é a NECESSIDADE do cliente — primeira seção do
+  // Orçamento, porque o operador pode pedir mais que a conta (ex.: 400 → 1000).
+  { chave: 'dimensionamento', rotulo: 'Necessidade', grupo: 'comercial', agregado: 'ProjetoFV', secaoDe: 'orcamentos' },
+  // FV-UX-019/029: composição em `ProjetoFV.arranjos[]`, catálogo por `equipamento_id`.
+  { chave: 'equipamentos',  rotulo: 'Equipamentos',   grupo: 'comercial', agregado: 'ProjetoFV', secaoDe: 'orcamentos' },
+  // FV-UX-030: estrutura em `equipamentos.estrutura` — mora na seção Equipamentos.
+  { chave: 'estrutura',     rotulo: 'Estrutura',      grupo: 'comercial', agregado: 'ProjetoFV', secaoDe: 'orcamentos' },
+  // FV-UX-026: topologia autoral em `engenharia_eletrica.arranjo.mppts[]`.
+  { chave: 'mppt',          rotulo: 'MPPT e strings', grupo: 'comercial', agregado: 'ProjetoFV', secaoDe: 'orcamentos' },
+  // A cotação continua existindo no domínio (o orçamento deriva dela, M-1), mas
+  // não é mais tela: o link antigo abre a seção Necessidade.
+  { chave: 'cotacao',    rotulo: 'Necessidade',       grupo: 'comercial', agregado: 'Cotacao', secaoDe: 'orcamentos' },
+  { chave: 'orcamentos', rotulo: 'Orçamento',         grupo: 'comercial', agregado: 'Orcamento' },
   // FV-DOM-032: opções concorrentes da MESMA proposta. Cada opção é um
-  // ProjetoFV completo, ligado às irmãs por `proposta_grupo_id` — a auditoria
-  // provou que duas não cabem num documento só. Vem depois da Aprovação porque
-  // aceitar a proposta é ato SEPARADO de aprovar orçamento.
+  // ProjetoFV completo, ligado às irmãs por `proposta_grupo_id`.
+  // FV-COM-001: Proposta vem ANTES da Aprovação — gera-se a proposta, depois
+  // ela é enviada e aceita.
   { chave: 'proposta',   rotulo: 'Proposta',          grupo: 'comercial', agregado: 'ProjetoFV' },
+  { chave: 'aprovacao',  rotulo: 'Aprovação',         grupo: 'comercial', agregado: 'Orcamento' },
   // FV-UX-017: o Financeiro é DERIVADO do projeto + orçamento vigente (INV-58),
   // não tem agregado próprio. Fica no comercial porque é o retorno da proposta.
   { chave: 'financeiro', rotulo: 'Financeiro',        grupo: 'comercial', agregado: 'Orcamento' },
@@ -91,8 +94,8 @@ export const ETAPAS_FLUXO = Object.freeze([
 
 /** Macro-etapas, para a navegação não exibir 11 itens soltos. */
 export const GRUPOS_FLUXO = Object.freeze([
-  { chave: 'origem',    rotulo: 'Projeto',   descricao: 'Conta de energia, dimensionamento e beneficiárias' },
-  { chave: 'comercial', rotulo: 'Comercial', descricao: 'Equipamentos, cotações, orçamentos e aprovação' },
+  { chave: 'origem',    rotulo: 'Projeto',   descricao: 'Conta de energia e beneficiárias' },
+  { chave: 'comercial', rotulo: 'Comercial', descricao: 'Necessidade, equipamentos, preço, proposta e aprovação' },
   { chave: 'contrato',  rotulo: 'Contrato',  descricao: 'Baseline congelada e liberação' },
   { chave: 'execucao',  rotulo: 'Execução',  descricao: 'Engenharia, homologação e executivo' },
   { chave: 'entrega',   rotulo: 'Entrega',   descricao: 'Obra, as-built e comissionamento' },

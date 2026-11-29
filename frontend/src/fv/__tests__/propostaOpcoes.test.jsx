@@ -80,10 +80,12 @@ beforeEach(() => {
 
 // ═══ 1 · Lugar no fluxo ═════════════════════════════════════════════════════
 describe('FV-DOM-032 · lugar no fluxo', () => {
-  it('1 · Proposta vem depois da Aprovação', () => {
+  // FV-COM-001: gera-se a proposta, DEPOIS ela vai para aprovação (envio e aceite).
+  it('1 · Proposta vem depois do Orçamento e antes da Aprovação', () => {
     const chaves = ETAPAS_FLUXO.map((e) => e.chave)
-    expect(chaves.indexOf('proposta')).toBeGreaterThan(chaves.indexOf('aprovacao'))
-    expect(vizinhas('aprovacao').proxima).toBe('proposta')
+    expect(chaves.indexOf('proposta')).toBeGreaterThan(chaves.indexOf('orcamentos'))
+    expect(chaves.indexOf('proposta')).toBeLessThan(chaves.indexOf('aprovacao'))
+    expect(vizinhas('proposta').proxima).toBe('aprovacao')
     expect(etapaPorChave('proposta')).toMatchObject({ rotulo: 'Proposta', agregado: 'ProjetoFV' })
   })
 })

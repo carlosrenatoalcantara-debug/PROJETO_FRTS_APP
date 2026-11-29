@@ -9,6 +9,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 const eficienciaPadraoConfigurada = vi.fn()
 vi.mock('../../services/fvPadroesApi', () => ({
   eficienciaPadraoConfigurada: (...a) => eficienciaPadraoConfigurada(...a),
+  politicaComercialFv: () => Promise.resolve({}),
 }))
 vi.mock('../api/agregadosFvApi', async (orig) => ({
   ...(await orig()),

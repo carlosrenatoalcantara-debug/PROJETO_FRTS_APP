@@ -190,17 +190,19 @@ describe('FV-UX-030 · lugar no fluxo', () => {
   // `equipamentos.estrutura`, vem depois de Equipamentos e antes do Orçamento.
   // Mudou apenas que a Topologia se interpõe — ela descreve a composição, e a
   // Estrutura descreve como essa composição se fixa.
-  it('13 · Estrutura é configuração de Equipamentos, antes do Orçamento', () => {
+  // FV-COM-001 (2026-11-28): Estrutura é a última escolha da seção
+  // Equipamentos (topologia → inversor → módulos → estrutura), dentro da
+  // página Orçamento. Dimensionar (Necessidade) continua vindo antes.
+  it('13 · Estrutura é seção do Orçamento, depois de Equipamentos', () => {
     expect(etapaPorChave('estrutura')).toMatchObject({
-      rotulo: 'Estrutura', agregado: 'ProjetoFV', subDe: 'equipamentos',
+      rotulo: 'Estrutura', agregado: 'ProjetoFV', secaoDe: 'orcamentos',
     })
     const chaves = ETAPAS_FLUXO.map((e) => e.chave)
     expect(chaves.indexOf('estrutura')).toBeGreaterThan(chaves.indexOf('equipamentos'))
-    expect(chaves.indexOf('estrutura')).toBeGreaterThan(chaves.indexOf('mppt'))
     expect(chaves.indexOf('estrutura')).toBeLessThan(chaves.indexOf('orcamentos'))
-    // A inversão central da sprint: dimensionar ANTES de escolher equipamento.
+    // A inversão central da Sprint A: dimensionar ANTES de escolher equipamento.
     expect(chaves.indexOf('dimensionamento')).toBeLessThan(chaves.indexOf('equipamentos'))
-    expect(vizinhas('equipamentos').proxima).toBe('mppt')
+    expect(vizinhas('equipamentos').proxima).toBe('estrutura')
   })
 })
 

@@ -1,9 +1,7 @@
 import { Navigate, Route } from 'react-router-dom'
 import ListaProjetos from './paginas/ListaProjetos'
 import ProjetoFluxoLayout from './paginas/ProjetoFluxoLayout'
-import { PaginaCadastro, PaginaComposicao } from './paginas/PaginaSecoes'
-import EtapaCotacao from './paginas/etapas/EtapaCotacao'
-import EtapaOrcamentos from './paginas/etapas/EtapaOrcamentos'
+import { PaginaCadastro, PaginaOrcamento } from './paginas/PaginaSecoes'
 import EtapaAprovacao from './paginas/etapas/EtapaAprovacao'
 import EtapaProposta from './paginas/etapas/EtapaProposta'
 import EtapaFinanceiro from './paginas/etapas/EtapaFinanceiro'
@@ -34,13 +32,14 @@ export const rotasFv = (
     <Route index element={<Navigate to="projeto" replace />} />
     {/* Páginas compostas: a rota de uma seção abre a página do pai nela. */}
     <Route path="projeto"         element={<PaginaCadastro />} />
-    <Route path="dimensionamento" element={<PaginaCadastro foco="dimensionamento" />} />
     <Route path="beneficiarias"   element={<PaginaCadastro foco="beneficiarias" />} />
-    <Route path="equipamentos"    element={<PaginaComposicao />} />
-    <Route path="estrutura"       element={<PaginaComposicao foco="estrutura" />} />
-    <Route path="mppt"            element={<PaginaComposicao foco="mppt" />} />
-    <Route path="cotacao"     element={<EtapaCotacao />} />
-    <Route path="orcamentos"  element={<EtapaOrcamentos />} />
+    {/* FV-COM-001: Orçamento é uma página só; as rotas antigas abrem nela. */}
+    <Route path="orcamentos"      element={<PaginaOrcamento />} />
+    <Route path="dimensionamento" element={<PaginaOrcamento foco="dimensionamento" />} />
+    <Route path="cotacao"         element={<PaginaOrcamento foco="cotacao" />} />
+    <Route path="equipamentos"    element={<PaginaOrcamento foco="equipamentos" />} />
+    <Route path="estrutura"       element={<PaginaOrcamento foco="estrutura" />} />
+    <Route path="mppt"            element={<PaginaOrcamento foco="mppt" />} />
     <Route path="aprovacao"   element={<EtapaAprovacao />} />
     <Route path="proposta"    element={<EtapaProposta />} />
     <Route path="financeiro"  element={<EtapaFinanceiro />} />

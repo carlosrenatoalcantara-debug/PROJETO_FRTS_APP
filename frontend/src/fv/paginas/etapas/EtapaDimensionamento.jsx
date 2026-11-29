@@ -3,10 +3,16 @@ import { useProjeto } from '../../providers/ProjetoProvider'
 import { calcularDimensionamento, consultarIrradiancia } from '../../api/agregadosFvApi'
 import { resolverCoordenadas, ROTULO_ORIGEM_COORDENADAS } from '../../coordenadasDoProjeto'
 import { geocodificarEndereco } from '../../../services/geocodingApi'
-import { eficienciaPadraoConfigurada } from '../../../services/fvPadroesApi'
+import { eficienciaPadraoConfigurada, politicaComercialFv } from '../../../services/fvPadroesApi'
 import {
   resolverEficienciaPadrao, perdasPctDaEficiencia, ROTULO_ORIGEM_EFICIENCIA, eficienciaUsada,
 } from '../../../utils/eficienciaPadrao'
+import { useCotacoesOpcional } from '../../providers/CotacoesProvider'
+import {
+  consumoDaConta, consumoAAtender, premissasDaNecessidade, premissasMudaram,
+  ultimaCotacao, acrescimoSobreConta,
+} from '../../necessidade'
+import { lerPreliminar } from '../../topologiaPreliminar'
 
 /**
  * EtapaDimensionamento — potência, geração e nº de módulos — FV-UX-020.
@@ -95,6 +101,24 @@ export default function EtapaDimensionamento() {
     })
     return () => { vivo = false }
   }, [])
+  // FV-COM-001 — necessidade do cliente. A cotação mais recente guarda o
+  // consumo a atender já decidido; sem ela, parte-se do consumo da conta.
+  const cotacoes = useCotacoesOpcional()
+  const [inflacaoConfig, setInflacaoConfig] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    politicaComercialFv().then((p) => {
+      const v = num(p?.inflacao_energia_aa_pct)
+      if (vivo) setInflacaoConfig(v)
+    })
+    return () => { vivo = false }
+  }, [])
+  const [consumoAlvoRasc, setConsumoAlvoRasc] = useState(null)
+  const alvoPersistido = useMemo(
+    () => consumoAAtender(projeto, cotacoes?.lista), [projeto, cotacoes?.lista])
+  const consumoAlvo = consumoAlvoRasc ?? texto(alvoPersistido.valor)
+  const consumoConta = consumoDaConta(projeto)
+
   const [resultado, setResultado] = useState(null)
   const [calculando, setCalculando] = useState(false)
   const [salvando, setSalvando] = useState(false)
@@ -109,7 +133,7 @@ export default function EtapaDimensionamento() {
     const consumo = projeto?.fatura_extracao?.consumo_mensal_kwh ?? null
     const potModulo = projeto?.equipamentos?.paineis?.[0]?.potencia_w ?? null
     return [
-      { chave: 'consumo_mensal_kwh', rotulo: 'Consumo (kWh/mês)', valor: consumo,
+      { chave: 'consumo_mensal_kwh', rotulo: 'Consumo da conta (kWh/mês)', valor: consumo,
         fonte: consumo == null ? null : 'fatura_extracao.consumo_mensal_kwh',
         etapa: 'Dados técnicos' },
       // Opcional desde a Sprint A: Equipamentos vem DEPOIS desta etapa. Sem
@@ -125,8 +149,13 @@ export default function EtapaDimensionamento() {
     ]
   }, [projeto])
 
-  const faltando = entradas.filter(
-    (e) => !e.opcional && e.chave !== 'cidade' && e.chave !== 'estado' && e.valor == null)
+  // O consumo que dimensiona é o A ATENDER (pode ser maior que a conta).
+  const faltando = [
+    ...(num(consumoAlvo) === null || num(consumoAlvo) <= 0
+      ? [{ chave: 'consumo_alvo', rotulo: 'Consumo a atender' }] : []),
+    ...entradas.filter((e) => !e.opcional && e.chave !== 'cidade' && e.chave !== 'estado'
+      && e.chave !== 'consumo_mensal_kwh' && e.valor == null),
+  ]
 
   /** HSP já persistido serve de valor inicial — é leitura, não sugestão. */
   const premissasIniciais = useMemo(() => ({
@@ -270,6 +299,7 @@ export default function EtapaDimensionamento() {
       const corpo = {}
       for (const e of entradas) if (e.valor != null) corpo[e.chave] = e.valor
       for (const p of PREMISSAS) corpo[p.chave] = num(valores[p.chave])
+      corpo.consumo_mensal_kwh = num(consumoAlvo)
       const r = await calcularDimensionamento(corpo)
       setResultado(r)
     } catch (e) {
@@ -298,6 +328,23 @@ export default function EtapaDimensionamento() {
         metodo: 'automatico',
         calculado_em: resultado?.metadados?.calculado_em ?? null,
       })
+      // FV-COM-001: a necessidade vira a cotação vigente — só se mudou.
+      if (cotacoes) {
+        const premissasNovas = premissasDaNecessidade(projeto, {
+          consumoAlvo,
+          hsp: resultado?.input_normalizado?.irradiancia_kwh_m2_dia ?? valores.irradiancia_kwh_m2_dia,
+          inflacao: inflacaoConfig,
+        })
+        if (premissasMudaram(premissasNovas, ultimaCotacao(cotacoes.lista))) {
+          await cotacoes.acoes.criar({
+            rotulo: 'Necessidade do cliente',
+            // Sem topologia decidida, a cotação declara que ainda não há.
+            tecnologia: lerPreliminar(projeto).tipo ?? 'a_definir',
+            premissas: premissasNovas,
+          })
+        }
+      }
+      setConsumoAlvoRasc(null)
       setResultado(null)
       setPremissas(null)
       setSalvo(true)
@@ -317,15 +364,49 @@ export default function EtapaDimensionamento() {
 
   return (
     <section className="mx-auto max-w-2xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Dimensionamento</h2>
+      <h2 className="text-lg font-semibold text-slate-900">Necessidade do cliente</h2>
       <p className="mt-1 text-sm text-slate-500">
-        O cálculo roda no servidor, pelo motor existente. Esta tela informa as
-        premissas, mostra o resultado e o grava — nenhuma fórmula vive aqui.
+        Quanto o sistema precisa gerar. Parte do consumo da conta; se o cliente
+        vai consumir mais (ar-condicionado, chuveiro, carro elétrico), informe
+        quanto ele quer gerar.
       </p>
 
-      <h3 className="mt-6 text-sm font-semibold text-slate-900">Entradas das etapas anteriores</h3>
+      {/* FV-COM-001: consumo a atender — o que dimensiona o sistema. */}
+      <div className="mt-4 grid gap-3 rounded border border-slate-200 bg-white p-4 sm:grid-cols-2">
+        <div className="text-sm">
+          <p className="text-slate-500">Consumo da conta</p>
+          <p className="mt-1 text-lg font-semibold text-slate-900" data-testid="consumo-conta">
+            {consumoConta === null ? '—' : `${consumoConta} kWh/mês`}
+          </p>
+          {consumoConta === null && (
+            <p className="text-xs text-amber-700">A conta não trouxe o consumo. Informe ao lado.</p>
+          )}
+        </div>
+        <label className="text-sm">
+          <span className="text-slate-500">Consumo a atender (kWh/mês)</span>
+          <input
+            aria-label="Consumo a atender" type="number" min="0" step="any"
+            value={consumoAlvo}
+            onChange={(e) => { setConsumoAlvoRasc(e.target.value); setResultado(null); setSalvo(false) }}
+            className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-lg font-semibold"
+          />
+          {(() => {
+            const pct = acrescimoSobreConta(consumoAlvo, consumoConta)
+            if (pct === null || pct === 0) {
+              return <span className="mt-1 block text-xs text-slate-500">Igual ao da conta.</span>
+            }
+            return (
+              <span className="mt-1 block text-xs text-sky-800" data-testid="acrescimo-consumo">
+                {pct > 0 ? `+${pct}%` : `${pct}%`} em relação à conta.
+              </span>
+            )
+          })()}
+        </label>
+      </div>
+
+      <h3 className="mt-6 text-sm font-semibold text-slate-900">Dados do projeto</h3>
       <dl className="mt-2 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
-        {entradas.map((e) => (
+        {entradas.filter((e) => e.chave !== 'consumo_mensal_kwh').map((e) => (
           <div key={e.chave} className="flex gap-2 px-4 py-2">
             <dt className="w-52 shrink-0 text-slate-500">{e.rotulo}</dt>
             <dd className="flex-1 text-slate-900">

@@ -1,32 +1,43 @@
 /**
- * Páginas compostas (2026-11-22): Cadastro reúne Projeto + Dimensionamento +
- * Beneficiárias; Equipamentos reúne Estrutura + composição + Topologia.
+ * Páginas compostas. Cadastro reúne Projeto + Beneficiárias (2026-11-22).
+ * FV-COM-001 (2026-11-28): o comercial é UMA página — Orçamento — com
+ * Necessidade, Equipamentos, Estrutura, MPPT e a antiga Cotação como seções.
  */
 import { describe, it, expect } from 'vitest'
 import {
-  etapasRaizDoGrupo, subEtapasDe, secoesDe, paginaDaEtapa, etapaPorChave,
+  etapasRaizDoGrupo, subEtapasDe, secoesDe, paginaDaEtapa, etapaPorChave, progressoDosGrupos,
 } from '../fluxo'
 
 describe('fluxo · páginas compostas', () => {
-  it('1 · "Projeto" virou "Cadastro" e é a única raiz do grupo origem', () => {
+  it('1 · Cadastro é a única raiz do grupo origem e só reúne beneficiárias', () => {
     expect(etapaPorChave('projeto').rotulo).toBe('Cadastro')
     expect(etapasRaizDoGrupo('origem').map((e) => e.chave)).toEqual(['projeto'])
-    expect(secoesDe('projeto').map((e) => e.chave)).toEqual(['dimensionamento', 'beneficiarias'])
+    expect(secoesDe('projeto').map((e) => e.chave)).toEqual(['beneficiarias'])
   })
 
-  it('2 · comercial: Equipamentos e Cotações/Opções lado a lado; seções fora da nav', () => {
+  it('2 · comercial: Orçamento → Proposta → Aprovação; seções fora da nav', () => {
     const raiz = etapasRaizDoGrupo('comercial').map((e) => e.chave)
-    expect(raiz.slice(0, 2)).toEqual(['equipamentos', 'cotacao'])
-    expect(raiz).not.toContain('mppt')
-    expect(raiz).not.toContain('estrutura')
-    expect(subEtapasDe('equipamentos')).toEqual([])
-    expect(secoesDe('equipamentos').map((e) => e.chave)).toEqual(['mppt', 'estrutura'])
+    expect(raiz.slice(0, 3)).toEqual(['orcamentos', 'proposta', 'aprovacao'])
+    for (const s of ['dimensionamento', 'equipamentos', 'estrutura', 'mppt', 'cotacao']) {
+      expect(raiz).not.toContain(s)
+    }
+    expect(etapaPorChave('orcamentos').rotulo).toBe('Orçamento')
+    expect(secoesDe('orcamentos').map((e) => e.chave))
+      .toEqual(['dimensionamento', 'equipamentos', 'estrutura', 'mppt', 'cotacao'])
+    expect(subEtapasDe('orcamentos')).toEqual([])
   })
 
-  it('3 · rota de seção aponta para a página do pai', () => {
-    expect(paginaDaEtapa('dimensionamento')).toBe('projeto')
-    expect(paginaDaEtapa('mppt')).toBe('equipamentos')
-    expect(paginaDaEtapa('cotacao')).toBe('cotacao')
+  it('3 · rota antiga aponta para a página nova', () => {
+    expect(paginaDaEtapa('dimensionamento')).toBe('orcamentos')
+    expect(paginaDaEtapa('equipamentos')).toBe('orcamentos')
+    expect(paginaDaEtapa('mppt')).toBe('orcamentos')
+    expect(paginaDaEtapa('cotacao')).toBe('orcamentos')
+    expect(paginaDaEtapa('beneficiarias')).toBe('projeto')
     expect(paginaDaEtapa('inexistente')).toBe(null)
+  })
+
+  it('4 · o grupo comercial começa pela Necessidade', () => {
+    const comercial = progressoDosGrupos().find((g) => g.chave === 'comercial')
+    expect(comercial.primeiraEtapa).toBe('dimensionamento')
   })
 })
