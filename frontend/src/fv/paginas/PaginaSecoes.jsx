@@ -4,7 +4,7 @@ import EtapaDimensionamento from './etapas/EtapaDimensionamento'
 import EtapaBeneficiarias from './etapas/EtapaBeneficiarias'
 import EtapaEquipamentos from './etapas/EtapaEquipamentos'
 import EtapaMppt from './etapas/EtapaMppt'
-import EtapaOrcamentos from './etapas/EtapaOrcamentos'
+import SecaoPreco from './etapas/SecaoPreco'
 
 /**
  * PaginaSecoes — etapas que se complementam numa página só (2026-11-22).
@@ -73,7 +73,7 @@ export function PaginaOrcamento({ foco = null }) {
       { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: EtapaDimensionamento },
       { chave: 'equipamentos', rotulo: '2 · Equipamentos', Componente: EtapaEquipamentos },
       { chave: 'mppt', rotulo: '3 · MPPT e strings', Componente: MpptNaComposicao },
-      { chave: 'orcamentos', rotulo: '4 · Preço e opções', Componente: EtapaOrcamentos },
+      { chave: 'orcamentos', rotulo: '4 · Preço e opções', Componente: SecaoPreco },
     ]} />
   )
 }
