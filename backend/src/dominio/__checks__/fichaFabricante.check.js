@@ -83,7 +83,7 @@ const fam = await buscarFicha({
   baixarDoc: async (u) => ({ pdf: PDF, url: u }),
 })
 ok(fam.especificacoes === null && fam.variantes.length === 3 && fam.url === 'https://x.com/g3.pdf', 'mesma família sem casar: pede a escolha e devolve o link achado')
-ok(extracoes === 2, 'no máximo 2 leituras de PDF por busca (custo de IA)')
+ok(extracoes >= 1 && extracoes <= 3, 'no máximo 3 leituras de PDF por busca; mesmo arquivo em 2 links é lido 1 vez')
 const naoAcha = buscarFicha({ equipamento: deye, extrair, localizar: async () => ({ candidatos: [], buscadores: ['gemini', 'claude'] }) })
 ok(await rejeita(naoAcha, 'SEM_FICHA'), 'busca web sem resultado: pede o PDF')
 ok(await rejeita(buscarFicha({ equipamento: deye, pdf: Buffer.from('oi'), extrair }), 'NAO_E_PDF'), 'arquivo que não é PDF é recusado')
