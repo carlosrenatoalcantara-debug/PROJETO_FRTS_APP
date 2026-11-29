@@ -23,6 +23,26 @@ export function salvarFvPadroes(fv_padroes) {
   return _f('/api/empresa', { method: 'PUT', body: JSON.stringify({ fv_padroes }) })
 }
 
+/**
+ * FV-COM-001 — política comercial FV da empresa (`fv_padroes.comercial`):
+ * inflação energética, custos acessórios e regra de preço. Leitura tolerante:
+ * sem configuração ou sem rede devolve `{}` — quem usa mostra a lacuna.
+ */
+export async function politicaComercialFv() {
+  try {
+    const d = await _f('/api/empresa')
+    const c = d?.config?.fv_padroes?.comercial
+    return c && typeof c === 'object' && !Array.isArray(c) ? c : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Grava a política inteira (substitui `fv_padroes.comercial`). */
+export function salvarPoliticaComercialFv(comercial) {
+  return salvarFvPadroes({ comercial })
+}
+
 /** Leitura tolerante para telas de projeto: sem configuração/rede devolve `null`. */
 export async function eficienciaPadraoConfigurada() {
   try {

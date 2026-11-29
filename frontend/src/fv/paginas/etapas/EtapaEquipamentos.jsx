@@ -387,46 +387,118 @@ export default function EtapaEquipamentos() {
     <section className="mx-auto max-w-3xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Equipamentos</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Estrutura, módulos e inversores numa tela só — tudo do catálogo, com
-        quantidade, salvo num único botão.
+        Na ordem da cotação do distribuidor: topologia, inversor, módulos e
+        estrutura. Tudo sai do catálogo e é salvo num botão só.
       </p>
-
-      {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
-      <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
-        <legend className="text-sm font-semibold text-slate-900">Estrutura</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {TIPOS_ESTRUTURA.map(({ valor, rotulo }) => (
-            <label key={valor} className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm ${
-              estrutura.tipo === valor ? 'border-slate-900 bg-slate-50' : 'border-slate-200'}`}>
-              <input type="radio" name="estrutura-tipo" value={valor}
-                checked={estrutura.tipo === valor} onChange={() => mudarEstrutura('tipo', valor)} />
-              <span className="text-slate-900">{rotulo}</span>
-            </label>
-          ))}
-        </div>
-        {tipoForaDaLista(estrutura.tipo) && (
-          <p className="mt-2 text-xs text-slate-600">
-            Gravada como <strong>{estrutura.tipo}</strong> (fora da lista) — preservada até outro tipo ser escolhido.
-          </p>
-        )}
-        {(exigeDescricao(estrutura.tipo) || estrutura.descricao) && (
-          <label className="mt-2 block text-sm">
-            <span className="block text-slate-600">
-              Descrição da estrutura{exigeDescricao(estrutura.tipo) ? ' (obrigatória para "Outro")' : ''}
-            </span>
-            <input aria-label="Descrição da estrutura" value={estrutura.descricao}
-              onChange={(e) => mudarEstrutura('descricao', e.target.value)}
-              placeholder={estrutura.tipo === TIPO_OUTRO ? 'Descreva a estrutura utilizada.' : ''}
-              className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
-          </label>
-        )}
-        {validacaoEstrutura.erros.map((m) => (
-          <p key={m} role="alert" className="mt-2 text-xs text-red-700">{m}</p>
-        ))}
-      </fieldset>
 
       {erroCatalogo && (
         <p role="alert" className="mt-4 text-sm text-red-600">Catálogo indisponível: {erroCatalogo}</p>
+      )}
+
+      {/* FV-COM-001: a topologia vem PRIMEIRO — inversor, módulos e a
+          validação dependem dela. Filtra o seletor de inversor abaixo. */}
+      <fieldset aria-label="Tipo de topologia" className="mt-6 text-sm">
+        <legend className="text-sm font-semibold text-slate-900">Topologia</legend>
+        <div className="mt-2 flex flex-wrap gap-3">
+          {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR.map(([v, r]) => [v, r, true])].map(([v, r, semMotor]) => (
+            <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
+              className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-slate-800'}`}>
+              <input type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
+                checked={tipo === v} onChange={() => escolherTipo(v)} />
+              {r}{semMotor && <span className="text-[10px]">(em breve)</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* ── INVERSORES ────────────────────────────────────────────────────── */}
+      <h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
+      <table className="mt-2 w-full text-sm">
+        <tbody>
+          {atual.inversores.length === 0 && (
+            <tr><td className="py-2 text-slate-400">nenhum inversor na composição</td></tr>
+          )}
+          {atual.inversores.map((inv, i) => (
+            <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-slate-100">
+              <td className="py-2 text-slate-900">
+                {[inv.marca, inv.modelo].filter(Boolean).join(' ') || '—'}
+                <span className="ml-2 text-slate-500">
+                  {inv.potencia_kw === null || inv.potencia_kw === undefined
+                    ? 'potência não informada' : `${inv.potencia_kw} kW`}
+                  {inv.tipo ? ` · ${inv.tipo}` : ''}
+                </span>
+                {avaliacaoLinha[i] && (
+                  <span className={`block text-xs ${corAvaliacao(avaliacaoLinha[i])}`}>
+                    {iconeAvaliacao(avaliacaoLinha[i])}{textoAvaliacao(avaliacaoLinha[i])}
+                  </span>
+                )}
+              </td>
+              <td className="w-32 py-2">{linhaQtd(inv.quantidade, (v) => alterarQtdInversor(i, v), `Quantidade do inversor ${i + 1}`)}</td>
+              <td className="w-24 py-2 text-right">
+                <button type="button" onClick={() => removerInversor(i)}
+                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+        <label className="text-sm">
+          <span className="block text-slate-600">Marca do inversor</span>
+          <select
+            aria-label="Marca do inversor" disabled={catalogoCarregando || tipo === null}
+            value={novoInversor.marca}
+            onChange={(e) => setNovoInversor({ ...novoInversor, marca: e.target.value, id: '' })}
+            className="mt-1 w-56 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+          >
+            <option value="">
+              {catalogoCarregando ? 'carregando catálogo…'
+                : tipo === null ? 'escolha o tipo de topologia'
+                  : `selecione a marca (${marcasInversor.length})`}
+            </option>
+            {marcasInversor.map(([marca, n]) => (
+              <option key={marca} value={marca}>{marca} ({n})</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="block text-slate-600">Modelo</span>
+          <select
+            aria-label="Inversor" disabled={catalogoCarregando || novoInversor.marca === ''}
+            value={novoInversor.id} onChange={(e) => setNovoInversor({ ...novoInversor, id: e.target.value })}
+            className="mt-1 w-96 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+          >
+            <option value="">
+              {novoInversor.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
+            </option>
+            {modelosInversor.map((e) => (
+              <option key={e._id} value={String(e._id)}>{rotuloDoInversor(e)}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="block text-slate-600">Quantidade</span>
+          {linhaQtd(novoInversor.quantidade, (v) => setNovoInversor({ ...novoInversor, quantidade: v }), 'Quantidade do novo inversor')}
+        </label>
+        <button
+          type="button" onClick={adicionarInversor}
+          disabled={!novoInversor.id || quantidade(novoInversor.quantidade) === null || candidatoBloqueado}
+          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+        >
+          Adicionar inversor
+        </button>
+        {avaliacaoCandidato && (
+          <p aria-label="Avaliação do inversor escolhido" className={`basis-full text-xs ${corAvaliacao(avaliacaoCandidato)}`}>
+            {iconeAvaliacao(avaliacaoCandidato)}{textoAvaliacao(avaliacaoCandidato)}
+          </p>
+        )}
+      </div>
+
+      {avisoFase && (
+        <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          ⚠ {avisoFase}
+        </p>
       )}
 
       {/* ── MÓDULOS ───────────────────────────────────────────────────────── */}
@@ -502,112 +574,39 @@ export default function EtapaEquipamentos() {
         </button>
       </div>
 
-      {/* ── INVERSORES ────────────────────────────────────────────────────── */}
-      <h3 className="mt-8 text-sm font-semibold text-slate-900">Inversores</h3>
-      <table className="mt-2 w-full text-sm">
-        <tbody>
-          {atual.inversores.length === 0 && (
-            <tr><td className="py-2 text-slate-400">nenhum inversor na composição</td></tr>
-          )}
-          {atual.inversores.map((inv, i) => (
-            <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-slate-100">
-              <td className="py-2 text-slate-900">
-                {[inv.marca, inv.modelo].filter(Boolean).join(' ') || '—'}
-                <span className="ml-2 text-slate-500">
-                  {inv.potencia_kw === null || inv.potencia_kw === undefined
-                    ? 'potência não informada' : `${inv.potencia_kw} kW`}
-                  {inv.tipo ? ` · ${inv.tipo}` : ''}
-                </span>
-                {avaliacaoLinha[i] && (
-                  <span className={`block text-xs ${corAvaliacao(avaliacaoLinha[i])}`}>
-                    {iconeAvaliacao(avaliacaoLinha[i])}{textoAvaliacao(avaliacaoLinha[i])}
-                  </span>
-                )}
-              </td>
-              <td className="w-32 py-2">{linhaQtd(inv.quantidade, (v) => alterarQtdInversor(i, v), `Quantidade do inversor ${i + 1}`)}</td>
-              <td className="w-24 py-2 text-right">
-                <button type="button" onClick={() => removerInversor(i)}
-                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* 2026-11-25: a seleção do inversor VOLTOU para cá, no mesmo formato
-          dos módulos (Marca → Modelo → Quantidade), filtrada pelo tipo de
-          topologia. Grava o mesmo `equipamento_id` em `arranjos[]`. */}
-      <fieldset aria-label="Tipo de topologia" className="mt-3 text-sm">
-        <legend className="text-slate-600">Tipo de topologia</legend>
-        <div className="mt-1 flex flex-wrap gap-3">
-          {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR.map(([v, r]) => [v, r, true])].map(([v, r, semMotor]) => (
-            <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
-              className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-slate-800'}`}>
-              <input type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
-                checked={tipo === v} onChange={() => escolherTipo(v)} />
-              {r}{semMotor && <span className="text-[10px]">(em breve)</span>}
+      {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
+      <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
+        <legend className="text-sm font-semibold text-slate-900">Estrutura</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {TIPOS_ESTRUTURA.map(({ valor, rotulo }) => (
+            <label key={valor} className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm ${
+              estrutura.tipo === valor ? 'border-slate-900 bg-slate-50' : 'border-slate-200'}`}>
+              <input type="radio" name="estrutura-tipo" value={valor}
+                checked={estrutura.tipo === valor} onChange={() => mudarEstrutura('tipo', valor)} />
+              <span className="text-slate-900">{rotulo}</span>
             </label>
           ))}
         </div>
-      </fieldset>
-
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
-        <label className="text-sm">
-          <span className="block text-slate-600">Marca do inversor</span>
-          <select
-            aria-label="Marca do inversor" disabled={catalogoCarregando || tipo === null}
-            value={novoInversor.marca}
-            onChange={(e) => setNovoInversor({ ...novoInversor, marca: e.target.value, id: '' })}
-            className="mt-1 w-56 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
-          >
-            <option value="">
-              {catalogoCarregando ? 'carregando catálogo…'
-                : tipo === null ? 'escolha o tipo de topologia'
-                  : `selecione a marca (${marcasInversor.length})`}
-            </option>
-            {marcasInversor.map(([marca, n]) => (
-              <option key={marca} value={marca}>{marca} ({n})</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="block text-slate-600">Modelo</span>
-          <select
-            aria-label="Inversor" disabled={catalogoCarregando || novoInversor.marca === ''}
-            value={novoInversor.id} onChange={(e) => setNovoInversor({ ...novoInversor, id: e.target.value })}
-            className="mt-1 w-96 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
-          >
-            <option value="">
-              {novoInversor.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
-            </option>
-            {modelosInversor.map((e) => (
-              <option key={e._id} value={String(e._id)}>{rotuloDoInversor(e)}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="block text-slate-600">Quantidade</span>
-          {linhaQtd(novoInversor.quantidade, (v) => setNovoInversor({ ...novoInversor, quantidade: v }), 'Quantidade do novo inversor')}
-        </label>
-        <button
-          type="button" onClick={adicionarInversor}
-          disabled={!novoInversor.id || quantidade(novoInversor.quantidade) === null || candidatoBloqueado}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
-        >
-          Adicionar inversor
-        </button>
-        {avaliacaoCandidato && (
-          <p aria-label="Avaliação do inversor escolhido" className={`basis-full text-xs ${corAvaliacao(avaliacaoCandidato)}`}>
-            {iconeAvaliacao(avaliacaoCandidato)}{textoAvaliacao(avaliacaoCandidato)}
+        {tipoForaDaLista(estrutura.tipo) && (
+          <p className="mt-2 text-xs text-slate-600">
+            Gravada como <strong>{estrutura.tipo}</strong> (fora da lista) — preservada até outro tipo ser escolhido.
           </p>
         )}
-      </div>
-
-      {avisoFase && (
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          ⚠ {avisoFase}
-        </p>
-      )}
+        {(exigeDescricao(estrutura.tipo) || estrutura.descricao) && (
+          <label className="mt-2 block text-sm">
+            <span className="block text-slate-600">
+              Descrição da estrutura{exigeDescricao(estrutura.tipo) ? ' (obrigatória para "Outro")' : ''}
+            </span>
+            <input aria-label="Descrição da estrutura" value={estrutura.descricao}
+              onChange={(e) => mudarEstrutura('descricao', e.target.value)}
+              placeholder={estrutura.tipo === TIPO_OUTRO ? 'Descreva a estrutura utilizada.' : ''}
+              className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+          </label>
+        )}
+        {validacaoEstrutura.erros.map((m) => (
+          <p key={m} role="alert" className="mt-2 text-xs text-red-700">{m}</p>
+        ))}
+      </fieldset>
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
       <dl className="mt-6 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">

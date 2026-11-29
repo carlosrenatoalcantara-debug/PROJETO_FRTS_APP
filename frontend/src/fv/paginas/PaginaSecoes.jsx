@@ -4,6 +4,7 @@ import EtapaDimensionamento from './etapas/EtapaDimensionamento'
 import EtapaBeneficiarias from './etapas/EtapaBeneficiarias'
 import EtapaEquipamentos from './etapas/EtapaEquipamentos'
 import EtapaMppt from './etapas/EtapaMppt'
+import EtapaOrcamentos from './etapas/EtapaOrcamentos'
 
 /**
  * PaginaSecoes — etapas que se complementam numa página só (2026-11-22).
@@ -45,31 +46,39 @@ function PaginaSecoes({ secoes, foco = null }) {
   )
 }
 
-/** Cadastro: dados do cliente/conta, dimensionamento e beneficiárias. */
+/** Cadastro: dados do cliente/conta e beneficiárias. */
 export function PaginaCadastro({ foco = null }) {
   return (
     <PaginaSecoes foco={foco} secoes={[
       { chave: 'projeto', rotulo: 'Cadastro', Componente: EtapaProjeto },
-      { chave: 'dimensionamento', rotulo: 'Dimensionamento', Componente: EtapaDimensionamento },
       { chave: 'beneficiarias', rotulo: 'Beneficiárias', Componente: EtapaBeneficiarias },
     ]} />
   )
 }
 
 /**
- * Equipamentos (2026-11-25): estrutura, módulos, tipo de topologia e inversor
- * numa seção só, com um botão de salvar; MPPT e strings logo abaixo.
- * A rota antiga `/estrutura` rola até `#secao-estrutura`, dentro da primeira.
+ * Orçamento — FV-COM-001 (2026-11-28). O comercial inteiro de UMA opção, na
+ * ordem em que o operador trabalha: necessidade → equipamentos (topologia,
+ * inversor, módulos, estrutura) → MPPT → preço. A rota antiga `/estrutura`
+ * rola até `#secao-estrutura`, dentro de Equipamentos; `/cotacao` cai na
+ * Necessidade, que é o que a cotação passou a ser.
  */
 const MpptNaComposicao = () => <EtapaMppt naComposicao />
 
-export function PaginaComposicao({ foco = null }) {
+const FOCO_ORCAMENTO = { cotacao: 'dimensionamento' }
+
+export function PaginaOrcamento({ foco = null }) {
   return (
-    <PaginaSecoes foco={foco} secoes={[
-      { chave: 'equipamentos', rotulo: 'Estrutura, módulos e inversores', Componente: EtapaEquipamentos },
-      { chave: 'mppt', rotulo: 'MPPT e strings', Componente: MpptNaComposicao },
+    <PaginaSecoes foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
+      { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: EtapaDimensionamento },
+      { chave: 'equipamentos', rotulo: '2 · Equipamentos', Componente: EtapaEquipamentos },
+      { chave: 'mppt', rotulo: '3 · MPPT e strings', Componente: MpptNaComposicao },
+      { chave: 'orcamentos', rotulo: '4 · Preço e opções', Componente: EtapaOrcamentos },
     ]} />
   )
 }
+
+/** Compatibilidade: o nome antigo continua exportado e abre a página nova. */
+export const PaginaComposicao = PaginaOrcamento
 
 export default PaginaSecoes

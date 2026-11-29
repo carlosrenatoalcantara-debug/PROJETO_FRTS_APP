@@ -51,6 +51,12 @@ const PROJETO = {
   dimensionamento: null,
 }
 
+// FV-COM-001: fora do provider (null) a seção não grava cotação; com ele, grava.
+let cotacoesAtual = null
+vi.mock('../providers/CotacoesProvider', () => ({
+  useCotacoesOpcional: () => cotacoesAtual,
+}))
+
 let projetoAtual = PROJETO
 vi.mock('../providers/ProjetoProvider', () => ({
   useProjeto: () => ({
@@ -139,12 +145,14 @@ describe('FV-UX-020 · o cálculo é do servidor', () => {
 
   // A intenção original do teste 5 — entrada obrigatória ausente bloqueia e diz
   // qual é — continua verificada, agora sobre o consumo, que é de fato exigido.
-  it('5b · consumo ausente bloqueia e nomeia a etapa que o grava', () => {
+  // FV-COM-001: o consumo que dimensiona é o A ATENDER. Sem conta e sem valor
+  // digitado, bloqueia e diz o que falta.
+  it('5b · consumo ausente bloqueia e diz o que falta', () => {
     projetoAtual = { ...PROJETO, fatura_extracao: {} }
     render(<EtapaDimensionamento />)
     premissasPadrao()
-    expect(document.body.textContent).toContain('Consumo (kWh/mês)')
-    expect(document.body.textContent).toContain('não informado')
+    expect(document.body.textContent).toContain('A conta não trouxe o consumo')
+    expect(document.body.textContent).toContain('Faltam entradas obrigatórias: Consumo a atender')
     expect(screen.getByText('Calcular dimensionamento').disabled).toBe(true)
   })
 })
@@ -252,7 +260,7 @@ describe('FV-UX-020 · leitura, proveniência e erros', () => {
 
   it('12 · a proveniência de cada entrada é declarada', () => {
     render(<EtapaDimensionamento />)
-    expect(document.body.textContent).toContain('fatura_extracao.consumo_mensal_kwh')
+    expect(screen.getByTestId('consumo-conta').textContent).toBe('1500 kWh/mês')
     expect(document.body.textContent).toContain('equipamentos.paineis[0].potencia_w')
   })
 
@@ -331,5 +339,60 @@ describe('FV-UX-020 · nenhuma fórmula no cliente', () => {
     const api = await ler('../api/agregadosFvApi.js')
     expect(api.includes("'/api/dimensionamento/calcular'")).toBe(true)
     expect(api.includes('/api/dimensionamento/strings')).toBe(false)   // stringing é MPPT
+  })
+})
+
+// ═══ FV-COM-001 · necessidade do cliente ════════════════════════════════════
+describe('FV-COM-001 · consumo a atender', () => {
+  const criarCotacao = vi.fn()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    projetoAtual = { ...PROJETO, fatura_extracao: { consumo_mensal_kwh: 400, valor_kwh: 1.05 } }
+    calcularDimensionamento.mockResolvedValue(RESPOSTA)
+    salvarEtapa.mockResolvedValue(undefined)
+    criarCotacao.mockResolvedValue({ cotacao: { _id: 'c-nova' } })
+    cotacoesAtual = { lista: [], acoes: { criar: criarCotacao } }
+  })
+
+  it('14 · nasce com o consumo da conta; o operador pede mais e o motor recebe o pedido', async () => {
+    render(<EtapaDimensionamento />)
+    expect(screen.getByLabelText('Consumo a atender').value).toBe('400')
+    preencher('Consumo a atender', '1000')
+    expect(screen.getByTestId('acrescimo-consumo').textContent).toBe('+150% em relação à conta.')
+    premissasPadrao()
+    calcular()
+    await waitFor(() => expect(calcularDimensionamento).toHaveBeenCalled())
+    expect(calcularDimensionamento.mock.calls[0][0].consumo_mensal_kwh).toBe(1000)
+  })
+
+  it('15 · salvar grava a necessidade como cotação (sem topologia: a_definir)', async () => {
+    render(<EtapaDimensionamento />)
+    preencher('Consumo a atender', '1000')
+    premissasPadrao()
+    calcular()
+    await screen.findByText('Salvar dimensionamento')
+    salvar()
+    await waitFor(() => expect(criarCotacao).toHaveBeenCalled())
+    expect(criarCotacao.mock.calls[0][0]).toMatchObject({
+      rotulo: 'Necessidade do cliente',
+      tecnologia: 'a_definir',
+      premissas: { consumo_kwh_mes: 1000, tarifa_kwh: 1.05, hsp_kwh_m2_dia: 5.42 },
+    })
+  })
+
+  it('16 · necessidade já decidida reabre com o valor decidido e não duplica a cotação', async () => {
+    cotacoesAtual = {
+      lista: [{ _id: 'c1', createdAt: '2026-11-28T10:00:00Z',
+        premissas: { consumo_kwh_mes: 1000, tarifa_kwh: 1.05, hsp_kwh_m2_dia: 5.42, performance_ratio: null, inflacao_energia_aa_pct: null } }],
+      acoes: { criar: criarCotacao },
+    }
+    render(<EtapaDimensionamento />)
+    expect(screen.getByLabelText('Consumo a atender').value).toBe('1000')
+    premissasPadrao()
+    calcular()
+    await screen.findByText('Salvar dimensionamento')
+    salvar()
+    await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
+    expect(criarCotacao).not.toHaveBeenCalled()
   })
 })

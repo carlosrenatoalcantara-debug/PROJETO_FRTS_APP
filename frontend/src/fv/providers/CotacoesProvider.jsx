@@ -47,6 +47,11 @@ export function CotacoesProvider({ children }) {
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }
 
+/** Igual a `useCotacoes`, mas devolve null fora do provider (seções reaproveitadas). */
+export function useCotacoesOpcional() {
+  return useContext(Ctx)
+}
+
 export function useCotacoes() {
   const ctx = useContext(Ctx)
   if (!ctx) throw new Error('useCotacoes precisa estar dentro de CotacoesProvider')
