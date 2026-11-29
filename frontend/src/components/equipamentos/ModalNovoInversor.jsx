@@ -4,6 +4,7 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
 import { aplicarCampo, classificarCampos, errosDeCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
+import { avisosDoLote } from './resumoLote'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
@@ -143,9 +144,11 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
       const modelos = selecionados.map(it => it.modelo)
       const resumo = `${loteJson.criados || 0} novo(s), ${loteJson.atualizados || 0} atualizado(s)` +
         (loteJson.falhas ? `, ${loteJson.falhas} falha(s)` : '')
-      const aviso = modelos.length > 1
+      const avisoBase = modelos.length > 1
         ? `${modelos.length} modelos detectados (${json.provider || 'IA'}): ${modelos.join(', ')}`
         : (json.preenchimentoAssistido ? 'Identidade recuperada; revise os dados técnicos.' : null)
+      const doLote = avisosDoLote(loteJson)
+      const aviso = [avisoBase, ...doLote].filter(Boolean).join('\n') || null
 
       atualizarItem(item.id, {
         status: 'salvo',
@@ -269,7 +272,7 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
             <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800">
               <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-500" />
               <div className="space-y-0.5">
-                {avisos.map((a, i) => <p key={i}>{a}</p>)}
+                {avisos.flatMap((a) => a.split('\n')).map((a, i) => <p key={i}>{a}</p>)}
                 <p className="text-amber-600 text-xs mt-1">Verifique os dados técnicos antes de usar em projetos.</p>
               </div>
             </div>

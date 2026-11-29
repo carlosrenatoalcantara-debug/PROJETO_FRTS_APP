@@ -1,6 +1,8 @@
 import { Equipamento } from '../models/Equipamento.js'
 import { mesclarFonteDados } from '../dominio/equipamento/fichaFabricante.js'
 import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
+import { resolverFabricante, acharExistente, completarSemSobrescrever } from '../dominio/equipamento/loteCatalogo.js'
+import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { CarregadorEV } from '../models/CarregadorEV.js'
 import { PDFParse } from 'pdf-parse'
 import multer from 'multer'
@@ -284,30 +286,38 @@ export const criarInversoresLote = async (req, res) => {
       })
     }
 
+    // 2026-11-29: não grava fabricante-placeholder, não duplica por grafia e
+    // não sobrescreve o que já está cadastrado (só completa; divergência volta).
+    const tipos = [...new Set(itens.map((i) => i?.tipo || 'inversor'))]
+    const existentes = await Equipamento.find({ tipo: { $in: tipos } }).select('tipo fabricante modelo').lean()
     for (const item of itens) {
-      const fabricante = String(item?.fabricante || '').trim()
       const modelo = String(item?.modelo || '').trim()
       const tipo = item?.tipo || 'inversor'
       try {
-        if (!fabricante || !modelo) {
-          resultado.falhas.push({ modelo: modelo || null, erro: 'fabricante/modelo ausente' }); continue
+        if (!modelo || ehDefaultLixo(modelo, 'modelo')) {
+          resultado.falhas.push({ modelo: modelo || null, erro: 'modelo ausente' }); continue
         }
-        if (ehDefaultLixo(fabricante, 'fabricante') && ehDefaultLixo(modelo, 'modelo')) {
-          resultado.falhas.push({ modelo, erro: 'fabricante E modelo são defaults lixo' }); continue
+        const { fabricante, como } = resolverFabricante({ ...item, tipo, modelo }, existentes)
+        if (!fabricante) {
+          resultado.falhas.push({ modelo, erro: 'Fabricante não identificado no PDF. Use a Importação Assistida e informe o fabricante.' }); continue
         }
-        const chave = `${fabricante.toLowerCase()}::${modelo.toLowerCase()}`
-        if (vistosNoLote.has(chave)) { continue } // dedup intra-lote
+        const chave = `${tipo}::${chaveModelo(modelo)}`
+        if (vistosNoLote.has(chave)) { continue } // dedup intra-lote (grafia normalizada)
         vistosNoLote.add(chave)
 
-        const existente = await Equipamento.findOne({
-          tipo,
-          fabricante: { $regex: `^${esc(fabricante)}$`, $options: 'i' },
-          modelo: { $regex: `^${esc(modelo)}$`, $options: 'i' },
-        })
+        const igual = acharExistente({ tipo, fabricante, modelo }, existentes)
+        const existente = igual ? await Equipamento.findById(igual._id) : null
         if (existente) {
-          existente.especificacoes = { ...(existente.especificacoes || {}), ...(item.especificacoes || {}) }
-          await existente.save()
-          resultado.atualizados.push({ _id: existente._id, fabricante, modelo })
+          const r = completarSemSobrescrever(existente.especificacoes, item.especificacoes)
+          if (r.preenchidos.length) {
+            existente.especificacoes = r.especificacoes
+            existente.markModified('especificacoes')
+            await existente.save()
+          }
+          resultado.atualizados.push({
+            _id: existente._id, fabricante: existente.fabricante, modelo: existente.modelo,
+            preenchidos: r.preenchidos, divergencias: r.divergencias,
+          })
         } else {
           const novo = new Equipamento({
             tipo, fabricante, modelo,
@@ -316,7 +326,8 @@ export const criarInversoresLote = async (req, res) => {
             origem: resolverOrigem({ origem: item.origem || req.body?.origem }, 'manual'),   // P1-CATALOG-PROVENANCE-01
           })
           await novo.save()
-          resultado.criados.push({ _id: novo._id, fabricante, modelo })
+          existentes.push({ _id: novo._id, tipo, fabricante, modelo })
+          resultado.criados.push({ _id: novo._id, fabricante, modelo, fabricante_deduzido: como !== 'informado' ? como : undefined })
         }
       } catch (e) {
         resultado.falhas.push({ modelo: modelo || null, erro: e.message })
