@@ -9,6 +9,8 @@ import {
   excluirEquipamento,
   extrairDatasheet,
 } from '../controllers/equipamentosController.js'
+import { buscarFichaDoEquipamento } from '../controllers/fichaFabricanteController.js'
+import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 
 const router = Router()
 const upload = multer({ storage: multer.memoryStorage() })
@@ -121,6 +123,8 @@ router.get('/:id', buscarEquipamento)
 router.post('/', criarEquipamento)
 router.post('/lote-inversores', criarInversoresLote)  // P0-INV-01B
 router.put('/:id', atualizarEquipamento)
+// AE (modo web): lê a ficha do fabricante e PROPÕE campos — não grava.
+router.post('/:id/ficha', uploadDatasheet('pdf'), buscarFichaDoEquipamento)
 router.delete('/:id', excluirEquipamento)
 router.post('/datasheet/extrair', upload.single('pdf'), extrairDatasheet)
 

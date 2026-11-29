@@ -1,4 +1,5 @@
 import { Equipamento } from '../models/Equipamento.js'
+import { mesclarFonteDados } from '../dominio/equipamento/fichaFabricante.js'
 import { CarregadorEV } from '../models/CarregadorEV.js'
 import { PDFParse } from 'pdf-parse'
 import multer from 'multer'
@@ -339,7 +340,7 @@ export const criarInversoresLote = async (req, res) => {
 export const atualizarEquipamento = async (req, res) => {
   try {
     const { id } = req.params
-    const { fabricante, modelo, especificacoes, garantia_produto, garantia_performance, preco_sugerido, ativo } = req.body
+    const { fabricante, modelo, especificacoes, garantia_produto, garantia_performance, preco_sugerido, ativo, fonte_dados } = req.body
 
     // P0-MOD-FV-QUALITY-ENGINE-01: findByIdAndUpdate CONTORNA o pre('save') hook,
     // impedindo que processarEquipamento recalcule qualidade/score após edição manual.
@@ -359,6 +360,11 @@ export const atualizarEquipamento = async (req, res) => {
     if (garantia_performance !== undefined) equipamento.garantia_performance = garantia_performance
     if (preco_sugerido !== undefined) equipamento.preco_sugerido = preco_sugerido
     if (ativo !== undefined) equipamento.ativo = ativo
+    // Proveniência por campo (ex.: valor aprovado da ficha do fabricante). Só mescla.
+    if (fonte_dados !== undefined) {
+      equipamento.fonte_dados = mesclarFonteDados(equipamento.fonte_dados, fonte_dados)
+      equipamento.markModified('fonte_dados')
+    }
 
     // Se a origem era desconhecida e o usuário está editando manualmente, promove para 'manual'
     // para que a confiança reflita a revisão humana (manual=100 vs desconhecido=20).
