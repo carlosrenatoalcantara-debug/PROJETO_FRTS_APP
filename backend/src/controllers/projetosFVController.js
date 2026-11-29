@@ -1,3 +1,4 @@
+import { vetoExcluirOpcao } from '../dominio/opcoes/excluirOpcao.js'
 import { ProjetoFV, FREEZE_STATUS, FREEZE_STATUS_TRAVADOS, ehFreezeStatusValido } from '../models/ProjetoFV.js'
 // FV-UX-006 (F3.1): máquina de estados do Projeto FV — fonte única.
 import {
@@ -314,6 +315,14 @@ export const atualizarProjetoFV = async (req, res) => {
  *  - Senão → SOFT DELETE (excluido=true, fica preservado p/ histórico/auditoria).
  *  - ?definitivo=1 força tentativa de hard; rejeita se a regra não permite.
  */
+/** Por que esta opção NÃO pode sair da proposta (null = pode). Regra em dominio/opcoes. */
+async function vetoDaOpcao(projeto, req) {
+  const restantes = await ProjetoFV.countDocuments(aplicarEscopo(
+    { proposta_grupo_id: projeto.proposta_grupo_id, excluido: { $ne: true }, _id: { $ne: projeto._id } },
+    req, { contexto: 'projetoFV.opcoes' }))
+  return vetoExcluirOpcao({ aceita: !!projeto.proposta_aceite?.aceita, restantes })
+}
+
 export const excluirProjetoFV = async (req, res) => {
   try {
     const definitivo = ['1', 'true', 'yes'].includes(String(req.query?.definitivo || '').toLowerCase())
@@ -325,6 +334,21 @@ export const excluirProjetoFV = async (req, res) => {
     }
     const projeto = await ProjetoFV.findOne(aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' }))
     if (!projeto) return res.status(404).json({ mensagem: 'Projeto não encontrado' })
+
+    // Opção de proposta (FV-DOM-032): sai da lista sempre por soft delete — o
+    // orçamento e a cotação dela continuam no histórico e dá para restaurar.
+    if (projeto.proposta_grupo_id) {
+      const veto = await vetoDaOpcao(projeto, req)
+      if (veto) return res.status(409).json(veto)
+      if (!projeto.excluido) {
+        projeto.excluido = true
+        projeto.excluido_em = new Date()
+        projeto.excluido_por = req.auth?.id || req.auth?.email || null
+        await projeto.save()
+        auditarCiclo(req, 'PROJETO_OPCAO_EXCLUIDA', projeto._id, `grupo=${projeto.proposta_grupo_id} numero=${projeto.opcao_numero}`)
+      }
+      return res.json({ sucesso: true, soft: true, item: enriquecer(projeto) })
+    }
 
     if (podeExcluirDefinitivo(projeto)) {
       await ProjetoFV.findOneAndDelete(aplicarEscopo({ _id: projeto._id }, req, { contexto: 'projetoFV.excluir' }))
