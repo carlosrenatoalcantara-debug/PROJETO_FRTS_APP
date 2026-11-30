@@ -197,7 +197,10 @@ describe('FV-UX-020 · o financeiro do motor é descartado', () => {
     await screen.findByText('12.35 kWp')
     salvar()
     await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
-    expect(salvarEtapa.mock.calls.map(([e]) => e)).toEqual(['dimensionamento'])
+    // 2026-11-30: além do dimensionamento, grava o HSP usado e a fonte dele.
+    expect(salvarEtapa.mock.calls.map(([e]) => e)).toEqual(['dimensionamento', 'localizacao'])
+    const loc = salvarEtapa.mock.calls.find(([e]) => e === 'localizacao')[1]
+    expect([loc.irradiancia_kwh_kwp_dia, loc.fonte_irradiancia]).toEqual([5.42, 'manual'])
     expect(enviado()).toEqual({
       potencia_kwp: 12.35, geracao_mensal_kwh: 1646.5, geracao_anual_kwh: 19758,
       num_paineis: 23, area_total_m2: 77.28,

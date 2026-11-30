@@ -136,8 +136,11 @@ export function calcularDimensionamento(dados) {
  * `fonte` é `'nasa-power'` ou `'padrão'` — o cliente NÃO reinterpreta: exibe o
  * que o servidor declarou.
  */
-export function consultarIrradiancia({ latitude, longitude }) {
+export function consultarIrradiancia({ latitude, longitude, fonte = null, uf = null }) {
+  // 2026-11-30: `fonte: 'inpe'` (+ `uf`) consulta o Atlas INPE/LABREN; sem fonte, NASA.
   const q = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) })
+  if (fonte) q.set('fonte', fonte)
+  if (uf) q.set('uf', uf)
   return enviar(`/api/irradiancia/local?${q}`, { method: 'GET' }, 'consultarIrradiancia')
 }
 
