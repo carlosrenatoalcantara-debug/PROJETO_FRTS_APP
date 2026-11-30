@@ -36,6 +36,11 @@ const empresaConfigSchema = new mongoose.Schema({
   // Padrões do módulo FV: { eficiencia_padrao: 0.50–1.00 | null }. Valida em
   // dominio/empresa/fvPadroes.js. Só vale para projeto NOVO — nada retroativo.
   fv_padroes: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+
+  // FV-ORC-001 — textos da proposta FV de grupo, editáveis por seção:
+  // { secoes: { [id]: texto }, pagamento: { entrada_r, marcos[] }, garantia_servico }.
+  // Vazio → textos do modelo aprovado. Valida em dominio/proposta/textosProposta.js.
+  textos_proposta_fv: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
 }, { timestamps: true })
 
 export const EmpresaConfig = mongoose.model('EmpresaConfig', empresaConfigSchema)
