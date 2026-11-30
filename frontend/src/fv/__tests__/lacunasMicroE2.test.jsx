@@ -275,7 +275,7 @@ describe('arranjos × fases', () => {
   it('12. a política é nomeada e documentada, e a alternativa está implementada', () => {
     expect(POLITICA_ARRANJOS.id).toBe('minimo_de_ramais')
     expect(POLITICA_ARRANJOS.descricao).toBeTruthy()
-    expect(POLITICAS_ARRANJO.map((x) => x.id)).toEqual(['equilibrar_fases', 'minimo_de_ramais'])
+    expect(POLITICAS_ARRANJO.map((x) => x.id)).toEqual(['equilibrar_fases', 'ramais_iguais', 'minimo_de_ramais'])
     // A política aplicada é a mesma que o plano declara.
     const p = planejarMicros({ modulos: 24, quantidade: 6, micro: DEYE, fases: 'Trifásico' })
     expect(p.politica.id).toBe(POLITICA_ARRANJOS.id)

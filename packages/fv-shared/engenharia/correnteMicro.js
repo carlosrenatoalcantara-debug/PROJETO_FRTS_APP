@@ -210,6 +210,48 @@ export function caboDoRamal(corrente) {
 }
 
 /**
+ * Circuito único depois da junção dos ramais — 2026-11-30.
+ *
+ * Cada ramal sai com o seu cabo; na caixa de junção eles se unem num circuito
+ * só até o quadro. A corrente desse circuito é a da FASE mais carregada (no
+ * monofásico, a soma de todos os ramais).
+ *
+ * Disjuntor e cabo pela coordenação da NBR 5410 (Ib ≤ In ≤ Iz): o disjuntor é o
+ * menor padrão ≥ corrente, e o cabo é o que conduz a corrente DO DISJUNTOR. A
+ * coluna `disj` da tabela não serve aqui: ela não olha a corrente (40 A daria
+ * 10 mm² com disjuntor de 32 A, que desarma). Critério de aquecimento — mínimo,
+ * não projeto (queda de tensão e agrupamento são do projetista).
+ *
+ * @param {Array<{fase:string|null, corrente_a:number|null}>} ramais
+ * @returns {{por_fase:Object, corrente_a:number, cabo_mm2:number|null, disjuntor_a:number|null}|null}
+ */
+export function circuitoDaJuncao(ramais) {
+  if (!Array.isArray(ramais) || ramais.length < 2) return null
+  if (ramais.some((r) => _num(r?.corrente_a) === null)) return null
+  const porFase = {}
+  for (const r of ramais) {
+    const f = r.fase ?? 'L1'
+    porFase[f] = +((porFase[f] ?? 0) + _num(r.corrente_a)).toFixed(2)
+  }
+  const corrente = Math.max(...Object.values(porFase))
+  return { por_fase: porFase, corrente_a: corrente, ...protecaoCoordenada(corrente) }
+}
+
+/** Correntes nominais padronizadas de disjuntor (A). */
+export const DISJUNTORES_PADRAO = Object.freeze([10, 16, 20, 25, 32, 40, 50, 63, 70, 80, 100, 125, 160, 200])
+
+/**
+ * Ib ≤ In ≤ Iz: menor disjuntor padrão ≥ corrente e o cabo que conduz In.
+ * `null`/`null` quando a corrente passa da tabela.
+ */
+export function protecaoCoordenada(corrente) {
+  const i = _num(corrente)
+  const disj = i === null || i <= 0 ? null : DISJUNTORES_PADRAO.find((d) => d >= i) ?? null
+  const cabo = disj === null ? null : caboDoRamal(disj)
+  return cabo === null ? { cabo_mm2: null, disjuntor_a: null } : { cabo_mm2: cabo, disjuntor_a: disj }
+}
+
+/**
  * Avaliação de corrente de UM modelo de micro dentro de um plano de arranjos.
  * Devolve os três níveis; cada um com o seu próprio veredito e as suas lacunas.
  *
@@ -261,5 +303,5 @@ export function avaliarCorrenteMicro({
 }
 
 export default {
-  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, avaliarCorrenteMicro,
+  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, circuitoDaJuncao, protecaoCoordenada, DISJUNTORES_PADRAO, avaliarCorrenteMicro,
 }
