@@ -94,7 +94,7 @@ export default function CrmProjetos() {
           cidade: (typeof p.clienteId === 'object' ? p.clienteId?.cidade : '') || '',
           valor: p.financeiro?.custo_total_r ?? null,   // FV-DOM-003: fallback legado removido (campo `resumo` nunca existiu no schema)
           coluna: FV_PARA_COLUNA[p.status] || 'dimensionado',
-          rota: `/projetos-fv/${p._id}`, arrastavel: false, // Passo 3: habilitar
+          rota: `/fv/projetos/${p._id}`, arrastavel: false, // Passo 3: habilitar
           // Histórico importado (SolarMarket) — sem etapa/homologação confiável. Ver
           // nota no topo do arquivo. status_migracao null = projeto FV nativo real.
           importado: !!p.status_migracao,

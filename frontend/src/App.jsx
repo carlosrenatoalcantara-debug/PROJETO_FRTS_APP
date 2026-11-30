@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/layout/Layout'
+import { OuLegado } from './fv/RedirecionarLegado'
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Clientes = lazy(() => import('./pages/Clientes'))
 const ClienteGerenciamento = lazy(() => import('./pages/ClienteGerenciamento'))
@@ -75,9 +76,9 @@ export default function App() {
         <Route path="faturas/revisao/:id"     element={P(FaturaRevisao)} />
         <Route path="catalogo/saude"          element={P(SaudeCatalogo)} />
         <Route path="alertcenter"             element={P(AlertCenter)} />
-        <Route path="projetos-fv/novo"        element={P(ProjetosFVNovo)} />
+        <Route path="projetos-fv/novo"        element={<OuLegado deId="query">{P(ProjetosFVNovo)}</OuLegado>} />
         <Route path="projetos-fv/simulacao"   element={P(SimulacaoFV)} />
-        <Route path="projetos-fv/:id"         element={P(ProjetosFVDetalhes)} />
+        <Route path="projetos-fv/:id"         element={<OuLegado>{P(ProjetosFVDetalhes)}</OuLegado>} />
         <Route path="financeiro"              element={P(SimulacaoFinanceira)} />
         <Route path="comparacao-bess"         element={P(ComparacaoBESS)} />
         <Route path="crm"                     element={P(CRM)} />
