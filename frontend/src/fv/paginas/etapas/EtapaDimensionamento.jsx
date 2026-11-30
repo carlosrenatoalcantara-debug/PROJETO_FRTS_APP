@@ -13,6 +13,7 @@ import {
   ultimaCotacao, acrescimoSobreConta,
 } from '../../necessidade'
 import { lerPreliminar } from '../../topologiaPreliminar'
+import GraficoHspMensal from '../../componentes/GraficoHspMensal'
 
 /**
  * EtapaDimensionamento — potência, geração e nº de módulos — FV-UX-020.
@@ -80,12 +81,27 @@ const PREMISSAS = [
 
 /** Rótulo humano da origem do HSP. A chave vem do servidor; aqui só se traduz. */
 const ORIGEM_HSP = {
+  'inpe-labren': { rotulo: 'INPE/LABREN — Atlas Brasileiro de Energia Solar 2017',
+                   nota: 'médias de longo prazo, ponto da grade mais próximo' },
   'nasa-power': { rotulo: 'NASA POWER', nota: 'satélite, por latitude/longitude' },
   'padrão':     { rotulo: 'Fallback do servidor — NÃO adotado',
                   nota: 'NASA POWER indisponível; informe o HSP manualmente' },
   manual:       { rotulo: 'Ajuste manual', nota: 'informado nesta tela' },
   persistido:   { rotulo: 'Já gravado no projeto', nota: 'localizacao.irradiancia_kwh_kwp_dia' },
 }
+
+/**
+ * 2026-11-30: duas fontes. INPE/LABREN é o PADRÃO (dado brasileiro, mais fiel
+ * à realidade local); NASA POWER segue disponível. A escolha é gravada em
+ * `localizacao.fonte_irradiancia`.
+ */
+export const FONTES_HSP = [
+  { id: 'inpe', rotulo: 'INPE / LABREN (padrão)', desc: 'Atlas Brasileiro de Energia Solar 2017 — médias mensais, grade de ~11 km.' },
+  { id: 'nasa', rotulo: 'NASA POWER', desc: 'Satélite, base global — médias mensais por coordenada.' },
+]
+/** Origem declarada pelo servidor → valor gravado em `fonte_irradiancia`. */
+export const FONTE_GRAVADA = { 'inpe-labren': 'inpe_labren', 'nasa-power': 'nasa_power', manual: 'manual' }
+const MEDIDA = new Set(['inpe-labren', 'nasa-power'])
 
 export default function EtapaDimensionamento() {
   const { projeto, carregando, erro, acoes } = useProjeto()
@@ -208,20 +224,38 @@ export default function EtapaDimensionamento() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projeto?._id, temCoordenadas])
 
-  const [hspFonte, setHspFonte] = useState(null)   // { valor, origem, mensagem }
+  const [hspFonte, setHspFonte] = useState(null)   // { valor, origem, mensagem, mensal, inclinado, ponto }
   const [consultando, setConsultando] = useState(false)
   const [erroHsp, setErroHsp] = useState(null)
+  // Fonte escolhida: a gravada no projeto, senão INPE (padrão).
+  const [fonteHsp, setFonteHsp] = useState(
+    projeto?.localizacao?.fonte_irradiancia === 'nasa_power' ? 'nasa' : 'inpe')
+  const uf = projeto?.local_resolvido?.estado ?? projeto?.localizacao?.estado ?? null
 
-  async function consultarHsp() {
+  function escolherFonteHsp(id) {
+    setFonteHsp(id)
+    consultarHsp(id)
+  }
+
+  async function consultarHsp(fonte = fonteHsp) {
     if (!temCoordenadas) return
     setConsultando(true); setErroHsp(null)
     try {
-      const r = await consultarIrradiancia({ latitude: lat, longitude: lon })
+      const r = await consultarIrradiancia({ latitude: lat, longitude: lon, fonte, uf: fonte === 'inpe' ? uf : null })
       const valor = num(r?.hsp_dia)
       if (valor === null) throw new Error('resposta sem hsp_dia')
       // A origem é a que o SERVIDOR declarou. O cliente não a reinterpreta.
       const origem = r?.fonte ?? null
-      setHspFonte({ valor, origem, mensagem: r?.mensagem ?? null })
+      // Pediu INPE e o servidor respondeu outra fonte (versão antiga do
+      // servidor): marca a fonte REAL e diz — nunca rótulo de uma, valor de outra.
+      const trocou = fonte === 'inpe' && origem === 'nasa-power'
+      if (trocou) setFonteHsp('nasa')
+      setHspFonte({
+        valor, origem,
+        mensagem: trocou ? 'O servidor ainda não oferece o INPE; o valor é da NASA POWER.' : (r?.mensagem ?? null),
+        mensal: r?.hsp_mensal ?? null, inclinado: r?.inclinado_latitude?.hsp_mensal ?? null,
+        inclinadoDia: num(r?.inclinado_latitude?.hsp_dia), ponto: r?.ponto ?? null,
+      })
 
       /**
        * Só o valor MEDIDO preenche o campo. O fallback do servidor (`padrão`)
@@ -234,11 +268,12 @@ export default function EtapaDimensionamento() {
        * corrigida — defeito pré-existente, fora do escopo desta sprint —
        * preencher o campo com ela seria pior que não preencher nada.
        */
-      if (origem === 'nasa-power') {
+      if (MEDIDA.has(origem)) {
         setPremissas((p) => ({ ...(p ?? premissasIniciais), irradiancia_kwh_m2_dia: texto(valor) }))
         setResultado(null); setSalvo(false)
       }
     } catch (e) {
+      setHspFonte(null)
       setErroHsp(e.message || 'falha ao consultar a irradiância')
     } finally {
       setConsultando(false)
@@ -282,7 +317,7 @@ export default function EtapaDimensionamento() {
     if (chave === 'irradiancia_kwh_m2_dia') {
       const consultado = hspFonte?.valor
       setHspFonte(num(valor) !== null && num(valor) !== consultado
-        ? { valor: num(valor), origem: 'manual', mensagem: null }
+        ? { valor: num(valor), origem: 'manual', mensagem: null, base: hspFonte?.base ?? hspFonte }
         : hspFonte)
     }
     setPremissas({ ...valores, [chave]: valor })
@@ -328,6 +363,21 @@ export default function EtapaDimensionamento() {
         metodo: 'automatico',
         calculado_em: resultado?.metadados?.calculado_em ?? null,
       })
+      // 2026-11-30: o HSP usado e a fonte dele ficam gravados no projeto.
+      const hspUsado = num(resultado?.input_normalizado?.irradiancia_kwh_m2_dia ?? valores.irradiancia_kwh_m2_dia)
+      const fonteGravar = FONTE_GRAVADA[hspFonte?.origem] ?? null
+      if (hspUsado !== null && fonteGravar && (
+        num(projeto?.localizacao?.irradiancia_kwh_kwp_dia) !== hspUsado
+        || projeto?.localizacao?.fonte_irradiancia !== fonteGravar)) {
+        try {
+          await acoes.salvarEtapa('localizacao', {
+            ...(projeto?.localizacao ?? {}),
+            ...(lat !== null && lon !== null ? { latitude: lat, longitude: lon } : {}),
+            irradiancia_kwh_kwp_dia: hspUsado,
+            fonte_irradiancia: fonteGravar,
+          })
+        } catch { /* o dimensionamento já foi salvo; a fonte é rastro, não bloqueia */ }
+      }
       // FV-COM-001: a necessidade vira a cotação vigente — só se mudou.
       if (cotacoes) {
         const premissasNovas = premissasDaNecessidade(projeto, {
@@ -427,11 +477,24 @@ export default function EtapaDimensionamento() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900">Irradiância do local</h3>
           {temCoordenadas && (
-            <button type="button" onClick={consultarHsp} disabled={consultando}
+            <button type="button" onClick={() => consultarHsp()} disabled={consultando}
               className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50">
               {consultando ? 'Consultando…' : 'Consultar novamente'}
             </button>
           )}
+        </div>
+
+        <div role="radiogroup" aria-label="Fonte da irradiância" className="mt-3 grid gap-2 sm:grid-cols-2">
+          {FONTES_HSP.map((f) => (
+            <button key={f.id} type="button" role="radio" aria-checked={fonteHsp === f.id}
+              disabled={consultando || !temCoordenadas}
+              onClick={() => escolherFonteHsp(f.id)}
+              className={`rounded border px-3 py-2 text-left text-sm disabled:opacity-50 ${fonteHsp === f.id
+                ? 'border-amber-500 bg-amber-50 text-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+              <span className="font-medium">{f.rotulo}</span>
+              <span className="block text-xs text-slate-500">{f.desc}</span>
+            </button>
+          ))}
         </div>
 
         {temCoordenadas && origemCoordenadas && (
@@ -451,9 +514,15 @@ export default function EtapaDimensionamento() {
         ) : consultando ? (
           <p className="mt-2 text-sm text-slate-500">Consultando a fonte…</p>
         ) : erroHsp ? (
-          <p className="mt-2 text-sm text-red-700">
-            Não foi possível consultar: {erroHsp}. O HSP continua editável abaixo.
-          </p>
+          <div className="mt-2 text-sm text-red-700">
+            <p>Não foi possível consultar: {erroHsp}. O HSP continua editável abaixo.</p>
+            {fonteHsp === 'inpe' && (
+              <button type="button" onClick={() => escolherFonteHsp('nasa')}
+                className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                Usar NASA POWER
+              </button>
+            )}
+          </div>
         ) : hspFonte ? (
           <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
             <dt className="text-slate-500">Valor utilizado</dt>
@@ -467,6 +536,20 @@ export default function EtapaDimensionamento() {
             </dd>
             <dt className="text-slate-500">Coordenadas</dt>
             <dd className="text-xs text-slate-500">{lat}, {lon}</dd>
+            {hspFonte.ponto && (
+              <>
+                <dt className="text-slate-500">Ponto do Atlas</dt>
+                <dd className="text-xs text-slate-500" data-testid="ponto-atlas">
+                  {hspFonte.ponto.lat}, {hspFonte.ponto.lon} ({hspFonte.ponto.uf}) — a {hspFonte.ponto.distancia_km} km
+                </dd>
+              </>
+            )}
+            {hspFonte.inclinadoDia != null && (
+              <>
+                <dt className="text-slate-500">Inclinado na latitude</dt>
+                <dd className="text-xs text-slate-500">{hspFonte.inclinadoDia} kWh/m²·dia (referência; o cálculo usa o horizontal)</dd>
+              </>
+            )}
             {hspFonte.mensagem && (
               <>
                 <dt className="text-slate-500">Observação</dt>
@@ -490,6 +573,11 @@ export default function EtapaDimensionamento() {
             {num(premissasIniciais.irradiancia_kwh_m2_dia) !== null
               && ' O valor abaixo veio do que já estava gravado no projeto.'}
           </p>
+        )}
+        {!consultando && !erroHsp && (hspFonte?.mensal || hspFonte?.base?.mensal) && (
+          <GraficoHspMensal
+            mensal={hspFonte.mensal ?? hspFonte.base.mensal}
+            inclinado={hspFonte.mensal ? hspFonte.inclinado : (hspFonte.base?.inclinado ?? null)} />
         )}
       </section>
 
