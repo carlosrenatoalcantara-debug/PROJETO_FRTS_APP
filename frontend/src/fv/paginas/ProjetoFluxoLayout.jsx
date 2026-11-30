@@ -23,7 +23,7 @@ function Cabecalho() {
         </p>
       </div>
       {/* §6 — convivência: a tela antiga continua acessível e inalterada. */}
-      <Link to={`/projetos-fv/${projetoId}`} className="text-xs text-slate-500 underline hover:text-slate-800">
+      <Link to={`/projetos-fv/${projetoId}?legado=1`} className="text-xs text-slate-500 underline hover:text-slate-800">
         Abrir na tela clássica
       </Link>
     </header>
