@@ -1,4 +1,5 @@
 import { obterIrradianciaLocal, calcularGeracaoComIrradiancia } from '../utils/nasaPowerAPI.js'
+import { obterIrradianciaInpe } from '../services/irradianciaInpe.js'
 
 // 2026-11-24: era `131.44 / 365` = 0,36 (o comentário dizia 5,06). Valor genérico
 // de Brasil, marcado `fonte: 'padrão'` — NÃO é do local; a UX nova não o adota.
@@ -23,6 +24,15 @@ export async function obterIrradiancia(req, res) {
       return res.status(400).json({
         erro: 'Coordenadas inválidas',
       })
+    }
+
+    // 2026-11-30: INPE/LABREN (Atlas 2017) é a fonte padrão da UX nova; a
+    // NASA continua disponível (`fonte` ausente ou 'nasa'). Sem fallback
+    // silencioso: se o INPE não tiver o ponto, a resposta diz o porquê.
+    if (String(req.query.fonte || '').toLowerCase() === 'inpe') {
+      const r = await obterIrradianciaInpe({ latitude: lat, longitude: lon, uf: req.query.uf })
+      if (!r.ok) return res.status(422).json({ erro: `INPE: ${r.motivo}`, codigo: 'INPE_SEM_PONTO' })
+      return res.json({ sucesso: true, ...r.dados, latitude: lat, longitude: lon, fonte: 'inpe-labren' })
     }
 
     // Consultar NASA POWER
