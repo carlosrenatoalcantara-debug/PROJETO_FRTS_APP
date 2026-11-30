@@ -421,6 +421,22 @@ export async function baixarPdfDaProposta(projetoId) {
   return r.blob()
 }
 
+/**
+ * FV-ORC-001 — PDF da proposta de GRUPO (todas as opções irmãs). Só leitura:
+ * gerar não altera estado nem conta como envio.
+ */
+export async function baixarPdfDoGrupo(projetoId) {
+  const r = await apiFetch(`${base(projetoId)}/proposta/grupo`, { method: 'GET' })
+  if (!r.ok) {
+    const corpo = await r.json().catch(() => null)
+    const erro = new Error(corpo?.erro || corpo?.mensagem || `baixarPdfDoGrupo: ${r.status}`)
+    erro.status = r.status
+    erro.codigo = corpo?.codigo ?? null
+    throw erro
+  }
+  return r.blob()
+}
+
 /** Gera o PDF para exibição, com as lacunas declaradas pelo servidor. */
 export function visualizarPdfDaProposta(projetoId) {
   return enviar(`${base(projetoId)}/proposta/visualizar`,

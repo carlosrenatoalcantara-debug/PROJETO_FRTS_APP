@@ -26,6 +26,7 @@ const aceitarOpcao = vi.fn()
 const enviarProposta = vi.fn()
 const obterEnvioDaProposta = vi.fn()
 const baixarPdfDaProposta = vi.fn()
+const baixarPdfDoGrupo = vi.fn()
 const navegar = vi.fn()
 
 vi.mock('../api/agregadosFvApi', () => ({
@@ -35,6 +36,7 @@ vi.mock('../api/agregadosFvApi', () => ({
   enviarProposta: (...a) => enviarProposta(...a),
   obterEnvioDaProposta: (...a) => obterEnvioDaProposta(...a),
   baixarPdfDaProposta: (...a) => baixarPdfDaProposta(...a),
+  baixarPdfDoGrupo: (...a) => baixarPdfDoGrupo(...a),
 }))
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'p1' }),
@@ -281,6 +283,18 @@ describe('FV-UX-036 · PDF da proposta', () => {
     fireEvent.click(screen.getByText('Opção 01 — PDF da proposta'))
     await waitFor(() =>
       expect(screen.getByText(/Projeto não encontrado \(NAO_ENCONTRADO\)/)).toBeTruthy())
+  })
+
+  it('21 · FV-ORC-001: proposta completa pede o PDF do GRUPO, sem aceitar nem enviar', async () => {
+    baixarPdfDoGrupo.mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }))
+    await montar()
+    const botao = screen.getByTestId('pdf-proposta-grupo')
+    expect(botao.textContent).toBe('PDF da proposta completa (2 opções)')
+    fireEvent.click(botao)
+    await waitFor(() => expect(baixarPdfDoGrupo).toHaveBeenCalledWith('p1'))
+    expect(baixarPdfDaProposta).not.toHaveBeenCalled()
+    expect(aceitarOpcao).not.toHaveBeenCalled()
+    expect(enviarProposta).not.toHaveBeenCalled()
   })
 
   it('20 · gerar o PDF NÃO aceita a opção (FV-UX-035 intacta)', async () => {

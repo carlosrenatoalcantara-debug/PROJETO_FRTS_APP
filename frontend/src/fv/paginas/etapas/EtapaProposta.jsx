@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import {
   aceitarOpcao, criarOpcao, listarOpcoes, enviarProposta, obterEnvioDaProposta,
-  baixarPdfDaProposta,
+  baixarPdfDaProposta, baixarPdfDoGrupo,
 } from '../../api/agregadosFvApi'
 
 /**
@@ -92,12 +92,12 @@ export default function EtapaProposta() {
    * altera estado nenhum e não conta como envio — pode ser feito à vontade,
    * antes ou depois do aceite.
    */
-  async function abrirPdf(opcaoId, rotulo) {
-    setOcupado(`pdf:${opcaoId}`)
+  async function abrirPdf(opcaoId, rotulo, { baixar = baixarPdfDaProposta, chave = `pdf:${opcaoId}` } = {}) {
+    setOcupado(chave)
     setErroAcao(null)
     let url = null
     try {
-      const blob = await baixarPdfDaProposta(opcaoId)
+      const blob = await baixar(opcaoId)
       url = URL.createObjectURL(blob)
       const janela = window.open(url, '_blank', 'noopener')
       if (!janela) {
@@ -204,6 +204,19 @@ export default function EtapaProposta() {
           )}
         </div>
       )}
+
+      {/* FV-ORC-001 — proposta completa: todas as opções num documento só. */}
+      <button
+        type="button"
+        onClick={() => abrirPdf(id, 'completa', { baixar: baixarPdfDoGrupo, chave: 'pdf:grupo' })}
+        disabled={ocupado !== null}
+        data-testid="pdf-proposta-grupo"
+        className="mt-4 rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white
+          hover:bg-emerald-800 disabled:bg-slate-400"
+      >
+        {ocupado === 'pdf:grupo' ? 'Gerando…'
+          : opcoes.length > 1 ? `PDF da proposta completa (${opcoes.length} opções)` : 'PDF da proposta completa'}
+      </button>
 
       {opcoes.length > 0 && (
         <ul className="mt-4 space-y-3">
