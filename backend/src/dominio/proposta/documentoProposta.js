@@ -103,18 +103,19 @@ export function tarifasDaFatura(fe) {
 const ehPorPosto = (fe) => String(fe?.grupo_tarifario ?? '').toUpperCase() === 'A'
   || /irriga/i.test(`${fe?.subgrupo ?? ''} ${fe?.classificacao ?? ''}`)
 
-function diagnostico(fe, lacunas, { projeto = null, cliente = null } = {}) {
+function diagnostico(fe, lacunas, { projeto = null, cliente = null, local: localProj = null } = {}) {
   if (!fe) { lacunas.push('Projeto sem fatura extraída: página de diagnóstico sem dados.'); return null }
   const historico = historicoDaFatura(fe)
   const tarifas = tarifasDaFatura(fe)
+  if (historico.length === 0) lacunas.push('Fatura sem histórico de 12 meses: comparação feita contra o consumo informado.')
   if (ehPorPosto(fe) && tarifas?.tipo !== 'postos') {
     lacunas.push('Fatura de grupo A / irrigante sem tarifas por posto extraídas: mostrada a tarifa única.')
   }
-  const local = [fe.cidade, fe.estado].filter(Boolean).join('/')
+  const local = [fe.cidade, fe.estado].filter(Boolean).join('/') || localProj
   const classe = [fe.classificacao, fe.subgrupo, fe.tipo_ligacao].filter(Boolean).join(' · ')
   return {
     distribuidora: fe.concessionaria ?? null,
-    titular: fe.nome ?? null,
+    titular: fe.nome ?? cliente?.nome ?? null,
     unidade: [numeroDaUC({ projeto: projeto ?? { fatura_extracao: fe }, cliente }), local].filter(Boolean).join(' · ') || null,
     endereco: fe.endereco ?? null,
     classe: classe || null,
@@ -131,7 +132,15 @@ function produtividadeDoProjeto(p, eficienciaPadrao) {
   const efProj = num(p?.dimensionamento?.performance_ratio)
   const eficiencia = efProj ?? num(eficienciaPadrao)
   const valor = produtividadeMensal({ hsp, eficiencia })
-  return { hsp, eficiencia, dias: DIAS_MES_PADRAO, valor }
+  if (valor !== null) return { origem: 'local', hsp, eficiencia, dias: DIAS_MES_PADRAO, valor }
+  // Sem HSP gravado: a produtividade do PRÓPRIO dimensionamento do projeto
+  // (geração ÷ kWp que o operador já validou). Não é padrão inventado.
+  const g = num(p?.dimensionamento?.geracao_mensal_kwh)
+  const k = num(p?.dimensionamento?.potencia_kwp)
+  if (g !== null && k !== null && g > 0 && k > 0) {
+    return { origem: 'dimensionamento', hsp: null, eficiencia, dias: DIAS_MES_PADRAO, valor: g / k }
+  }
+  return { origem: null, hsp, eficiencia, dias: DIAS_MES_PADRAO, valor: null }
 }
 
 const br0 = (n) => Math.round(n).toLocaleString('pt-BR')
@@ -142,8 +151,10 @@ export function comentarioGeracao({ cmp, consumo, prod }) {
   if (!cmp || cmp.geracao_nova_kwh === null || consumo?.media_kwh == null) return null
   const pct = Math.round(cmp.cobertura_media_pct)
   const base = `A geração estimada de ${br0(cmp.geracao_nova_kwh)} kWh/mês representa ${pct}% da média de consumo `
-    + `(${br0(consumo.media_kwh)} kWh/mês), pela produtividade local de ${br0(prod.valor)} kWh/kWp/mês `
-    + `(irradiação ${br2(prod.hsp)} kWh/m²·dia × ${prod.dias} dias × eficiência ${Math.round(prod.eficiencia * 100)}%).`
+    + `(${br0(consumo.media_kwh)} kWh/mês), `
+    + (prod.origem === 'local'
+      ? `pela produtividade local de ${br0(prod.valor)} kWh/kWp/mês (irradiação ${br2(prod.hsp)} kWh/m²·dia × ${prod.dias} dias × eficiência ${Math.round(prod.eficiencia * 100)}%).`
+      : `pela produtividade de ${br0(prod.valor)} kWh/kWp/mês do dimensionamento do projeto.`)
   const faltas = (cmp.comparacoes ?? []).filter((c) => c.mes && c.deficit_kwh > 0)
   if (faltas.length === 0) {
     const picos = (cmp.comparacoes ?? []).filter((c) => c.mes)
@@ -173,22 +184,29 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
   const ec = empresa?.empresa_config ?? {}
   const eficienciaPadrao = empresa?.fv_padroes?.eficiencia_padrao ?? null
 
-  const diag = diagnostico(fe, lacunas, { projeto: base, cliente })
-  const historico = diag?.historico ?? []
   // Endereço da instalação = o do projeto (localizacao); a fatura só cobre
   // projetos antigos sem endereço próprio (2026-12-08).
   const lc = base?.localizacao ?? {}
   const local = [lc.cidade ?? fe?.cidade, lc.estado ?? fe?.estado].filter(Boolean).join('/') || null
   const enderecoConta = [lc.endereco_completo ?? fe?.endereco, local].filter(Boolean).join(', ') || null
+  const nomeCliente = cliente?.nome ?? fe?.nome ?? base?.nome ?? null
+  const diag = diagnostico(fe, lacunas, { projeto: base, cliente, local })
+  const historico = diag?.historico ?? []
+  // Sem histórico, compara contra o consumo informado (um ponto só, sem mês:
+  // não vira "pico" nem coluna de déficit).
+  const consumoInformado = num(fe?.consumo_mensal_kwh)
+  const baseConsumo = historico.length > 0
+    ? historico.map((h) => ({ mes: h.mes, kwh: h.kwh }))
+    : (consumoInformado !== null ? [{ mes: null, kwh: consumoInformado }] : [])
 
   const paginas = opcoes.map(({ projeto, orcamento }, i) => {
     const n = num(projeto?.opcao_numero) ?? i + 1
     const arranjo = arranjoDaOpcao(projeto)
     const prod = produtividadeDoProjeto(projeto, eficienciaPadrao)
     const lac = []
-    if (prod.valor === null) lac.push('sem irradiação ou eficiência: geração não calculada')
+    if (prod.valor === null) lac.push('sem irradiação gravada nem dimensionamento: geração não calculada')
     const r = compararOpcoes({
-      historico: historico.map((h) => ({ mes: h.mes, kwh: h.kwh })),
+      historico: baseConsumo,
       produtividadeKwhKwpMes: prod.valor,
       opcoes: [{ id: String(n), potencia_kwp: arranjo.potencia_cc_kwp }],
     })
@@ -224,7 +242,7 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
         geracao_kwh: cmp.geracao_nova_kwh,
         referencias: [
           r.consumo.media_kwh !== null ? { rotulo: 'Média', kwh: r.consumo.media_kwh } : null,
-          ...r.consumo.ultimos.map((u) => ({ rotulo: u.mes, kwh: u.kwh })),
+          ...r.consumo.ultimos.filter((u) => u.mes).map((u) => ({ rotulo: u.mes, kwh: u.kwh })),
         ].filter(Boolean),
       } : null,
       _cmp: cmp,
@@ -237,7 +255,7 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
       const c = paginas[0]._cmp
       return (c?.comparacoes ?? []).filter((x) => x.mes).map((x) => ({ rotulo: x.mes, kwh: x.kwh }))
     })(),
-    media_kwh: historico.length ? historico.reduce((a, h) => a + h.kwh, 0) / historico.length : null,
+    media_kwh: baseConsumo.length ? baseConsumo.reduce((a, h) => a + h.kwh, 0) / baseConsumo.length : null,
     linhas: paginas.map((p) => ({
       numero: p.numero, rotulo: p.rotulo ?? p.titulo,
       geracao_kwh: p._cmp?.geracao_nova_kwh ?? null,
@@ -255,13 +273,14 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
   })
   for (const f of textos.faltando) lacunas.push(`Texto da proposta sem valor para {${f}}.`)
 
-  const nomeCliente = cliente?.nome ?? fe?.nome ?? base?.nome ?? null
   return {
     emissor: {
       nome: ec.nomeFantasia || 'Forte Solar',
       razao_social: ec.razaoSocial || null,
       cnpj: ec.cnpj || null,
-      endereco: [ec.endereco, [ec.cidade, ec.uf].filter(Boolean).join('/'), ec.cep ? `CEP ${ec.cep}` : null].filter(Boolean).join(' – ') || null,
+      endereco: (ec.endereco || ec.cidade)
+        ? [ec.endereco, [ec.cidade, ec.uf].filter(Boolean).join('/'), ec.cep ? `CEP ${ec.cep}` : null].filter(Boolean).join(' – ')
+        : null,
       telefone: ec.telefone || ec.whatsapp || null,
       email: ec.email || null,
       logo: empresa?.branding?.logo ?? null,

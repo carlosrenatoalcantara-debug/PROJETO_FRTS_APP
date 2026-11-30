@@ -284,8 +284,9 @@ export function renderizarPropostaGrupo(d) {
       : (dg.consumo_kwh !== null ? `${n0(dg.consumo_kwh)} kWh` : null)
     tabelaKV([
       ['Titular', dg.titular], ['Unidade', dg.unidade], ['Classe / fornecimento', dg.classe],
-      ['Total da fatura', dg.total_r !== null ? brl(dg.total_r) : null], ['Consumo do período', consumoTxt],
-    ])
+      ['Total da fatura', dg.total_r !== null ? brl(dg.total_r) : null],
+      [dg.historico.length > 0 ? 'Consumo do período' : 'Consumo médio informado', consumoTxt ? `${consumoTxt}${dg.historico.length > 0 ? '' : '/mês'}` : null],
+    ].filter(([, v]) => v !== null && v !== undefined && v !== ''))   // linha sem dado não vai ao cliente
     if (dg.historico.length > 0) {
       h2('Histórico anual de consumo faturado')
       graficoHistorico(dg.historico)
@@ -392,26 +393,52 @@ export function renderizarPropostaGrupo(d) {
     secao++
   }
 
+  /**
+   * Seções de texto ocupando a página: escolhe o MAIOR corpo (12 → 9,5 pt)
+   * cujo conjunto cabe no espaço livre, descontada a `reserva` (ex.: aceite).
+   * Texto longo editado em Configurações cai para 9,5 pt e segue para a
+   * página seguinte normalmente.
+   */
+  function blocoDeTextos(secoes, reserva = 0) {
+    const medir = (t) => secoes.reduce((acc, s) => {
+      doc.font('Helvetica-Bold').fontSize(t + 2.5)
+      const ht = doc.heightOfString(s.titulo, { width: W })
+      doc.font('Helvetica').fontSize(t)
+      const hc = doc.heightOfString(s.texto, { width: W, lineGap: t * 0.4 })
+      return acc + ht + t * 0.6 + hc + t * 1.6
+    }, 0)
+    const livre = limite() - doc.y - reserva
+    let t = 9.5
+    for (let c = 12; c >= 9.5; c -= 0.25) { if (medir(c) <= livre) { t = c; break } }
+    for (const s of secoes) {
+      garantir(t * 5)
+      doc.fillColor(COR.teal).font('Helvetica-Bold').fontSize(t + 2.5).text(s.titulo, M, doc.y, { width: W })
+      doc.y += t * 0.6
+      doc.fillColor(COR.texto).font('Helvetica').fontSize(t).text(s.texto, M, doc.y, { width: W, lineGap: t * 0.4 })
+      doc.y += t * 1.6
+    }
+  }
+
   // ── 5 · Condições comerciais ──────────────────────────────────────────────
   novaPagina()
   h1(`${secao}. Condições comerciais, escopo e garantias`)
-  for (const s of d.textos.filter((t) => t.grupo === 'condicoes')) { h2(s.titulo); p(s.texto) }
+  blocoDeTextos(d.textos.filter((t) => t.grupo === 'condicoes'))
   secao++
 
   // ── 6 · Monitoramento + aceite ────────────────────────────────────────────
   novaPagina()
   h1(`${secao}. Monitoramento, conectividade e manutenção`)
-  for (const s of d.textos.filter((t) => t.grupo === 'monitoramento')) { h2(s.titulo); p(s.texto) }
+  blocoDeTextos(d.textos.filter((t) => t.grupo === 'monitoramento'), 210)
   garantir(170)
   h2('ACEITE DA PROPOSTA')
-  p(`Cliente: ${d.aceite.cliente ?? '_______________________________'}`)
-  doc.moveDown(1.5)
-  p('Assinatura: ____________________________________________________________')
-  doc.moveDown(0.6)
-  p('Data: _____ / _____ / _______')
+  p(`Cliente: ${d.aceite.cliente ?? '_______________________________'}`, { tam: 11 })
+  doc.moveDown(2)
+  p('Assinatura: ______________________________________________________', { tam: 11 })
+  doc.moveDown(1)
+  p('Data: _____ / _____ / _______', { tam: 11 })
   if (d.aceite.alternativas.length > 1) {
-    doc.moveDown(1)
-    p(`Alternativa escolhida:   ${d.aceite.alternativas.map((a) => `(   ) ${a}`).join('     ')}`)
+    doc.moveDown(1.2)
+    p(`Alternativa escolhida:   ${d.aceite.alternativas.map((a) => `(   ) ${a}`).join('     ')}`, { tam: 11 })
   }
 
   // ── Rodapé em todas as páginas ────────────────────────────────────────────

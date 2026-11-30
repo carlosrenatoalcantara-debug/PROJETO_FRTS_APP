@@ -108,6 +108,28 @@ secao('6 · Grupo A sem postos extraídos → lacuna')
   ok(d.lacunas.some((l) => l.includes('por posto')), 'lacuna de postos')
 }
 
+secao('6b · Fatura incompleta: sem histórico, sem HSP, cidade só na localização')
+{
+  const p = {
+    opcao_numero: 1, nome: 'Opção 1',
+    fatura_extracao: { concessionaria: 'DIST X', consumo_mensal_kwh: 989, valor_kwh: 1.03, historico_12meses: [] },
+    localizacao: { cidade: 'Cidade Teste', estado: 'RN', endereco_completo: 'Rua Fictícia, 10, Cidade Teste - RN' },
+    dimensionamento: { potencia_kwp: 8.1, geracao_mensal_kwh: 1038.83 },
+    arranjos: [{ topologia: 'string', paineis: [{ marca: 'M', modelo: 'X', potencia_w: 575, quantidade: 16 }],
+      inversores: [{ marca: 'I', modelo: 'Y', potencia_kw: 9.1 }] }],
+  }
+  const d = montarDocumentoProposta({ opcoes: [{ projeto: p, orcamento: null }], cliente: { nome: 'Cliente Teste' } })
+  ok(d.capa.unidade === 'Cidade Teste/RN', 'unidade vem da localização')
+  ok(d.diagnostico.titular === 'Cliente Teste', 'titular cai no cliente')
+  // 9,2 kWp × (1038,83 / 8,1)
+  ok(Math.round(d.opcoes[0].kit.geracao_kwh) === Math.round(9.2 * 1038.83 / 8.1), `geração pela produtividade do dimensionamento (${Math.round(d.opcoes[0].kit.geracao_kwh)})`)
+  ok(d.opcoes[0].comentario.includes('do dimensionamento do projeto') && d.opcoes[0].comentario.includes('(989 kWh/mês)'), 'comentário honesto sobre a origem')
+  ok(!d.opcoes[0].comentario.includes('null') && d.opcoes[0].barra.referencias.length === 1, 'sem "pico" inventado')
+  ok(d.textos.find((t) => t.id === 'entrega').texto.includes('Rua Fictícia, 10'), 'entrega = endereço da localização')
+  ok(d.lacunas.some((l) => l.includes('sem histórico')), 'lacuna de histórico declarada')
+  ok(d.emissor.endereco === null, 'UF sozinha não vira endereço do emissor')
+}
+
 secao('7 · Textos e pagamento')
 {
   ok(textoDoPagamento({ entrada_r: 1000, marcos: [{ descricao: 'na entrega das placas', pct: 50 }, { descricao: 'na conclusão da instalação', pct: 50 }] })
