@@ -115,3 +115,52 @@ export async function visualizarProposta(req, res) {
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
   }
 }
+
+/**
+ * GET /api/projetos-fv/:projetoId/proposta/grupo — FV-ORC-001 (b).
+ *
+ * PDF da proposta de GRUPO: todas as opções irmãs (`proposta_grupo_id`), na
+ * ordem de `opcao_numero`. Projeto sem grupo gera a proposta de uma opção só.
+ * Leitura apenas — nada é gravado.
+ */
+export async function gerarPropostaDeGrupo(req, res) {
+  try {
+    const id = req.params.projetoId
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID de projeto inválido' })
+    const base = await ProjetoFV
+      .findOne(aplicarEscopo({ _id: id }, req, { contexto: 'proposta.grupo' }))
+      .populate('clienteId', 'nome').lean()
+    if (!base) return res.status(404).json({ erro: 'Projeto não encontrado' })
+
+    const projetos = base.proposta_grupo_id
+      ? await ProjetoFV.find(aplicarEscopo(
+        { proposta_grupo_id: base.proposta_grupo_id, excluido: { $ne: true } }, req, { contexto: 'proposta.grupo' }))
+        .sort({ opcao_numero: 1 }).lean()
+      : [base]
+    // A fatura e o cliente são do grupo: vêm do projeto pedido, que fica à frente
+    // só para leitura de diagnóstico — a ordem das opções não muda.
+    const comFatura = projetos.map((p) => (p.fatura_extracao ? p : { ...p, fatura_extracao: base.fatura_extracao }))
+
+    const tenant = tenantDoReq(req)
+    const opcoes = await Promise.all(comFatura.map(async (projeto) => ({
+      projeto,
+      orcamento: await OrcamentoService.vigenteDoProjeto({ projeto_ref: projeto._id, empresa_id: tenant }).catch(() => null),
+    })))
+    const { EmpresaConfig } = await import('../models/EmpresaConfig.js')
+    const empresa = await EmpresaConfig.findOne({ chave: 'default' }).lean()
+
+    const { montarDocumentoProposta } = await import('../dominio/proposta/documentoProposta.js')
+    const { gerarPropostaGrupoPdf } = await import('../services/propostaGrupoPdf.js')
+    const documento = montarDocumentoProposta({ opcoes, cliente: base.clienteId ?? null, empresa, hoje: new Date() })
+    const buffer = await gerarPropostaGrupoPdf(documento)
+
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `inline; filename="proposta_grupo_${id}.pdf"`)
+    // Lacunas viajam no cabeçalho (sem dado de cliente): a tela pode avisar.
+    res.setHeader('X-Proposta-Lacunas', String(documento.lacunas.length))
+    res.send(buffer)
+  } catch (err) {
+    console.error('Erro ao gerar proposta de grupo:', err)
+    res.status(err.status || 500).json({ erro: err.message })
+  }
+}
