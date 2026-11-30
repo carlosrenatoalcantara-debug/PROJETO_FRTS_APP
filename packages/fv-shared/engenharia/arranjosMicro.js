@@ -82,8 +82,34 @@ export const POLITICA_EQUILIBRAR = Object.freeze({
     'fase forma os seus arranjos, sem passar do limite do fabricante.',
 })
 
+/**
+ * RAMAIS IGUAIS — 2026-11-30.
+ *
+ * O mesmo número de ramais do "mínimo de ramais", mas repartidos por igual:
+ * 4 micros com limite 3 dão 2+2, não 3+1. Não custa ramal a mais e o ramal
+ * mais carregado cai (Deye 10 A: 30 A → 20 A, cabo 6 → 4 mm²). Em instalação
+ * monofásica é a recomendada; em tri/bifásica é uma das opções.
+ */
+export const POLITICA_RAMAIS_IGUAIS = Object.freeze({
+  id: 'ramais_iguais',
+  rotulo: 'Ramais iguais',
+  descricao:
+    'O menor número de ramais que o limite do fabricante permite, com os ' +
+    'microinversores repartidos por igual entre eles (ex.: 2+2 em vez de 3+1).',
+})
+
 /** Na ordem em que são oferecidas: a primeira é a recomendada. */
-export const POLITICAS_ARRANJO = Object.freeze([POLITICA_EQUILIBRAR, POLITICA_ARRANJOS])
+export const POLITICAS_ARRANJO = Object.freeze([POLITICA_EQUILIBRAR, POLITICA_RAMAIS_IGUAIS, POLITICA_ARRANJOS])
+
+/**
+ * Políticas que fazem sentido para a instalação, a primeira recomendada.
+ * Monofásico: não há fases a equilibrar, então "Fases equilibradas" sai e
+ * "Ramais iguais" passa a ser a recomendada.
+ */
+export function politicasPara(fases) {
+  const n = fasesDaInstalacao(fases)
+  return n === 1 ? [POLITICA_RAMAIS_IGUAIS, POLITICA_ARRANJOS] : POLITICAS_ARRANJO
+}
 
 const _politica = (id) => POLITICAS_ARRANJO.find((p) => p.id === id) ?? POLITICA_ARRANJOS
 
@@ -130,6 +156,21 @@ export function agruparMicrosEmArranjos(quantidade, maxPorArranjo) {
     restante -= n
   }
   return grupos
+}
+
+/**
+ * Mesmo número de ramais que `agruparMicrosEmArranjos`, repartido por igual
+ * (os maiores primeiro): 4/3 → [2,2], 7/3 → [3,2,2], 5/3 → [3,2].
+ * @returns {number[]|null}
+ */
+export function agruparMicrosIguais(quantidade, maxPorArranjo) {
+  const q = _int(quantidade)
+  const max = _int(maxPorArranjo)
+  if (q === null || max === null) return null
+  const k = Math.ceil(q / max)
+  const base = Math.floor(q / k)
+  const sobra = q % k
+  return Array.from({ length: k }, (_, i) => base + (i < sobra ? 1 : 0))
 }
 
 /**
@@ -266,13 +307,14 @@ export function planejarMicros({
   }
 
   const escolhida = _politica(politica)
-  let tamanhos = agruparMicrosEmArranjos(nMicro, regra.max_por_cabo_tronco)
+  const agrupar = escolhida.id === POLITICA_ARRANJOS.id ? agruparMicrosEmArranjos : agruparMicrosIguais
+  let tamanhos = agrupar(nMicro, regra.max_por_cabo_tronco)
   let balanceamento = null
   const divisao = escolhida.id !== POLITICA_EQUILIBRAR.id || tamanhos === null ? null
     : porFase ?? repartirMicrosPorFase([nMicro], nFases)?.[0] ?? null
   if (divisao !== null) {
     const ramais = divisao.flatMap((n, f) =>
-      (agruparMicrosEmArranjos(n, regra.max_por_cabo_tronco) ?? [])
+      (agruparMicrosIguais(n, regra.max_por_cabo_tronco) ?? [])
         .map((micros) => ({ micros, fase: FASES_VIVAS[f] })))
     tamanhos = ramais.map((r) => r.micros)
     balanceamento = _resumoDeAtribuicao(ramais, nFases, escolhida.id)
@@ -500,16 +542,16 @@ export function planejarComposicaoMicro({ modelos = [], fases = null, politica =
  */
 export function opcoesDeArranjo({ modelos = [], fases = null } = {}) {
   const nFases = fasesDaInstalacao(fases)
-  if (nFases === null || nFases < 2) return []
+  if (nFases === null) return []
   const comMicros = modelos.filter((m) => _int(m?.quantidade) !== null)
   if (comMicros.length === 0) return []
   const limiteDeclarado = comMicros.every((m) => regraDeArranjoMicro(m?.micro).fonte !== null)
 
   const vistas = new Set()
   const opcoes = []
-  for (const politica of POLITICAS_ARRANJO) {
+  for (const politica of politicasPara(nFases)) {
     // Sem limite, "encher" poria tudo num ramal só: não há o que sugerir.
-    if (!limiteDeclarado && politica.id !== POLITICA_EQUILIBRAR.id) continue
+    if (!limiteDeclarado && politica.id !== politicasPara(nFases)[0].id) continue
     const plano = planejarComposicaoMicro({
       modelos: modelos.map((m) => (regraDeArranjoMicro(m?.micro).fonte !== null ? m : {
         ...m, micro: { ...(m?.micro ?? {}), max_por_cabo_tronco: _int(m?.quantidade) },
@@ -517,7 +559,7 @@ export function opcoesDeArranjo({ modelos = [], fases = null } = {}) {
       fases, politica: politica.id,
     })
     const ramais = plano.por_modelo.flatMap((p, modelo) =>
-      (p.arranjos ?? []).map((a) => ({ modelo, fase: a.fase, micros: a.micros.length })))
+      (p.arranjos ?? []).map((a) => ({ modelo, fase: a.fase ?? (nFases === 1 ? 'L1' : null), micros: a.micros.length })))
     const chave = JSON.stringify(ramais)
     if (vistas.has(chave)) continue
     vistas.add(chave)
@@ -566,6 +608,6 @@ export function planoObsoleto(persistido, plano) {
 }
 
 export default {
-  FASES_VIVAS, POLITICA_ARRANJOS, POLITICA_EQUILIBRAR, POLITICAS_ARRANJO, fasesDaInstalacao,
-  agruparMicrosEmArranjos, balancearFases, repartirMicrosPorFase, opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto,
+  FASES_VIVAS, POLITICA_ARRANJOS, POLITICA_EQUILIBRAR, POLITICA_RAMAIS_IGUAIS, POLITICAS_ARRANJO, politicasPara, fasesDaInstalacao,
+  agruparMicrosEmArranjos, agruparMicrosIguais, balancearFases, repartirMicrosPorFase, opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto,
 }

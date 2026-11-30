@@ -695,9 +695,17 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                         {atual.length > 1 && r.rotulo ? ` ${r.rotulo}` : ''}
                         {r.corrente_a === null
                           ? ' · corrente de saída não cadastrada'
-                          : ` · ${r.corrente_a} A · ${r.cabo_mm2 === null ? 'cabo acima da tabela' : `cabo ${r.cabo_mm2} mm²`}`}
+                          : ` · ${r.corrente_a} A · ${r.cabo_mm2 === null ? 'cabo acima da tabela' : `cabo ${r.cabo_mm2} mm² · disjuntor ${r.disjuntor_a} A`}`}
                       </span>
                     ))}
+                    {o.juncao && (
+                      <span className="block text-slate-500" data-testid="juncao-ramais">
+                        Junção dos {o.ramais.length} ramais → circuito único até o quadro
+                        {composicao?.fases?.n === 1 ? '' : ' (fase mais carregada)'}: {o.juncao.corrente_a} A
+                        {o.juncao.cabo_mm2 === null ? ' · cabo acima da tabela'
+                          : ` · cabo ${o.juncao.cabo_mm2} mm²${o.juncao.disjuntor_a ? ` · disjuntor ${o.juncao.disjuntor_a} A` : ''}`}
+                      </span>
+                    )}
                     {o.fases?.fases_sem_arranjo?.length > 0 && (
                       <span className="block text-amber-700">{o.fases.fases_sem_arranjo.join(' e ')} sem micro</span>
                     )}
@@ -705,7 +713,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                 </label>
               ))}
               <p className="mt-1 text-xs text-slate-500">
-                Cabo mínimo por aquecimento (NBR 5410); confira queda de tensão e agrupamento.
+                Cabo e disjuntor mínimos por aquecimento e coordenação (NBR 5410: corrente ≤ disjuntor ≤ cabo); confira queda de tensão e agrupamento.
               </p>
               {!sugestoes[0].limite_declarado && (
                 <p className="mt-1 text-xs text-amber-700">

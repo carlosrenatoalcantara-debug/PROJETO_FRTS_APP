@@ -28,11 +28,11 @@ import {
 // Sprint E — o nível ACIMA do micro (arranjos e fases) mora no motor canônico,
 // como o nível de baixo. Aqui só se monta o payload e se traduz o resultado.
 import {
-  opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto, POLITICAS_ARRANJO,
+  opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto, POLITICAS_ARRANJO, politicasPara,
 } from '@fortesolar/fv-shared/engenharia/arranjos-micro'
 // Sprint E2 — corrente é motor separado, com veredito próprio. Não se mistura
 // com a distribuição de módulos: um pode estar completo e o outro não.
-import { avaliarCorrenteMicro, caboDoRamal, correnteDoRamal, VEREDITO } from '@fortesolar/fv-shared/engenharia/corrente-micro'
+import { avaliarCorrenteMicro, circuitoDaJuncao, correnteDoRamal, protecaoCoordenada, VEREDITO } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 import { envelopeDoMicro, entradaCcDoMicro, ehMicro } from './catalogo'
 
 /** Inteiro > 0 ou `null`. Vazio e 0 são ausência. */
@@ -317,9 +317,10 @@ export function sugestoesDeArranjo(config, fases) {
       const corrente_a = correnteDoRamal({
         correnteAcSaida: micro.corrente_ac_saida, micros: r.micros,
       }).corrente_a
-      return { ...r, rotulo: micro.rotulo, corrente_a, cabo_mm2: caboDoRamal(corrente_a) }
+      // Ib ≤ In ≤ Iz: disjuntor do ramal e o cabo que o suporta.
+      return { ...r, rotulo: micro.rotulo, corrente_a, ...protecaoCoordenada(corrente_a) }
     }),
-  }))
+  })).map((o) => ({ ...o, juncao: circuitoDaJuncao(o.ramais) }))
 }
 
 /**
@@ -330,7 +331,7 @@ export function politicaDaConfig(config, fases) {
   const salvos = (config ?? []).some((b) => Array.isArray(b?.arranjos) && b.arranjos.length > 0)
   const igual = salvos ? POLITICAS_ARRANJO.find((p) =>
     obsolescenciaDaComposicao(config, fases, p.id).every((o) => !o.obsoleto)) : null
-  return (igual ?? POLITICAS_ARRANJO[0]).id
+  return (igual ?? politicasPara(fases)[0]).id
 }
 
 /**

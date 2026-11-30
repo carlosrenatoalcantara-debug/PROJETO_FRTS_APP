@@ -43,7 +43,8 @@ describe('sugestão de arranjos por fase', () => {
   })
   it('fase com mais micros que o limite forma mais de um ramal, nunca acima dele', () => {
     const [a] = op(12)
-    expect(ramais(a)).toEqual(['L1:3', 'L1:1', 'L2:3', 'L2:1', 'L3:3', 'L3:1'])
+    // 2026-11-30: dentro da fase os ramais também são iguais (2+2, não 3+1).
+    expect(ramais(a)).toEqual(['L1:2', 'L1:2', 'L2:2', 'L2:2', 'L3:2', 'L3:2'])
     for (let q = 1; q <= 40; q += 1) {
       for (const o of op(q)) {
         expect(o.ramais.reduce((s, r) => s + r.micros, 0)).toBe(q)
@@ -56,8 +57,18 @@ describe('sugestão de arranjos por fase', () => {
     expect(op(9)).toHaveLength(1)
     expect(ramais(op(6, 'Bifásico')[0])).toEqual(['L1:3', 'L2:3'])
   })
-  it('monofásico, fase ausente e quantidade inválida não geram sugestão', () => {
-    expect(op(6, 'Monofásico')).toEqual([])
+  it('monofásico sugere ramais iguais (recomendada) e o mínimo de ramais', () => {
+    // 4 micros, limite 3, uma fase: 2+2 recomendado, 3+1 como alternativa.
+    const m = op(4, 'Monofásico')
+    expect(m.map((o) => o.politica.id)).toEqual(['ramais_iguais', 'minimo_de_ramais'])
+    expect(ramais(m[0])).toEqual(['L1:2', 'L1:2'])
+    expect(ramais(m[1])).toEqual(['L1:3', 'L1:1'])
+    expect(m[0].fases.n).toBe(1)
+  })
+  it('trifásico com 4 micros: 2+1+1, 2+2 e 3+1', () => {
+    expect(op(4).map((o) => ramais(o).join(' '))).toEqual(['L1:2 L2:1 L3:1', 'L1:2 L2:2', 'L1:3 L2:1'])
+  })
+  it('fase ausente e quantidade inválida não geram sugestão', () => {
     expect(op(6, null)).toEqual([])
     for (const q of [null, 0, -1, 'x']) expect(op(q)).toEqual([])
     expect(opcoesDeArranjo()).toEqual([])
@@ -111,10 +122,13 @@ describe('política salva', () => {
   it('sem arranjos salvos vale a recomendada; salvos, a que os reproduz', () => {
     expect(politicaDaConfig([bloco()], 'Trifásico')).toBe('equilibrar_fases')
     expect(politicaDaConfig(null, 'Trifásico')).toBe('equilibrar_fases')
-    for (const p of ['minimo_de_ramais', 'equilibrar_fases']) {
+    for (const p of ['minimo_de_ramais', 'equilibrar_fases', 'ramais_iguais']) {
       const { arranjos } = paraConfigPersistida([bloco()], 'Trifásico', p)[0]
-      expect(politicaDaConfig([bloco({ arranjos })], 'Trifásico')).toBe(p)
+      // Políticas que dão os MESMOS arranjos são intercambiáveis: vale a que os reproduz.
+      const achada = politicaDaConfig([bloco({ arranjos })], 'Trifásico')
+      expect(paraConfigPersistida([bloco()], 'Trifásico', achada)[0].arranjos).toEqual(arranjos)
     }
+    expect(politicaDaConfig(null, 'Monofásico')).toBe('ramais_iguais')
   })
 })
 
@@ -153,7 +167,8 @@ describe('quadro Fases', () => {
   })
   it('escolher a opção 2 refaz os arranjos e grava os dela', async () => {
     montar()
-    fireEvent.click(screen.getByLabelText('Opção 2: Mínimo de ramais'))
+    // 6 micros/limite 3: "Ramais iguais" e "Mínimo de ramais" dão 3+3 — uma opção só.
+    fireEvent.click(screen.getByLabelText('Opção 2: Ramais iguais'))
     expect(screen.getByLabelText('Fase L3').textContent).toContain('0 micro(s)')
     expect(salvarEtapa).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Salvar topologia'))
