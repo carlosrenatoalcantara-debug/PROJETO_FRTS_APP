@@ -30,7 +30,7 @@ const localizacaoV3Schema = new mongoose.Schema({
   irradiancia_kwh_kwp_dia: { type: Number, default: null },
   fonte_irradiancia: {
     type: String,
-    enum: ['nasa_power', 'manual', 'padrao_regional', null],
+    enum: ['nasa_power', 'inpe_labren', 'manual', 'padrao_regional', null],
     default: null,
   },
 

@@ -73,7 +73,7 @@ const LocalSchema = new mongoose.Schema({
   hsp0_kwh_m2_dia:        { type: Number, default: null },  // irradiância horizontal (dado bruto)
   fonte_irradiancia: {
     type: String,
-    enum: ['nasa_power', 'manual', 'padrao_regional', null],
+    enum: ['nasa_power', 'inpe_labren', 'manual', 'padrao_regional', null],
     default: null,
   },
   data_coleta_climatica:  { type: Date, default: null },
