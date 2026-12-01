@@ -25,6 +25,7 @@ const criarOpcao = vi.fn()
 const aceitarOpcao = vi.fn()
 const enviarProposta = vi.fn()
 const obterEnvioDaProposta = vi.fn()
+const registrarCanalDaProposta = vi.fn()
 const baixarPdfDaProposta = vi.fn()
 const baixarPdfDoGrupo = vi.fn()
 const navegar = vi.fn()
@@ -35,6 +36,7 @@ vi.mock('../api/agregadosFvApi', () => ({
   aceitarOpcao: (...a) => aceitarOpcao(...a),
   enviarProposta: (...a) => enviarProposta(...a),
   obterEnvioDaProposta: (...a) => obterEnvioDaProposta(...a),
+  registrarCanalDaProposta: (...a) => registrarCanalDaProposta(...a),
   baixarPdfDaProposta: (...a) => baixarPdfDaProposta(...a),
   baixarPdfDoGrupo: (...a) => baixarPdfDoGrupo(...a),
 }))
@@ -43,7 +45,8 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => navegar,
 }))
 
-const PROJETO = { _id: 'p1', nome: 'Proposta X' }
+const PROJETO = { _id: 'p1', nome: 'Proposta X',
+  clienteId: { nome: 'Maria Silva', telefone: '(84) 99999-0000', email: 'maria@exemplo.com' } }
 vi.mock('../providers/ProjetoProvider', () => ({
   useProjeto: () => ({
     projetoId: 'p1', projeto: PROJETO, carregando: false, erro: null,
@@ -51,7 +54,8 @@ vi.mock('../providers/ProjetoProvider', () => ({
   }),
 }))
 
-import EtapaProposta from '../paginas/etapas/EtapaProposta'
+import EtapaProposta, { passosDaSituacao } from '../paginas/etapas/EtapaProposta'
+import { resumoDoKit } from '../componentes/KitDaOpcao'
 import { ETAPAS_FLUXO, etapaPorChave, vizinhas } from '../fluxo'
 
 const OP1 = { _id: 'p1', nome: 'Proposta X — Opção 01', opcao_rotulo: 'Opção 01',
@@ -83,12 +87,13 @@ beforeEach(() => {
 // ═══ 1 · Lugar no fluxo ═════════════════════════════════════════════════════
 describe('FV-DOM-032 · lugar no fluxo', () => {
   // FV-COM-001: gera-se a proposta, DEPOIS ela vai para aprovação (envio e aceite).
-  it('1 · Proposta vem depois do Orçamento e antes da Aprovação', () => {
+  it('1 · Proposta vem depois do Orçamento; Aprovação é seção dela', () => {
     const chaves = ETAPAS_FLUXO.map((e) => e.chave)
     expect(chaves.indexOf('proposta')).toBeGreaterThan(chaves.indexOf('orcamentos'))
     expect(chaves.indexOf('proposta')).toBeLessThan(chaves.indexOf('aprovacao'))
     expect(vizinhas('proposta').proxima).toBe('aprovacao')
     expect(etapaPorChave('proposta')).toMatchObject({ rotulo: 'Proposta', agregado: 'ProjetoFV' })
+    expect(etapaPorChave('aprovacao').secaoDe).toBe('proposta')
   })
 })
 
@@ -123,7 +128,7 @@ describe('FV-DOM-032 · grupo com duas opções', () => {
     expect(screen.getByText('Opção 01')).toBeTruthy()
     expect(screen.getByText('Opção 02')).toBeTruthy()
     expect(screen.getByText('(em edição)')).toBeTruthy()
-    expect(screen.getByText(/15\.6 kWp/)).toBeTruthy()
+    expect(screen.getByText(/15,6 kWp/)).toBeTruthy()
   })
 
   it('5 · oferece o aceite em cada opção enquanto nenhuma foi aceita', async () => {
@@ -220,14 +225,14 @@ describe('FV-UX-035 · envio da proposta ao cliente', () => {
     expect(screen.getByText(/Aberto 3×/)).toBeTruthy()
   })
 
-  it('14 · enviar chama o servidor e recarrega o estado', async () => {
+  it('14 · gerar o link chama o servidor (sem e-mail automático) e recarrega o estado', async () => {
     listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [OP1, OP2], aceita: null })
     obterEnvioDaProposta.mockResolvedValue(NAO_ENVIADA)
     enviarProposta.mockResolvedValue({ sucesso: true })
     await montar()
 
-    fireEvent.click(screen.getByText('Enviar ao cliente'))
-    await waitFor(() => expect(enviarProposta).toHaveBeenCalledWith('p1', {}))
+    fireEvent.click(screen.getByText('Gerar link da proposta'))
+    await waitFor(() => expect(enviarProposta).toHaveBeenCalledWith('p1', { enviar_email: false }))
     // Duas leituras: a da montagem e a de depois do envio.
     await waitFor(() => expect(obterEnvioDaProposta.mock.calls.length).toBe(2))
   })
@@ -323,5 +328,96 @@ describe('FV-UX-036 · PDF da proposta', () => {
       resolve(process.cwd(), 'src/fv/paginas/etapas/EtapaProposta.jsx'), 'utf8')
     expect(/jsPDF|pdfkit/i.test(fonte)).toBe(false)
     expect(fonte.includes('baixarPdfDaProposta')).toBe(true)
+  })
+})
+
+// ═══ 2026-12-01 · Proposta + Aprovação: situação, canais e kit ══════════════
+describe('Proposta · situação no topo', () => {
+  const COM_ORC = (o, estado = 'RASCUNHO', extra = {}) => ({ ...o, orcamento: { estado, total_venda_r: 26840 }, ...extra })
+
+  it('23 · passos vêm do servidor: orçamento, envio por canal, leitura, aceite, aprovação', () => {
+    const op1 = COM_ORC(OP1)
+    const op2 = COM_ORC(OP2, 'APROVADO', { baseline: { hash: 'h' }, proposta_aceite: { aceita: true } })
+    const envio = { ...ENVIADA, canais: [{ canal: 'whatsapp', em: '2026-11-30T22:12:00Z' }],
+      ultimo: { ...ENVIADA.ultimo, visualizacoes: 2 } }
+    const p = passosDaSituacao({ opcoes: [op1, op2], envio, aceita: op2, atualId: 'p1' })
+    expect(p.map((x) => x.feito)).toEqual([true, true, true, true, true])
+    expect(p[0].detalhe).toBe('2 de 2 opções')
+    expect(p[1].detalhe).toMatch(/^WhatsApp /)
+    expect(p[2].detalhe).toBe('2 visualizações')
+    expect(p[3].detalhe).toBe('Opção 02')
+  })
+
+  it('24 · sem canal registrado diz isso, sem inventar', () => {
+    const p = passosDaSituacao({ opcoes: [OP1], envio: ENVIADA, aceita: null, atualId: 'p1' })
+    expect(p[0]).toMatchObject({ feito: false, detalhe: '0 de 1 opção' })
+    expect(p[1].detalhe).toBe('link gerado; canal não registrado')
+    expect(p[4].feito).toBe(false)
+  })
+
+  it('25 · a tela mostra a situação', async () => {
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [OP1, OP2], aceita: null })
+    await montar()
+    expect(screen.getByTestId('situacao-proposta').textContent).toMatch(/Enviada ao cliente/)
+  })
+})
+
+describe('Proposta · envio por canal', () => {
+  beforeEach(() => {
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [OP1, OP2], aceita: null })
+    registrarCanalDaProposta.mockResolvedValue({ sucesso: true })
+  })
+
+  it('26 · WhatsApp abre o wa.me do cliente com o link VIGENTE e registra o canal', async () => {
+    const aba = { location: { href: '' }, close: vi.fn() }
+    window.open = vi.fn(() => aba)
+    await montar()
+    fireEvent.click(screen.getByText('WhatsApp'))
+    await waitFor(() => expect(registrarCanalDaProposta).toHaveBeenCalledWith('p1', 'whatsapp'))
+    expect(enviarProposta).not.toHaveBeenCalled()          // link vigente: não gera outro
+    expect(aba.location.href).toMatch(/^https:\/\/wa\.me\/5584999990000\?text=/)
+    expect(decodeURIComponent(aba.location.href)).toContain('http://app/proposta/tok123')
+  })
+
+  it('27 · sem link, gera antes (sem e-mail automático) e então registra', async () => {
+    obterEnvioDaProposta.mockResolvedValue(NAO_ENVIADA)
+    enviarProposta.mockResolvedValue({ url: 'http://app/proposta/novo' })
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue() } })
+    await montar()
+    fireEvent.click(screen.getByText('Copiar link'))
+    await waitFor(() => expect(registrarCanalDaProposta).toHaveBeenCalledWith('p1', 'link'))
+    expect(enviarProposta).toHaveBeenCalledWith('p1', { enviar_email: false })
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('http://app/proposta/novo')
+  })
+
+  it('28 · erro do servidor chega ao operador e nada é registrado', async () => {
+    obterEnvioDaProposta.mockResolvedValue(NAO_ENVIADA)
+    enviarProposta.mockRejectedValue(Object.assign(new Error('Sem orçamento vigente em: Opção 02.'),
+      { codigo: 'SEM_ORCAMENTO_APROVADO' }))
+    await montar()
+    fireEvent.click(screen.getByText('Em mãos'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Sem orçamento vigente/))
+    expect(registrarCanalDaProposta).not.toHaveBeenCalled()
+  })
+})
+
+describe('KitDaOpcao · resumo do kit', () => {
+  it('29 · kWp, topologia, total, estado e itens do kit', () => {
+    const r = resumoDoKit({
+      dimensionamento: { potencia_kwp: 8.1 }, topologia: 'micro',
+      orcamento: { estado: 'RASCUNHO', total_venda_r: 26840 },
+      modulos: [{ marca: 'Znshine', modelo: 'ZXM7', quantidade: 15, potencia_w: 540 }],
+      inversores: [{ marca: 'Hoymiles', modelo: 'HMS-2000', quantidade: 2, potencia_kw: 2 }],
+      estrutura: 'Fibrocimento',
+    })
+    expect(r.cabecalho.join(' · ').replace(/ /g, ' '))
+      .toBe('8,1 kWp · Microinversor · R$ 26.840,00 · orçamento em rascunho')
+    expect(r.itens).toEqual(['15 × Znshine ZXM7 540 W', '2 × Hoymiles HMS-2000 (2 kW)', 'Estrutura: Fibrocimento'])
+  })
+
+  it('30 · sem fato, sem segmento; sem orçamento é dito', () => {
+    expect(resumoDoKit({ modulos: [{ quantidade: 0 }], inversores: [] }))
+      .toEqual({ cabecalho: ['sem orçamento salvo'], itens: [] })
+    expect(resumoDoKit(null)).toEqual({ cabecalho: [], itens: [] })
   })
 })

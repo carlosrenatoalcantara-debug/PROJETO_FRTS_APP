@@ -24,7 +24,7 @@ import { OrcamentoService } from '../services/OrcamentoService.js'
 import { EnvioPropostaService } from '../services/EnvioPropostaService.js'
 import {
   exigirAceitavel, montarEvidenciaAceite, avaliarEnvio, ehEnvioCanonico,
-  envioVigente, ErroProposta, MOTIVOS_PROPOSTA,
+  envioVigente, ErroProposta, MOTIVOS_PROPOSTA, canaisDoEnvio,
 } from '../dominio/proposta/index.js'
 // FV-DOM-042 — Parecer de Acesso: normalização, validação e conflito no domínio.
 import {
@@ -2401,6 +2401,10 @@ export const listarOpcoesFV = async (req, res) => {
         // persiste `quantidade`. `inversor` continua na resposta como resumo
         // legível; quem precisa da verdade usa `inversores[]`.
         inversores: composicao.inversores,
+        // Resumo do kit nos cartões de opção (Proposta e Orçamento).
+        modulos: composicao.modulos.map((m) => ({
+          marca: m.marca, modelo: m.modelo, quantidade: m.quantidade, potencia_w: m.potencia_w,
+        })),
         inversor: composicao.inversores.length === 1
           ? composicao.inversores[0].modelo
           : (composicao.inversores.length > 1
@@ -2514,6 +2518,7 @@ export const enviarPropostaFV = async (req, res) => {
       cliente: projeto.clienteId ?? null,
       validade_dias: req.body?.validade_dias,
       destinatario: req.body?.destinatario ?? null,
+      enviar_email: req.body?.enviar_email !== false,
       usuario: req.auth?.id || req.auth?.email || null,
     })
     auditarCiclo(req, 'PROPOSTA_ENVIADA', projeto._id,
@@ -2531,6 +2536,35 @@ export const enviarPropostaFV = async (req, res) => {
 }
 
 /**
+ * POST /api/projetos-fv/:id/proposta/canal — registra por onde o link chegou
+ * ao cliente: { canal: whatsapp|email|link|impresso|pessoalmente, observacao? }.
+ */
+export const registrarCanalDaProposta = async (req, res) => {
+  try {
+    if (!_exigirMongo(res)) return
+    const projeto = await ProjetoFV.findOne(
+      aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' })).lean()
+    if (!projeto) return res.status(404).json({ mensagem: 'Projeto não encontrado' })
+    const registro = await EnvioPropostaService.registrarCanal({
+      projeto,
+      empresaId: tenantDoReq(req),
+      canal: req.body?.canal,
+      observacao: req.body?.observacao ?? null,
+      usuario: req.auth?.id || req.auth?.email || null,
+    })
+    auditarCiclo(req, 'PROPOSTA_CANAL_REGISTRADO', projeto._id,
+      `grupo=${projeto.proposta_grupo_id} share=${registro.share_id} canal=${registro.canal}`)
+    res.json({ sucesso: true, registro })
+  } catch (err) {
+    if (err instanceof ErroProposta) {
+      return res.status(err.status).json({ erro: err.message, codigo: err.codigo })
+    }
+    console.error('❌ Erro ao registrar canal da proposta:', err)
+    res.status(500).json({ erro: err.message })
+  }
+}
+
+/**
  * GET /api/projetos-fv/:id/proposta/envio — estado do envio (leitura interna).
  */
 export const obterEnvioDaProposta = async (req, res) => {
@@ -2542,17 +2576,17 @@ export const obterEnvioDaProposta = async (req, res) => {
 
     // FV-UX-038 (D4): o envio é do GRUPO — o tracking também. Lê-lo só desta
     // irmã reportava 0 visualizações mesmo com o cliente tendo aberto o link.
-    const envio = avaliarEnvio({
-      grupoId: projeto.proposta_grupo_id,
-      compartilhamentos: await EnvioPropostaService.compartilhamentosDoGrupo({
-        projeto, empresaId: tenantDoReq(req),
-      }),
+    const compartilhamentos = await EnvioPropostaService.compartilhamentosDoGrupo({
+      projeto, empresaId: tenantDoReq(req),
     })
+    const envio = avaliarEnvio({ grupoId: projeto.proposta_grupo_id, compartilhamentos })
     res.json({
       sucesso: true,
       enviada: envio.enviada,
       vigente: envio.vigente,
       envios: envio.envios,
+      // Por onde a proposta chegou ao cliente, de todos os links, mais recente primeiro.
+      canais: canaisDoEnvio({ grupoId: projeto.proposta_grupo_id, compartilhamentos }),
       // O link é devolvido para que o operador possa reenviá-lo por outro meio.
       ultimo: envio.ultimo ? {
         share_id: envio.ultimo.share_id,

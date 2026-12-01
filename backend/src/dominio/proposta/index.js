@@ -36,7 +36,41 @@ export const MOTIVOS_PROPOSTA = Object.freeze({
   OPCAO_FORA_DO_ENVIO:   'OPCAO_FORA_DO_ENVIO',
   ORIGEM_INVALIDA:       'ORIGEM_INVALIDA',
   SEM_ORCAMENTO_APROVADO: 'SEM_ORCAMENTO_APROVADO',
+  CANAL_INVALIDO:        'CANAL_INVALIDO',
 })
+
+/**
+ * Por onde a proposta chegou ao cliente (2026-12-01). O link é o envio; o canal
+ * é só o registro de como ele foi entregue — WhatsApp e e-mail registram ao
+ * abrir, impresso e em mãos são marcados pelo operador.
+ */
+export const CANAIS_ENVIO = Object.freeze({
+  whatsapp: 'WhatsApp',
+  email: 'E-mail',
+  link: 'Link copiado',
+  impresso: 'Impresso',
+  pessoalmente: 'Em mãos',
+})
+
+/** Canal conhecido ou ErroProposta CANAL_INVALIDO. */
+export function validarCanal(canal) {
+  if (typeof canal !== 'string' || !Object.hasOwn(CANAIS_ENVIO, canal)) {
+    throw new ErroProposta(MOTIVOS_PROPOSTA.CANAL_INVALIDO,
+      `Canal de envio inválido: use ${Object.keys(CANAIS_ENVIO).join(', ')}.`)
+  }
+  return canal
+}
+
+/** Registros de canal de todos os envios canônicos, do mais recente ao mais antigo. */
+export function canaisDoEnvio({ grupoId, compartilhamentos = [] }) {
+  return (compartilhamentos ?? [])
+    .filter((s) => ehEnvioCanonico(s, grupoId))
+    .flatMap((s) => (s.canais ?? []).map((c) => ({
+      canal: c.canal, em: c.em ?? null, por: c.por ?? null,
+      observacao: c.observacao ?? null, share_id: s.share_id ?? null,
+    })))
+    .sort((a, b) => new Date(b.em ?? 0) - new Date(a.em ?? 0))
+}
 
 /** Origens legítimas de um aceite. Fechado: qualquer outra é recusada. */
 export const ORIGENS_ACEITE = Object.freeze(['cliente', 'interno'])
@@ -47,7 +81,7 @@ export class ErroProposta extends Error {
     this.name = 'ErroProposta'
     this.codigo = motivo
     this.status = motivo === MOTIVOS_PROPOSTA.ENVIO_EXPIRADO ? 410
-      : motivo === MOTIVOS_PROPOSTA.ORIGEM_INVALIDA ? 400
+      : motivo === MOTIVOS_PROPOSTA.ORIGEM_INVALIDA || motivo === MOTIVOS_PROPOSTA.CANAL_INVALIDO ? 400
       : 409
   }
 }

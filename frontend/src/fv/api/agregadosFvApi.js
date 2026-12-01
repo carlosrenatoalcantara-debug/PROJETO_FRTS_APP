@@ -384,6 +384,12 @@ export function enviarProposta(projetoId, dados = {}) {
     { method: 'POST', body: json(dados) }, 'enviarProposta')
 }
 
+/** Registra por onde o link chegou ao cliente: whatsapp|email|link|impresso|pessoalmente. */
+export function registrarCanalDaProposta(projetoId, canal, observacao = null) {
+  return enviar(`${base(projetoId)}/proposta/canal`,
+    { method: 'POST', body: json({ canal, ...(observacao ? { observacao } : {}) }) }, 'registrarCanalDaProposta')
+}
+
 /** Estado do envio: se já foi, se está vigente, o link e o tracking de acesso. */
 export function obterEnvioDaProposta(projetoId) {
   return enviar(`${base(projetoId)}/proposta/envio`, {}, 'envioDaProposta')

@@ -76,7 +76,9 @@ export const ETAPAS_FLUXO = Object.freeze([
   // FV-COM-001: Proposta vem ANTES da Aprovação — gera-se a proposta, depois
   // ela é enviada e aceita.
   { chave: 'proposta',   rotulo: 'Proposta',          grupo: 'comercial', agregado: 'ProjetoFV' },
-  { chave: 'aprovacao',  rotulo: 'Aprovação',         grupo: 'comercial', agregado: 'Orcamento' },
+  // 2026-12-01: Aprovação é SEÇÃO da Proposta — a situação da proposta (envio,
+  // leitura, aceite, aprovação) fica no topo dela; `/aprovacao` abre lá.
+  { chave: 'aprovacao',  rotulo: 'Aprovação',         grupo: 'comercial', agregado: 'Orcamento', secaoDe: 'proposta' },
   // FV-UX-017: o Financeiro é DERIVADO do projeto + orçamento vigente (INV-58),
   // não tem agregado próprio. Fica no comercial porque é o retorno da proposta.
   { chave: 'financeiro', rotulo: 'Financeiro',        grupo: 'comercial', agregado: 'Orcamento' },

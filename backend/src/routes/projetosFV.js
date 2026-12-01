@@ -31,7 +31,8 @@ import {
   criarOpcaoFV,                // FV-DOM-032 — opções concorrentes da proposta
   enviarPropostaFV,            // FV-UX-035 — envio da proposta ao cliente
   obterEnvioDaProposta,
-  registrarParecerFV,          // FV-DOM-042 — Parecer de Acesso
+  registrarCanalDaProposta,    // 2026-12-01 — canal do envio (WhatsApp, e-mail, impresso…)
+  registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
   obterParecerFV,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
@@ -92,6 +93,7 @@ router.post('/:id/proposta/aceitar',   aceitarOpcaoDaProposta)
 // FV-UX-035 — o envio ao cliente precede o aceite.
 router.post('/:id/proposta/enviar',    enviarPropostaFV)
 router.get('/:id/proposta/envio',      obterEnvioDaProposta)
+router.post('/:id/proposta/canal',     registrarCanalDaProposta)
 
 // FV-DOM-042 — Parecer de Acesso. Pertence a um projeto que já existe (D2);
 // a confirmação humana é o portão antes de qualquer uso do dado.

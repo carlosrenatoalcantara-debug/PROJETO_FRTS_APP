@@ -21,7 +21,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   avaliarEnvio, avaliarAceite, ehEnvioCanonico, envioVigente, montarEvidenciaAceite,
-  ORIGEM_ENVIO_CANONICO, MOTIVOS_PROPOSTA,
+  ORIGEM_ENVIO_CANONICO, MOTIVOS_PROPOSTA, CANAIS_ENVIO, validarCanal, canaisDoEnvio,
 } from '../proposta/index.js'
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
@@ -199,6 +199,36 @@ secao('8 · O e-mail nunca é afirmado sem ter sido enviado')
     'o service nunca escreve `enviado: true` por conta própria — quem diz é o transporte')
   ok(/email = \{ enviado: false/.test(svc),
     'sem destinatário, o padrão é `enviado: false` com motivo')
+}
+
+// ═══ 9 · Canal do envio (2026-12-01) ═══════════════════════════════════════
+secao('9 · O canal registra por onde o link chegou; não cria envio')
+{
+  const g = 'g1'
+  const shares = [
+    { origem: ORIGEM_ENVIO_CANONICO, proposta_grupo_id: g, share_id: 'A',
+      canais: [{ canal: 'impresso', em: '2026-11-29T10:00:00Z' }] },
+    { origem: ORIGEM_ENVIO_CANONICO, proposta_grupo_id: g, share_id: 'B',
+      canais: [{ canal: 'whatsapp', em: '2026-11-30T10:00:00Z' }] },
+    { origem: null, share_id: 'LEGADO', canais: [{ canal: 'email', em: '2026-12-01T10:00:00Z' }] },
+  ]
+  const c = canaisDoEnvio({ grupoId: g, compartilhamentos: shares })
+  ok(c.length === 2 && c[0].canal === 'whatsapp' && c[0].share_id === 'B',
+    'canais só dos envios canônicos do grupo, mais recente primeiro')
+  ok(validarCanal('whatsapp') === 'whatsapp', 'canal conhecido passa')
+  let codigo = null
+  try { validarCanal('fax') } catch (e) { codigo = e.codigo; ok(e.status === 400, 'canal inválido é 400') }
+  ok(codigo === MOTIVOS_PROPOSTA.CANAL_INVALIDO, 'canal desconhecido é recusado com CANAL_INVALIDO')
+  ok(Object.keys(CANAIS_ENVIO).join() === 'whatsapp,email,link,impresso,pessoalmente', 'vocabulário fechado')
+
+  const svc = ler('services/EnvioPropostaService.js')
+  const corpo = svc.slice(svc.indexOf('export async function registrarCanal'),
+    svc.indexOf('export async function estadoDeEnvio'))
+  ok(corpo.includes('PROPOSTA_NAO_ENVIADA') && !corpo.includes('montarSnapshotDaProposta'),
+    'sem envio, recusa — registrar canal nunca gera link nem snapshot')
+  ok(corpo.includes("arrayFilters: [{ 'e.share_id': estado.ultimo.share_id }]"),
+    'grava só no ÚLTIMO envio, em todas as irmãs')
+  ok(/enviar_email \? \(destinatario/.test(svc), 'gerar link com `enviar_email: false` não dispara e-mail')
 }
 
 console.log(falhas === 0
