@@ -122,7 +122,6 @@ import rotasKitsV1       from './routes/kitsV1.js'              // 🔍 Motor de
 import rotasMateriais    from './routes/materiais.js'           // 📦 Catálogo Mestre de Materiais (P0-CATALOGO Fase 1)
 import rotasCategoriasMaterial from './routes/categoriasMaterial.js'  // 📦 Templates de Categoria (P0-CATALOGO Fase 2A)
 // import rotasBillIntake   from './routes/billIntakeRoutes.js'   // 📋 Bill intake + parser (S3.1) — BLOCKED by pdfjs-dist
-import rotasAuthV2       from './routes/authv2.js'            // 🔐 Auth v2 - S3.7 (Login simplificado)
 import errorHandler      from './middleware/errorHandler.js'
 
 const app  = express()
@@ -216,8 +215,9 @@ app.use('/api/reconectar', async (_req, res) => {
 })
 // 🔐 Usar nova rota de autenticação segura
 app.use('/api/auth',         rotasAuthSegura)
-// 🔐 Auth v2 - S3.7 (Simplificado para multiuser pilot)
-app.use('/api/authv2',       rotasAuthV2)
+// /api/authv2 foi desmontada em 2026-11-25: o cadastro era anônimo, aceitava `perfil`
+// do corpo e devolvia token de administrador; o login não limitava tentativas nem
+// recusava usuário inativo. Contas novas entram por convite, em /api/gestao.
 // 🔐 Gerenciamento seguro de integrações (APIs, chaves)
 app.use('/api/integrations', rotasIntegrations)
 // 🌞 Motor de dimensionamento FV (Sprint 1 — sem efeito em dados existentes)

@@ -216,7 +216,7 @@ secao('3 · O PDF é por opção ou pelo grupo?')
 secao('7 · Isolamento por empresa_id')
 {
   const jwt = (await import('jsonwebtoken')).default
-  const outro = jwt.sign({ userId: '000000000000000000000002', email: 'x@y.com', perfil: 'admin',
+  const outro = jwt.sign({ sub: '000000000000000000000002', email: 'x@y.com', perfil: 'admin',
     empresa_id: '0'.repeat(23) + '9' }, 'validacao_fv_ux_018_secret_local', { expiresIn: '1h' })
   const r = await api('POST', `/api/projetos-fv/${P1}/proposta/gerar`, {}, outro)
   achado(r.status === 404 || r.status === 403,

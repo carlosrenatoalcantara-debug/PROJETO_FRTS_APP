@@ -355,7 +355,7 @@ secao('12 · SEGURANÇA — dois tenants')
 const jwt = (await import('jsonwebtoken')).default
 const SEGREDO = process.env.JWT_SECRET || 'validacao_fv_ux_018_secret_local'
 const outraEmpresa = new mongoose.Types.ObjectId()
-const tokenB = jwt.sign({ userId: '000000000000000000000009', email: 'b@teste.com',
+const tokenB = jwt.sign({ sub: '000000000000000000000009', email: 'b@teste.com',
   perfil: 'admin', empresa_id: String(outraEmpresa) }, SEGREDO, { expiresIn: '1h' })
 
 const leituraB = await api('GET', `/api/projetos-fv/${P}`, undefined, tokenB)

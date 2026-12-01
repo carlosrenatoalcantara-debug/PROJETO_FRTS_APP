@@ -175,7 +175,7 @@ ok(alheio === null, 'outra organização não enxerga o projeto')
 
 const jwt = (await import('jsonwebtoken')).default
 const tokenAlheio = jwt.sign(
-  { userId: '000000000000000000000009', email: 'outro@teste.com', perfil: 'admin',
+  { sub: '000000000000000000000009', email: 'outro@teste.com', perfil: 'admin',
     empresa_id: String(new mongoose.Types.ObjectId()) },
   process.env.JWT_SECRET || 'validacao_fv_ux_018_secret_local', { expiresIn: '1h' })
 const tentativa = await fetch(`${API}/api/projetos-fv/${projetoId}/etapa`, {

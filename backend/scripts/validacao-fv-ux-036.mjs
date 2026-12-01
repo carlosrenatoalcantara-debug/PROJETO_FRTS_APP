@@ -185,7 +185,7 @@ secao('5 · Projeto SEM equipamento não faz o documento inventar')
 // ═══ 6 · Isolamento ════════════════════════════════════════════════════════
 secao('6 · Isolamento por empresa_id e projeto inexistente')
 {
-  const outro = jwt.sign({ userId: '000000000000000000000002', email: 'x@y.com', perfil: 'admin',
+  const outro = jwt.sign({ sub: '000000000000000000000002', email: 'x@y.com', perfil: 'admin',
     empresa_id: '0'.repeat(23) + '9' }, 'validacao_fv_ux_018_secret_local', { expiresIn: '1h' })
   const r = await api('POST', `/api/projetos-fv/${P1}/proposta/gerar`, {}, outro)
   ok(r.status === 404, `outro tenant → HTTP ${r.status} (sem vazar o documento)`)
