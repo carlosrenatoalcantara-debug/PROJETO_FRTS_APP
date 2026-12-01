@@ -76,13 +76,6 @@ function Conteudo() {
           })}
         </ul>
       )}
-
-      {/* Convivência: a tela clássica continua acessível e inalterada. */}
-      <p className="mt-4 text-xs text-slate-400">
-        <Link to="/projetos-fv" className="underline hover:text-slate-600">
-          Abrir a listagem clássica
-        </Link>
-      </p>
     </section>
   )
 }

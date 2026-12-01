@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import {
   aceitarOpcao, criarOpcao, listarOpcoes, enviarProposta, obterEnvioDaProposta,
-  baixarPdfDaProposta, baixarPdfDoGrupo, registrarCanalDaProposta,
+  baixarPdfDaProposta, baixarPdfDoGrupo, registrarCanalDaProposta, cancelarAceite,
 } from '../../api/agregadosFvApi'
 import KitDaOpcao from '../../componentes/KitDaOpcao'
+import { avisarMudancaDeAceite } from '../../eventosAceite'
 
 /**
  * EtapaProposta — opções concorrentes da mesma proposta — FV-DOM-032.
@@ -234,11 +235,42 @@ export default function EtapaProposta({ secaoAprovacao = null }) {
     }
   }
 
+  /**
+   * Aceitar leva à página da opção aceita: Baseline, Gate e Engenharia seguem
+   * por ela, e a aprovação do orçamento abaixo passa a agir sobre ela.
+   */
   async function aceitar(opcaoId) {
     setOcupado(opcaoId)
     setErroAcao(null)
     try {
       await aceitarOpcao(opcaoId)
+      avisarMudancaDeAceite()
+      if (String(opcaoId) !== String(id)) {
+        navegar(`/fv/projetos/${opcaoId}/proposta`)
+        return
+      }
+      await recarregarGrupo()
+    } catch (e) {
+      falha(e)
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  const [cancelandoAceite, setCancelandoAceite] = useState(false)
+  const [motivoCancelamento, setMotivoCancelamento] = useState('')
+
+  async function cancelar() {
+    const alvo = grupo?.aceita?._id
+    if (!alvo) return
+    setOcupado('cancelar-aceite')
+    setErroAcao(null)
+    try {
+      await cancelarAceite(alvo, motivoCancelamento.trim() || null)
+      avisarMudancaDeAceite()
+      setCancelandoAceite(false)
+      setMotivoCancelamento('')
+      setMensagem('Aceite cancelado. Outra opção pode ser aceita.')
       await recarregarGrupo()
     } catch (e) {
       falha(e)
@@ -451,10 +483,49 @@ export default function EtapaProposta({ secaoAprovacao = null }) {
       )}
 
       {aceita && (
-        <p className="mt-4 rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-          Proposta aceita na {aceita.opcao_rotulo}. Nenhuma outra opção deste grupo
-          pode ser aceita.
-        </p>
+        <div className="mt-4 rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
+          data-testid="aceite-atual">
+          <p>
+            Proposta aceita na {aceita.opcao_rotulo}. Para trocar de opção, cancele o aceite.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {String(aceita._id) !== String(id) && (
+              <button type="button" onClick={() => navegar(`/fv/projetos/${aceita._id}/proposta`)}
+                className="rounded bg-emerald-700 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-800">
+                Ir para a {aceita.opcao_rotulo}
+              </button>
+            )}
+            {!cancelandoAceite && (
+              <button type="button" onClick={() => setCancelandoAceite(true)} disabled={ocupado !== null}
+                className="rounded border border-red-300 bg-white px-3 py-1 text-xs text-red-700 hover:bg-red-50 disabled:text-slate-400">
+                Cancelar aceite
+              </button>
+            )}
+          </div>
+          {cancelandoAceite && (
+            <div className="mt-2 rounded border border-red-200 bg-white p-2 text-slate-700" data-testid="cancelar-aceite">
+              <p>
+                A {aceita.opcao_rotulo} deixa de ser a escolhida e nenhuma opção avança no Gate até
+                outra ser aceita. O aceite atual fica no histórico; a Baseline não muda.
+              </p>
+              <label className="mt-2 block">
+                <span className="text-[11px] text-slate-500">Motivo (opcional)</span>
+                <input type="text" value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)}
+                  className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-xs" />
+              </label>
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={cancelar} disabled={ocupado !== null}
+                  className="rounded bg-red-700 px-3 py-1 text-xs font-medium text-white hover:bg-red-800 disabled:bg-slate-400">
+                  {ocupado === 'cancelar-aceite' ? 'Cancelando…' : 'Confirmar cancelamento'}
+                </button>
+                <button type="button" onClick={() => { setCancelandoAceite(false); setMotivoCancelamento('') }}
+                  className="rounded border border-slate-300 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  Voltar
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {erroAcao && <p role="alert" className="mt-3 text-xs text-red-600">{erroAcao}</p>}

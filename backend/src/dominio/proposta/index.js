@@ -37,6 +37,7 @@ export const MOTIVOS_PROPOSTA = Object.freeze({
   ORIGEM_INVALIDA:       'ORIGEM_INVALIDA',
   SEM_ORCAMENTO_APROVADO: 'SEM_ORCAMENTO_APROVADO',
   CANAL_INVALIDO:        'CANAL_INVALIDO',
+  OPCAO_NAO_ACEITA:      'OPCAO_NAO_ACEITA',
 })
 
 /**
@@ -246,5 +247,43 @@ export function montarEvidenciaAceite({ origem, usuario = null, token = null,
     // A proposta exata que estava à vista no momento do aceite.
     share_id: envio?.ultimo?.share_id ?? null,
     snapshot_hash: envio?.ultimo?.snapshot_hash ?? null,
+  }
+}
+
+/** Aceite vazio — o estado de uma opção que não é (ou deixou de ser) a escolhida. */
+export const ACEITE_VAZIO = Object.freeze({
+  aceita: false, aceita_em: null, aceita_por: null, motivo: null, origem: null,
+  token_envio: null, ip: null, share_id: null, snapshot_hash: null,
+})
+
+/**
+ * Cancelar o aceite (2026-12-01) — o cliente mudou de ideia e outra opção
+ * precisa poder ser aceita. PURO.
+ *
+ * Só se cancela o que foi aceito. A Baseline da opção NÃO é tocada: ela é da
+ * opção, não do aceite (regra 7). O que muda é o Gate — sem aceite no grupo,
+ * nenhuma opção avança até outra ser escolhida.
+ *
+ * Nada se apaga: o aceite anterior vira registro de histórico, com quem
+ * cancelou, quando e por quê.
+ *
+ * @returns {{ historico:object, aceite:object }} o registro e o novo aceite (vazio)
+ */
+export function montarCancelamentoAceite({ opcao, usuario = null, motivo = null, agora = new Date() }) {
+  const atual = opcao?.proposta_aceite
+  if (atual?.aceita !== true) {
+    throw new ErroProposta(MOTIVOS_PROPOSTA.OPCAO_NAO_ACEITA,
+      'Esta opção não está aceita — não há aceite para cancelar.')
+  }
+  const anterior = typeof atual.toObject === 'function' ? atual.toObject() : { ...atual }
+  return {
+    historico: {
+      ...Object.fromEntries(Object.keys(ACEITE_VAZIO).map((k) => [k, anterior[k] ?? null])),
+      aceita: true,
+      cancelado_em: agora,
+      cancelado_por: usuario ?? null,
+      motivo_cancelamento: (typeof motivo === 'string' && motivo.trim()) ? motivo.trim() : null,
+    },
+    aceite: { ...ACEITE_VAZIO },
   }
 }
