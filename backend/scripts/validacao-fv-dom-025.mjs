@@ -210,7 +210,7 @@ ok(catIntacto.especificacoes.coef_temp_voc_pct_c === -0.27,
 secao('10 · Isolamento entre organizações (M-4)')
 const jwt = (await import('jsonwebtoken')).default
 const tokenAlheio = jwt.sign(
-  { userId: '000000000000000000000009', email: 'outro@teste.com', perfil: 'admin',
+  { sub: '000000000000000000000009', email: 'outro@teste.com', perfil: 'admin',
     empresa_id: String(new mongoose.Types.ObjectId()) },
   process.env.JWT_SECRET || 'validacao_fv_ux_018_secret_local', { expiresIn: '1h' })
 const tentativa = await fetch(`${API}/api/projetos-fv/${projetoId}/etapa`, {

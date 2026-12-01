@@ -46,13 +46,21 @@ class JWTService {
    * @throws {Error} Se token inválido/expirado
    */
   verifyAccessToken(token) {
+    let decoded;
     try {
-      return jwt.verify(token, this.accessTokenSecret, {
+      decoded = jwt.verify(token, this.accessTokenSecret, {
         algorithms: ['HS256'],
       });
     } catch (error) {
       throw new Error(`Token inválido: ${error.message}`);
     }
+    // Sessão legítima sempre identifica o usuário em `sub`. Os tokens da extinta
+    // /api/authv2 saíam assinados com este mesmo segredo, por 7 dias e sem `sub`:
+    // sem esta recusa, os já emitidos continuariam valendo após a rota cair.
+    if (typeof decoded?.sub !== 'string' || decoded.sub.trim() === '') {
+      throw new Error('Token inválido: sem identificação do usuário');
+    }
+    return decoded;
   }
 
   /**
