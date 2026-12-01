@@ -695,7 +695,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                         {atual.length > 1 && r.rotulo ? ` ${r.rotulo}` : ''}
                         {r.corrente_a === null
                           ? ' · corrente de saída não cadastrada'
-                          : ` · ${r.corrente_a} A · ${r.cabo_mm2 === null ? 'cabo acima da tabela' : `cabo ${r.cabo_mm2} mm²`}`}
+                          : ` · ${r.corrente_a} A · ${r.cabo_mm2 === null ? 'cabo acima da tabela' : `disjuntor ${r.disjuntor_a} A · cabo ${r.cabo_mm2} mm²`}`}
                       </span>
                     ))}
                     {o.fases?.fases_sem_arranjo?.length > 0 && (

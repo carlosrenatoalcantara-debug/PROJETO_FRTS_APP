@@ -93,7 +93,7 @@ RETORNE EXATAMENTE ESTE JSON (sem markdown, sem explicação):
 
 INSTRUÇÕES CRÍTICAS:
 1. Leia TODAS as tabelas de especificações no documento
-2. Se houver múltiplos modelos ou fases (1F/3F), crie uma entrada para CADA variante
+2. Se houver múltiplos modelos ou fases (1F/3F), crie uma entrada para CADA variante. Tensões de rede diferentes do MESMO modelo (208/220/230/240 V, "configurável") NÃO são variantes: uma entrada só, tensao_ac_nominal_v com todas ("220/230") e faixa_tensao_rede com a faixa
 3. SEMPRE converta potência em W para kW (ex: 5000W = 5.0 kW)
 4. Classifique como "string" se > 3kW ou tensão DC > 60V; "microinversor" se ≤ 3kW e ≤ 60V
 5. Procure TODAS as proteções e funcionalidades no documento
