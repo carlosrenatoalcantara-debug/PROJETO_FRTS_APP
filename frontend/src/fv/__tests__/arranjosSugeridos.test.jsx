@@ -4,7 +4,7 @@ import {
   opcoesDeArranjo, planejarComposicaoMicro, planejarMicros, planoObsoleto, repartirMicrosPorFase,
 } from '@fortesolar/fv-shared/engenharia/arranjos-micro'
 import { caboDoRamal } from '@fortesolar/fv-shared/engenharia/corrente-micro'
-import { ligacaoDoMicro } from '../catalogo'
+import { atendeTensao, ligacaoDoMicro } from '../catalogo'
 import { paraConfigPersistida, politicaDaConfig, sugestoesDeArranjo } from '../microinversores'
 
 /** Pedido de 2026-11-25: o quadro Fases sugere arranjos válidos, equilibrado primeiro. */
@@ -103,16 +103,17 @@ describe('sugestão de arranjos por fase', () => {
 })
 
 describe('corrente e cabo do ramal', () => {
-  it('2 micros → 20,46 A · 4 mm²; 3 micros → 30,69 A · 6 mm²', () => {
+  it('2 micros → 20,46 A · 25 A · 4 mm²; 3 micros → 30,69 A · 32 A · 4 mm² (B1)', () => {
     const [a, b] = sugestoesDeArranjo([bloco()], 'Trifásico')
-    expect(a.ramais.map((r) => [r.corrente_a, r.cabo_mm2])).toEqual([[20.46, 4], [20.46, 4], [20.46, 4]])
-    expect(b.ramais.map((r) => [r.corrente_a, r.cabo_mm2])).toEqual([[30.69, 6], [30.69, 6]])
+    expect(a.ramais.map((r) => [r.corrente_a, r.disjuntor_a, r.cabo_mm2])).toEqual(Array(3).fill([20.46, 25, 4]))
+    expect(b.ramais.map((r) => [r.corrente_a, r.disjuntor_a, r.cabo_mm2])).toEqual(Array(2).fill([30.69, 32, 4]))
   })
   it('sem corrente cadastrada não há cabo; acima da tabela também não', () => {
     expect(sugestoesDeArranjo([bloco({ _corrente_ac_saida: null })], 'Trifásico')[0].ramais[0])
       .toMatchObject({ corrente_a: null, cabo_mm2: null })
-    expect([null, '', 0, -5, 'x', NaN, 211].map(caboDoRamal)).toEqual(Array(7).fill(null))
-    expect([26, 26.01, 210].map(caboDoRamal)).toEqual([4, 6, 120])
+    expect([null, '', 0, -5, 'x', NaN, 269.01].map(caboDoRamal)).toEqual(Array(7).fill(null))
+    // B1: 4 mm² vai até 32 A, 6 mm² até 41 A.
+    expect([26, 32, 32.01, 41, 41.01, 269].map(caboDoRamal)).toEqual([4, 4, 6, 6, 10, 120])
     // Circuito de força: nunca abaixo de 2,5 mm².
     expect([0.5, 10.23, 19.5].map(caboDoRamal)).toEqual([2.5, 2.5, 2.5])
   })
@@ -148,7 +149,7 @@ describe('quadro Fases', () => {
     expect(quadro.textContent).toContain('Micro monofásico 220 V em rede trifásica 380 V: ligação fase-neutro')
     expect(document.body.textContent).not.toContain('adequação da entrada elétrica')
     expect(quadro.textContent).toContain('L1: 2 micros · 20.46 A · cabo 4 mm²')
-    expect(quadro.textContent).toContain('L1: 3 micros · 30.69 A · cabo 6 mm²')
+    expect(quadro.textContent).toContain('L1: 3 micros · 30.69 A · cabo 4 mm²')
     expect(screen.getByLabelText('Opção 1: Fases equilibradas').checked).toBe(true)
     expect(screen.getByLabelText('Fase L3').textContent).toContain('2 micro(s)')
     // Saída e ramal não se repetem no bloco do modelo.
@@ -162,6 +163,11 @@ describe('quadro Fases', () => {
       ['Trifásico 380V', eq({ tensao_ac: 127 })], ['Trifásico 380V', eq({ fases: 3 })], ['Trifásico 380V', null]]) {
       expect(ligacaoDoMicro(lig, e)).toBeNull()
     }
+    // Um modelo, várias tensões: 220 listado ou dentro da faixa vale.
+    expect(ligacaoDoMicro('Trifásico 380V', eq({ tensao_ac: '220/230' }))).toMatch(/fase-neutro/)
+    expect(ligacaoDoMicro('Trifásico 380V', eq({ tensao_ac: '230', faixa_tensao_rede: '170~270' }))).toMatch(/fase-neutro/)
+    expect(ligacaoDoMicro('Trifásico 380V', eq({ tensao_ac: '230', faixa_tensao_rede: '225~250' }))).toBeNull()
+    expect([atendeTensao(eq({ tensao_ac: null }), 220), atendeTensao(eq({ tensao_ac: '230' }), 220)]).toEqual([null, false])
     montar(eq({ tensao_ac: null }))
     expect(screen.getByLabelText('Fases da composição').textContent).toContain('pode exigir adequação da entrada elétrica')
   })

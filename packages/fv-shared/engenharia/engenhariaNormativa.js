@@ -249,8 +249,9 @@ export function calcularCorrenteAC(potenciaKW, fasesAC, tensaoV, fp = 0.95) {
 }
 
 // ─── TABELA DE CABOS NBR 5410 ─────────────────────────────────────────────────
-// Tabela 36: condutores de cobre, método B2 (conduíte embutido), XLPE/PVC 70°C
-// Temperatura ambiente de referência: 40°C (fator de correção = 1.0)
+// Tabela 36: cobre, PVC 70 °C, 2 condutores carregados, MÉTODO A1 (eletroduto
+// embutido em parede isolante) — o mais conservador. O rótulo antigo dizia B2,
+// mas os valores (4 mm² = 26 A, 6 mm² = 34 A) são os da coluna A1.
 // Para cabo DC FV (ao sol, 65°C): aplicar fator 0.87 (Tab. 40, 65°C/40°C base)
 
 const TABELA_CABO_NBR5410 = [
@@ -267,6 +268,25 @@ const TABELA_CABO_NBR5410 = [
   { imax: 182,  secao: '95',  disj: '160'},
   { imax: 210,  secao: '120', disj: '200'},
 ]
+
+/**
+ * Mesma Tabela 36, MÉTODO B1 (eletroduto aparente sobre parede), 2 condutores
+ * carregados, PVC 70 °C, 30 °C. É o do ramal CA de micro (fase-neutro): o
+ * responsável técnico usa 4 mm² até 32 A (2026-11-30).
+ */
+const TABELA_CABO_B1 = [
+  { imax: 17.5, secao: '1.5' }, { imax: 24, secao: '2.5' }, { imax: 32, secao: '4' },
+  { imax: 41, secao: '6' }, { imax: 57, secao: '10' }, { imax: 76, secao: '16' },
+  { imax: 101, secao: '25' }, { imax: 125, secao: '35' }, { imax: 151, secao: '50' },
+  { imax: 192, secao: '70' }, { imax: 232, secao: '95' }, { imax: 269, secao: '120' },
+]
+
+/** Menor seção do método B1 com ampacidade ≥ `corrente`; `null` acima da tabela. */
+export function caboB1(corrente) {
+  const i = Number(corrente)
+  if (!Number.isFinite(i) || i <= 0) return null
+  return TABELA_CABO_B1.find((r) => r.imax >= i) ?? null
+}
 
 /**
  * Seleciona a seção mínima de cabo pelo critério de aquecimento (NBR 5410 Tab. 36).

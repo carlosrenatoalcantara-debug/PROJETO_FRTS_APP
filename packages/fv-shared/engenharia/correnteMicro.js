@@ -28,7 +28,7 @@
  *
  * Puro: sem I/O, sem React, sem dependência de node.
  */
-import { correnteProjeto, FATOR_ISC_NBR16690, selecionarCabo } from './engenhariaNormativa.js'
+import { correnteProjeto, FATOR_ISC_NBR16690, caboB1 } from './engenhariaNormativa.js'
 
 /** Vereditos possíveis. `nao_avaliado` é resultado legítimo, não erro. */
 export const VEREDITO = Object.freeze({
@@ -198,15 +198,17 @@ const SECAO_MINIMA_FORCA_MM2 = 2.5
 
 /**
  * Seção mínima (mm²) do condutor do ramal pelo critério de aquecimento da
- * NBR 5410 — a mesma tabela do unifilar. NÃO considera queda de tensão nem
- * agrupamento de circuitos: é mínimo, não projeto. `null` sem corrente ou acima
- * da tabela (a função base devolveria a última linha, subdimensionada).
+ * NBR 5410, MÉTODO B1 (eletroduto aparente): 4 mm² até 32 A, 6 mm² até 41 A.
+ * A tabela do unifilar é a A1 (4 mm² = 26 A) e daria 10 mm² para o disjuntor de
+ * 40 A de um ramal de 34,08 A (BDM-2500 × 3); o responsável técnico usa 6 mm².
+ * NÃO considera queda de tensão, temperatura nem agrupamento: é mínimo, não
+ * projeto. `null` sem corrente ou acima da tabela.
  */
 export function caboDoRamal(corrente) {
   const i = _num(corrente)
   if (i === null || i <= 0) return null
-  const linha = selecionarCabo(i, { tipo: 'ca' })
-  return linha.imax >= i ? Math.max(SECAO_MINIMA_FORCA_MM2, Number(linha.secao)) : null
+  const linha = caboB1(i)
+  return linha === null ? null : Math.max(SECAO_MINIMA_FORCA_MM2, Number(linha.secao))
 }
 
 /**
