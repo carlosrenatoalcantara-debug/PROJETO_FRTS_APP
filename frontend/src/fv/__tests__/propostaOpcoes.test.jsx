@@ -26,6 +26,7 @@ const aceitarOpcao = vi.fn()
 const enviarProposta = vi.fn()
 const obterEnvioDaProposta = vi.fn()
 const registrarCanalDaProposta = vi.fn()
+const cancelarAceite = vi.fn()
 const baixarPdfDaProposta = vi.fn()
 const baixarPdfDoGrupo = vi.fn()
 const navegar = vi.fn()
@@ -37,6 +38,7 @@ vi.mock('../api/agregadosFvApi', () => ({
   enviarProposta: (...a) => enviarProposta(...a),
   obterEnvioDaProposta: (...a) => obterEnvioDaProposta(...a),
   registrarCanalDaProposta: (...a) => registrarCanalDaProposta(...a),
+  cancelarAceite: (...a) => cancelarAceite(...a),
   baixarPdfDaProposta: (...a) => baixarPdfDaProposta(...a),
   baixarPdfDoGrupo: (...a) => baixarPdfDoGrupo(...a),
 }))
@@ -141,7 +143,17 @@ describe('FV-DOM-032 · grupo com duas opções', () => {
     await montar()
     fireEvent.click(screen.getAllByText('Aceitar esta opção')[1])
     await waitFor(() => expect(aceitarOpcao).toHaveBeenCalledWith('p2'))
-    expect(listarOpcoes).toHaveBeenCalledTimes(2)   // relê o grupo
+    // Aceitou OUTRA opção: vai para a página dela (Baseline/Gate seguem por ela).
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('/fv/projetos/p2/proposta'))
+  })
+
+  it('6b · aceitar a opção aberta fica e relê o grupo', async () => {
+    aceitarOpcao.mockResolvedValue({ sucesso: true })
+    await montar()
+    fireEvent.click(screen.getAllByText('Aceitar esta opção')[0])
+    await waitFor(() => expect(aceitarOpcao).toHaveBeenCalledWith('p1'))
+    await waitFor(() => expect(listarOpcoes).toHaveBeenCalledTimes(2))
+    expect(navegar).not.toHaveBeenCalled()
   })
 
   it('7 · a regra 8 vem do SERVIDOR — a tela só exibe', async () => {
@@ -434,5 +446,38 @@ describe('Proposta · canal depois do aceite', () => {
     fireEvent.click(screen.getByText('Em mãos'))
     await waitFor(() => expect(registrarCanalDaProposta).toHaveBeenCalledWith('p1', 'pessoalmente'))
     expect(enviarProposta).not.toHaveBeenCalled()
+  })
+})
+
+describe('Proposta · cancelar o aceite', () => {
+  const ACEITA = { ...OP2, proposta_aceite: { aceita: true } }
+  beforeEach(() => {
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [OP1, ACEITA], aceita: ACEITA })
+  })
+
+  it('32 · pede confirmação e cancela o aceite da opção aceita, com motivo', async () => {
+    cancelarAceite.mockResolvedValue({ sucesso: true })
+    await montar()
+    fireEvent.click(screen.getByText('Cancelar aceite'))
+    expect(cancelarAceite).not.toHaveBeenCalled()          // só depois de confirmar
+    expect(screen.getByText(/a Baseline não muda/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: 'cliente preferiu a 01' } })
+    fireEvent.click(screen.getByText('Confirmar cancelamento'))
+    await waitFor(() => expect(cancelarAceite).toHaveBeenCalledWith('p2', 'cliente preferiu a 01'))
+    await waitFor(() => expect(screen.getByText(/Aceite cancelado/)).toBeTruthy())
+  })
+
+  it('33 · voltar não cancela nada', async () => {
+    await montar()
+    fireEvent.click(screen.getByText('Cancelar aceite'))
+    fireEvent.click(screen.getByText('Voltar'))
+    expect(screen.queryByText('Confirmar cancelamento')).toBe(null)
+    expect(cancelarAceite).not.toHaveBeenCalled()
+  })
+
+  it('34 · aberta numa opção não escolhida, leva à aceita', async () => {
+    await montar()
+    fireEvent.click(screen.getByText('Ir para a Opção 02'))
+    expect(navegar).toHaveBeenCalledWith('/fv/projetos/p2/proposta')
   })
 })

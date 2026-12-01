@@ -23,7 +23,7 @@ import { OrcamentoService } from '../services/OrcamentoService.js'
 // FV-UX-035 — envio da proposta e regra única de aceite (pública e interna).
 import { EnvioPropostaService } from '../services/EnvioPropostaService.js'
 import {
-  exigirAceitavel, montarEvidenciaAceite, avaliarEnvio, ehEnvioCanonico,
+  exigirAceitavel, montarEvidenciaAceite, montarCancelamentoAceite, avaliarEnvio, ehEnvioCanonico,
   envioVigente, ErroProposta, MOTIVOS_PROPOSTA, canaisDoEnvio,
 } from '../dominio/proposta/index.js'
 // FV-DOM-042 — Parecer de Acesso: normalização, validação e conflito no domínio.
@@ -2494,6 +2494,41 @@ export const aceitarOpcaoDaProposta = async (req, res) => {
       })
     }
     console.error('❌ Erro ao aceitar opção da proposta:', err)
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+/**
+ * POST /api/projetos-fv/:id/proposta/cancelar-aceite — 2026-12-01.
+ *
+ * O cliente trocou de opção. O aceite anterior vai para o histórico e o grupo
+ * fica sem opção aceita; a Baseline da opção não é tocada.
+ */
+export const cancelarAceiteDaProposta = async (req, res) => {
+  try {
+    if (!_exigirMongo(res)) return
+    const projeto = await ProjetoFV.findOne(
+      aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' }))
+    if (!projeto) return res.status(404).json({ mensagem: 'Projeto não encontrado' })
+
+    const { historico, aceite } = montarCancelamentoAceite({
+      opcao: projeto,
+      usuario: req.auth?.id || req.auth?.email || null,
+      motivo: req.body?.motivo ?? null,
+    })
+    projeto.proposta_aceite_historico = [...(projeto.proposta_aceite_historico ?? []), historico]
+    projeto.proposta_aceite = aceite
+    await projeto.save()
+    auditarCiclo(req, 'PROPOSTA_ACEITE_CANCELADO', projeto._id,
+      `grupo=${projeto.proposta_grupo_id} opcao=${projeto.opcao_numero}` +
+      (historico.motivo_cancelamento ? ` motivo=${historico.motivo_cancelamento}` : ''))
+
+    res.json({ sucesso: true, item: enriquecer(projeto), cancelado_em: historico.cancelado_em })
+  } catch (err) {
+    if (err instanceof ErroProposta) {
+      return res.status(err.status).json({ erro: err.message, codigo: err.codigo })
+    }
+    console.error('❌ Erro ao cancelar aceite da proposta:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
   }
 }

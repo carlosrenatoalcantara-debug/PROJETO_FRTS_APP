@@ -331,6 +331,12 @@ export function aceitarOpcao(projetoId, motivo = null) {
     { method: 'POST', body: json(motivo ? { motivo } : {}) }, 'aceitarOpcao')
 }
 
+/** Desfaz o aceite: o anterior vai para o histórico e outra opção pode ser aceita. */
+export function cancelarAceite(projetoId, motivo = null) {
+  return enviar(`${base(projetoId)}/proposta/cancelar-aceite`,
+    { method: 'POST', body: json(motivo ? { motivo } : {}) }, 'cancelarAceite')
+}
+
 // ─── FV-UX-034 · Homologação da opção aceita ─────────────────────────────────
 //
 // A API de homologação já existia inteira; a nova UX não expunha nada dela —

@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import {
   avaliarEnvio, avaliarAceite, ehEnvioCanonico, envioVigente, montarEvidenciaAceite,
   ORIGEM_ENVIO_CANONICO, MOTIVOS_PROPOSTA, CANAIS_ENVIO, validarCanal, canaisDoEnvio,
+  montarCancelamentoAceite, ACEITE_VAZIO,
 } from '../proposta/index.js'
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
@@ -229,6 +230,37 @@ secao('9 · O canal registra por onde o link chegou; não cria envio')
   ok(corpo.includes("arrayFilters: [{ 'e.share_id': estado.ultimo.share_id }]"),
     'grava só no ÚLTIMO envio, em todas as irmãs')
   ok(/enviar_email \? \(destinatario/.test(svc), 'gerar link com `enviar_email: false` não dispara e-mail')
+}
+
+// ═══ 10 · Cancelar o aceite (2026-12-01) ═══════════════════════════════════
+secao('10 · Cancelar o aceite libera o grupo e guarda o anterior no histórico')
+{
+  const agora = new Date('2026-12-01T12:00:00Z')
+  const aceita = { _id: 'o1', proposta_grupo_id: 'g', proposta_aceite: montarEvidenciaAceite({
+    origem: 'interno', usuario: 'u1', envio: { ultimo: { share_id: 'S', snapshot_hash: 'H' } } }) }
+  const { historico, aceite } = montarCancelamentoAceite({ opcao: aceita, usuario: 'u2', motivo: '  trocou  ', agora })
+  ok(aceite.aceita === false && aceite.aceita_em === null && aceite.share_id === null,
+    'aceite volta ao vazio (o índice parcial deixa de contar a opção)')
+  ok(historico.aceita_por === 'u1' && historico.share_id === 'S' && historico.snapshot_hash === 'H',
+    'evidência do aceite anterior preservada')
+  ok(historico.cancelado_por === 'u2' && historico.cancelado_em === agora && historico.motivo_cancelamento === 'trocou',
+    'quem, quando e por quê do cancelamento')
+  let cod = null
+  try { montarCancelamentoAceite({ opcao: { proposta_aceite: ACEITE_VAZIO } }) } catch (e) { cod = e.codigo }
+  ok(cod === MOTIVOS_PROPOSTA.OPCAO_NAO_ACEITA, 'sem aceite, nada a cancelar (OPCAO_NAO_ACEITA)')
+  // Depois do cancelamento, a irmã pode ser aceita.
+  const r = avaliarAceite({ opcao: { _id: 'o2', proposta_grupo_id: 'g' },
+    irmas: [{ _id: 'o1', proposta_aceite: aceite }], origem: 'interno',
+    envio: { enviada: true, vigente: true, ultimo: null } })
+  ok(r.liberado === true, 'outra opção do grupo passa a ser aceitável')
+
+  const ctrl = codigo('controllers/projetosFVController.js')
+  const ini = ctrl.indexOf('export const cancelarAceiteDaProposta')
+  const corpo = ctrl.slice(ini, ctrl.indexOf('\nexport ', ini + 1))
+  ok(corpo.includes('montarCancelamentoAceite') && corpo.includes("'PROPOSTA_ACEITE_CANCELADO'"),
+    'controller usa o domínio e audita')
+  ok(!/Baseline|baseline/.test(corpo), 'cancelar o aceite não toca a Baseline')
+  ok(ler('routes/projetosFV.js').includes("'/:id/proposta/cancelar-aceite'"), 'rota registrada')
 }
 
 console.log(falhas === 0

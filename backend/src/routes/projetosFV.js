@@ -40,6 +40,7 @@ import {
   removerConexaoFV,
   listarOpcoesFV,
   aceitarOpcaoDaProposta,
+  cancelarAceiteDaProposta,
   totaisProjetoFV,             // P1-MULTIINVERSOR (FASE 4)
   arquivarProjetoFV,
   restaurarProjetoFV,
@@ -90,6 +91,7 @@ router.put('/:id/etapa',           salvarEtapaProjetoFV)
 router.get('/:id/opcoes',              listarOpcoesFV)
 router.post('/:id/opcoes',             criarOpcaoFV)
 router.post('/:id/proposta/aceitar',   aceitarOpcaoDaProposta)
+router.post('/:id/proposta/cancelar-aceite', cancelarAceiteDaProposta)
 // FV-UX-035 — o envio ao cliente precede o aceite.
 router.post('/:id/proposta/enviar',    enviarPropostaFV)
 router.get('/:id/proposta/envio',      obterEnvioDaProposta)

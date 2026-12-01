@@ -680,6 +680,26 @@ const projetoFVSchema = new mongoose.Schema({
     snapshot_hash: { type: String, default: null },
   },
 
+  // Aceites cancelados (2026-12-01): nada se apaga, o anterior vira histórico.
+  proposta_aceite_historico: {
+    type: [{
+      _id: false,
+      aceita:        { type: Boolean, default: true },
+      aceita_em:     { type: Date,   default: null },
+      aceita_por:    { type: String, default: null },
+      motivo:        { type: String, default: null },
+      origem:        { type: String, default: null },
+      token_envio:   { type: String, default: null },
+      ip:            { type: String, default: null },
+      share_id:      { type: String, default: null },
+      snapshot_hash: { type: String, default: null },
+      cancelado_em:  { type: Date,   default: null },
+      cancelado_por: { type: String, default: null },
+      motivo_cancelamento: { type: String, default: null },
+    }],
+    default: [],
+  },
+
   endereco_completo: {
     type: String,
     default: '',
