@@ -30,8 +30,73 @@
  */
 import {
   calcularTemperaturas, calcularVocMaxString, calcularVmppMinString,
-  calcularIscMax, calcularCorrenteAC, selecionarCabo, selecionarDPS, coefParaFracao,
+  calcularIscMax, calcularCorrenteAC, selecionarDPS, coefParaFracao,
 } from './engenhariaNormativa.js'
+import { protecaoCoordenada, circuitoDaJuncao } from './correnteMicro.js'
+
+/**
+ * Corrente CA de UM micro: a do catálogo (`corrente_ac_saida`) ou, sem ela,
+ * potência ÷ tensão fase-neutro. `null` sem os dois.
+ */
+function _correnteDoMicro(m, { fasesAC, tensaoAC }) {
+  const doCatalogo = _num(m?.corrente_ac_saida)
+  if (doCatalogo !== null && doCatalogo > 0) return doCatalogo
+  const p = _num(m?.potencia_kw)
+  if (p === null || p <= 0 || tensaoAC === null) return null
+  const fasesMicro = _int(m?.fases) ?? 1
+  if (fasesMicro === 3) return +((p * 1000) / (Math.sqrt(3) * (fasesAC === 3 ? tensaoAC : 380))).toFixed(2)
+  const vFn = fasesAC === 3 ? Math.round(tensaoAC / Math.sqrt(3)) : tensaoAC
+  return +((p * 1000) / vFn).toFixed(2)
+}
+
+/**
+ * Proteção CA do sistema micro — 2026-12-01.
+ *
+ * Os RAMAIS são os que a topologia gravou (`micros[].arranjos[]`, os mesmos da
+ * tela de microinversores): cada um com corrente, disjuntor e cabo pela
+ * coordenação com margem de 5 % (`protecaoCoordenada`, NBR 5410 B1). Depois da
+ * junção, um circuito até o padrão de entrada, dimensionado pela fase mais
+ * carregada (`circuitoDaJuncao`). Antes, o desenho usava a corrente total numa
+ * tabela A1 cuja coluna de disjuntor não olha a corrente: 4 Deye de 2,25 kW
+ * (≈ 41 A) saíam com disjuntor de 32 A e cabo de 10 mm².
+ */
+function _protecaoMicro(micros, modelos, { fasesAC, tensaoAC }) {
+  const correntes = (micros ?? []).map((m) => _correnteDoMicro(m, { fasesAC, tensaoAC }))
+  const comRamais = (micros ?? []).length > 0 && (micros ?? []).every((m) => Array.isArray(m?.arranjos) && m.arranjos.length > 0)
+
+  let ramais = null
+  if (comRamais && correntes.every((c) => c !== null)) {
+    ramais = []
+    micros.forEach((m, i) => {
+      for (const a of m.arranjos) {
+        const n = Array.isArray(a?.micros) ? a.micros.length : 0
+        if (n === 0) continue
+        const corrente = +(correntes[i] * n).toFixed(2)
+        ramais.push({
+          modelo: i, rotulo: [modelos[i]?.marca, modelos[i]?.modelo].filter(Boolean).join(' ') || null,
+          micros: a.micros.map((x) => _int(x)).filter((x) => x !== null),
+          fase: a?.fase ?? null, corrente_a: corrente, ...protecaoCoordenada(corrente),
+        })
+      }
+    })
+    if (ramais.length === 0) ramais = null
+  }
+
+  let geral = null
+  if (ramais && ramais.length >= 2) {
+    geral = circuitoDaJuncao(ramais)
+  } else if (ramais && ramais.length === 1) {
+    const r = ramais[0]
+    geral = { por_fase: { [r.fase ?? 'L1']: r.corrente_a }, corrente_a: r.corrente_a, cabo_mm2: r.cabo_mm2, disjuntor_a: r.disjuntor_a }
+  } else if (correntes.length > 0 && correntes.every((c) => c !== null)) {
+    // Sem ramais gravados: todos os micros num circuito. Monofásico soma tudo;
+    // trifásico sem a divisão gravada reparte por igual (aproximação declarada).
+    const total = correntes.reduce((s, c, i) => s + c * (_int(micros[i]?.quantidade) ?? 0), 0)
+    const porFase = fasesAC === 3 ? +(total / 3).toFixed(2) : fasesAC === 2 ? +(total / 2).toFixed(2) : +total.toFixed(2)
+    if (porFase > 0) geral = { por_fase: null, corrente_a: porFase, ...protecaoCoordenada(porFase) }
+  }
+  return { ramais, geral, correntes_por_micro: correntes, ramais_gravados: comRamais }
+}
 
 /** Inteiro ≥ 0 ou `null`. Vazio, texto e negativo são ausência — nunca zero. */
 function _int(v) {
@@ -444,8 +509,14 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
   if (potenciaCA === null) lacunas.push('micro.potencia_kw')
   modelos.forEach((m, i) => { m.potencia_ca_kw = potenciasCA[i] })
 
-  const iac = potenciaCA !== null && tensaoAC !== null
-    ? calcularCorrenteAC(potenciaCA, fasesAC, tensaoAC) : null
+  const protecao = _protecaoMicro(micros, modelos, { fasesAC, tensaoAC })
+  // Sem ramais gravados o sistema continua desenhável (um circuito só); isso é
+  // dito no desenho (`ramais_gravados`), não tratado como dado faltante.
+  // Corrente do circuito geral (fase mais carregada), a mesma que dimensiona a
+  // proteção; sem as correntes dos micros, a estimativa pela potência total.
+  const iac = protecao.geral?.corrente_a ?? (potenciaCA !== null && tensaoAC !== null
+    ? calcularCorrenteAC(potenciaCA, fasesAC, tensaoAC) : null)
+  const geral = protecao.geral ?? (iac === null ? null : { corrente_a: iac, ...protecaoCoordenada(iac) })
 
   return {
     topologia: 'micro',
@@ -459,8 +530,12 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
       fasesLabel: fasesAC === 3 ? 'Trifásico' : fasesAC === 2 ? 'Bifásico' : 'Monofásico',
       iac,
     },
-    // Proteção CA — as MESMAS funções canônicas que o caminho string usa.
-    cabos: iac === null ? null : { ca: selecionarCabo(iac, { tipo: 'ca' }) },
+    // Proteção CA do circuito geral (junção → padrão de entrada) e dos ramais.
+    cabos: geral?.disjuntor_a == null ? null
+      : { ca: { secao: String(geral.cabo_mm2), disj: geral.disjuntor_a, imax: null } },
+    ramais: protecao.ramais,
+    ramais_gravados: protecao.ramais_gravados,
+    circuito_geral: geral,
     protecoes: modelos[0]?.voc_entrada_frio == null
       ? null : { dps_cc: selecionarDPS(modelos[0].voc_entrada_frio) },
     lacunas,

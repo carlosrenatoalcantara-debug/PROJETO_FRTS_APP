@@ -106,6 +106,11 @@ export function microsDoArranjo(a) {
       modulos_por_entrada: m?.modulos_por_entrada ?? null,
       distribuicao: _distribuicaoDoModelo(m, { umModelo, modulosDoArranjo }),
       potencia_kw: Number.isFinite(p) ? p : null,
+      // 2026-12-01: os RAMAIS que a topologia gravou (micros por ramal e fase).
+      // Sem eles o desenho declara lacuna em vez de inventar agrupamento.
+      arranjos: Array.isArray(m?.arranjos) && m.arranjos.length > 0
+        ? m.arranjos.map((r) => ({ micros: Array.isArray(r?.micros) ? r.micros : [], fase: r?.fase ?? null }))
+        : null,
     }
   })
 }

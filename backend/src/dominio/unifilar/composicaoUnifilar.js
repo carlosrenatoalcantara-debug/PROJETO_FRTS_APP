@@ -127,6 +127,27 @@ function topologiaDeDesenho(canonico, brutoInversor) {
  *   modo: string, motivo: string|null
  * }}
  */
+/**
+ * Corrente CA e fases de cada micro, lidas do CATÁLOGO (2026-12-01) — as mesmas
+ * que a tela de microinversores usa para os ramais. Sem catálogo, ficam como
+ * estão e o motor cai para potência ÷ tensão.
+ */
+function _comCatalogo(micros, inversoresCatalogo) {
+  if (!Array.isArray(micros)) return micros
+  return micros.map((m) => {
+    const eq = inversoresCatalogo?.[String(m?.equipamento_id)] ?? null
+    const esp = eq?.especificacoes ?? {}
+    const can = eq?.specs_canonicas ?? {}
+    const corrente = Number(esp.corrente_ac_saida ?? can.corrente_ac_saida)
+    const fases = Number(esp.fases ?? can.fases)
+    return {
+      ...m,
+      corrente_ac_saida: Number.isFinite(corrente) && corrente > 0 ? corrente : (m.corrente_ac_saida ?? null),
+      fases: Number.isFinite(fases) && fases > 0 ? fases : (m.fases ?? null),
+    }
+  })
+}
+
 export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
   const { nomeCliente = null, moduloCatalogo = null, instalacao = null, catalogo = null,
     inversoresCatalogo = {} } = opts
@@ -168,7 +189,7 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
       topologia: entrada.topologia,
       painel: entrada.painel,
       inversor: entrada.inversor,
-      micros: entrada.micros,
+      micros: _comCatalogo(entrada.micros, inversoresCatalogo),
       arranjoMPPTs: entrada.arranjoMPPTs,
       dimensionamento: entrada.dimensionamento,
       modeloEletrico: null,
@@ -187,7 +208,7 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
     // composição só muda o que hoje não é representado.
     const painel = single ? entrada.painel : adaptarPainelDe(brutoPainel)
     const inversor = single ? entrada.inversor : inversorDoArranjo(brutoInversor, a)
-    const micros = single ? entrada.micros : microsDoArranjo(bruto)
+    const micros = _comCatalogo(single ? entrada.micros : microsDoArranjo(bruto), inversoresCatalogo)
     const arranjoMPPTs = single ? entrada.arranjoMPPTs : adaptarMppts({ mppts: a.topologia.mppts })
 
     // No multiarranjo, o dimensionamento do PROJETO somaria N vezes o mesmo
