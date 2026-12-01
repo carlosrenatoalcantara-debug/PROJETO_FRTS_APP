@@ -170,7 +170,8 @@ export default function EtapaProposta({ secaoAprovacao = null }) {
     setMensagem(null)
     const aba = canal === 'whatsapp' ? window.open('', '_blank') : null
     try {
-      let url = envio?.enviada && envio?.vigente ? envio?.ultimo?.url : null
+      // Aceita a proposta, não se gera link novo: registra-se sobre o último.
+      let url = envio?.enviada && (envio?.vigente || grupo?.aceita) ? envio?.ultimo?.url : null
       if (!url) url = (await enviarProposta(id, { enviar_email: false }))?.url ?? null
       if (!url) throw new Error('O servidor não devolveu o link da proposta.')
 
@@ -325,9 +326,13 @@ export default function EtapaProposta({ secaoAprovacao = null }) {
               )}
             </div>
           )}
-          {!aceita && (
+          {/* Depois do aceite ainda dá para registrar por onde foi (ex.: impresso
+              entregue na assinatura); só não se gera link novo. */}
+          {(!aceita || envio?.enviada) && (
             <>
-              <p className="mt-3 text-xs font-medium text-slate-700">Enviar por</p>
+              <p className="mt-3 text-xs font-medium text-slate-700">
+                {aceita ? 'Registrar envio por' : 'Enviar por'}
+              </p>
               <div className="mt-1 flex flex-wrap gap-2">
                 {CANAIS.map(([canal, rotulo]) => (
                   <button key={canal} type="button" onClick={() => enviarPor(canal)}
@@ -341,17 +346,19 @@ export default function EtapaProposta({ secaoAprovacao = null }) {
               <p className="mt-1 text-[11px] text-slate-500">
                 WhatsApp e e-mail abrem a mensagem com o link; impresso abre o PDF completo. Cada um fica registrado.
               </p>
-              <button
-                type="button"
-                onClick={gerarLink}
-                disabled={ocupado !== null}
-                className={envio?.enviada
-                  ? 'mt-2 text-xs text-sky-800 underline disabled:text-slate-400'
-                  : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-400'}
-              >
-                {ocupado === 'enviar' ? 'Gerando…'
-                  : envio?.enviada ? 'Gerar novo link' : 'Gerar link da proposta'}
-              </button>
+              {!aceita && (
+                <button
+                  type="button"
+                  onClick={gerarLink}
+                  disabled={ocupado !== null}
+                  className={envio?.enviada
+                    ? 'mt-2 block text-xs text-sky-800 underline disabled:text-slate-400'
+                    : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-400'}
+                >
+                  {ocupado === 'enviar' ? 'Gerando…'
+                    : envio?.enviada ? 'Gerar novo link' : 'Gerar link da proposta'}
+                </button>
+              )}
             </>
           )}
           {mensagem && <p className="mt-2 text-xs text-emerald-700">{mensagem}</p>}

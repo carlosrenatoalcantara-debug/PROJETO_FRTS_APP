@@ -421,3 +421,18 @@ describe('KitDaOpcao · resumo do kit', () => {
     expect(resumoDoKit(null)).toEqual({ cabecalho: [], itens: [] })
   })
 })
+
+describe('Proposta · canal depois do aceite', () => {
+  it('31 · aceita: registra o canal sobre o último link, sem gerar outro', async () => {
+    const ACEITA = { ...OP1, proposta_aceite: { aceita: true } }
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [ACEITA, OP2], aceita: ACEITA })
+    obterEnvioDaProposta.mockResolvedValue({ ...ENVIADA, vigente: false })
+    registrarCanalDaProposta.mockResolvedValue({ sucesso: true })
+    await montar()
+    expect(screen.getByText('Registrar envio por')).toBeTruthy()
+    expect(screen.queryByText('Gerar novo link')).toBe(null)
+    fireEvent.click(screen.getByText('Em mãos'))
+    await waitFor(() => expect(registrarCanalDaProposta).toHaveBeenCalledWith('p1', 'pessoalmente'))
+    expect(enviarProposta).not.toHaveBeenCalled()
+  })
+})
