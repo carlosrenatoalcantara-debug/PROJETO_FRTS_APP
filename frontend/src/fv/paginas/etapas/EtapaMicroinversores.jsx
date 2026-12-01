@@ -713,7 +713,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                 </label>
               ))}
               <p className="mt-1 text-xs text-slate-500">
-                Cabo e disjuntor mínimos por aquecimento e coordenação (NBR 5410: corrente ≤ disjuntor ≤ cabo); confira queda de tensão e agrupamento.
+                Cabo e disjuntor mínimos por aquecimento e coordenação (NBR 5410, eletroduto aparente B1: corrente ≤ disjuntor ≤ cabo); confira queda de tensão e agrupamento.
               </p>
               {!sugestoes[0].limite_declarado && (
                 <p className="mt-1 text-xs text-amber-700">
