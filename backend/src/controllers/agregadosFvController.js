@@ -23,6 +23,7 @@ import { Cotacao } from '../models/Cotacao.js'
 import { Orcamento } from '../models/Orcamento.js'
 import { aplicarEscopo, tenantDoReq } from '../dominio/tenancy/index.js'
 import { CotacaoService } from '../services/CotacaoService.js'
+import { NecessidadeDoGrupoService } from '../services/NecessidadeDoGrupoService.js'
 import { OrcamentoService } from '../services/OrcamentoService.js'
 import { BaselineService } from '../services/BaselineService.js'
 import { FASES_BIFURCACAO } from '../dominio/gate/index.js'
@@ -33,7 +34,7 @@ async function projetoNoEscopo(req) {
   if (!mongoose.Types.ObjectId.isValid(id)) return { erro: { status: 400, corpo: { erro: 'ID inválido' } } }
   const projeto = await ProjetoFV
     .findOne(aplicarEscopo({ _id: id }, req, { contexto: 'agregadosFv' }))
-    .select('_id empresa_id nome instalacao_ref local_ref')
+    .select('_id empresa_id nome instalacao_ref local_ref proposta_grupo_id')
     .lean()
   if (!projeto) return { erro: { status: 404, corpo: { erro: 'Projeto não encontrado' } } }
   return { projeto, filtro: { projeto_ref: projeto._id, empresa_id: tenantDoReq(req) } }
@@ -288,14 +289,22 @@ export const criarCotacao = async (req, res) => {
     const { erro, projeto } = await projetoNoEscopo(req)
     if (erro) return res.status(erro.status).json(erro.corpo)
 
-    const { rotulo, tecnologia, premissas, composicao, local_ref, instalacao_ref } = req.body || {}
+    const { rotulo, tecnologia, premissas, composicao, local_ref, instalacao_ref,
+      necessidade_do_grupo } = req.body || {}
     const doc = await CotacaoService.criar({
       empresa_id: tenantDoReq(req),
       projeto_ref: projeto._id,
       rotulo, tecnologia, premissas, composicao, local_ref, instalacao_ref,
       criado_por: autorDe(req),
     })
-    res.status(201).json(envelope(projeto, { cotacao: serializarCotacao(doc) }))
+    // 2026-12-01: a necessidade do cliente é do grupo de opções — a mesma
+    // premissa vira cotação também nas irmãs (as congeladas ficam de fora).
+    const grupo = necessidade_do_grupo === true
+      ? await NecessidadeDoGrupoService.propagarCotacao({
+        projeto, req, rotulo, tecnologia, premissas, criado_por: autorDe(req) })
+      : null
+    res.status(201).json(envelope(projeto, {
+      cotacao: serializarCotacao(doc), ...(grupo ? { grupo } : {}) }))
   } catch (err) { tratar(res, err, 'criarCotacao') }
 }
 

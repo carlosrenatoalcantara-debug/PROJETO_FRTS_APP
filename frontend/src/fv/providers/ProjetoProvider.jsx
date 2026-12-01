@@ -53,8 +53,9 @@ export function ProjetoProvider({ projetoId, children }) {
    */
   const salvarEtapa = useCallback(async (etapa, dados) => {
     if (!projetoId) throw new Error('salvarEtapa: projeto ausente')
-    await salvarEtapaProjeto(projetoId, etapa, dados)
+    const resposta = await salvarEtapaProjeto(projetoId, etapa, dados)
     await recarregar()
+    return resposta
   }, [projetoId, recarregar])
 
   const valor = useMemo(() => ({

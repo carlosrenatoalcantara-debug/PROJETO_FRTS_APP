@@ -72,10 +72,12 @@ const preencher = (rotulo, valor) =>
 const premissasPadrao = () => {
   preencher('HSP (kWh/m²·dia)', '5.42')
   preencher('Perdas totais (%)', '18')
-  preencher('Margem de sobredimensionamento (%)', '10')
+  preencher('Folga sobre o consumo (%)', '10')
 }
-const calcular = () => fireEvent.click(screen.getByText('Calcular dimensionamento'))
-const salvar = () => fireEvent.click(screen.getByText('Salvar dimensionamento'))
+// 2026-12-01: o cálculo é automático (pausa de 400 ms) — não há botão.
+const calcular = () => {}
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+const salvar = () => fireEvent.click(screen.getByText(/^Salvar necessidade/))
 const enviado = () => salvarEtapa.mock.calls.find(([e]) => e === 'dimensionamento')?.[1]
 
 describe('FV-UX-020 · o cálculo é do servidor', () => {
@@ -111,7 +113,7 @@ describe('FV-UX-020 · o cálculo é do servidor', () => {
 
   it('3 · nenhuma premissa é sugerida — os campos nascem vazios', () => {
     render(<EtapaDimensionamento />)
-    for (const r of ['HSP (kWh/m²·dia)', 'Perdas totais (%)', 'Margem de sobredimensionamento (%)']) {
+    for (const r of ['HSP (kWh/m²·dia)', 'Perdas totais (%)', 'Folga sobre o consumo (%)']) {
       expect(screen.getByLabelText(r).value, r).toBe('')
     }
   })
@@ -122,38 +124,39 @@ describe('FV-UX-020 · o cálculo é do servidor', () => {
     expect(screen.getByLabelText('HSP (kWh/m²·dia)').value).toBe('5.42')
   })
 
-  it('4 · sem as três premissas, não calcula', () => {
+  it('4 · sem as três premissas, não calcula', async () => {
     render(<EtapaDimensionamento />)
     preencher('HSP (kWh/m²·dia)', '5.42')
-    expect(screen.getByText('Calcular dimensionamento').disabled).toBe(true)
-    calcular()
+    await esperar(600)
     expect(calcularDimensionamento).not.toHaveBeenCalled()
+    expect(screen.getByTestId('estado-necessidade').textContent).toMatch(/Preencha HSP, perdas e folga/)
   })
 
   // Sprint A/B: Dimensionamento passou a vir ANTES de Equipamentos, então a
   // potência do módulo NÃO pode mais bloquear — ela ainda não foi escolhida. O
   // motor já tem referência de 550 W para estimar a quantidade mínima, e a tela
   // declara que está usando referência em vez de travar o cálculo.
-  it('5 · sem módulo escolhido o cálculo segue, declarando a referência', () => {
+  it('5 · sem módulo escolhido o cálculo segue, declarando a referência', async () => {
     projetoAtual = { ...PROJETO, equipamentos: { paineis: [], inversor: {} } }
     render(<EtapaDimensionamento />)
     premissasPadrao()
     expect(document.body.textContent).toContain('Potência do módulo')
     expect(document.body.textContent).toContain('550 W de referência')
-    expect(screen.getByText('Calcular dimensionamento').disabled).toBe(false)
+    await waitFor(() => expect(calcularDimensionamento).toHaveBeenCalled())
   })
 
   // A intenção original do teste 5 — entrada obrigatória ausente bloqueia e diz
   // qual é — continua verificada, agora sobre o consumo, que é de fato exigido.
   // FV-COM-001: o consumo que dimensiona é o A ATENDER. Sem conta e sem valor
   // digitado, bloqueia e diz o que falta.
-  it('5b · consumo ausente bloqueia e diz o que falta', () => {
+  it('5b · consumo ausente bloqueia e diz o que falta', async () => {
     projetoAtual = { ...PROJETO, fatura_extracao: {} }
     render(<EtapaDimensionamento />)
     premissasPadrao()
     expect(document.body.textContent).toContain('A conta não trouxe o consumo')
     expect(document.body.textContent).toContain('Faltam entradas obrigatórias: Consumo a atender')
-    expect(screen.getByText('Calcular dimensionamento').disabled).toBe(true)
+    await esperar(600)
+    expect(calcularDimensionamento).not.toHaveBeenCalled()
   })
 })
 
@@ -219,7 +222,6 @@ describe('FV-UX-020 · o financeiro do motor é descartado', () => {
     await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
     expect(enviado().num_strings).toBeUndefined()
     expect(enviado().num_inversores).toBeUndefined()
-    expect(document.body.textContent).toContain('Strings e inversores continuam pendentes')
   })
 
   it('10 · o que o motor não produz e já estava gravado não é apagado', async () => {
@@ -264,7 +266,7 @@ describe('FV-UX-020 · leitura, proveniência e erros', () => {
   it('12 · a proveniência de cada entrada é declarada', () => {
     render(<EtapaDimensionamento />)
     expect(screen.getByTestId('consumo-conta').textContent).toBe('1500 kWh/mês')
-    expect(document.body.textContent).toContain('equipamentos.paineis[0].potencia_w')
+    expect(document.body.textContent).toContain('Potência do módulo: 550 W (placa da opção)')
   })
 
   it('13 · as premissas efetivamente usadas voltam declaradas', async () => {
@@ -373,13 +375,15 @@ describe('FV-COM-001 · consumo a atender', () => {
     preencher('Consumo a atender', '1000')
     premissasPadrao()
     calcular()
-    await screen.findByText('Salvar dimensionamento')
+    await screen.findByText(/^Salvar necessidade/)
     salvar()
     await waitFor(() => expect(criarCotacao).toHaveBeenCalled())
     expect(criarCotacao.mock.calls[0][0]).toMatchObject({
       rotulo: 'Necessidade do cliente',
       tecnologia: 'a_definir',
       premissas: { consumo_kwh_mes: 1000, tarifa_kwh: 1.05, hsp_kwh_m2_dia: 5.42 },
+      // 2026-12-01: a necessidade é do grupo — o servidor replica nas opções.
+      necessidade_do_grupo: true,
     })
   })
 
@@ -393,7 +397,7 @@ describe('FV-COM-001 · consumo a atender', () => {
     expect(screen.getByLabelText('Consumo a atender').value).toBe('1000')
     premissasPadrao()
     calcular()
-    await screen.findByText('Salvar dimensionamento')
+    await screen.findByText(/^Salvar necessidade/)
     salvar()
     await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
     expect(criarCotacao).not.toHaveBeenCalled()

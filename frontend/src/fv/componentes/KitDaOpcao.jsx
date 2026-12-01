@@ -2,7 +2,7 @@
  * KitDaOpcao — resumo do kit de uma opção da proposta (2026-12-01).
  *
  * Lê o item de `GET /:id/opcoes` (inversores[], modulos[], estrutura,
- * topologia, orcamento, dimensionamento) — o mesmo leitor nas telas Proposta e
+ * topologia, orcamento, kit) — o mesmo leitor nas telas Proposta e
  * Orçamento, para as duas mostrarem a opção igual. Segmento sem fato é omitido.
  */
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -17,10 +17,16 @@ const numero = (v) => {
 }
 const nomeDe = (e) => [e?.marca, e?.modelo].filter(Boolean).join(' ').trim()
 
-/** Linhas do resumo. Puro — exportado para teste. */
+/**
+ * Linhas do resumo. Puro — exportado para teste.
+ *
+ * O kWp é o do KIT (Σ placas, calculado no servidor em `kit`), não a potência
+ * necessária: duas opções com placas diferentes mostram potências diferentes.
+ * A necessidade é do grupo e entra só como referência do atendimento.
+ */
 export function resumoDoKit(opcao) {
-  if (!opcao) return { cabecalho: [], itens: [] }
-  const kwp = numero(opcao.dimensionamento?.potencia_kwp)
+  if (!opcao) return { cabecalho: [], energia: null, itens: [] }
+  const kwp = numero(opcao.kit?.potencia_kwp)
   const total = opcao.orcamento?.total_venda_r
   const cabecalho = [
     kwp !== null ? `${NUM.format(kwp)} kWp` : null,
@@ -28,6 +34,14 @@ export function resumoDoKit(opcao) {
     typeof total === 'number' && Number.isFinite(total) ? MOEDA.format(total) : null,
     opcao.orcamento ? (ESTADO_ORC[opcao.orcamento.estado] ?? null) : 'sem orçamento salvo',
   ].filter(Boolean)
+
+  const geracao = numero(opcao.kit?.geracao_mensal_kwh)
+  const atend = numero(opcao.kit?.atendimento_pct)
+  const nec = numero(opcao.kit?.necessidade_kwp)
+  const energia = [
+    geracao !== null ? `gera ~${NUM.format(geracao)} kWh/mês` : null,
+    atend !== null ? `${atend}% da potência necessária${nec !== null ? ` (${NUM.format(nec)} kWp)` : ''}` : null,
+  ].filter(Boolean).join(' · ') || null
 
   const itens = []
   for (const m of opcao.modulos ?? []) {
@@ -45,15 +59,16 @@ export function resumoDoKit(opcao) {
     itens.push(`${q !== null ? `${q} × ` : ''}${nome}${kw !== null ? ` (${NUM.format(kw)} kW)` : ''}`)
   }
   if (opcao.estrutura) itens.push(`Estrutura: ${opcao.estrutura}`)
-  return { cabecalho, itens }
+  return { cabecalho, energia, itens }
 }
 
 export default function KitDaOpcao({ opcao, className = '' }) {
-  const { cabecalho, itens } = resumoDoKit(opcao)
+  const { cabecalho, energia, itens } = resumoDoKit(opcao)
   if (!cabecalho.length && !itens.length) return null
   return (
     <div data-testid="kit-da-opcao" className={`text-sm ${className}`}>
       {cabecalho.length > 0 && <p className="text-slate-800">{cabecalho.join(' · ')}</p>}
+      {energia && <p className="text-xs text-emerald-800" data-testid="energia-da-opcao">{energia}</p>}
       {itens.length > 0 ? (
         <ul className="mt-1 space-y-0.5 text-xs text-slate-600">
           {itens.map((t) => <li key={t}>{t}</li>)}
