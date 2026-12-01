@@ -191,15 +191,30 @@ export function avisoDeFase(tipoLigacaoInstalacao, fasesEquipamento) {
 }
 
 /**
+ * O equipamento opera em `alvo` volts? Um modelo serve várias tensões
+ * (BDM: "220/230", faixa 170~270): vale o valor listado ou a faixa declarada.
+ * `null` quando o cadastro não declara tensão nenhuma.
+ */
+export function atendeTensao(equipamento, alvo) {
+  const esp = equipamento?.especificacoes ?? {}
+  const lista = String(canonico(equipamento)?.tensao_ac ?? esp.tensao_ac ?? '')
+    .match(/\d+(?:[.,]\d+)?/g)?.map((x) => Number(x.replace(',', '.'))) ?? []
+  const faixa = String(esp.faixa_tensao_rede ?? '').match(/\d+(?:[.,]\d+)?/g)?.map((x) => Number(x.replace(',', '.'))) ?? []
+  if (!lista.length && faixa.length < 2) return null
+  if (lista.includes(alvo)) return true
+  return faixa.length >= 2 && alvo >= Math.min(...faixa) && alvo <= Math.max(...faixa)
+}
+
+/**
  * Micro monofásico 220 V em rede trifásica 380 V liga fase-neutro: é o caso
  * normal, não pede adequação de entrada. Só diz fase-neutro com os 380 V
  * declarados; ligação trifásica sem tensão gravada fica só na divisão. Outra
- * tensão declarada, ou micro sem 220 V no cadastro, devolve `null`.
+ * tensão declarada, ou micro que não atende 220 V, devolve `null`.
  */
 export function ligacaoDoMicro(tipoLigacaoInstalacao, equipamento) {
   const inst = String(tipoLigacaoInstalacao ?? '')
   if (!/trif/i.test(inst)) return null
-  if (fasesDoInversor(equipamento) !== 1 || num(canonico(equipamento)?.tensao_ac) !== 220) return null
+  if (fasesDoInversor(equipamento) !== 1 || atendeTensao(equipamento, 220) !== true) return null
   if (!/\d/.test(inst)) return 'Micro monofásico 220 V em instalação trifásica: dividir entre as fases.'
   if (!/(^|\D)380(\D|$)/.test(inst)) return null
   return 'Micro monofásico 220 V em rede trifásica 380 V: ligação fase-neutro, dividir entre as fases.'

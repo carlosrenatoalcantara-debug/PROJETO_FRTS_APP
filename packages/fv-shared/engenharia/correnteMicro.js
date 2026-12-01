@@ -28,7 +28,7 @@
  *
  * Puro: sem I/O, sem React, sem dependência de node.
  */
-import { correnteProjeto, FATOR_ISC_NBR16690, selecionarCabo } from './engenhariaNormativa.js'
+import { correnteProjeto, FATOR_ISC_NBR16690, caboB1 } from './engenhariaNormativa.js'
 
 /** Vereditos possíveis. `nao_avaliado` é resultado legítimo, não erro. */
 export const VEREDITO = Object.freeze({
@@ -196,17 +196,36 @@ export function correnteDoRamal({ correnteAcSaida = null, micros = null } = {}) 
 /** NBR 5410: seção mínima de condutor de cobre em circuito de força. */
 const SECAO_MINIMA_FORCA_MM2 = 2.5
 
+/** Correntes nominais comerciais de disjuntor (A). */
+const DISJUNTORES_A = Object.freeze([10, 16, 20, 25, 32, 40, 50, 63, 70, 80, 100, 125])
+
 /**
- * Seção mínima (mm²) do condutor do ramal pelo critério de aquecimento da
- * NBR 5410 — a mesma tabela do unifilar. NÃO considera queda de tensão nem
- * agrupamento de circuitos: é mínimo, não projeto. `null` sem corrente ou acima
- * da tabela (a função base devolveria a última linha, subdimensionada).
+ * Disjuntor e cabo do ramal CA — NBR 5410 §5.3.4.1: Ib ≤ In ≤ Iz.
+ *
+ * O disjuntor é o menor comercial que carrega a corrente do ramal; o cabo é o
+ * menor do método B1 que o disjuntor protege. 34,08 A → 40 A → 6 mm² (41 A):
+ * 4 mm² (32 A) não serve, e não há margem nem com o disjuntor de 32 A.
+ *
+ * Só aquecimento: NÃO considera queda de tensão, temperatura nem agrupamento —
+ * é mínimo, não projeto. `null` sem corrente ou acima das tabelas.
  */
-export function caboDoRamal(corrente) {
+export function protecaoDoRamal(corrente) {
   const i = _num(corrente)
   if (i === null || i <= 0) return null
-  const linha = selecionarCabo(i, { tipo: 'ca' })
-  return linha.imax >= i ? Math.max(SECAO_MINIMA_FORCA_MM2, Number(linha.secao)) : null
+  const disjuntor = DISJUNTORES_A.find((d) => d >= i) ?? null
+  const linha = disjuntor === null ? null : caboB1(disjuntor)
+  if (linha === null) return null
+  return {
+    disjuntor_a: disjuntor,
+    cabo_mm2: Math.max(SECAO_MINIMA_FORCA_MM2, Number(linha.secao)),
+    ampacidade_a: linha.imax,
+    metodo: 'B1',
+  }
+}
+
+/** Seção mínima (mm²) do ramal; ver `protecaoDoRamal`. */
+export function caboDoRamal(corrente) {
+  return protecaoDoRamal(corrente)?.cabo_mm2 ?? null
 }
 
 /**
@@ -261,5 +280,5 @@ export function avaliarCorrenteMicro({
 }
 
 export default {
-  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, avaliarCorrenteMicro,
+  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, protecaoDoRamal, avaliarCorrenteMicro,
 }
