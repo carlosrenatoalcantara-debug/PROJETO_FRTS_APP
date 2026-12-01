@@ -68,3 +68,6 @@ backend/_pg_*.pdf
 backend/.ambiente-validacao.json
 backend/.token-validacao
 .ferramentas/
+
+# Lista local de segredos para redação do histórico — nunca versionar
+redact-patterns.txt
