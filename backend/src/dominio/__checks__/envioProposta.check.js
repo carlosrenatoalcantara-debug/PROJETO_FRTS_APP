@@ -140,10 +140,20 @@ secao('5 · O aceite não é reimplementado fora do domínio')
   const interno = ctrl.slice(ctrl.indexOf('export const aceitarOpcaoDaProposta'),
     ctrl.indexOf('export const enviarPropostaFV'))
   const publico = ctrl.slice(ctrl.indexOf('export const aceitarPropostaFVPublica'))
+  // 2026-12-01: os dois passam pelo MESMO serviço (aceitar = aprovar e congelar),
+  // e o serviço é quem chama o domínio.
   for (const [rot, trecho] of [['interno', interno], ['público', publico]]) {
-    ok(trecho.includes('exigirAceitavel'), `aceite ${rot} chama exigirAceitavel`)
-    ok(trecho.includes('montarEvidenciaAceite'), `aceite ${rot} chama montarEvidenciaAceite`)
+    ok(trecho.includes('AceitePropostaService.aceitar'), `aceite ${rot} chama AceitePropostaService.aceitar`)
   }
+  const svc = ler('services/AceitePropostaService.js')
+  ok(svc.includes('exigirAceitavel('), 'serviço de aceite chama exigirAceitavel')
+  ok(svc.includes('montarEvidenciaAceite('), 'serviço de aceite chama montarEvidenciaAceite')
+  ok(svc.indexOf('exigirAceitavel(') < svc.indexOf('aprovarVigente('),
+    'decide se pode ANTES de aprovar')
+  ok(svc.indexOf('aprovarVigente(') < svc.indexOf('projeto.save()'),
+    'aprova ANTES de gravar o aceite — aprovação impossível impede o aceite')
+  ok(/catch \(err\)[\s\S]{0,400}revogarAprovacao/.test(svc),
+    'aceite que não grava desfaz a aprovação (compensação)')
 
   // Nenhum dos dois decide por conta própria.
   for (const [rot, trecho] of [['interno', interno], ['público', publico]]) {
@@ -257,9 +267,18 @@ secao('10 · Cancelar o aceite libera o grupo e guarda o anterior no histórico'
   const ctrl = codigo('controllers/projetosFVController.js')
   const ini = ctrl.indexOf('export const cancelarAceiteDaProposta')
   const corpo = ctrl.slice(ini, ctrl.indexOf('\nexport ', ini + 1))
-  ok(corpo.includes('montarCancelamentoAceite') && corpo.includes("'PROPOSTA_ACEITE_CANCELADO'"),
-    'controller usa o domínio e audita')
-  ok(!/Baseline|baseline/.test(corpo), 'cancelar o aceite não toca a Baseline')
+  ok(corpo.includes('AceitePropostaService.cancelar') && corpo.includes("'PROPOSTA_ACEITE_CANCELADO'"),
+    'controller usa o serviço e audita')
+  // 2026-12-01: cancelar o aceite DESFAZ a aprovação (Baseline revogada, não apagada).
+  const svcC = ler('services/AceitePropostaService.js')
+  const cancelar = svcC.slice(svcC.indexOf('async cancelar('))
+  ok(cancelar.includes('montarCancelamentoAceite(') && cancelar.includes('revogarAprovacao('),
+    'cancelar o aceite usa o domínio e revoga a aprovação')
+  const orc = ler('services/OrcamentoService.js')
+  const rev = orc.slice(orc.indexOf('async revogarAprovacao('), orc.indexOf('async aprovarVigente('))
+  ok(rev.includes('BaselineRepository.revogar(') && !/delete|remove/i.test(rev.replace(/apagada|apagar/g, '')),
+    'revogação marca a Baseline, não apaga')
+  ok(rev.includes("estado: 'RASCUNHO'"), 'revogação reabre um rascunho editável')
   ok(ler('routes/projetosFV.js').includes("'/:id/proposta/cancelar-aceite'"), 'rota registrada')
 }
 

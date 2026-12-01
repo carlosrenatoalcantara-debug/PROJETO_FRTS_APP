@@ -260,9 +260,10 @@ export const ACEITE_VAZIO = Object.freeze({
  * Cancelar o aceite (2026-12-01) — o cliente mudou de ideia e outra opção
  * precisa poder ser aceita. PURO.
  *
- * Só se cancela o que foi aceito. A Baseline da opção NÃO é tocada: ela é da
- * opção, não do aceite (regra 7). O que muda é o Gate — sem aceite no grupo,
- * nenhuma opção avança até outra ser escolhida.
+ * Só se cancela o que foi aceito. Esta função é PURA e cuida só do aceite;
+ * desde 2026-12-01 quem a chama (AceitePropostaService.cancelar) também revoga
+ * a aprovação — o aceite aprova e congela, então cancelá-lo desfaz os dois.
+ * Sem aceite no grupo, nenhuma opção avança no Gate até outra ser escolhida.
  *
  * Nada se apaga: o aceite anterior vira registro de histórico, com quem
  * cancelou, quando e por quê.

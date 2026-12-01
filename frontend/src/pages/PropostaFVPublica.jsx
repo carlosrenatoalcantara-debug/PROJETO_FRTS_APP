@@ -2,18 +2,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 /**
- * PropostaFVPublica — FV-UX-035.
+ * PropostaFVPublica — a página que o CLIENTE abre (FV-UX-035).
  *
- * A página que o CLIENTE abre. Sem login: o token do link é a credencial.
+ * Sem login: o token do link é a credencial. Serve o envio canônico, que é
+ * por GRUPO — a proposta completa ou só a opção enviada ("Enviar apenas esta
+ * opção"), conforme o envio deste link.
  *
- * Irmã de `PropostaPublica` (`/p/:token`), que serve os compartilhamentos do
- * wizard legado. Esta serve o envio canônico, que é por GRUPO — todas as
- * opções da proposta numa página só, para comparação, e o aceite de UMA delas.
+ * 2026-12-01 — a página É o documento:
+ *   1. o PDF da proposta (o mesmo do escritório, só com as opções do envio);
+ *   2. no fim, o TERMO DE ACEITE: o cliente escolhe a opção, confirma que leu
+ *      e aceita. Aceitar aprova e congela o orçamento — no servidor, pelo
+ *      mesmo domínio do aceite interno. A página não decide nada.
  *
- * Esta tela NÃO calcula nada. Tudo que exibe vem do snapshot congelado no
- * momento do envio: alterar o projeto depois não muda o que o cliente vê. E o
- * aceite passa pelo mesmo domínio do aceite interno — a página não decide se
- * pode, apenas mostra o que o servidor respondeu.
+ * Os dados do termo vêm do snapshot congelado no envio, nunca recalculados.
  */
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -30,12 +31,31 @@ const ROTULO_TOPOLOGIA = {
   string: 'Inversor string',
 }
 
+/** Linha curta da opção no termo: kWp · módulos · inversor · valor. */
+export function resumoDaOpcao(o) {
+  const modulos = o?.modulos?.length
+    ? o.modulos.map((m) => descreverEquipamento(m)).filter(Boolean).join(' + ')
+    : null
+  const inversores = o?.inversores?.length
+    ? o.inversores.map(descreverEquipamento).filter(Boolean).join(' + ')
+    : o?.inversor ?? null
+  return [
+    o?.potencia_kwp ? `${Number(o.potencia_kwp).toLocaleString('pt-BR')} kWp` : null,
+    modulos,
+    ROTULO_TOPOLOGIA[o?.topologia] ?? null,
+    inversores,
+    typeof o?.valor_total_r === 'number' ? MOEDA.format(o.valor_total_r) : null,
+  ].filter(Boolean).join(' · ')
+}
+
 export default function PropostaFVPublica() {
   const { token } = useParams()
   const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState(null)
-  const [ocupado, setOcupado] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [escolha, setEscolha] = useState(null)
+  const [li, setLi] = useState(false)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -45,6 +65,8 @@ export default function PropostaFVPublica() {
       const j = await r.json().catch(() => null)
       if (!r.ok) throw new Error(j?.erro ?? `Não foi possível abrir a proposta (${r.status}).`)
       setDados(j)
+      const ops = j?.snapshot?.opcoes ?? []
+      if (ops.length === 1) setEscolha(String(ops[0].projeto_ref))
     } catch (e) {
       setErro(e.message)
     } finally {
@@ -54,17 +76,15 @@ export default function PropostaFVPublica() {
 
   useEffect(() => { carregar() }, [carregar])
 
-  async function aceitar(projeto_ref, rotulo) {
-    if (!window.confirm(
-      `Confirmar o aceite da ${rotulo}?\n\n`
-      + 'Esta escolha identifica a opção que seguirá para execução.')) return
-    setOcupado(projeto_ref)
+  async function aceitar() {
+    if (!escolha || !li) return
+    setOcupado(true)
     setErro(null)
     try {
       const r = await fetch(`/api/publico/proposta-fv/${token}/aceitar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projeto_ref }),
+        body: JSON.stringify({ projeto_ref: escolha }),
       })
       const j = await r.json().catch(() => null)
       if (!r.ok) throw new Error(j?.erro ?? `Não foi possível registrar o aceite (${r.status}).`)
@@ -72,11 +92,11 @@ export default function PropostaFVPublica() {
     } catch (e) {
       setErro(e.message)
     } finally {
-      setOcupado(null)
+      setOcupado(false)
     }
   }
 
-  if (carregando) {
+  if (carregando && !dados) {
     return <p className="p-8 text-center text-sm text-slate-500">Carregando proposta…</p>
   }
   if (erro && !dados) {
@@ -91,100 +111,84 @@ export default function PropostaFVPublica() {
   const snap = dados?.snapshot ?? {}
   const opcoes = snap.opcoes ?? []
   const aceita = dados?.aceita ?? null
+  const urlPdf = `/api/publico/proposta-fv/${token}/pdf`
+  const rotulo = (o) => o?.opcao_rotulo ?? o?.nome ?? 'Opção'
 
   return (
-    <main className="mx-auto max-w-4xl p-6">
-      <header className="border-b border-slate-200 pb-4">
-        {dados?.empresa?.nome && (
-          <p className="text-xs uppercase tracking-wide text-slate-500">{dados.empresa.nome}</p>
-        )}
-        <h1 className="mt-1 text-xl font-semibold text-slate-900">Sua proposta</h1>
-        {snap.cliente?.nome && (
-          <p className="mt-1 text-sm text-slate-600">{snap.cliente.nome}</p>
-        )}
-        <p className="mt-2 text-xs text-slate-500">
-          {opcoes.length > 1
-            ? `${opcoes.length} opções para comparar. Escolha uma.`
-            : 'Confira os detalhes abaixo.'}
-          {dados?.validade && ` · Válida até ${new Date(dados.validade).toLocaleDateString('pt-BR')}`}
-        </p>
+    <main className="mx-auto max-w-4xl p-4 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          {dados?.empresa?.nome && (
+            <p className="text-xs uppercase tracking-wide text-slate-500">{dados.empresa.nome}</p>
+          )}
+          <h1 className="mt-1 text-xl font-semibold text-slate-900">Sua proposta de energia solar</h1>
+          {snap.cliente?.nome && <p className="mt-1 text-sm text-slate-600">{snap.cliente.nome}</p>}
+          <p className="mt-1 text-xs text-slate-500">
+            {opcoes.length > 1 ? `${opcoes.length} opções` : '1 opção'}
+            {dados?.validade && ` · válida até ${new Date(dados.validade).toLocaleDateString('pt-BR')}`}
+          </p>
+        </div>
+        <a href={urlPdf} target="_blank" rel="noreferrer" data-testid="abrir-pdf"
+          className="shrink-0 rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800">
+          Abrir PDF da proposta
+        </a>
       </header>
 
-      {erro && (
-        <p className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erro}</p>
-      )}
-
-      {aceita && (
-        <p className="mt-4 rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
-          Você escolheu a <strong>{aceita.opcao_rotulo}</strong>
-          {aceita.aceita_em && ` em ${new Date(aceita.aceita_em).toLocaleString('pt-BR')}`}.
+      {/* 1 · O documento. Celular não exibe PDF embutido: lá vale o botão. */}
+      <section className="mt-4">
+        <iframe title="Proposta em PDF" src={urlPdf} data-testid="pdf-proposta"
+          className="hidden h-[80vh] w-full rounded border border-slate-200 sm:block" />
+        <p className="text-sm text-slate-600 sm:hidden">
+          Toque em <strong>Abrir PDF da proposta</strong> para ler o documento completo.
         </p>
-      )}
+      </section>
 
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-        {opcoes.map((o) => {
-          const escolhida = aceita && String(aceita.projeto_ref) === String(o.projeto_ref)
-          return (
-            <li
-              key={o.projeto_ref}
-              className={`rounded-lg border p-5 ${
-                escolhida ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white'}`}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-semibold text-slate-900">{o.opcao_rotulo ?? o.nome}</h2>
-                {escolhida && (
-                  <span className="shrink-0 rounded bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">
-                    escolhida
-                  </span>
-                )}
-              </div>
+      {/* 2 · Termo de aceite, no fim. */}
+      <section className="mt-6 rounded-lg border border-slate-300 bg-white p-5" data-testid="termo-de-aceite">
+        <h2 className="text-base font-semibold text-slate-900">Termo de aceite</h2>
 
-              {typeof o.valor_total_r === 'number' && (
-                <p className="mt-3 text-2xl font-semibold text-slate-900">
-                  {MOEDA.format(o.valor_total_r)}
-                </p>
-              )}
-
-              <dl className="mt-4 space-y-1 text-sm">
-                {[
-                  ['Potência', o.potencia_kwp ? `${o.potencia_kwp} kWp` : null],
-                  ['Módulos', o.modulos?.length
-                    ? o.modulos.map((m) => (m.quantidade
-                      ? `${m.quantidade} × ${[m.marca, m.modelo].filter(Boolean).join(' ')}`
-                      : [m.marca, m.modelo].filter(Boolean).join(' '))).join(' + ')
-                    : o.num_paineis],
-                  ['Tecnologia', ROTULO_TOPOLOGIA[o.topologia] ?? o.topologia],
-                  // FV-UX-038 (D1): o cliente vê QUANTOS e QUAIS. Snapshots
-                  // congelados antes desta sprint não têm `inversores[]` — aí
-                  // vale o `inversor` resumido, como sempre valeu.
-                  [o.inversores?.length > 1 ? 'Inversores' : 'Inversor',
-                    o.inversores?.length
-                      ? o.inversores.map(descreverEquipamento).join(' + ')
-                      : o.inversor],
-                  ['Estrutura', o.estrutura],
-                ].filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3">
-                    <dt className="text-slate-500">{k}</dt>
-                    <dd className="text-right font-medium text-slate-800">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-
-              {!aceita && (
-                <button
-                  type="button"
-                  onClick={() => aceitar(o.projeto_ref, o.opcao_rotulo ?? o.nome)}
-                  disabled={ocupado !== null}
-                  className="mt-5 w-full rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white
-                    hover:bg-slate-700 disabled:bg-slate-400"
-                >
-                  {ocupado === o.projeto_ref ? 'Registrando…' : 'Escolher esta opção'}
-                </button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+        {aceita ? (
+          <p className="mt-3 rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+            Proposta aceita: <strong>{aceita.opcao_rotulo}</strong>
+            {aceita.aceita_em && ` em ${new Date(aceita.aceita_em).toLocaleString('pt-BR')}`}.
+            Obrigado! A equipe entrará em contato para os próximos passos.
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm text-slate-700">
+              {opcoes.length > 1 ? 'Escolha a opção e confirme o aceite.' : 'Confirme o aceite da proposta.'}
+            </p>
+            <fieldset className="mt-3 space-y-2">
+              <legend className="sr-only">Opção escolhida</legend>
+              {opcoes.map((o) => {
+                const id = String(o.projeto_ref)
+                return (
+                  <label key={id}
+                    className={`flex cursor-pointer items-start gap-3 rounded border p-3 text-sm ${
+                      escolha === id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200'}`}>
+                    <input type="radio" name="opcao" value={id} checked={escolha === id}
+                      onChange={() => setEscolha(id)} className="mt-1" />
+                    <span>
+                      <span className="font-medium text-slate-900">{rotulo(o)}</span>
+                      <span className="block text-xs text-slate-600">{resumoDaOpcao(o)}</span>
+                    </span>
+                  </label>
+                )
+              })}
+            </fieldset>
+            <label className="mt-3 flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={li} onChange={(e) => setLi(e.target.checked)} className="mt-1" />
+              <span>Li a proposta e aceito as condições da opção escolhida.</span>
+            </label>
+            <button type="button" onClick={aceitar} disabled={ocupado || !escolha || !li}
+              className="mt-4 w-full rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white
+                hover:bg-slate-700 disabled:bg-slate-400 sm:w-auto">
+              {ocupado ? 'Registrando…' : 'Aceitar a proposta'}
+            </button>
+          </>
+        )}
+        {erro && <p role="alert" className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
+      </section>
 
       <footer className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-400">
         Proposta emitida em{' '}

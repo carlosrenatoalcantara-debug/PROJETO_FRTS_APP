@@ -165,8 +165,10 @@ secao('8 · O frontend só pede e apresenta')
   ok(!/potencia_kwp\s*\*|valor_total_r\s*[*+]/.test(etapa),
     'a tela não recalcula potência nem valor para o documento')
   // Gerar PDF não pode interferir no aceite (regra da FV-UX-035).
-  ok(!/abrirPdf[\s\S]{0,400}aceitarOpcao/.test(etapa),
-    'gerar o PDF não dispara aceite')
+  const corpoPdf = etapa.slice(etapa.indexOf('async function abrirPdf'),
+    etapa.indexOf('async function', etapa.indexOf('async function abrirPdf') + 1))
+  ok(corpoPdf.length > 0 && !/aceitarOpcao|enviarProposta/.test(corpoPdf),
+    'gerar o PDF não dispara aceite nem envio')
 }
 
 console.log(falhas === 0

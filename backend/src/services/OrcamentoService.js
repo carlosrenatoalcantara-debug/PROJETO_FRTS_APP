@@ -250,6 +250,76 @@ export const OrcamentoService = {
     return { orcamento: doc, baseline }
   },
 
+  /**
+   * REVOGAÇÃO da aprovação — 2026-12-01 (cancelar o aceite).
+   *
+   * Caso de uso: aprovado 16 placas/4 micros; a concessionária recusou, o
+   * preço mudou ou o cliente quer outro kit. O que aconteceu fica no histórico:
+   *   • o orçamento aprovado vai a CANCELADO (exceção documentada à máquina de
+   *     estados, que mantém APROVADO terminal para todo o resto);
+   *   • a Baseline é marcada revogada — nunca apagada nem alterada;
+   *   • nasce um RASCUNHO com o mesmo conteúdo, para a opção voltar a ser
+   *     editável sem redigitar nada.
+   *
+   * Ordem: rascunho → baseline → cancela. Se algo falhar no meio, o pior
+   * estado é "aprovado com um rascunho a mais" (gate continua coerente).
+   *
+   * @returns {{ cancelado, baseline, rascunho } | null}  null sem aprovado
+   */
+  async revogarAprovacao(filtro, { por = null, motivo = null } = {}) {
+    const doc = await OrcamentoRepository.acharAprovado(filtro)
+    if (!doc) return null
+    const agora = new Date()
+    const motivoFinal = motivo || 'Aprovação revogada'
+
+    const rascunho = await OrcamentoRepository.create({
+      empresa_id: doc.empresa_id ?? null,
+      projeto_ref: doc.projeto_ref,
+      cotacao_ref: doc.cotacao_ref,
+      numero: doc.numero,
+      versao: (doc.versao || 1) + 1,
+      estado: 'RASCUNHO',
+      itens: (doc.toObject().itens ?? []).map(({ _id, ...i }) => i),
+      condicoes: doc.toObject().condicoes ?? {},
+      precificacao: doc.precificacao ?? null,
+      baseline_ref: null,
+      criado_por: por,
+      historico: [{ em: agora, de: null, para: 'RASCUNHO', por,
+        motivo: `Reaberto após revogação do orçamento ${doc._id}: ${motivoFinal}` }],
+    })
+
+    let baseline = null
+    if (doc.baseline_ref) {
+      baseline = await BaselineRepository.revogar(doc.baseline_ref, { por, motivo: motivoFinal, em: agora })
+    }
+
+    doc.estado = 'CANCELADO'
+    doc.encerrado_em = agora
+    doc.encerrado_por = por
+    doc.motivo_encerramento = motivoFinal
+    doc.historico.push({ em: agora, de: 'APROVADO', para: 'CANCELADO', por, motivo: motivoFinal })
+    await doc.save()
+
+    return { cancelado: doc, baseline, rascunho }
+  },
+
+  /**
+   * Leva o orçamento vigente do projeto até APROVADO (RASCUNHO → EMITIDO →
+   * APROVADO). Já aprovado: devolve como está. Usado pelo aceite, que aprova
+   * e congela num ato só (2026-12-01).
+   */
+  async aprovarVigente(filtro, { por = null } = {}) {
+    const vig = await this.vigenteDoProjeto(filtro)
+    if (!vig) {
+      throw new ErroDominioOrcamento('ORCAMENTO_AUSENTE',
+        'Esta opção não tem orçamento salvo — salve o orçamento antes do aceite.', 422)
+    }
+    if (vig.estado === 'APROVADO') return { orcamento: vig, baseline: null, ja_aprovado: true }
+    if (vig.estado === 'RASCUNHO') await this.transicionar(vig._id, 'EMITIDO', { por, motivo: 'Emitido no aceite' })
+    const r = await this.aprovar(vig._id, { por })
+    return { ...r, ja_aprovado: false }
+  },
+
   /** O orçamento aprovado do projeto, se existir. */
   async acharAprovado(filtro) {
     return OrcamentoRepository.acharAprovado(filtro)
