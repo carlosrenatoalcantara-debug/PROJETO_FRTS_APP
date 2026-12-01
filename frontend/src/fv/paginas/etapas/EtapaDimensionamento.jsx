@@ -73,10 +73,11 @@ const texto = (v) => (v === null || v === undefined ? '' : String(v))
 /** Premissas informadas pelo usuário. Sem valor inicial — nenhuma é sugerida. */
 const PREMISSAS = [
   { chave: 'irradiancia_kwh_m2_dia', rotulo: 'HSP (kWh/m²·dia)',
-    ajuda: 'Horas de sol pleno do local. Consultado pela localização do projeto; pode ser ajustado.' },
+    ajuda: 'Horas de sol pleno. Vem da fonte acima; pode ser ajustado.' },
   { chave: 'perdas_pct', rotulo: 'Perdas totais (%)',
-    ajuda: 'Cabeamento, sujeira, temperatura, mismatch e inversor.' },
-  { chave: 'margem_pct', rotulo: 'Margem de sobredimensionamento (%)' },
+    ajuda: 'Cabos, sujeira, temperatura e inversor.' },
+  { chave: 'margem_pct', rotulo: 'Folga sobre o consumo (%)',
+    ajuda: 'Quanto gerar além do consumo. 0 = nenhuma.' },
 ]
 
 /** Rótulo humano da origem do HSP. A chave vem do servidor; aqui só se traduz. */
@@ -297,20 +298,7 @@ export default function EtapaDimensionamento() {
   const premissasCompletas = PREMISSAS.every((p) => num(valores[p.chave]) !== null)
 
   const dim = projeto?.dimensionamento ?? null
-  const persistido = [
-    ['Potência', dim?.potencia_kwp, 'kWp'],
-    ['Geração mensal', dim?.geracao_mensal_kwh, 'kWh'],
-    ['Geração anual', dim?.geracao_anual_kwh, 'kWh'],
-    ['Módulos', dim?.num_paineis, ''],
-    ['Área ocupada', dim?.area_total_m2, 'm²'],
-    ['Eficiência usada',
-      dim?.performance_ratio == null ? null
-        : `${+(dim.performance_ratio * 100).toFixed(2)}%`
-          + (dim.performance_ratio_origem ? ` — ${ROTULO_ORIGEM_EFICIENCIA[dim.performance_ratio_origem] ?? dim.performance_ratio_origem}` : ''),
-      ''],
-    ['Strings', dim?.num_strings, ''],
-    ['Inversores', dim?.num_inversores, ''],
-  ]
+  const emGrupo = !!projeto?.proposta_grupo_id
 
   function editar(chave, valor) {
     // Mexer no HSP consultado torna a origem `manual` — o rastro não se perde.
@@ -325,34 +313,50 @@ export default function EtapaDimensionamento() {
     setSalvo(false)
   }
 
-  async function calcular(ev) {
-    ev.preventDefault()
-    setCalculando(true)
-    setErroAcao(null)
-    setSalvo(false)
-    try {
-      const corpo = {}
-      for (const e of entradas) if (e.valor != null) corpo[e.chave] = e.valor
-      for (const p of PREMISSAS) corpo[p.chave] = num(valores[p.chave])
-      corpo.consumo_mensal_kwh = num(consumoAlvo)
-      const r = await calcularDimensionamento(corpo)
-      setResultado(r)
-    } catch (e) {
-      setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
-    } finally {
-      setCalculando(false)
-    }
-  }
+  /**
+   * 2026-12-01: o cálculo é AUTOMÁTICO — o motor do servidor roda sozinho
+   * quando o operador muda consumo, HSP, perdas ou folga (com uma pausa, para
+   * não chamar a cada tecla). Abrir a tela sem mexer em nada mostra o que já
+   * está gravado. Gravar continua sendo um clique explícito.
+   */
+  const editado = premissas !== null || consumoAlvoRasc !== null
+  const prontoParaCalcular = editado && premissasCompletas && faltando.length === 0
+  const chaveCalculo = JSON.stringify([consumoAlvo, valores, entradas.map((e) => e.valor)])
+  useEffect(() => {
+    if (!prontoParaCalcular) return undefined
+    let vivo = true
+    const t = setTimeout(async () => {
+      setCalculando(true)
+      setErroAcao(null)
+      try {
+        const corpo = {}
+        for (const e of entradas) if (e.valor != null) corpo[e.chave] = e.valor
+        for (const p of PREMISSAS) corpo[p.chave] = num(valores[p.chave])
+        corpo.consumo_mensal_kwh = num(consumoAlvo)
+        const r = await calcularDimensionamento(corpo)
+        if (vivo) setResultado(r)
+      } catch (e) {
+        if (vivo) setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+      } finally {
+        if (vivo) setCalculando(false)
+      }
+    }, 400)
+    return () => { vivo = false; clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prontoParaCalcular, chaveCalculo])
+
+  const [avisoGrupo, setAvisoGrupo] = useState(null)
 
   async function salvar() {
     const r = resultado?.resultado
     if (!r) return
     setSalvando(true)
     setErroAcao(null)
+    setAvisoGrupo(null)
     try {
       // A etapa substitui o subdocumento inteiro — parte-se do que o servidor
       // devolveu para não apagar o que este motor não produz.
-      await acoes.salvarEtapa('dimensionamento', {
+      const resp = await acoes.salvarEtapa('dimensionamento', {
         ...(projeto?.dimensionamento ?? {}),
         potencia_kwp: r.potencia_kwp,
         geracao_mensal_kwh: r.geracao_mensal_kwh,
@@ -363,6 +367,13 @@ export default function EtapaDimensionamento() {
         metodo: 'automatico',
         calculado_em: resultado?.metadados?.calculado_em ?? null,
       })
+      // Opção congelada (orçamento aprovado) não recebe a necessidade nova.
+      const congeladas = resp?.grupo?.congeladas ?? []
+      if (congeladas.length > 0) {
+        setAvisoGrupo(`Não aplicado em ${congeladas.join(', ')}: orçamento aprovado (congelado).`)
+      } else if (resp?.grupo?.erro) {
+        setAvisoGrupo(resp.grupo.erro)
+      }
       // 2026-11-30: o HSP usado e a fonte dele ficam gravados no projeto.
       const hspUsado = num(resultado?.input_normalizado?.irradiancia_kwh_m2_dia ?? valores.irradiancia_kwh_m2_dia)
       const fonteGravar = FONTE_GRAVADA[hspFonte?.origem] ?? null
@@ -378,7 +389,8 @@ export default function EtapaDimensionamento() {
           })
         } catch { /* o dimensionamento já foi salvo; a fonte é rastro, não bloqueia */ }
       }
-      // FV-COM-001: a necessidade vira a cotação vigente — só se mudou.
+      // FV-COM-001: a necessidade vira a cotação vigente — só se mudou. É do
+      // grupo: o servidor replica nas outras opções.
       if (cotacoes) {
         const premissasNovas = premissasDaNecessidade(projeto, {
           consumoAlvo,
@@ -391,6 +403,7 @@ export default function EtapaDimensionamento() {
             // Sem topologia decidida, a cotação declara que ainda não há.
             tecnologia: lerPreliminar(projeto).tipo ?? 'a_definir',
             premissas: premissasNovas,
+            necessidade_do_grupo: true,
           })
         }
       }
@@ -411,184 +424,150 @@ export default function EtapaDimensionamento() {
 
   const r = resultado?.resultado ?? null
   const normalizado = resultado?.input_normalizado ?? null
+  const potModulo = entradas.find((e) => e.chave === 'pot_modulo_w')?.valor ?? null
+  const local = [projeto?.local_resolvido?.cidade, projeto?.local_resolvido?.estado].filter(Boolean).join('/')
+
+  // O quadro mostra o cálculo novo (ainda não salvo) ou, sem ele, o gravado.
+  const numeros = r
+    ? [['Potência necessária', r.potencia_kwp, 'kWp'], ['Geração mensal', r.geracao_mensal_kwh, 'kWh'],
+      ['Geração anual', r.geracao_anual_kwh, 'kWh'], ['Módulos (mín.)', r.qtd_modulos_estimada, ''],
+      ['Área ocupada', r.area_ocupacao_m2, 'm²']]
+    : [['Potência necessária', dim?.potencia_kwp, 'kWp'], ['Geração mensal', dim?.geracao_mensal_kwh, 'kWh'],
+      ['Geração anual', dim?.geracao_anual_kwh, 'kWh'], ['Módulos (mín.)', dim?.num_paineis, ''],
+      ['Área ocupada', dim?.area_total_m2, 'm²']]
+  const temNumeros = numeros.some(([, v]) => v != null)
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Necessidade do cliente</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        Quanto o sistema precisa gerar. Parte do consumo da conta; se o cliente
-        vai consumir mais (ar-condicionado, chuveiro, carro elétrico), informe
-        quanto ele quer gerar.
-      </p>
-
-      {/* FV-COM-001: consumo a atender — o que dimensiona o sistema. */}
-      <div className="mt-4 grid gap-3 rounded border border-slate-200 bg-white p-4 sm:grid-cols-2">
-        <div className="text-sm">
-          <p className="text-slate-500">Consumo da conta</p>
-          <p className="mt-1 text-lg font-semibold text-slate-900" data-testid="consumo-conta">
-            {consumoConta === null ? '—' : `${consumoConta} kWh/mês`}
-          </p>
-          {consumoConta === null && (
-            <p className="text-xs text-amber-700">A conta não trouxe o consumo. Informe ao lado.</p>
-          )}
-        </div>
-        <label className="text-sm">
-          <span className="text-slate-500">Consumo a atender (kWh/mês)</span>
-          <input
-            aria-label="Consumo a atender" type="number" min="0" step="any"
-            value={consumoAlvo}
-            onChange={(e) => { setConsumoAlvoRasc(e.target.value); setResultado(null); setSalvo(false) }}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-lg font-semibold"
-          />
-          {(() => {
-            const pct = acrescimoSobreConta(consumoAlvo, consumoConta)
-            if (pct === null || pct === 0) {
-              return <span className="mt-1 block text-xs text-slate-500">Igual ao da conta.</span>
-            }
-            return (
-              <span className="mt-1 block text-xs text-sky-800" data-testid="acrescimo-consumo">
-                {pct > 0 ? `+${pct}%` : `${pct}%`} em relação à conta.
-              </span>
-            )
-          })()}
-        </label>
-      </div>
-
-      <h3 className="mt-6 text-sm font-semibold text-slate-900">Dados do projeto</h3>
-      <dl className="mt-2 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
-        {entradas.filter((e) => e.chave !== 'consumo_mensal_kwh').map((e) => (
-          <div key={e.chave} className="flex gap-2 px-4 py-2">
-            <dt className="w-52 shrink-0 text-slate-500">{e.rotulo}</dt>
-            <dd className="flex-1 text-slate-900">
-              {e.valor ?? (e.opcional
-              ? <span className="text-slate-500">
-                  ainda não escolhido — o motor usa 550 W de referência só para a
-                  quantidade mínima
-                </span>
-              : <span className="text-amber-700">não informado — etapa {e.etapa}</span>)}
-            </dd>
-            <dd className="text-xs text-slate-400">{e.fonte ?? '—'}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {/* ── Irradiância do local (Sprint B) ─────────────────────────────────── */}
-      <section className="mt-6 rounded border border-slate-200 bg-white p-4">
+    <section className="mx-auto max-w-3xl p-6">
+      <div className="rounded border border-slate-300 bg-white p-4" data-testid="quadro-necessidade">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">Irradiância do local</h3>
-          {temCoordenadas && (
-            <button type="button" onClick={() => consultarHsp()} disabled={consultando}
-              className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-              {consultando ? 'Consultando…' : 'Consultar novamente'}
-            </button>
+          <h2 className="text-lg font-semibold text-slate-900">Necessidade do cliente</h2>
+          {emGrupo && (
+            <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800" data-testid="necessidade-do-grupo">
+              vale para todas as opções
+            </span>
           )}
         </div>
+        <p className="mt-1 text-xs text-slate-500">
+          Conta do cliente + sol do local = quanto o sistema precisa gerar.
+          {emGrupo && ' Mesmo cliente, telhado e clima em todas as opções; o que muda entre elas é o kit.'}
+        </p>
 
-        <div role="radiogroup" aria-label="Fonte da irradiância" className="mt-3 grid gap-2 sm:grid-cols-2">
-          {FONTES_HSP.map((f) => (
-            <button key={f.id} type="button" role="radio" aria-checked={fonteHsp === f.id}
-              disabled={consultando || !temCoordenadas}
-              onClick={() => escolherFonteHsp(f.id)}
-              className={`rounded border px-3 py-2 text-left text-sm disabled:opacity-50 ${fonteHsp === f.id
-                ? 'border-amber-500 bg-amber-50 text-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
-              <span className="font-medium">{f.rotulo}</span>
-              <span className="block text-xs text-slate-500">{f.desc}</span>
-            </button>
-          ))}
+        {/* ── Consumo ─────────────────────────────────────────────────────── */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="text-sm">
+            <p className="text-slate-500">Consumo da conta</p>
+            <p className="mt-1 text-lg font-semibold text-slate-900" data-testid="consumo-conta">
+              {consumoConta === null ? '—' : `${consumoConta} kWh/mês`}
+            </p>
+            {consumoConta === null && (
+              <p className="text-xs text-amber-700">A conta não trouxe o consumo. Informe ao lado.</p>
+            )}
+          </div>
+          <label className="text-sm">
+            <span className="text-slate-500">Consumo a atender (kWh/mês)</span>
+            <input
+              aria-label="Consumo a atender" type="number" min="0" step="any"
+              value={consumoAlvo}
+              onChange={(e) => { setConsumoAlvoRasc(e.target.value); setResultado(null); setSalvo(false) }}
+              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-lg font-semibold"
+            />
+            {(() => {
+              const pct = acrescimoSobreConta(consumoAlvo, consumoConta)
+              if (pct === null || pct === 0) {
+                return <span className="mt-1 block text-xs text-slate-500">Igual ao da conta.</span>
+              }
+              return (
+                <span className="mt-1 block text-xs text-sky-800" data-testid="acrescimo-consumo">
+                  {pct > 0 ? `+${pct}%` : `${pct}%`} em relação à conta.
+                </span>
+              )
+            })()}
+          </label>
         </div>
 
-        {temCoordenadas && origemCoordenadas && (
-          <p className="mt-1 text-xs text-slate-500" data-testid="origem-coordenadas">
-            Local: {ROTULO_ORIGEM_COORDENADAS[origemCoordenadas] ?? origemCoordenadas}
-            {' '}({lat.toFixed(4)}, {lon.toFixed(4)}).
-          </p>
-        )}
-        {!temCoordenadas && localizando ? (
-          <p className="mt-2 text-sm text-slate-500">Localizando pelo endereço / cidade do projeto…</p>
-        ) : !temCoordenadas ? (
-          <p className="mt-2 text-sm text-amber-700">
-            Não foi possível localizar o projeto: sem coordenadas, endereço ou
-            cidade/UF reconhecíveis. Informe o HSP manualmente abaixo, ou a
-            cidade e a UF na etapa Projeto.
-          </p>
-        ) : consultando ? (
-          <p className="mt-2 text-sm text-slate-500">Consultando a fonte…</p>
-        ) : erroHsp ? (
-          <div className="mt-2 text-sm text-red-700">
-            <p>Não foi possível consultar: {erroHsp}. O HSP continua editável abaixo.</p>
-            {fonteHsp === 'inpe' && (
-              <button type="button" onClick={() => escolherFonteHsp('nasa')}
-                className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                Usar NASA POWER
+        {/* ── Sol do local ────────────────────────────────────────────────── */}
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm font-medium text-slate-800">
+              Sol do local{local ? ` · ${local}` : ''}
+            </p>
+            {temCoordenadas && (
+              <button type="button" onClick={() => consultarHsp()} disabled={consultando}
+                className="text-xs text-sky-800 underline disabled:opacity-50">
+                {consultando ? 'Consultando…' : 'Consultar novamente'}
               </button>
             )}
           </div>
-        ) : hspFonte ? (
-          <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
-            <dt className="text-slate-500">Valor utilizado</dt>
-            <dd className="font-semibold text-slate-900">{hspFonte.valor} kWh/m²·dia</dd>
-            <dt className="text-slate-500">Origem</dt>
-            <dd className="text-slate-900">
-              {ORIGEM_HSP[hspFonte.origem]?.rotulo ?? hspFonte.origem ?? '—'}
-              <span className="ml-1 text-xs text-slate-400">
-                {ORIGEM_HSP[hspFonte.origem]?.nota}
-              </span>
-            </dd>
-            <dt className="text-slate-500">Coordenadas</dt>
-            <dd className="text-xs text-slate-500">{lat}, {lon}</dd>
-            {hspFonte.ponto && (
-              <>
-                <dt className="text-slate-500">Ponto do Atlas</dt>
-                <dd className="text-xs text-slate-500" data-testid="ponto-atlas">
-                  {hspFonte.ponto.lat}, {hspFonte.ponto.lon} ({hspFonte.ponto.uf}) — a {hspFonte.ponto.distancia_km} km
-                </dd>
-              </>
-            )}
-            {hspFonte.inclinadoDia != null && (
-              <>
-                <dt className="text-slate-500">Inclinado na latitude</dt>
-                <dd className="text-xs text-slate-500">{hspFonte.inclinadoDia} kWh/m²·dia (referência; o cálculo usa o horizontal)</dd>
-              </>
-            )}
-            {hspFonte.mensagem && (
-              <>
-                <dt className="text-slate-500">Observação</dt>
-                <dd className="text-xs text-amber-700">{hspFonte.mensagem}</dd>
-              </>
-            )}
-            {hspFonte.origem === 'padrão' && (
-              <>
-                <dt className="text-slate-500">Por que não foi usado</dt>
-                <dd className="text-xs text-amber-700">
-                  O fallback do servidor é um valor genérico de Brasil, não do
-                  local do projeto. Ele é exibido para diagnóstico, mas não
-                  preenche o campo — informe o HSP manualmente.
-                </dd>
-              </>
-            )}
-          </dl>
-        ) : (
-          <p className="mt-2 text-sm text-slate-500">
-            HSP ainda não consultado nesta sessão.
-            {num(premissasIniciais.irradiancia_kwh_m2_dia) !== null
-              && ' O valor abaixo veio do que já estava gravado no projeto.'}
-          </p>
-        )}
-        {!consultando && !erroHsp && (hspFonte?.mensal || hspFonte?.base?.mensal) && (
-          <GraficoHspMensal
-            mensal={hspFonte.mensal ?? hspFonte.base.mensal}
-            inclinado={hspFonte.mensal ? hspFonte.inclinado : (hspFonte.base?.inclinado ?? null)} />
-        )}
-      </section>
+          <div role="radiogroup" aria-label="Fonte da irradiância" className="mt-2 flex flex-wrap gap-2">
+            {FONTES_HSP.map((f) => (
+              <button key={f.id} type="button" role="radio" aria-checked={fonteHsp === f.id}
+                title={f.desc}
+                disabled={consultando || !temCoordenadas}
+                onClick={() => escolherFonteHsp(f.id)}
+                className={`rounded-full border px-3 py-1 text-xs disabled:opacity-50 ${fonteHsp === f.id
+                  ? 'border-amber-500 bg-amber-50 text-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+                {f.rotulo}
+              </button>
+            ))}
+          </div>
+          {!temCoordenadas && localizando ? (
+            <p className="mt-2 text-xs text-slate-500">Localizando pelo endereço / cidade do projeto…</p>
+          ) : !temCoordenadas ? (
+            <p className="mt-2 text-xs text-amber-700">
+              Sem localização do projeto: informe o HSP abaixo, ou cidade e UF no Cadastro.
+            </p>
+          ) : consultando ? (
+            <p className="mt-2 text-xs text-slate-500">Consultando a fonte…</p>
+          ) : erroHsp ? (
+            <div className="mt-2 text-xs text-red-700">
+              <p>Não foi possível consultar: {erroHsp}. O HSP continua editável abaixo.</p>
+              {fonteHsp === 'inpe' && (
+                <button type="button" onClick={() => escolherFonteHsp('nasa')}
+                  className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  Usar NASA POWER
+                </button>
+              )}
+            </div>
+          ) : hspFonte ? (
+            <p className="mt-2 text-xs text-slate-600">
+              <span className="font-medium text-slate-900">{hspFonte.valor} kWh/m²·dia</span>
+              {' · '}{ORIGEM_HSP[hspFonte.origem]?.rotulo ?? hspFonte.origem ?? '—'}
+              {hspFonte.ponto && (
+                <span data-testid="ponto-atlas">
+                  {' · ponto do Atlas a '}{hspFonte.ponto.distancia_km} km ({hspFonte.ponto.uf})
+                </span>
+              )}
+              {hspFonte.inclinadoDia != null && ` · inclinado na latitude: ${hspFonte.inclinadoDia}`}
+              {hspFonte.mensagem && <span className="block text-amber-700">{hspFonte.mensagem}</span>}
+              {hspFonte.origem === 'padrão' && (
+                <span className="block text-amber-700">
+                  Valor genérico do servidor, não do local — não foi usado. Informe o HSP.
+                </span>
+              )}
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-slate-500">
+              {num(premissasIniciais.irradiancia_kwh_m2_dia) !== null
+                ? 'HSP gravado no projeto. Escolha a fonte para consultar de novo.'
+                : 'HSP ainda não consultado.'}
+            </p>
+          )}
+          {temCoordenadas && origemCoordenadas && (
+            <p className="mt-0.5 text-[11px] text-slate-400" data-testid="origem-coordenadas">
+              Local: {ROTULO_ORIGEM_COORDENADAS[origemCoordenadas] ?? origemCoordenadas}
+              {' '}({lat.toFixed(4)}, {lon.toFixed(4)}).
+            </p>
+          )}
+          {!consultando && !erroHsp && (hspFonte?.mensal || hspFonte?.base?.mensal) && (
+            <GraficoHspMensal
+              mensal={hspFonte.mensal ?? hspFonte.base.mensal}
+              inclinado={hspFonte.mensal ? hspFonte.inclinado : (hspFonte.base?.inclinado ?? null)} />
+          )}
+        </div>
 
-      <form onSubmit={calcular} className="mt-6 rounded border border-slate-300 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-900">Premissas de engenharia</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          O HSP vem da consulta acima e pode ser ajustado — ajustá-lo marca a
-          origem como manual. A margem não é sugerida, e as perdas só partem de um
-          valor se a empresa configurou a eficiência padrão em Configurações.
-        </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {/* ── Premissas ───────────────────────────────────────────────────── */}
+        <div className="mt-4 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
           {PREMISSAS.map((p) => (
             <label key={p.chave} className="text-sm">
               <span className="text-slate-600">{p.rotulo}</span>
@@ -599,9 +578,9 @@ export default function EtapaDimensionamento() {
                 onChange={(e) => editar(p.chave, e.target.value)}
                 className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
               />
-              {p.ajuda && <span className="mt-1 block text-xs text-slate-500">{p.ajuda}</span>}
+              {p.ajuda && <span className="mt-1 block text-[11px] text-slate-500">{p.ajuda}</span>}
               {p.chave === 'perdas_pct' && perdasPadrao !== null && valores.perdas_pct === String(perdasPadrao) && (
-                <span className="mt-1 block text-xs text-slate-500">
+                <span className="mt-1 block text-[11px] text-slate-500">
                   Valor inicial: {ROTULO_ORIGEM_EFICIENCIA.configurado} — eficiência de{' '}
                   {+(100 - perdasPadrao).toFixed(2)}%.
                 </span>
@@ -609,77 +588,68 @@ export default function EtapaDimensionamento() {
             </label>
           ))}
         </div>
-
         {faltando.length > 0 && (
-          <p className="mt-3 text-xs text-amber-700">
+          <p className="mt-2 text-xs text-amber-700">
             Faltam entradas obrigatórias: {faltando.map((f) => f.rotulo).join(', ')}.
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={calculando || !premissasCompletas || faltando.length > 0}
-          className="mt-4 rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
-        >
-          {calculando ? 'Calculando…' : 'Calcular dimensionamento'}
-        </button>
-      </form>
-
-      {r && (
-        <div className="mt-6 rounded border border-slate-300 bg-white p-4">
-          <h3 className="text-sm font-semibold text-slate-900">Resultado do motor</h3>
-          <dl className="mt-2 divide-y divide-slate-200 text-sm">
-            {[
-              ['Potência', r.potencia_kwp, 'kWp'],
-              ['Geração mensal', r.geracao_mensal_kwh, 'kWh'],
-              ['Geração anual', r.geracao_anual_kwh, 'kWh'],
-              ['Módulos', r.qtd_modulos_estimada, ''],
-              ['Área ocupada', r.area_ocupacao_m2, 'm²'],
-            ].map(([k, v, u]) => (
-              <div key={k} className="flex gap-2 py-1.5">
-                <dt className="w-52 shrink-0 text-slate-500">{k}</dt>
-                <dd className="text-slate-900">{v == null ? '—' : `${v} ${u}`.trim()}</dd>
-              </div>
-            ))}
-          </dl>
-
+        {/* ── Resultado ───────────────────────────────────────────────────── */}
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <p className="text-xs font-medium text-slate-500" data-testid="estado-necessidade">
+            {calculando ? 'Calculando…'
+              : r ? 'Calculado agora — salve para gravar'
+                : temNumeros ? 'Gravado no projeto'
+                  : editado && !premissasCompletas ? 'Preencha HSP, perdas e folga para calcular.'
+                    : 'Ajuste qualquer valor acima e o cálculo sai sozinho.'}
+          </p>
+          {temNumeros && (
+            <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {numeros.map(([k, v, u]) => (
+                <div key={k}>
+                  <dt className="text-[11px] text-slate-500">{k}</dt>
+                  <dd className={`text-sm font-semibold ${r ? 'text-sky-900' : 'text-slate-900'}`}>
+                    {v == null ? '—' : `${v} ${u}`.trim()}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="mt-2 text-[11px] text-slate-500">
+            Potência do módulo: {potModulo != null
+              ? `${potModulo} W (placa da opção) — só estima a quantidade mínima.`
+              : '550 W de referência, ainda não escolhido — só estima a quantidade mínima.'}
+            {!r && dim?.performance_ratio != null && (
+              <> Eficiência: {+(dim.performance_ratio * 100).toFixed(2)}%
+                {dim.performance_ratio_origem
+                  ? ` (${ROTULO_ORIGEM_EFICIENCIA[dim.performance_ratio_origem] ?? dim.performance_ratio_origem})` : ''}.</>
+            )}
+          </p>
           {normalizado && (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-1 text-[11px] text-slate-500">
               Calculado com HSP {normalizado.irradiancia_kwh_m2_dia}, perdas{' '}
-              {normalizado.perdas_pct}%, margem {normalizado.margem_pct}% e módulo de{' '}
+              {normalizado.perdas_pct}%, folga {normalizado.margem_pct}% e módulo de{' '}
               {normalizado.pot_modulo_w} W. Motor v{resultado?.metadados?.versao_motor}.
+              {' '}O financeiro deste motor não é usado: o do projeto é o contrato V1.
             </p>
           )}
-          <p className="mt-2 text-xs text-slate-500">
-            Indicadores financeiros deste motor não são exibidos nem gravados: o
-            financeiro do projeto é o contrato V1.
-          </p>
-
-          <button
-            type="button" onClick={salvar} disabled={salvando}
-            className="mt-4 rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
-          >
-            {salvando ? 'Salvando…' : 'Salvar dimensionamento'}
-          </button>
+          {r && (
+            <button
+              type="button" onClick={salvar} disabled={salvando}
+              className="mt-3 rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+            >
+              {salvando ? 'Salvando…' : emGrupo ? 'Salvar necessidade (todas as opções)' : 'Salvar necessidade'}
+            </button>
+          )}
+          {erroAcao && <p role="alert" className="mt-2 text-sm text-red-600">{erroAcao}</p>}
+          {salvo && (
+            <p className="mt-2 text-sm text-emerald-700">
+              Necessidade salva{emGrupo ? ' — vale para todas as opções' : ''}.
+            </p>
+          )}
+          {avisoGrupo && <p className="mt-1 text-xs text-amber-700" data-testid="aviso-grupo">{avisoGrupo}</p>}
         </div>
-      )}
-
-      {erroAcao && <p role="alert" className="mt-4 text-sm text-red-600">{erroAcao}</p>}
-      {salvo && <p className="mt-4 text-sm text-emerald-700">Dimensionamento salvo.</p>}
-
-      <h3 className="mt-8 text-sm font-semibold text-slate-900">Persistido no projeto</h3>
-      <dl className="mt-2 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
-        {persistido.map(([k, v, u]) => (
-          <div key={k} className="flex gap-2 px-4 py-2">
-            <dt className="w-52 shrink-0 text-slate-500">{k}</dt>
-            <dd className="text-slate-900">{v == null ? '—' : `${v} ${u}`.trim()}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-2 text-xs text-slate-500">
-        Strings e inversores continuam pendentes: dependem do arranjo por MPPT,
-        que nenhuma etapa define ainda.
-      </p>
+      </div>
     </section>
   )
 }

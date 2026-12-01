@@ -131,11 +131,17 @@ secao('4 · `criarOpcaoFV` — a opção nova nasce vazia')
   ok(c.includes('export const criarOpcaoFV'), 'controller existe')
   ok(c.includes('export const listarOpcoesFV'), 'listagem existe')
   ok(c.includes('export const aceitarOpcaoDaProposta'), 'aceite existe')
-  for (const campo of ['dimensionamento', 'engenharia_eletrica', 'unifilar', 'homologacao',
+  for (const campo of ['engenharia_eletrica', 'unifilar', 'homologacao',
     'equipamentos', 'arranjos', 'financeiro', 'governanca', 'proposta']) {
     ok(new RegExp(`_NAO_HERDADOS_POR_OPCAO[\\s\\S]*?'${campo}'[\\s\\S]*?\\]`).test(c),
       `\`${campo}\` na lista do que NÃO é herdado`)
   }
+  // 2026-12-01: a necessidade é do grupo — a opção nova nasce com ela.
+  const iLista = c.indexOf('_NAO_HERDADOS_POR_OPCAO = [')
+  ok(!c.slice(iLista, c.indexOf(']', iLista)).includes("'dimensionamento'"),
+    '`dimensionamento` (necessidade) É herdado pela opção nova')
+  ok(c.includes('CotacaoService.listarPorProjeto({ projeto_ref: base._id'),
+    'e a cotação vigente da necessidade vem junto')
   ok(/equipamentos: \{ paineis: \[\], inversor: \{\}, estrutura: \{\} \}/.test(c),
     'a opção nasce sem equipamentos')
   ok(/arranjos: \[\]/.test(c), 'e sem arranjos')

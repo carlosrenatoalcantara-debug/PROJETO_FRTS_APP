@@ -5,6 +5,7 @@ import EtapaBeneficiarias from './etapas/EtapaBeneficiarias'
 import EtapaEquipamentos from './etapas/EtapaEquipamentos'
 import EtapaMppt from './etapas/EtapaMppt'
 import SecaoPreco from './etapas/SecaoPreco'
+import OpcoesDoOrcamento from './etapas/OpcoesDoOrcamento'
 import EtapaProposta from './etapas/EtapaProposta'
 import EtapaAprovacao from './etapas/EtapaAprovacao'
 
@@ -19,7 +20,7 @@ import EtapaAprovacao from './etapas/EtapaAprovacao'
  * `foco` = chave da seção a exibir primeiro (rota antiga `/dimensionamento`,
  * `/mppt`…): a página rola até ela.
  */
-function PaginaSecoes({ secoes, foco = null }) {
+function PaginaSecoes({ secoes, foco = null, atalhos = [] }) {
   useEffect(() => {
     if (!foco) return
     const alvo = document.getElementById(`secao-${foco}`)
@@ -30,7 +31,7 @@ function PaginaSecoes({ secoes, foco = null }) {
     <div className="pb-10">
       <nav aria-label="Seções da página" className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur">
         <ul className="mx-auto flex max-w-3xl flex-wrap gap-2 px-6 py-2 text-xs">
-          {secoes.map((s) => (
+          {[...secoes, ...atalhos].map((s) => (
             <li key={s.chave}>
               <a href={`#secao-${s.chave}`} className="rounded px-2 py-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
                 {s.rotulo}
@@ -65,17 +66,31 @@ export function PaginaCadastro({ foco = null }) {
  * rola até `#secao-estrutura`, dentro de Equipamentos; `/cotacao` cai na
  * Necessidade, que é o que a cotação passou a ser.
  */
-const MpptNaComposicao = () => <EtapaMppt naComposicao />
-
 const FOCO_ORCAMENTO = { cotacao: 'dimensionamento' }
+
+/**
+ * 2026-12-01: a Necessidade é do grupo (mesma em todas as opções) e fica no
+ * topo; "Equipamentos" é o acordeão das opções, e o formulário da opção aberta
+ * — equipamentos, MPPT e preço — vive dentro do cartão dela. As âncoras
+ * antigas (`/mppt`, `/estrutura`, `/orcamentos`) continuam rolando até lá.
+ */
+const FormularioDaOpcao = () => (
+  <>
+    <EtapaEquipamentos embutida />
+    <div id="secao-mppt" className="scroll-mt-12 border-t border-slate-100"><EtapaMppt naComposicao /></div>
+    <div id="secao-orcamentos" className="scroll-mt-12 border-t border-slate-100"><SecaoPreco /></div>
+  </>
+)
+const Opcoes = () => <OpcoesDoOrcamento formulario={<FormularioDaOpcao />} />
 
 export function PaginaOrcamento({ foco = null }) {
   return (
     <PaginaSecoes foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
       { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: EtapaDimensionamento },
-      { chave: 'equipamentos', rotulo: '2 · Equipamentos', Componente: EtapaEquipamentos },
-      { chave: 'mppt', rotulo: '3 · MPPT e strings', Componente: MpptNaComposicao },
-      { chave: 'orcamentos', rotulo: '4 · Preço e opções', Componente: SecaoPreco },
+      { chave: 'equipamentos', rotulo: '2 · Opções e equipamentos', Componente: Opcoes },
+    ]} atalhos={[
+      { chave: 'mppt', rotulo: '3 · MPPT e strings' },
+      { chave: 'orcamentos', rotulo: '4 · Preço' },
     ]} />
   )
 }

@@ -53,7 +53,7 @@ const TIPOS_SEM_MOTOR = Object.freeze([
 
 const texto = (v) => (v === null || v === undefined ? '' : String(v))
 
-export default function EtapaEquipamentos() {
+export default function EtapaEquipamentos({ embutida = false } = {}) {
   const { projeto, carregando, erro, acoes } = useProjeto()
 
   const [catalogo, setCatalogo] = useState(null)
@@ -384,12 +384,17 @@ export default function EtapaEquipamentos() {
   )
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Equipamentos</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        Na ordem da cotação do distribuidor: topologia, inversor, módulos e
-        estrutura. Tudo sai do catálogo e é salvo num botão só.
-      </p>
+    <section className={embutida ? 'py-2' : 'mx-auto max-w-3xl p-6'}>
+      {/* Dentro do acordeão da opção, o título é o da própria opção. */}
+      {!embutida && (
+        <>
+          <h2 className="text-lg font-semibold text-slate-900">Equipamentos</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Na ordem da cotação do distribuidor: topologia, inversor, módulos e
+            estrutura. Tudo sai do catálogo e é salvo num botão só.
+          </p>
+        </>
+      )}
 
       {erroCatalogo && (
         <p role="alert" className="mt-4 text-sm text-red-600">Catálogo indisponível: {erroCatalogo}</p>

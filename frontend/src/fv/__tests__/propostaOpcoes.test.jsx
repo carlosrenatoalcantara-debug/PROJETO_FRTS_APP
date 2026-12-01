@@ -62,7 +62,7 @@ import { ETAPAS_FLUXO, etapaPorChave, vizinhas } from '../fluxo'
 
 const OP1 = { _id: 'p1', nome: 'Proposta X — Opção 01', opcao_rotulo: 'Opção 01',
   opcao_numero: 1, status: 'rascunho', proposta_aceite: { aceita: false },
-  dimensionamento: { potencia_kwp: 15.6 } }
+  kit: { potencia_kwp: 15.6 } }
 const OP2 = { _id: 'p2', nome: 'Proposta X — Opção 02', opcao_rotulo: 'Opção 02',
   opcao_numero: 2, status: 'rascunho', proposta_aceite: { aceita: false } }
 
@@ -414,9 +414,11 @@ describe('Proposta · envio por canal', () => {
 })
 
 describe('KitDaOpcao · resumo do kit', () => {
-  it('29 · kWp, topologia, total, estado e itens do kit', () => {
+  it('29 · kWp DO KIT, topologia, total, estado, energia e itens', () => {
     const r = resumoDoKit({
-      dimensionamento: { potencia_kwp: 8.1 }, topologia: 'micro',
+      dimensionamento: { potencia_kwp: 7.5 },          // necessidade: NÃO é o kWp do cartão
+      kit: { potencia_kwp: 8.1, geracao_mensal_kwh: 1039, atendimento_pct: 108, necessidade_kwp: 7.5 },
+      topologia: 'micro',
       orcamento: { estado: 'RASCUNHO', total_venda_r: 26840 },
       modulos: [{ marca: 'Znshine', modelo: 'ZXM7', quantidade: 15, potencia_w: 540 }],
       inversores: [{ marca: 'Hoymiles', modelo: 'HMS-2000', quantidade: 2, potencia_kw: 2 }],
@@ -424,13 +426,14 @@ describe('KitDaOpcao · resumo do kit', () => {
     })
     expect(r.cabecalho.join(' · ').replace(/ /g, ' '))
       .toBe('8,1 kWp · Microinversor · R$ 26.840,00 · orçamento em rascunho')
+    expect(r.energia.replace(/ /g, ' ')).toBe('gera ~1.039 kWh/mês · 108% da potência necessária (7,5 kWp)')
     expect(r.itens).toEqual(['15 × Znshine ZXM7 540 W', '2 × Hoymiles HMS-2000 (2 kW)', 'Estrutura: Fibrocimento'])
   })
 
   it('30 · sem fato, sem segmento; sem orçamento é dito', () => {
     expect(resumoDoKit({ modulos: [{ quantidade: 0 }], inversores: [] }))
-      .toEqual({ cabecalho: ['sem orçamento salvo'], itens: [] })
-    expect(resumoDoKit(null)).toEqual({ cabecalho: [], itens: [] })
+      .toEqual({ cabecalho: ['sem orçamento salvo'], energia: null, itens: [] })
+    expect(resumoDoKit(null)).toEqual({ cabecalho: [], energia: null, itens: [] })
   })
 })
 

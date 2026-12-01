@@ -22,6 +22,9 @@ import { obterOrcamentoProjeto, totaisDeItens } from '../dominio/orcamento/obter
 import { OrcamentoService } from '../services/OrcamentoService.js'
 // FV-UX-035 — envio da proposta e regra única de aceite (pública e interna).
 import { EnvioPropostaService } from '../services/EnvioPropostaService.js'
+import { NecessidadeDoGrupoService } from '../services/NecessidadeDoGrupoService.js'
+import { CotacaoService } from '../services/CotacaoService.js'
+import { resumoEnergeticoDoKit } from '../dominio/necessidade/index.js'
 import {
   exigirAceitavel, montarEvidenciaAceite, montarCancelamentoAceite, avaliarEnvio, ehEnvioCanonico,
   envioVigente, ErroProposta, MOTIVOS_PROPOSTA, canaisDoEnvio,
@@ -958,10 +961,23 @@ export const salvarEtapaProjetoFV = async (req, res) => {
       orcamento_agregado = { _id: r.orcamento?._id, estado: r.orcamento?.estado, acao: r.acao }
     }
 
+    // 2026-12-01: necessidade e lugar são do GRUPO de opções — replica nas
+    // irmãs editáveis. Falhar aqui não desfaz o que já foi gravado nesta opção.
+    let grupo = null
+    if (etapa === 'dimensionamento' || etapa === 'localizacao') {
+      try {
+        grupo = await NecessidadeDoGrupoService.propagarEtapa({ projeto, etapa, dados, req })
+      } catch (e) {
+        console.error('⚠️ necessidade do grupo não replicada:', e.message)
+        grupo = { erro: 'Não foi possível replicar nas outras opções.' }
+      }
+    }
+
     console.log(`✓ Etapa "${etapa}" salva para projeto ${id}`)
     res.json({
       sucesso: true,
       etapa,
+      ...(grupo ? { grupo } : {}),
       projeto_id: projeto._id,
       schema_version: projeto.schema_version,
       ...(orcamento_agregado ? { orcamento_agregado } : {}),
@@ -2238,8 +2254,10 @@ export const obterPropostaPublica = async (req, res) => {
 //
 //   • o vínculo é `proposta_grupo_id` (PARES) e não `projeto_origem_id`
 //     (derivação), para que nenhuma opção seja privilegiada;
-//   • nada técnico é herdado: composição, dimensionamento, engenharia,
-//     estrutura e documentos nascem vazios e são próprios da opção.
+//   • nada do KIT é herdado: composição, engenharia, estrutura e documentos
+//     nascem vazios e são próprios da opção. A NECESSIDADE (dimensionamento e
+//     a cotação com consumo a atender/HSP) é do grupo desde 2026-12-01: mesmo
+//     cliente, mesmo telhado, mesmo clima — a opção nova nasce com ela.
 
 /** Campos que NENHUMA opção herda: são o estado técnico e contratual próprio. */
 const _NAO_HERDADOS_POR_OPCAO = [
@@ -2247,7 +2265,7 @@ const _NAO_HERDADOS_POR_OPCAO = [
   'governanca', 'documentos', 'documentos_tecnicos',
   'excluido', 'excluido_em', 'excluido_por',
   'arquivado_em', 'arquivado_por', 'motivo_arquivamento',
-  'financeiro', 'equipamentos', 'arranjos', 'dimensionamento',
+  'financeiro', 'equipamentos', 'arranjos',
   'engenharia_eletrica', 'unifilar', 'strings', 'layout_solar',
   'homologacao', 'proposta', 'proposta_aceite', 'workflow',
   'instalacao_ref', 'orcamento',
@@ -2320,6 +2338,21 @@ export const criarOpcaoFV = async (req, res) => {
       carimbarTenant(nova, req, { contexto: 'projetoFV.opcao' }))
     auditarCiclo(req, 'PROJETO_OPCAO_CRIADA', criada._id, `grupo=${grupo} numero=${numero}`)
 
+    // A cotação vigente da necessidade vem junto (premissas do grupo). Falha
+    // aqui não desfaz a opção: sem ela, a tela parte do consumo da conta.
+    try {
+      const [ultima] = await CotacaoService.listarPorProjeto({ projeto_ref: base._id, empresa_id: tenantDoReq(req) })
+      if (ultima?.premissas) {
+        await CotacaoService.criar({
+          empresa_id: tenantDoReq(req), projeto_ref: criada._id,
+          rotulo: ultima.rotulo, tecnologia: ultima.tecnologia, premissas: ultima.premissas,
+          criado_por: req.auth?.email ?? req.auth?.userId ?? null,
+        })
+      }
+    } catch (e) {
+      console.warn('⚠️ opção criada sem a cotação da necessidade:', e.message)
+    }
+
     res.status(201).json({
       sucesso: true,
       item: enriquecer(criada),
@@ -2347,7 +2380,7 @@ export const listarOpcoesFV = async (req, res) => {
       aplicarEscopo({ proposta_grupo_id: base.proposta_grupo_id, excluido: { $ne: true } },
         req, { contexto: 'projetoFV.opcoes' }))
       .select('nome tipo_projeto opcao_numero opcao_rotulo proposta_aceite status '
-        + 'dimensionamento.potencia_kwp dimensionamento.num_paineis '
+        + 'dimensionamento.potencia_kwp dimensionamento.num_paineis dimensionamento.geracao_mensal_kwh '
         + 'equipamentos.inversor equipamentos.paineis equipamentos.estrutura '
         + 'arranjos.topologia arranjos.paineis arranjos.inversores '
         + 'arranjos.configuracao_eletrica.micros engenharia_eletrica.arranjo.mppts')
@@ -2411,6 +2444,9 @@ export const listarOpcoesFV = async (req, res) => {
             ? `${composicao.inversores.length} modelos`
             : null),
         estrutura: o.equipamentos?.estrutura?.tipo ?? null,
+        // 2026-12-01: kWp e geração do KIT (não da necessidade) e quanto ele
+        // atende da potência necessária, que é a mesma para o grupo.
+        kit: resumoEnergeticoDoKit({ modulos: composicao.modulos, dimensionamento: o.dimensionamento }),
         // FV-UX-035: `orc.totais` nunca existiu — totais são derivados a cada
         // leitura (INV-58), e este read devolvia `null` desde a FV-UX-033.
         orcamento: orc ? { estado: orc.estado, numero: orc.numero, versao: orc.versao,
