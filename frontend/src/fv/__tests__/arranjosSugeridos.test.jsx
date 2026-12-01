@@ -103,10 +103,10 @@ describe('sugestão de arranjos por fase', () => {
 })
 
 describe('corrente e cabo do ramal', () => {
-  it('2 micros → 20,46 A · 25 A · 4 mm²; 3 micros → 30,69 A · 32 A · 4 mm² (B1)', () => {
+  it('2 micros → 20,46 A · 25 A · 4 mm²; 3 micros → 30,69 A · 40 A · 6 mm² (B1 + 5 %)', () => {
     const [a, b] = sugestoesDeArranjo([bloco()], 'Trifásico')
     expect(a.ramais.map((r) => [r.corrente_a, r.disjuntor_a, r.cabo_mm2])).toEqual(Array(3).fill([20.46, 25, 4]))
-    expect(b.ramais.map((r) => [r.corrente_a, r.disjuntor_a, r.cabo_mm2])).toEqual(Array(2).fill([30.69, 32, 4]))
+    expect(b.ramais.map((r) => [r.corrente_a, r.disjuntor_a, r.cabo_mm2])).toEqual(Array(2).fill([30.69, 40, 6]))
   })
   it('sem corrente cadastrada não há cabo; acima da tabela também não', () => {
     expect(sugestoesDeArranjo([bloco({ _corrente_ac_saida: null })], 'Trifásico')[0].ramais[0])
@@ -149,7 +149,7 @@ describe('quadro Fases', () => {
     expect(quadro.textContent).toContain('Micro monofásico 220 V em rede trifásica 380 V: ligação fase-neutro')
     expect(document.body.textContent).not.toContain('adequação da entrada elétrica')
     expect(quadro.textContent).toContain('L1: 2 micros · 20.46 A · cabo 4 mm²')
-    expect(quadro.textContent).toContain('L1: 3 micros · 30.69 A · cabo 4 mm²')
+    expect(quadro.textContent).toContain('L1: 3 micros · 30.69 A · cabo 6 mm² · disjuntor 40 A')
     expect(screen.getByLabelText('Opção 1: Fases equilibradas').checked).toBe(true)
     expect(screen.getByLabelText('Fase L3').textContent).toContain('2 micro(s)')
     // Saída e ramal não se repetem no bloco do modelo.

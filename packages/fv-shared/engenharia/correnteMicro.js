@@ -243,12 +243,21 @@ export function circuitoDaJuncao(ramais) {
 export const DISJUNTORES_PADRAO = Object.freeze([10, 16, 20, 25, 32, 40, 50, 63, 70, 80, 100, 125, 160, 200])
 
 /**
- * Ib ≤ In ≤ Iz: menor disjuntor padrão ≥ corrente e o cabo que conduz In.
- * `null`/`null` quando a corrente passa da tabela.
+ * Margem de proteção do responsável técnico (2026-11-30): o disjuntor não
+ * trabalha no limite. 5 % acima da corrente do circuito — 3 Hoymiles (30,69 A)
+ * pediriam 32 A e 4 mm² colados no limite; com a margem, 32,22 A → 40 A → 6 mm².
+ */
+export const MARGEM_PROTECAO = 1.05
+
+/**
+ * Ib × margem ≤ In ≤ Iz: menor disjuntor padrão ≥ corrente com a margem, e o
+ * cabo que conduz In. `null`/`null` quando a corrente passa da tabela.
  */
 export function protecaoCoordenada(corrente) {
   const i = _num(corrente)
-  const disj = i === null || i <= 0 ? null : DISJUNTORES_PADRAO.find((d) => d >= i) ?? null
+  // Arredonda em centésimos: 30,476 × 1,05 dá 31,99998 e não pode virar 40 A.
+  const projeto = i === null || i <= 0 ? null : Math.round(i * MARGEM_PROTECAO * 100) / 100
+  const disj = projeto === null ? null : DISJUNTORES_PADRAO.find((d) => d >= projeto) ?? null
   const cabo = disj === null ? null : caboDoRamal(disj)
   return cabo === null ? { cabo_mm2: null, disjuntor_a: null } : { cabo_mm2: cabo, disjuntor_a: disj }
 }
@@ -305,5 +314,5 @@ export function avaliarCorrenteMicro({
 }
 
 export default {
-  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, circuitoDaJuncao, protecaoCoordenada, DISJUNTORES_PADRAO, avaliarCorrenteMicro,
+  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, circuitoDaJuncao, protecaoCoordenada, DISJUNTORES_PADRAO, MARGEM_PROTECAO, avaliarCorrenteMicro,
 }

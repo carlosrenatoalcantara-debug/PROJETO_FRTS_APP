@@ -26,13 +26,17 @@ describe('ramais iguais', () => {
 })
 
 describe('proteção coordenada (Ib ≤ In ≤ Iz)', () => {
-  it('disjuntor ≥ corrente e cabo que conduz o disjuntor', () => {
-    expect(protecaoCoordenada(20)).toEqual({ cabo_mm2: 2.5, disjuntor_a: 20 })
+  it('disjuntor ≥ corrente + 5 % e cabo que conduz o disjuntor', () => {
+    expect(protecaoCoordenada(20)).toEqual({ cabo_mm2: 4, disjuntor_a: 25 })
     expect(protecaoCoordenada(30)).toEqual({ cabo_mm2: 4, disjuntor_a: 32 })
+    // Fronteira do 32 A: 30,47 × 1,05 = 31,99; 30,49 × 1,05 = 32,01.
+    expect(protecaoCoordenada(30.47)).toEqual({ cabo_mm2: 4, disjuntor_a: 32 })
+    expect(protecaoCoordenada(30.49)).toEqual({ cabo_mm2: 6, disjuntor_a: 40 })
+    // 3 Hoymiles = 30,69 A → 32,22 A → 40 A → 6 mm².
+    expect(protecaoCoordenada(30.69)).toEqual({ cabo_mm2: 6, disjuntor_a: 40 })
     // BDM-2500 × 3 = 34,08 A: disjuntor 40 A, cabo 6 mm² (B1, 41 A).
     expect(protecaoCoordenada(34.08)).toEqual({ cabo_mm2: 6, disjuntor_a: 40 })
-    // A coluna `disj` da tabela daria 32 A para 40 A — desarmaria.
-    expect(protecaoCoordenada(40)).toEqual({ cabo_mm2: 6, disjuntor_a: 40 })
+    expect(protecaoCoordenada(40)).toEqual({ cabo_mm2: 10, disjuntor_a: 50 })
     expect(protecaoCoordenada(0)).toEqual({ cabo_mm2: null, disjuntor_a: null })
     expect(protecaoCoordenada(500)).toEqual({ cabo_mm2: null, disjuntor_a: null })
   })
@@ -41,11 +45,11 @@ describe('proteção coordenada (Ib ≤ In ≤ Iz)', () => {
 describe('junção dos ramais num circuito único', () => {
   it('monofásico: soma de todos os ramais', () => {
     expect(circuitoDaJuncao([{ fase: 'L1', corrente_a: 20 }, { fase: 'L1', corrente_a: 20 }]))
-      .toEqual({ por_fase: { L1: 40 }, corrente_a: 40, cabo_mm2: 6, disjuntor_a: 40 })
+      .toEqual({ por_fase: { L1: 40 }, corrente_a: 40, cabo_mm2: 10, disjuntor_a: 50 })
   })
   it('trifásico: a fase mais carregada dimensiona', () => {
     const j = circuitoDaJuncao([{ fase: 'L1', corrente_a: 20 }, { fase: 'L2', corrente_a: 10 }, { fase: 'L3', corrente_a: 10 }])
-    expect([j.corrente_a, j.cabo_mm2, j.disjuntor_a]).toEqual([20, 2.5, 20])
+    expect([j.corrente_a, j.cabo_mm2, j.disjuntor_a]).toEqual([20, 4, 25])
   })
   it('um ramal só, ou corrente desconhecida: sem junção', () => {
     expect(circuitoDaJuncao([{ fase: 'L1', corrente_a: 20 }])).toBeNull()
