@@ -3,6 +3,7 @@ import {
   obterPropostaPublica,
   obterPropostaFVPublica,
   aceitarPropostaFVPublica,
+  obterPdfPropostaFVPublica,
 } from '../controllers/projetosFVController.js'
 
 /**
@@ -25,5 +26,7 @@ router.get('/proposta/:token', obterPropostaPublica)
  */
 router.get('/proposta-fv/:token', obterPropostaFVPublica)
 router.post('/proposta-fv/:token/aceitar', aceitarPropostaFVPublica)
+// 2026-12-01 — PDF do que foi enviado (completo ou só a opção), com o termo de aceite.
+router.get('/proposta-fv/:token/pdf', obterPdfPropostaFVPublica)
 
 export default router

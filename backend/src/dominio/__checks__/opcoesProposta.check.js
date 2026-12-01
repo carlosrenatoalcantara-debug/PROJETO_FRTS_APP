@@ -177,8 +177,9 @@ secao('6 · A UX espelha, não decide')
   for (const proibido of ['proposta_grupo_id =', 'opcao_numero =', 'Math.', 'aceita = true']) {
     ok(!t.includes(proibido), `tela sem \`${proibido}\``)
   }
-  ok(t.includes('listarOpcoes') && t.includes('criarOpcao') && t.includes('aceitarOpcao'),
-    'consome os três endpoints')
+  // 2026-12-01: opções nascem no Orçamento — a Proposta lista e aceita, não cria.
+  ok(t.includes('listarOpcoes') && t.includes('aceitarOpcao'), 'consome listar e aceitar')
+  ok(!t.includes('criarOpcao'), 'a Proposta não cria opção (é no Orçamento)')
   ok(/PROPOSTA_JA_ACEITA/.test(t) === false, 'não reimplementa a regra 8 — exibe o erro do servidor')
   const fluxo = ler('frontend/src/fv/fluxo.js')
   const ordem = [...fluxo.matchAll(/chave: '([a-z_]+)'/g)].map((m) => m[1])

@@ -139,8 +139,18 @@ export async function lerOpcoesDoGrupo(grupoId, empresaId) {
  * Monta o snapshot que será congelado no envio — a proposta exatamente como o
  * cliente vai vê-la. Nada é recalculado depois: a página pública devolve isto.
  */
-export async function montarSnapshotDaProposta({ grupoId, empresaId, cliente = null }) {
-  const opcoes = await lerOpcoesDoGrupo(grupoId, empresaId)
+export async function montarSnapshotDaProposta({ grupoId, empresaId, cliente = null, opcao_ids = null }) {
+  const todas = await lerOpcoesDoGrupo(grupoId, empresaId)
+  // 2026-12-01: "Enviar apenas esta opção" — o envio leva só as escolhidas. O
+  // envio mais recente rege o aceite (OPCAO_FORA_DO_ENVIO), então as demais
+  // deixam de ser aceitáveis até um novo envio completo.
+  const filtro = Array.isArray(opcao_ids) && opcao_ids.length
+    ? new Set(opcao_ids.map(String)) : null
+  const opcoes = filtro ? todas.filter((o) => filtro.has(String(o.projeto_ref))) : todas
+  if (filtro && opcoes.length === 0) {
+    throw new ErroProposta(MOTIVOS_PROPOSTA.OPCAO_FORA_DO_ENVIO,
+      'A opção escolhida não pertence a esta proposta.')
+  }
   if (opcoes.length === 0) {
     throw new ErroProposta(MOTIVOS_PROPOSTA.SEM_GRUPO_DE_PROPOSTA,
       'A proposta não tem opções para enviar.')
@@ -156,6 +166,8 @@ export async function montarSnapshotDaProposta({ grupoId, empresaId, cliente = n
     tipo: 'proposta_fv',
     proposta_grupo_id: String(grupoId),
     cliente: cliente ? { nome: cliente.nome ?? null } : null,
+    // 'completo' = todas as opções; 'opcao' = só as escolhidas.
+    escopo: filtro && opcoes.length < todas.length ? 'opcao' : 'completo',
     opcoes,
   }
   return { conteudo, hash: calcularHash(conteudo) }
@@ -175,14 +187,15 @@ export async function montarSnapshotDaProposta({ grupoId, empresaId, cliente = n
  * @returns {{ share_id, token, url, validade, snapshot_hash, email }}
  */
 export async function enviarProposta({ projeto, empresaId, cliente = null,
-  validade_dias = VALIDADE_PADRAO_DIAS, usuario = null, destinatario = null, enviar_email = true }) {
+  validade_dias = VALIDADE_PADRAO_DIAS, usuario = null, destinatario = null, enviar_email = true,
+  opcao_ids = null }) {
   if (!projeto?.proposta_grupo_id) {
     throw new ErroProposta(MOTIVOS_PROPOSTA.SEM_GRUPO_DE_PROPOSTA,
       'Projeto não participa de uma proposta com opções.')
   }
   const grupoId = projeto.proposta_grupo_id
 
-  const { conteudo, hash } = await montarSnapshotDaProposta({ grupoId, empresaId, cliente })
+  const { conteudo, hash } = await montarSnapshotDaProposta({ grupoId, empresaId, cliente, opcao_ids })
 
   const agora = new Date()
   const dias = Number(validade_dias)
@@ -254,6 +267,7 @@ export async function enviarProposta({ projeto, empresaId, cliente = null,
   return {
     share_id, token, url, validade, snapshot_hash: hash,
     opcoes: conteudo.opcoes.length,
+    escopo: conteudo.escopo,
     email: { ...email, smtp_configurado: smtpConfigurado(), destinatario: para },
   }
 }

@@ -15,7 +15,7 @@
  */
 
 import { Orcamento } from '../../models/Orcamento.js'
-import { Baseline } from '../../models/Baseline.js'
+import { Baseline, BASELINE_VIGENTE } from '../../models/Baseline.js'
 import { verificarIntegridade } from '../baseline/congelarOrcamento.js'
 import { avaliarCongelamento, MOTIVO_CONGELAMENTO } from '@fortesolar/fv-shared/estados/congelamento'
 
@@ -35,7 +35,8 @@ export async function resolverCongelamento(projeto) {
 
   const [orcamentoAprovado, baseline] = await Promise.all([
     Orcamento.findOne({ ...escopo, estado: 'APROVADO' }).select('_id').lean(),
-    Baseline.findOne(escopo).lean(),
+    // Revogada (aceite cancelado) não congela — fica só no histórico.
+    Baseline.findOne({ ...escopo, ...BASELINE_VIGENTE }).lean(),
   ])
 
   const decisao = avaliarCongelamento({

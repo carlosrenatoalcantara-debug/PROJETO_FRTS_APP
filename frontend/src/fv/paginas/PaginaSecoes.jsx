@@ -7,7 +7,6 @@ import EtapaMppt from './etapas/EtapaMppt'
 import SecaoPreco from './etapas/SecaoPreco'
 import OpcoesDoOrcamento from './etapas/OpcoesDoOrcamento'
 import EtapaProposta from './etapas/EtapaProposta'
-import EtapaAprovacao from './etapas/EtapaAprovacao'
 
 /**
  * PaginaSecoes — etapas que se complementam numa página só (2026-11-22).
@@ -96,22 +95,20 @@ export function PaginaOrcamento({ foco = null }) {
 }
 
 /**
- * Proposta + Aprovação (2026-12-01): situação e envio no topo, opções com o kit
- * e, no fim, a aprovação do orçamento desta opção. `/aprovacao` abre aqui,
- * rolada até a aprovação.
+ * Proposta (2026-12-01): situação, envio e opções numa página. Aceitar a
+ * opção aprova e congela — a seção "Aprovar e congelar" deixou de existir.
+ * `/aprovacao` abre aqui, rolada até as opções.
  */
 export function PaginaProposta({ foco = null }) {
   useEffect(() => {
     if (foco !== 'aprovacao') return
     const t = setTimeout(() => {
-      const alvo = document.querySelector('[data-testid="aprovacao-embutida"]')
+      const alvo = document.querySelector('[data-testid="opcoes-da-proposta"]')
       if (alvo && typeof alvo.scrollIntoView === 'function') alvo.scrollIntoView({ block: 'start' })
     }, 300)
     return () => clearTimeout(t)
   }, [foco])
-  return (
-    <EtapaProposta secaoAprovacao={(aoMudar) => <EtapaAprovacao embutida aoMudar={aoMudar} />} />
-  )
+  return <EtapaProposta />
 }
 
 /** Compatibilidade: o nome antigo continua exportado e abre a página nova. */

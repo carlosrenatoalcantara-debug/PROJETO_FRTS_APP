@@ -19,14 +19,15 @@ import { obterLocalProjeto } from '../dominio/local/index.js'
 import { validarEstrutura } from '../dominio/estrutura/index.js'
 // FV-DOM-002: convergência do domínio comercial para Cotacao/Orcamento/Baseline.
 import { obterOrcamentoProjeto, totaisDeItens } from '../dominio/orcamento/obterOrcamentoProjeto.js'
-import { OrcamentoService } from '../services/OrcamentoService.js'
+import { OrcamentoService, ErroDominioOrcamento } from '../services/OrcamentoService.js'
 // FV-UX-035 — envio da proposta e regra única de aceite (pública e interna).
 import { EnvioPropostaService } from '../services/EnvioPropostaService.js'
+import { AceitePropostaService } from '../services/AceitePropostaService.js'
 import { NecessidadeDoGrupoService } from '../services/NecessidadeDoGrupoService.js'
 import { CotacaoService } from '../services/CotacaoService.js'
 import { resumoEnergeticoDoKit } from '../dominio/necessidade/index.js'
 import {
-  exigirAceitavel, montarEvidenciaAceite, montarCancelamentoAceite, avaliarEnvio, ehEnvioCanonico,
+  avaliarEnvio, ehEnvioCanonico,
   envioVigente, ErroProposta, MOTIVOS_PROPOSTA, canaisDoEnvio,
 } from '../dominio/proposta/index.js'
 // FV-DOM-042 — Parecer de Acesso: normalização, validação e conflito no domínio.
@@ -2471,9 +2472,11 @@ export const listarOpcoesFV = async (req, res) => {
 /**
  * POST /api/projetos-fv/:id/proposta/aceitar — regra 4.
  *
- * Ato SEPARADO da aprovação do orçamento (regra 3). Escolhe UMA opção do grupo;
- * as demais continuam existindo, consultáveis, com Baseline intacta (regras 6 e
- * 7) e bloqueadas apenas no Gate (regras 5 e 9).
+ * 2026-12-01: aceitar = aprovar e congelar (AceitePropostaService). A regra 3
+ * antiga (aceite separado da aprovação) foi revogada a pedido do usuário: dois
+ * botões para o mesmo momento não eram fluidos. Escolhe UMA opção do grupo;
+ * as demais continuam existindo, consultáveis, bloqueadas apenas no Gate
+ * (regras 5 e 9). Se a aprovação for impossível, o aceite não acontece.
  */
 export const aceitarOpcaoDaProposta = async (req, res) => {
   try {
@@ -2494,18 +2497,15 @@ export const aceitarOpcaoDaProposta = async (req, res) => {
       projeto, empresaId: tenantDoReq(req),
     })
 
-    const { repetido } = exigirAceitavel({ opcao: projeto, irmas, envio, origem: 'interno' })
-    if (!repetido) {
-      projeto.proposta_aceite = montarEvidenciaAceite({
-        origem: 'interno',
-        usuario: req.auth?.id || req.auth?.email || req.body?.usuario || null,
-        motivo: req.body?.motivo || null,
-        ip: _ipReal(req).ip_real,
-        envio,
-      })
-      await projeto.save()
+    const usuario = req.auth?.id || req.auth?.email || req.body?.usuario || null
+    const { repetido, aprovacao } = await AceitePropostaService.aceitar({
+      projeto, irmas, envio, origem: 'interno', por: usuario,
+      evidencia: { usuario, motivo: req.body?.motivo || null, ip: _ipReal(req).ip_real },
+    })
+    if (!repetido || aprovacao) {
       auditarCiclo(req, 'PROPOSTA_OPCAO_ACEITA', projeto._id,
-        `grupo=${projeto.proposta_grupo_id} opcao=${projeto.opcao_numero} origem=interno`)
+        `grupo=${projeto.proposta_grupo_id} opcao=${projeto.opcao_numero} origem=interno`
+        + ` orcamento=${aprovacao?.orcamento?._id ?? '-'} baseline=${aprovacao?.baseline?._id ?? '-'}`)
     }
 
     res.json({
@@ -2513,9 +2513,10 @@ export const aceitarOpcaoDaProposta = async (req, res) => {
       item: enriquecer(projeto),
       aceita_em: projeto.proposta_aceite.aceita_em,
       repetido,
+      aprovado: !!aprovacao,
     })
   } catch (err) {
-    if (err instanceof ErroProposta) {
+    if (err instanceof ErroProposta || err instanceof ErroDominioOrcamento) {
       return res.status(err.status).json({
         erro: err.message, codigo: err.codigo,
         ...(err.aceita_ref ? { aceita_ref: err.aceita_ref } : {}),
@@ -2537,8 +2538,10 @@ export const aceitarOpcaoDaProposta = async (req, res) => {
 /**
  * POST /api/projetos-fv/:id/proposta/cancelar-aceite — 2026-12-01.
  *
- * O cliente trocou de opção. O aceite anterior vai para o histórico e o grupo
- * fica sem opção aceita; a Baseline da opção não é tocada.
+ * Desfaz o aceite E a aprovação: o aceite vai para o histórico, o orçamento
+ * aprovado é cancelado, a Baseline fica marcada revogada (nunca apagada) e a
+ * opção ganha um rascunho editável com o mesmo conteúdo. Ex.: aprovado 16
+ * placas/4 micros, concessionária recusou ou o cliente quer outro kit.
  */
 export const cancelarAceiteDaProposta = async (req, res) => {
   try {
@@ -2547,19 +2550,21 @@ export const cancelarAceiteDaProposta = async (req, res) => {
       aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' }))
     if (!projeto) return res.status(404).json({ mensagem: 'Projeto não encontrado' })
 
-    const { historico, aceite } = montarCancelamentoAceite({
-      opcao: projeto,
+    const { historico, revogacao } = await AceitePropostaService.cancelar({
+      projeto,
       usuario: req.auth?.id || req.auth?.email || null,
       motivo: req.body?.motivo ?? null,
     })
-    projeto.proposta_aceite_historico = [...(projeto.proposta_aceite_historico ?? []), historico]
-    projeto.proposta_aceite = aceite
-    await projeto.save()
     auditarCiclo(req, 'PROPOSTA_ACEITE_CANCELADO', projeto._id,
       `grupo=${projeto.proposta_grupo_id} opcao=${projeto.opcao_numero}` +
+      ` orcamento_cancelado=${revogacao?.cancelado?._id ?? '-'} baseline_revogada=${revogacao?.baseline?._id ?? '-'}` +
       (historico.motivo_cancelamento ? ` motivo=${historico.motivo_cancelamento}` : ''))
 
-    res.json({ sucesso: true, item: enriquecer(projeto), cancelado_em: historico.cancelado_em })
+    res.json({
+      sucesso: true, item: enriquecer(projeto), cancelado_em: historico.cancelado_em,
+      aprovacao_revogada: !!revogacao,
+      rascunho_ref: revogacao?.rascunho?._id ?? null,
+    })
   } catch (err) {
     if (err instanceof ErroProposta) {
       return res.status(err.status).json({ erro: err.message, codigo: err.codigo })
@@ -2591,6 +2596,10 @@ export const enviarPropostaFV = async (req, res) => {
       destinatario: req.body?.destinatario ?? null,
       enviar_email: req.body?.enviar_email !== false,
       usuario: req.auth?.id || req.auth?.email || null,
+      // "Enviar apenas esta opção" — só ids válidos; vazio = proposta completa.
+      opcao_ids: Array.isArray(req.body?.opcao_ids)
+        ? req.body.opcao_ids.filter((x) => mongoose.Types.ObjectId.isValid(String(x))).map(String)
+        : null,
     })
     auditarCiclo(req, 'PROPOSTA_ENVIADA', projeto._id,
       `grupo=${projeto.proposta_grupo_id} share=${resultado.share_id} `
@@ -2667,6 +2676,10 @@ export const obterEnvioDaProposta = async (req, res) => {
         criado_em: envio.ultimo.criado_em,
         validade: envio.ultimo.validade,
         snapshot_hash: envio.ultimo.snapshot_hash,
+        // 2026-12-01: o que o último envio levou — a proposta completa ou só
+        // uma opção. Só as opções dele podem ser aceitas.
+        escopo: envio.ultimo.snapshot?.escopo ?? 'completo',
+        opcoes: (envio.ultimo.snapshot?.opcoes ?? []).map((o) => String(o.projeto_ref)),
         visualizacoes: envio.ultimo.tracking?.visualizacoes ?? 0,
         primeiro_acesso: envio.ultimo.tracking?.primeiro_acesso ?? null,
         ultimo_acesso: envio.ultimo.tracking?.ultimo_acesso ?? null,
@@ -2801,17 +2814,11 @@ export const aceitarPropostaFVPublica = async (req, res) => {
       }),
     })
 
-    const { repetido } = exigirAceitavel({ opcao: escolhida, irmas, envio, origem: 'cliente' })
-    if (!repetido) {
-      escolhida.proposta_aceite = montarEvidenciaAceite({
-        origem: 'cliente',
-        token,
-        ip: _ipReal(req).ip_real,
-        motivo: req.body?.motivo ?? null,
-        envio,
-      })
-      await escolhida.save()
-    }
+    // 2026-12-01: o aceite pelo link também aprova e congela.
+    const { repetido } = await AceitePropostaService.aceitar({
+      projeto: escolhida, irmas, envio, origem: 'cliente', por: 'cliente (link)',
+      evidencia: { token, ip: _ipReal(req).ip_real, motivo: req.body?.motivo ?? null },
+    })
 
     res.json({
       sucesso: true,
@@ -2820,7 +2827,7 @@ export const aceitarPropostaFVPublica = async (req, res) => {
       aceita_em: escolhida.proposta_aceite.aceita_em,
     })
   } catch (err) {
-    if (err instanceof ErroProposta) {
+    if (err instanceof ErroProposta || err instanceof ErroDominioOrcamento) {
       return res.status(err.status).json({
         erro: err.message, codigo: err.codigo,
         ...(err.aceita_ref ? { aceita_ref: err.aceita_ref } : {}),
@@ -2833,6 +2840,50 @@ export const aceitarPropostaFVPublica = async (req, res) => {
     }
     console.error('❌ Erro ao aceitar proposta pública FV:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+/**
+ * GET /api/publico/proposta-fv/:token/pdf — 2026-12-01.
+ *
+ * O PDF do que foi ENVIADO: a proposta completa ou só a opção do envio
+ * ("Enviar apenas esta opção"), terminando no termo de aceite. As opções vêm
+ * do snapshot do envio — o token nunca alcança uma opção fora dele. Não conta
+ * visualização (a página já contou).
+ */
+export const obterPdfPropostaFVPublica = async (req, res) => {
+  try {
+    if (!_exigirMongo(res)) return
+    const { token } = req.params
+    if (!token) return res.status(400).json({ erro: 'token ausente' })
+    const portador = await ProjetoFV.findOne({
+      'governanca.comercial.compartilhamentos.token': token,
+    }).select('proposta_grupo_id governanca.comercial.compartilhamentos empresa_id').lean()
+    if (!portador) return res.status(404).json({ erro: 'Proposta não encontrada ou link inválido.' })
+    const share = (portador.governanca?.comercial?.compartilhamentos ?? []).find((s) => s.token === token)
+    if (!share || !ehEnvioCanonico(share, portador.proposta_grupo_id)) {
+      return res.status(404).json({ erro: 'Compartilhamento não encontrado.' })
+    }
+    if (!envioVigente(share)) {
+      return res.status(410).json({ erro: 'Este link expirou.', codigo: MOTIVOS_PROPOSTA.ENVIO_EXPIRADO })
+    }
+
+    const ids = (share.snapshot?.opcoes ?? []).map((o) => o.projeto_ref)
+      .filter((x) => mongoose.Types.ObjectId.isValid(String(x)))
+    const projetos = await ProjetoFV.find({
+      _id: { $in: ids }, proposta_grupo_id: portador.proposta_grupo_id, excluido: { $ne: true },
+    }).populate('clienteId', 'nome').sort({ opcao_numero: 1 }).lean()
+    if (!projetos.length) return res.status(404).json({ erro: 'As opções desta proposta não estão mais disponíveis.' })
+
+    const { pdfDoGrupo } = await import('./propostaController.js')
+    const { buffer } = await pdfDoGrupo({ projetos, base: projetos[0], tenant: portador.empresa_id ?? null })
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', 'inline; filename="proposta.pdf"')
+    res.setHeader('Cache-Control', 'no-store')
+    res.send(buffer)
+  } catch (err) {
+    console.error('❌ Erro ao gerar PDF público da proposta FV:', err)
+    res.status(500).json({ erro: 'Não foi possível gerar o PDF da proposta.' })
   }
 }
 

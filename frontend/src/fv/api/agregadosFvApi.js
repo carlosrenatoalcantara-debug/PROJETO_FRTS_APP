@@ -437,8 +437,10 @@ export async function baixarPdfDaProposta(projetoId) {
  * FV-ORC-001 — PDF da proposta de GRUPO (todas as opções irmãs). Só leitura:
  * gerar não altera estado nem conta como envio.
  */
-export async function baixarPdfDoGrupo(projetoId) {
-  const r = await apiFetch(`${base(projetoId)}/proposta/grupo`, { method: 'GET' })
+export async function baixarPdfDoGrupo(projetoId, opcoes = null) {
+  // 2026-12-01: `opcoes` restringe o documento (PDF desta opção / envio de uma só).
+  const q = Array.isArray(opcoes) && opcoes.length ? `?opcoes=${opcoes.map(encodeURIComponent).join(',')}` : ''
+  const r = await apiFetch(`${base(projetoId)}/proposta/grupo${q}`, { method: 'GET' })
   if (!r.ok) {
     const corpo = await r.json().catch(() => null)
     const erro = new Error(corpo?.erro || corpo?.mensagem || `baixarPdfDoGrupo: ${r.status}`)

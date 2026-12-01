@@ -71,6 +71,11 @@ export async function conectarBD(tentativas = 1, intervaloMs = 2000) {
       console.log(`🔄 Conectando ao MongoDB... (tentativa ${i}/${numTentativas})`)
       await mongoose.connect(MONGODB_URI, OPCOES)
       console.log('✅ MongoDB conectado com sucesso!')
+      // 2026-12-01: Baseline revogável — troca o índice único antigo pelo
+      // parcial (só vigentes). Em segundo plano; falha só registra.
+      import('../models/Baseline.js')
+        .then(({ migrarIndicesBaseline }) => migrarIndicesBaseline())
+        .catch((e) => console.error('⚠️ Baseline: migração não carregou:', e.message))
       return true
     } catch (erro) {
       if (i === 1) {

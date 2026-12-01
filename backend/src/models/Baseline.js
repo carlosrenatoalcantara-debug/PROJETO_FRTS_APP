@@ -56,18 +56,35 @@ const BaselineSchema = new mongoose.Schema({
   congelado_por: { type: String, default: null, immutable: true },
 
   _schema_versao: { type: String, default: '1.0', immutable: true },
+
+  // ── Revogação (2026-12-01) ───────────────────────────────────────────────
+  // Cancelar o aceite desfaz a aprovação: a Baseline NÃO é apagada nem
+  // alterada — fica no histórico marcada como revogada, e deixa de valer para
+  // o Gate e para o congelamento. Únicos campos mutáveis, e só uma vez
+  // (false → true): o hook de save abaixo nega qualquer outra mudança.
+  revogada:          { type: Boolean, default: false },
+  revogada_em:       { type: Date,   default: null },
+  revogada_por:      { type: String, default: null },
+  motivo_revogacao:  { type: String, default: null },
 }, {
   timestamps: { createdAt: true, updatedAt: false },   // updatedAt não faz sentido: nunca muda
 })
 
 /**
- * INV-BAS-3 — no máximo UM Baseline por projeto nesta fase.
+ * INV-BAS-3 — no máximo UM Baseline VIGENTE por projeto.
  *
- * Decorre de INV-ORC-3 (um único orçamento aprovado). Baselines versionadas por
- * aditivo contratual são matéria de sprint futura; até lá, a unicidade é
- * garantida no banco.
+ * Decorre de INV-ORC-3 (um único orçamento aprovado). Desde 2026-12-01 a
+ * aprovação pode ser revogada (cancelar o aceite): a revogada fica no
+ * histórico e uma nova aprovação gera outra. Por isso o índice é parcial — só
+ * as não revogadas contam. Substitui `unico_baseline_por_projeto`, removido na
+ * subida por `migrarIndicesBaseline`.
  */
-BaselineSchema.index({ projeto_ref: 1 }, { unique: true, name: 'unico_baseline_por_projeto' })
+export const INDICE_BASELINE_VIGENTE = 'unico_baseline_vigente_por_projeto'
+export const INDICE_BASELINE_ANTIGO = 'unico_baseline_por_projeto'
+BaselineSchema.index(
+  { projeto_ref: 1 },
+  { unique: true, partialFilterExpression: { revogada: false }, name: INDICE_BASELINE_VIGENTE },
+)
 BaselineSchema.index({ orcamento_ref: 1 }, { unique: true, name: 'unico_baseline_por_orcamento' })
 
 /**
@@ -85,6 +102,42 @@ function negarAtualizacao() {
 }
 for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'findOneAndReplace', 'replaceOne']) {
   BaselineSchema.pre(op, { document: false, query: true }, negarAtualizacao)
+}
+
+/**
+ * Save em documento existente: só a revogação, uma única vez. O resto já é
+ * `immutable`; este hook fecha os campos de revogação (desfazer uma revogação
+ * reabriria um contrato cancelado).
+ */
+const CAMPOS_REVOGACAO = ['revogada', 'revogada_em', 'revogada_por', 'motivo_revogacao']
+BaselineSchema.pre('save', function negarSaveForaDaRevogacao() {
+  if (this.isNew) return
+  const mudou = this.modifiedPaths().filter((p) => !CAMPOS_REVOGACAO.includes(p))
+  if (mudou.length) negarAtualizacao()
+  if (this.isModified('revogada') && this.revogada !== true) negarAtualizacao()
+})
+
+/** Filtro de leitura: Baseline que vale (as antigas não têm o campo). */
+export const BASELINE_VIGENTE = Object.freeze({ revogada: { $ne: true } })
+
+/**
+ * Migração do índice — chamada após conectar. Remove o índice único antigo
+ * (bloquearia a segunda aprovação após uma revogação) e cria o parcial.
+ * Idempotente; falha só registra, não derruba a subida.
+ */
+export async function migrarIndicesBaseline(modelo = Baseline) {
+  try {
+    const existentes = await modelo.collection.indexes().catch(() => [])
+    if (existentes.some((i) => i.name === INDICE_BASELINE_ANTIGO)) {
+      await modelo.collection.dropIndex(INDICE_BASELINE_ANTIGO)
+      console.log(`🔧 Baseline: índice ${INDICE_BASELINE_ANTIGO} removido`)
+    }
+    await modelo.createIndexes()
+    return true
+  } catch (err) {
+    console.error('⚠️ Baseline: migração de índice falhou:', err.message)
+    return false
+  }
 }
 
 /** Exclusão também é negada: a baseline registra o que foi contratado. */

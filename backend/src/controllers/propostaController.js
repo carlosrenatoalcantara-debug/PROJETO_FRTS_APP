@@ -117,10 +117,42 @@ export async function visualizarProposta(req, res) {
 }
 
 /**
+ * Gera o PDF de grupo para uma lista de opções (ProjetoFV planos). Núcleo
+ * comum da rota interna e da pública (link do cliente). Termina no termo de
+ * aceite, com as alternativas do documento.
+ */
+export async function pdfDoGrupo({ projetos, base, tenant }) {
+  // A fatura e o cliente são do grupo: vêm do projeto-base.
+  const comFatura = projetos.map((p) => (p.fatura_extracao ? p : { ...p, fatura_extracao: base.fatura_extracao }))
+  const opcoes = await Promise.all(comFatura.map(async (projeto) => ({
+    projeto,
+    orcamento: await OrcamentoService.vigenteDoProjeto({ projeto_ref: projeto._id, empresa_id: tenant }).catch(() => null),
+  })))
+  const { EmpresaConfig } = await import('../models/EmpresaConfig.js')
+  const empresa = await EmpresaConfig.findOne({ chave: 'default' }).lean()
+
+  const { montarDocumentoProposta } = await import('../dominio/proposta/documentoProposta.js')
+  const { gerarPropostaGrupoPdf } = await import('../services/propostaGrupoPdf.js')
+  const documento = montarDocumentoProposta({ opcoes, cliente: base.clienteId ?? null, empresa, hoje: new Date() })
+  const buffer = await gerarPropostaGrupoPdf(documento)
+  return { buffer, documento }
+}
+
+/** "a,b" | ["a","b"] → ids válidos, ou null quando não pedido. */
+export function idsDasOpcoes(param) {
+  if (param === undefined || param === null || param === '') return null
+  const lista = (Array.isArray(param) ? param : String(param).split(','))
+    .map((x) => String(x).trim()).filter((x) => mongoose.Types.ObjectId.isValid(x))
+  return lista.length ? lista : null
+}
+
+/**
  * GET /api/projetos-fv/:projetoId/proposta/grupo — FV-ORC-001 (b).
  *
  * PDF da proposta de GRUPO: todas as opções irmãs (`proposta_grupo_id`), na
  * ordem de `opcao_numero`. Projeto sem grupo gera a proposta de uma opção só.
+ * `?opcoes=id1,id2` restringe às opções pedidas (2026-12-01: "PDF desta
+ * opção" e "Enviar apenas esta opção" usam o MESMO documento, com uma só).
  * Leitura apenas — nada é gravado.
  */
 export async function gerarPropostaDeGrupo(req, res) {
@@ -132,30 +164,21 @@ export async function gerarPropostaDeGrupo(req, res) {
       .populate('clienteId', 'nome').lean()
     if (!base) return res.status(404).json({ erro: 'Projeto não encontrado' })
 
-    const projetos = base.proposta_grupo_id
+    let projetos = base.proposta_grupo_id
       ? await ProjetoFV.find(aplicarEscopo(
         { proposta_grupo_id: base.proposta_grupo_id, excluido: { $ne: true } }, req, { contexto: 'proposta.grupo' }))
         .sort({ opcao_numero: 1 }).lean()
       : [base]
-    // A fatura e o cliente são do grupo: vêm do projeto pedido, que fica à frente
-    // só para leitura de diagnóstico — a ordem das opções não muda.
-    const comFatura = projetos.map((p) => (p.fatura_extracao ? p : { ...p, fatura_extracao: base.fatura_extracao }))
+    const pedidas = idsDasOpcoes(req.query?.opcoes)
+    if (pedidas) {
+      projetos = projetos.filter((p) => pedidas.includes(String(p._id)))
+      if (!projetos.length) return res.status(404).json({ erro: 'Opção não pertence a esta proposta.' })
+    }
 
-    const tenant = tenantDoReq(req)
-    const opcoes = await Promise.all(comFatura.map(async (projeto) => ({
-      projeto,
-      orcamento: await OrcamentoService.vigenteDoProjeto({ projeto_ref: projeto._id, empresa_id: tenant }).catch(() => null),
-    })))
-    const { EmpresaConfig } = await import('../models/EmpresaConfig.js')
-    const empresa = await EmpresaConfig.findOne({ chave: 'default' }).lean()
-
-    const { montarDocumentoProposta } = await import('../dominio/proposta/documentoProposta.js')
-    const { gerarPropostaGrupoPdf } = await import('../services/propostaGrupoPdf.js')
-    const documento = montarDocumentoProposta({ opcoes, cliente: base.clienteId ?? null, empresa, hoje: new Date() })
-    const buffer = await gerarPropostaGrupoPdf(documento)
-
+    const { buffer, documento } = await pdfDoGrupo({ projetos, base, tenant: tenantDoReq(req) })
+    const sufixo = pedidas && projetos.length === 1 ? `opcao_${projetos[0].opcao_numero ?? 1}` : 'grupo'
     res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Content-Disposition', `inline; filename="proposta_grupo_${id}.pdf"`)
+    res.setHeader('Content-Disposition', `inline; filename="proposta_${sufixo}_${id}.pdf"`)
     // Lacunas viajam no cabeçalho (sem dado de cliente): a tela pode avisar.
     res.setHeader('X-Proposta-Lacunas', String(documento.lacunas.length))
     res.send(buffer)
