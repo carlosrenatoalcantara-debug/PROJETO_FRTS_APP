@@ -40,7 +40,7 @@ import { calcularHash } from '../dominio/baseline/congelarOrcamento.js'
 // Totais são DERIVADOS, nunca persistidos (INV-58). Esta é a única fórmula.
 import { totaisDeItens } from '../dominio/orcamento/obterOrcamentoProjeto.js'
 import {
-  ORIGEM_ENVIO_CANONICO, MOTIVOS_PROPOSTA, ErroProposta, avaliarEnvio,
+  ORIGEM_ENVIO_CANONICO, MOTIVOS_PROPOSTA, ErroProposta, avaliarEnvio, validarCanal,
 } from '../dominio/proposta/index.js'
 
 /**
@@ -175,7 +175,7 @@ export async function montarSnapshotDaProposta({ grupoId, empresaId, cliente = n
  * @returns {{ share_id, token, url, validade, snapshot_hash, email }}
  */
 export async function enviarProposta({ projeto, empresaId, cliente = null,
-  validade_dias = VALIDADE_PADRAO_DIAS, usuario = null, destinatario = null }) {
+  validade_dias = VALIDADE_PADRAO_DIAS, usuario = null, destinatario = null, enviar_email = true }) {
   if (!projeto?.proposta_grupo_id) {
     throw new ErroProposta(MOTIVOS_PROPOSTA.SEM_GRUPO_DE_PROPOSTA,
       'Projeto não participa de uma proposta com opções.')
@@ -230,8 +230,10 @@ export async function enviarProposta({ projeto, empresaId, cliente = null,
 
   // E-mail é acessório: o envio já existe. Se o SMTP não estiver configurado,
   // `enviarEmail` devolve {enviado:false} sem lançar — e dizemos isso.
-  let email = { enviado: false, motivo: 'destinatário não informado' }
-  const para = destinatario ?? cliente?.email ?? null
+  // `enviar_email: false` — o operador entrega o link por WhatsApp, pelo próprio
+  // e-mail ou impresso; gerar o link não pode disparar e-mail por conta própria.
+  let email = { enviado: false, motivo: enviar_email ? 'destinatário não informado' : 'e-mail não solicitado' }
+  const para = enviar_email ? (destinatario ?? cliente?.email ?? null) : null
   if (para) {
     try {
       email = await enviarEmail({
@@ -254,6 +256,30 @@ export async function enviarProposta({ projeto, empresaId, cliente = null,
     opcoes: conteudo.opcoes.length,
     email: { ...email, smtp_configurado: smtpConfigurado(), destinatario: para },
   }
+}
+
+/**
+ * Registra por onde o ÚLTIMO link chegou ao cliente (WhatsApp, e-mail, link,
+ * impresso, em mãos). Não cria link nem altera snapshot: sem envio, recusa.
+ * Grava em todas as irmãs, como o próprio envio.
+ */
+export async function registrarCanal({ projeto, empresaId, canal, usuario = null, observacao = null }) {
+  validarCanal(canal)
+  const estado = await estadoDeEnvio({ projeto, empresaId })
+  if (!estado.enviada || !estado.ultimo?.share_id) {
+    throw new ErroProposta(MOTIVOS_PROPOSTA.PROPOSTA_NAO_ENVIADA,
+      'Gere o link da proposta antes de registrar o envio.')
+  }
+  const registro = {
+    canal, em: new Date(), por: usuario,
+    observacao: typeof observacao === 'string' && observacao.trim() ? observacao.trim().slice(0, 300) : null,
+  }
+  const filtroGrupo = { proposta_grupo_id: projeto.proposta_grupo_id, excluido: { $ne: true } }
+  if (empresaId) filtroGrupo.empresa_id = empresaId
+  await ProjetoFV.updateMany(filtroGrupo,
+    { $push: { 'governanca.comercial.compartilhamentos.$[e].canais': registro } },
+    { arrayFilters: [{ 'e.share_id': estado.ultimo.share_id }] })
+  return { ...registro, share_id: estado.ultimo.share_id }
 }
 
 /**
@@ -314,6 +340,8 @@ export async function compartilhamentosDoGrupo({ projeto, empresaId = null }) {
       t.primeiro_acesso = menor(t.primeiro_acesso, u.primeiro_acesso)
       t.ultimo_acesso = maior(t.ultimo_acesso, u.ultimo_acesso)
       t.acessos = [...(t.acessos ?? []), ...(u.acessos ?? [])]
+      // Canais vão para todas as irmãs; vale a cópia mais completa.
+      if ((s.canais?.length ?? 0) > (atual.canais?.length ?? 0)) atual.canais = s.canais
     }
   }
   return [...porShare.values()]
@@ -321,5 +349,5 @@ export async function compartilhamentosDoGrupo({ projeto, empresaId = null }) {
 
 export const EnvioPropostaService = {
   lerOpcoesDoGrupo, montarSnapshotDaProposta, enviarProposta, estadoDeEnvio,
-  compartilhamentosDoGrupo,
+  compartilhamentosDoGrupo, registrarCanal,
 }

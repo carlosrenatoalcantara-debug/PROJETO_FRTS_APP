@@ -497,6 +497,14 @@ const comercialV3Schema = new mongoose.Schema({
       ultimo_acesso:   { type: Date,   default: null },
       acessos: [{ timestamp: { type: Date }, ip: { type: String } }],
     },
+    // 2026-12-01 — por onde este link chegou ao cliente (WhatsApp, e-mail,
+    // impresso…). Registro do operador; o envio em si é o link.
+    canais: [{
+      canal:      { type: String, default: null },
+      em:         { type: Date,   default: Date.now },
+      por:        { type: String, default: null },
+      observacao: { type: String, default: null },
+    }],
   }],
 
   // Cenários financeiros comparados (Mixed — estrutura vem do comercialEngine)

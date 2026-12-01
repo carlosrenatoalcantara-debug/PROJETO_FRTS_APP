@@ -3,8 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import {
   aceitarOpcao, criarOpcao, listarOpcoes, enviarProposta, obterEnvioDaProposta,
-  baixarPdfDaProposta, baixarPdfDoGrupo,
+  baixarPdfDaProposta, baixarPdfDoGrupo, registrarCanalDaProposta,
 } from '../../api/agregadosFvApi'
+import KitDaOpcao from '../../componentes/KitDaOpcao'
 
 /**
  * EtapaProposta — opções concorrentes da mesma proposta — FV-DOM-032.
@@ -23,10 +24,80 @@ import {
  * perdedoras: elas continuam consultáveis, com Baseline intacta (regras 6 e 7),
  * bloqueadas apenas no Gate (regras 5 e 9).
  *
+ * ── Proposta + Aprovação numa página (2026-12-01) ───────────────────────────
+ * No topo, a SITUAÇÃO da proposta (orçamento → envio → leitura → aceite →
+ * aprovação), lida do servidor. Depois, o envio: o link é o envio; WhatsApp,
+ * e-mail, link copiado, impresso e em mãos registram POR ONDE ele chegou ao
+ * cliente. Embaixo, as opções com o resumo do kit. A aprovação do orçamento
+ * desta opção entra por `secaoAprovacao`, da página composta.
+ *
  * Quem valida o aceite é o servidor — inclusive a unicidade, que tem índice
  * próprio no banco. Aqui a interface só espelha.
  */
-export default function EtapaProposta() {
+const CANAIS = [
+  ['whatsapp', 'WhatsApp'],
+  ['email', 'E-mail'],
+  ['link', 'Copiar link'],
+  ['impresso', 'Impresso'],
+  ['pessoalmente', 'Em mãos'],
+]
+const ROTULO_CANAL = {
+  whatsapp: 'WhatsApp', email: 'E-mail', link: 'Link copiado', impresso: 'Impresso', pessoalmente: 'Em mãos',
+}
+const ESTADO_ORC = { RASCUNHO: 'rascunho', EMITIDO: 'emitido', APROVADO: 'aprovado' }
+
+const dataCurta = (d) => (d
+  ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  : '')
+
+/** wa.me com DDI 55 quando o número veio só com DDD. */
+function linkWhatsApp(telefone, texto) {
+  const n = String(telefone ?? '').replace(/\D/g, '')
+  const numero = n.length === 10 || n.length === 11 ? `55${n}` : n
+  return `https://wa.me/${numero.length >= 12 ? numero : ''}?text=${encodeURIComponent(texto)}`
+}
+
+/** Situação da proposta, do orçamento à aprovação — só o que o servidor respondeu. */
+export function passosDaSituacao({ opcoes = [], envio = null, aceita = null, atualId = null }) {
+  const comOrc = opcoes.filter((o) => o.orcamento).length
+  const canais = envio?.canais ?? []
+  const vis = envio?.ultimo?.visualizacoes ?? 0
+  const ref = aceita ?? opcoes.find((o) => String(o._id) === String(atualId)) ?? null
+  const estadoRef = ref?.orcamento?.estado ?? null
+  return [
+    {
+      rotulo: 'Orçamento salvo',
+      feito: opcoes.length > 0 && comOrc === opcoes.length,
+      detalhe: `${comOrc} de ${opcoes.length} ${opcoes.length === 1 ? 'opção' : 'opções'}`,
+    },
+    {
+      rotulo: 'Enviada ao cliente',
+      feito: !!envio?.enviada,
+      detalhe: !envio?.enviada ? 'ainda não'
+        : canais.length
+          ? canais.slice(0, 4).map((c) => `${ROTULO_CANAL[c.canal] ?? c.canal} ${dataCurta(c.em)}`).join(' · ')
+          : 'link gerado; canal não registrado',
+    },
+    {
+      rotulo: 'Visualizada pelo cliente',
+      feito: vis > 0,
+      detalhe: vis > 0 ? `${vis} ${vis === 1 ? 'visualização' : 'visualizações'}`
+        : envio?.enviada ? 'link ainda não aberto' : null,
+    },
+    {
+      rotulo: 'Opção aceita',
+      feito: !!aceita,
+      detalhe: aceita ? (aceita.opcao_rotulo ?? aceita.nome) : null,
+    },
+    {
+      rotulo: 'Orçamento aprovado e congelado',
+      feito: estadoRef === 'APROVADO' && !!ref?.baseline,
+      detalhe: ref ? `${ref.opcao_rotulo ?? 'esta opção'}: ${estadoRef ? ESTADO_ORC[estadoRef] ?? estadoRef : 'sem orçamento'}` : null,
+    },
+  ]
+}
+
+export default function EtapaProposta({ secaoAprovacao = null }) {
   const { id } = useParams()
   const navegar = useNavigate()
   const { projeto, carregando, erro, acoes } = useProjeto()
@@ -34,6 +105,7 @@ export default function EtapaProposta() {
   const [grupo, setGrupo] = useState(null)
   const [carregandoGrupo, setCarregandoGrupo] = useState(true)
   const [erroAcao, setErroAcao] = useState(null)
+  const [mensagem, setMensagem] = useState(null)
   const [ocupado, setOcupado] = useState(null)
 
   const [envio, setEnvio] = useState(null)
@@ -54,6 +126,8 @@ export default function EtapaProposta() {
 
   useEffect(() => { recarregarGrupo() }, [recarregarGrupo])
 
+  const falha = (e) => setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+
   async function nova() {
     setOcupado('criar')
     setErroAcao(null)
@@ -64,23 +138,66 @@ export default function EtapaProposta() {
       // A opção nasce vazia: leva o operador direto para montá-la.
       if (r?.item?._id) navegar(`/fv/projetos/${r.item._id}/equipamentos`)
     } catch (e) {
-      setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+      falha(e)
     } finally {
       setOcupado(null)
     }
   }
 
-  /** Disponibiliza a proposta inteira ao cliente — um link, todas as opções. */
-  async function enviar() {
+  /** Gera (ou renova) o link da proposta inteira — um link, todas as opções. */
+  async function gerarLink() {
     setOcupado('enviar')
     setErroAcao(null)
+    setMensagem(null)
     try {
-      await enviarProposta(id, {})
+      await enviarProposta(id, { enviar_email: false })
       await recarregarGrupo()
     } catch (e) {
-      setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+      falha(e)
     } finally {
       setOcupado(null)
+    }
+  }
+
+  /**
+   * Entrega a proposta por um canal e registra. Sem link vigente, gera antes.
+   * A aba do WhatsApp abre já no clique — depois do `await` o navegador a
+   * bloquearia como pop-up.
+   */
+  async function enviarPor(canal) {
+    setOcupado(`canal:${canal}`)
+    setErroAcao(null)
+    setMensagem(null)
+    const aba = canal === 'whatsapp' ? window.open('', '_blank') : null
+    try {
+      let url = envio?.enviada && envio?.vigente ? envio?.ultimo?.url : null
+      if (!url) url = (await enviarProposta(id, { enviar_email: false }))?.url ?? null
+      if (!url) throw new Error('O servidor não devolveu o link da proposta.')
+
+      const cliente = projeto?.clienteId ?? {}
+      const n = grupo?.opcoes?.length ?? 1
+      const texto = `Olá${cliente.nome ? `, ${cliente.nome.split(' ')[0]}` : ''}! `
+        + `Segue a sua proposta de energia solar${n > 1 ? ` (${n} opções)` : ''}: ${url}`
+
+      if (canal === 'whatsapp') {
+        const destino = linkWhatsApp(cliente.telefone, texto)
+        if (aba) { aba.opener = null; aba.location.href = destino } else window.open(destino, '_blank', 'noopener')
+      } else if (canal === 'email') {
+        window.location.href = `mailto:${cliente.email ?? ''}?subject=${encodeURIComponent('Proposta de energia solar')}`
+          + `&body=${encodeURIComponent(texto)}`
+      } else if (canal === 'link') {
+        try { await navigator.clipboard.writeText(url) } catch { /* sem permissão: o link fica visível na tela */ }
+      }
+
+      await registrarCanalDaProposta(id, canal)
+      await recarregarGrupo()
+      setMensagem(canal === 'link' ? 'Link copiado e registrado.' : `Envio registrado: ${ROTULO_CANAL[canal]}.`)
+      if (canal === 'impresso') await abrirPdf(id, 'completa', { baixar: baixarPdfDoGrupo, chave: 'pdf:grupo' })
+    } catch (e) {
+      aba?.close()
+      falha(e)
+    } finally {
+      setOcupado((o) => (o === `canal:${canal}` ? null : o))
     }
   }
 
@@ -108,7 +225,7 @@ export default function EtapaProposta() {
         a.click()
       }
     } catch (e) {
-      setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+      falha(e)
     } finally {
       // Revoga depois de dar tempo à aba/download de consumir o blob.
       if (url) setTimeout(() => URL.revokeObjectURL(url), 60000)
@@ -123,7 +240,7 @@ export default function EtapaProposta() {
       await aceitarOpcao(opcaoId)
       await recarregarGrupo()
     } catch (e) {
-      setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+      falha(e)
     } finally {
       setOcupado(null)
     }
@@ -135,6 +252,7 @@ export default function EtapaProposta() {
 
   const opcoes = grupo?.opcoes ?? []
   const aceita = grupo?.aceita ?? null
+  const passos = passosDaSituacao({ opcoes, envio, aceita, atualId: id })
 
   return (
     <section className="mx-auto max-w-3xl p-6">
@@ -158,6 +276,23 @@ export default function EtapaProposta() {
         </div>
       )}
 
+      {/* ── Situação ─────────────────────────────────────────────────────── */}
+      {opcoes.length > 0 && (
+        <div className="mt-4 rounded border border-slate-200 bg-white p-4" data-testid="situacao-proposta">
+          <h3 className="text-sm font-semibold text-slate-900">Situação da proposta</h3>
+          <ol className="mt-2 space-y-1.5">
+            {passos.map((p) => (
+              <li key={p.rotulo} className="flex items-baseline gap-3 text-sm">
+                <span aria-hidden className={p.feito ? 'text-emerald-600' : 'text-slate-300'}>{p.feito ? '●' : '○'}</span>
+                <span className={p.feito ? 'text-slate-900' : 'text-slate-500'}>{p.rotulo}</span>
+                {p.detalhe && <span className="text-xs text-slate-500">{p.detalhe}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {/* ── Envio ────────────────────────────────────────────────────────── */}
       {opcoes.length > 0 && (
         <div className={`mt-4 rounded border p-4 ${
           envio?.enviada ? 'border-sky-200 bg-sky-50' : 'border-amber-200 bg-amber-50'}`}>
@@ -175,7 +310,7 @@ export default function EtapaProposta() {
               <p>
                 Link do cliente:{' '}
                 <a href={envio.ultimo.url} target="_blank" rel="noreferrer"
-                  className="font-mono text-sky-800 underline">{envio.ultimo.url}</a>
+                  className="break-all font-mono text-sky-800 underline">{envio.ultimo.url}</a>
               </p>
               <p>
                 {envio.ultimo.visualizacoes > 0
@@ -185,23 +320,41 @@ export default function EtapaProposta() {
               </p>
               {!envio.vigente && (
                 <p className="font-medium text-amber-800">
-                  O link expirou. Envie novamente para permitir o aceite.
+                  O link expirou. Gere um novo link para permitir o aceite.
                 </p>
               )}
             </div>
           )}
           {!aceita && (
-            <button
-              type="button"
-              onClick={enviar}
-              disabled={ocupado !== null}
-              className="mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white
-                hover:bg-sky-800 disabled:bg-slate-400"
-            >
-              {ocupado === 'enviar' ? 'Enviando…'
-                : envio?.enviada ? 'Enviar novamente' : 'Enviar ao cliente'}
-            </button>
+            <>
+              <p className="mt-3 text-xs font-medium text-slate-700">Enviar por</p>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {CANAIS.map(([canal, rotulo]) => (
+                  <button key={canal} type="button" onClick={() => enviarPor(canal)}
+                    disabled={ocupado !== null}
+                    className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800
+                      hover:bg-slate-50 disabled:text-slate-400">
+                    {ocupado === `canal:${canal}` ? 'Enviando…' : rotulo}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">
+                WhatsApp e e-mail abrem a mensagem com o link; impresso abre o PDF completo. Cada um fica registrado.
+              </p>
+              <button
+                type="button"
+                onClick={gerarLink}
+                disabled={ocupado !== null}
+                className={envio?.enviada
+                  ? 'mt-2 text-xs text-sky-800 underline disabled:text-slate-400'
+                  : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-400'}
+              >
+                {ocupado === 'enviar' ? 'Gerando…'
+                  : envio?.enviada ? 'Gerar novo link' : 'Gerar link da proposta'}
+              </button>
+            </>
           )}
+          {mensagem && <p className="mt-2 text-xs text-emerald-700">{mensagem}</p>}
         </div>
       )}
 
@@ -218,6 +371,7 @@ export default function EtapaProposta() {
           : opcoes.length > 1 ? `PDF da proposta completa (${opcoes.length} opções)` : 'PDF da proposta completa'}
       </button>
 
+      {/* ── Opções ───────────────────────────────────────────────────────── */}
       {opcoes.length > 0 && (
         <ul className="mt-4 space-y-3">
           {opcoes.map((o) => {
@@ -241,23 +395,16 @@ export default function EtapaProposta() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-sm text-slate-600">
-                  {o.nome}
-                  {o.dimensionamento?.potencia_kwp
-                    ? ` · ${o.dimensionamento.potencia_kwp} kWp` : ''}
-                  {o.status ? ` · ${o.status}` : ''}
-                </p>
+                <KitDaOpcao opcao={o} className="mt-1" />
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {!ehAtual && (
-                    <button
-                      type="button"
-                      onClick={() => navegar(`/fv/projetos/${o._id}/proposta`)}
-                      className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                    >
-                      Abrir
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => navegar(`/fv/projetos/${o._id}/orcamentos`)}
+                    className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    {ehAtual ? 'Editar orçamento' : 'Abrir'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => abrirPdf(o._id, o.opcao_rotulo ?? o.nome)}
@@ -318,6 +465,8 @@ export default function EtapaProposta() {
         Aceitar a proposta é ato separado de aprovar o orçamento: uma opção pode ter
         orçamento aprovado e Baseline congelada sem ter sido a escolhida.
       </p>
+
+      {typeof secaoAprovacao === 'function' && secaoAprovacao(recarregarGrupo)}
     </section>
   )
 }

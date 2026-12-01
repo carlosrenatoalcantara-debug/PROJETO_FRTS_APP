@@ -8,6 +8,7 @@ import {
   listarOpcoes, criarOpcao, criarCotacao, salvarEtapaProjeto,
 } from '../../api/agregadosFvApi'
 import ResumoOpcao from '../../componentes/ResumoOpcao'
+import KitDaOpcao from '../../componentes/KitDaOpcao'
 import { excluirProjeto } from '../../../services/projetosFvLifecycleApi'
 import { lerPreliminar } from '../../topologiaPreliminar'
 import { ultimaCotacao } from '../../necessidade'
@@ -107,12 +108,14 @@ export default function SecaoPreco() {
   const [opcoes, setOpcoes] = useState(null)
   const [criandoOpcao, setCriandoOpcao] = useState(false)
   const [excluindo, setExcluindo] = useState(null) // { id, rotulo, ocupado }
+  // Relê as opções depois de salvar: o cartão mostra total e estado do orçamento.
+  const [versaoOpcoes, setVersaoOpcoes] = useState(0)
   useEffect(() => {
     if (!projetoId) return
     let vivo = true
     listarOpcoes(projetoId).then((g) => vivo && setOpcoes(g?.opcoes ?? [])).catch(() => vivo && setOpcoes([]))
     return () => { vivo = false }
-  }, [projetoId])
+  }, [projetoId, versaoOpcoes])
 
   if (carregando || orcamentos.carregando || cotacoes.carregando) {
     return <p className="p-6 text-sm text-slate-500">Carregando…</p>
@@ -158,6 +161,7 @@ export default function SecaoPreco() {
         }
       }
       setRasc({})
+      setVersaoOpcoes((v) => v + 1)
       setMensagem(`Orçamento salvo: ${reais(preco.total_r)}.`)
     } catch (e) {
       setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
@@ -335,13 +339,17 @@ export default function SecaoPreco() {
       <div className="mt-8 rounded border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold text-slate-900">Opções para o cliente</h3>
         {opcoes && opcoes.length > 0 ? (
-          <ul className="mt-2 space-y-1 text-sm">
+          <ul className="mt-2 space-y-2 text-sm">
             {opcoes.map((o) => {
               const atual = String(o._id) === String(projetoId)
               return (
-                <li key={o._id} className="flex items-baseline justify-between gap-2">
-                  <span className={atual ? 'font-medium text-slate-900' : 'text-slate-700'}>
-                    {o.opcao_rotulo ?? o.nome}{atual && ' (esta)'}
+                <li key={o._id} className={`rounded border p-3 ${atual ? 'border-slate-900' : 'border-slate-200'}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                  <span className={atual ? 'font-medium text-slate-900' : 'font-medium text-slate-700'}>
+                    {o.opcao_rotulo ?? o.nome}{atual && <span className="ml-1 text-xs font-normal text-slate-500">(esta)</span>}
+                    {o.proposta_aceite?.aceita && (
+                      <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-medium text-white">aceita</span>
+                    )}
                   </span>
                   <span className="flex items-baseline gap-3">
                     {!atual && (
@@ -356,6 +364,8 @@ export default function SecaoPreco() {
                       </button>
                     )}
                   </span>
+                  </div>
+                  <KitDaOpcao opcao={o} className="mt-1" />
                 </li>
               )
             })}
