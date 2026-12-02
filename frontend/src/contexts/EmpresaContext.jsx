@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { financeiroDaPolitica } from '../fv/politicaComercial'
 
@@ -115,6 +115,12 @@ function paraGrupos(e) {
     dados_bancarios: Array.isArray(e.dadosBancarios) ? e.dadosBancarios : [],
   }
 }
+/** Campo plano → grupo do banco (para `salvar` genérico). */
+const GRUPO_DO_CAMPO = {
+  responsavelTecnico: 'responsavel_tecnico',
+  logo: 'branding', logoReduzida: 'branding', corPrimaria: 'branding', corSecundaria: 'branding',
+  uploads: 'uploads', dadosBancarios: 'dados_bancarios',
+}
 function deGrupos(doc) {
   if (!doc) return {}
   const ec = doc.empresa_config || {}
@@ -169,50 +175,91 @@ export function EmpresaProvider({ children }) {
 
   // S7.1: carrega a configuração persistida no banco (singleton), com fallback localStorage.
   //
-  // M-4 (fail-closed): /api/empresa exige autenticação. Este efeito dependia apenas
-  // do mount — disparava ANTES do login, recebia 401 e nunca refazia a busca, deixando
-  // branding/cores/dados institucionais presos no PADRAO_EMPRESA por toda a sessão.
-  // Agora depende do token: nada é pedido enquanto anônimo, e a configuração é
-  // recarregada assim que a autenticação existe (inclusive após logout → novo login).
+  // M-4 (fail-closed): /api/empresa exige autenticação; o efeito depende do token
+  // (recarrega após login). `carregado` diz se ESTE navegador já leu o banco.
+  //
+  // 2026-12-01 — INCIDENTE: um navegador que nunca tinha lido o banco (GET com
+  // token vencido) arrastou o seletor de cor; cada movimento gravava o estado
+  // INTEIRO do navegador (campos vazios) e apagou os dados da empresa. Regras:
+  //   1. nada é gravado antes de ler o banco com sucesso;
+  //   2. cada salvamento envia SÓ o grupo alterado;
+  //   3. a cor grava com espera (debounce), não a cada movimento.
+  // Estado mais recente, para salvamentos seguidos não usarem um valor antigo.
+  const estadoRef = useRef(empresa)
+  estadoRef.current = empresa
+  const [carregado, setCarregado] = useState(false)
+  const [erroCarga, setErroCarga] = useState(null)
+  const [tentativa, setTentativa] = useState(0)
   useEffect(() => {
-    if (!token) return
+    if (!token) { setCarregado(false); return }
     let vivo = true
+    setErroCarga(null)
     fetch('/api/empresa')
-      .then(r => r.ok ? r.json() : null)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
       .then(data => {
-        if (!vivo || !data?.config) return
-        const flat = deGrupos(data.config)
+        if (!vivo) return
+        const flat = deGrupos(data?.config)
         // FV-COM-001: os parâmetros financeiros vêm do banco (Configurações →
         // Orçamento FV — preço e custos). O antigo CFG-04 só no navegador saiu.
-        const fin = financeiroDaPolitica(data.config?.fv_padroes?.comercial)
-        if (Object.keys(flat).length || Object.keys(fin).length) {
-          setEmpresa(prev => ({ ...prev, ...flat, financeiro: { ...prev.financeiro, ...fin } }))
-        }
+        const fin = financeiroDaPolitica(data?.config?.fv_padroes?.comercial)
+        setEmpresa(prev => {
+          const novo = { ...prev, ...flat, financeiro: { ...prev.financeiro, ...fin } }
+          try { localStorage.setItem(CHAVE_LS, JSON.stringify(novo)) } catch { /* cheio */ }
+          return novo
+        })
+        setCarregado(true)
       })
-      .catch(() => { /* offline → mantém localStorage */ })
+      .catch((e) => {
+        if (!vivo) return
+        setErroCarga(e.message)
+        // Token vencido costuma voltar renovado em instantes: tenta de novo.
+        if (tentativa < 3) setTimeout(() => vivo && setTentativa((t) => t + 1), 1500 * (tentativa + 1))
+      })
     return () => { vivo = false }
-  }, [token])
+  }, [token, tentativa])
 
-  // S7.1: persiste no banco (fire-and-forget; localStorage é o cache imediato)
-  function persistirBackend(estado) {
-    try {
-      fetch('/api/empresa', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(paraGrupos(estado)),
-      }).catch(() => {})
-    } catch { /* silencioso */ }
+  // Grava só os grupos indicados. Sem leitura prévia do banco, recusa.
+  async function persistirGrupos(estado, grupos, { permitirLimpar = false } = {}) {
+    if (!carregado) {
+      throw new Error('Os dados da empresa ainda não foram carregados do sistema. Recarregue a página antes de salvar.')
+    }
+    const todos = paraGrupos(estado)
+    const corpo = Object.fromEntries(grupos.map((g) => [g, todos[g]]))
+    if (permitirLimpar) corpo.permitir_limpar = true
+    const r = await fetch('/api/empresa', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    })
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({}))
+      throw new Error(e.erro || `HTTP ${r.status}`)
+    }
   }
 
-  function salvar(dados) {
-    const novo = { ...empresa, ...dados }
+  // Aplica no estado (sem fechar sobre um `empresa` antigo) e grava os grupos.
+  function aplicar(transformar, grupos, opcoes) {
+    if (!carregado) return persistirGrupos(null, grupos, opcoes)   // recusa sem tocar no estado
+    const atual = estadoRef.current
+    const novo = { ...atual, ...transformar(atual) }
+    estadoRef.current = novo
     setEmpresa(novo)
-    localStorage.setItem(CHAVE_LS, JSON.stringify(novo))
-    persistirBackend(novo)
+    try { localStorage.setItem(CHAVE_LS, JSON.stringify(novo)) } catch { /* cheio */ }
+    return persistirGrupos(novo, grupos, opcoes)
+  }
+
+  /** Compatibilidade: grava só o que for de grupos conhecidos. */
+  function salvar(dados) {
+    const grupos = new Set()
+    for (const k of Object.keys(dados)) grupos.add(GRUPO_DO_CAMPO[k] ?? 'empresa_config')
+    return aplicar(() => dados, [...grupos])
   }
 
   function salvarRT(dados) {
-    salvar({ responsavelTecnico: { ...empresa.responsavelTecnico, ...dados } })
+    return aplicar(prev => ({ responsavelTecnico: { ...prev.responsavelTecnico, ...dados } }), ['responsavel_tecnico'])
   }
 
   // FV-COM-001: depois de salvar a política no banco, as telas legadas passam
@@ -221,22 +268,40 @@ export function EmpresaProvider({ children }) {
     setEmpresa(prev => ({ ...prev, financeiro: { ...prev.financeiro, ...financeiroDaPolitica(politica) } }))
   }
 
-  // S7.1: salvadores institucionais
-  function salvarEmpresa(dados) {
+  // S7.1: salvadores institucionais. Salvar o formulário pode LIMPAR um campo
+  // (ação explícita do usuário); os demais caminhos nunca apagam.
+  function salvarEmpresa(dados, rt = null) {
     const novo = { ...dados }
     if (dados.nomeFantasia != null) novo.nomeEmpresa = dados.nomeFantasia
-    salvar(novo)
-  }
-  function salvarBranding(dados) {
-    salvar(dados)
-  }
-  function salvarUploads(dados) {
-    salvar({ uploads: { ...PADRAO_EMPRESA.uploads, ...empresa.uploads, ...dados } })
+    const grupos = ['empresa_config']
+    if (rt) grupos.push('responsavel_tecnico')
+    return aplicar(prev => ({
+      ...novo,
+      ...(rt ? { responsavelTecnico: { ...prev.responsavelTecnico, ...rt } } : {}),
+    }), grupos, { permitirLimpar: true })
   }
 
-  // S8.3.2 — salva o array de contas bancárias (substitui inteiro)
+  // Cor: aplica na tela já; grava 700 ms depois do último movimento.
+  const esperaBranding = useRef(null)
+  function salvarBranding(dados) {
+    const soCor = Object.keys(dados).every((k) => k === 'corPrimaria' || k === 'corSecundaria')
+    if (!soCor) return aplicar(() => dados, ['branding'])
+    estadoRef.current = { ...estadoRef.current, ...dados }
+    setEmpresa(estadoRef.current)
+    clearTimeout(esperaBranding.current)
+    return new Promise((ok, falha) => {
+      esperaBranding.current = setTimeout(() => {
+        aplicar(() => ({}), ['branding']).then(ok, falha)
+      }, 700)
+    })
+  }
+  function salvarUploads(dados) {
+    return aplicar(prev => ({ uploads: { ...PADRAO_EMPRESA.uploads, ...prev.uploads, ...dados } }), ['uploads'])
+  }
+
+  // S8.3.2 — salva o array de contas bancárias (substitui inteiro; remover conta é explícito)
   function salvarDadosBancarios(contas) {
-    salvar({ dadosBancarios: Array.isArray(contas) ? contas : [] })
+    return aplicar(() => ({ dadosBancarios: Array.isArray(contas) ? contas : [] }), ['dados_bancarios'], { permitirLimpar: true })
   }
 
   function resetar() {
@@ -246,7 +311,7 @@ export function EmpresaProvider({ children }) {
   }
 
   return (
-    <EmpresaCtx.Provider value={{ empresa, salvar, salvarRT, aplicarPoliticaFv, salvarEmpresa, salvarBranding, salvarUploads, salvarDadosBancarios, resetar }}>
+    <EmpresaCtx.Provider value={{ empresa, carregado, erroCarga, salvar, salvarRT, aplicarPoliticaFv, salvarEmpresa, salvarBranding, salvarUploads, salvarDadosBancarios, resetar }}>
       {children}
     </EmpresaCtx.Provider>
   )
