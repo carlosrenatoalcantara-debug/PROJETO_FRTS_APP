@@ -356,10 +356,10 @@ describe('Proposta · situação no topo', () => {
     expect(leg[3]).toMatchObject({ feito: false, detalhe: 'Opção 01: aceite sem orçamento aprovado' })
   })
 
-  it('25 · a tela mostra a situação', async () => {
+  it('25 · a situação foi para o topo do projeto: a Proposta não a repete', async () => {
     listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [OP1, OP2], aceita: null })
     await montar()
-    expect(screen.getByTestId('situacao-proposta').textContent).toMatch(/Enviada ao cliente/)
+    expect(screen.queryByTestId('situacao-proposta')).toBe(null)
   })
 })
 

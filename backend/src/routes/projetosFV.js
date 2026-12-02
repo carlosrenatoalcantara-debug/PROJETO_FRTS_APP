@@ -69,6 +69,8 @@ import {
   cancelarOrcamento,
 } from '../controllers/agregadosFvController.js'
 
+import { obterTrilhas, marcarPassoDaTrilha } from '../controllers/trilhasController.js'
+
 const router = Router()
 
 // ── DEBUG ────────────────────────────────────────────────────────────────────
@@ -96,6 +98,9 @@ router.post('/:id/proposta/cancelar-aceite', cancelarAceiteDaProposta)
 router.post('/:id/proposta/enviar',    enviarPropostaFV)
 router.get('/:id/proposta/envio',      obterEnvioDaProposta)
 router.post('/:id/proposta/canal',     registrarCanalDaProposta)
+// 2026-12-01 — trilhas paralelas depois do aceite (Financeiro, Homologação, Engenharia).
+router.get('/:id/trilhas',                obterTrilhas)
+router.put('/:id/trilhas/:trilha/:passo', marcarPassoDaTrilha)
 
 // FV-DOM-042 — Parecer de Acesso. Pertence a um projeto que já existe (D2);
 // a confirmação humana é o portão antes de qualquer uso do dado.

@@ -62,6 +62,12 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
       return um(seg[2] === 'comercial' ? 'fv.comercial' : 'fv.engenharia', acao)
     case 'unifilar': case 'telhado':
       return um('fv.engenharia', acao)
+    case 'trilhas': {
+      // Ler: qualquer área do projeto ou o financeiro. Marcar: quem edita o bloco da trilha.
+      if (acao === 'visualizar') return { chaves: [...VISTA_DO_PROJETO, 'financeiro'], modo: 'qualquer', acao }
+      const bloco = { financeiro: 'financeiro', homologacao: 'fv.homologacao', engenharia: 'fv.engenharia' }[seg[2]]
+      return um(bloco ?? 'fv.cadastro', 'editar')
+    }
     case 'baseline': case 'gate': case 'fases': case 'totais':
       // Leituras de situação: qualquer área do projeto as usa.
       return { chaves: VISTA_DO_PROJETO, modo: 'qualquer', acao }
