@@ -10,7 +10,7 @@ import { usePermissao } from '../../hooks/usePermissao'
 
 const itensMenu = [
   { rotulo: 'Dashboard',     caminho: '/dashboard',     icone: LayoutDashboard },
-  { rotulo: 'Painel Executivo', caminho: '/painel-executivo', icone: BarChart3, modulo: 'financeiro' },
+  { rotulo: 'Painel Executivo', caminho: '/painel-executivo', icone: BarChart3, modulo: 'configuracoes' },
   { rotulo: 'Clientes',      caminho: '/clientes',      icone: Users,      modulo: 'crm'         },
   { rotulo: 'Financeiro',    caminho: '/financeiro',    icone: TrendingUp, modulo: 'financeiro'  },
   { rotulo: 'CRM',           caminho: '/crm',           icone: Briefcase,  modulo: 'crm'         },

@@ -7,6 +7,7 @@ import { politicaComercialFv } from '../../../services/fvPadroesApi'
 import ResumoOpcao from '../../componentes/ResumoOpcao'
 import { lerPreliminar } from '../../topologiaPreliminar'
 import { avisarMudancaDeOpcoes } from '../../eventosAceite'
+import { usePermissao } from '../../../hooks/usePermissao'
 import {
   precoDaOpcao, itensDoPreco, kitDoOrcamento, composicaoDaOpcao, composicaoParaCotacao,
   planoDeGravacao, lerDesconto, textoDoDesconto, precificacaoDoPreco,
@@ -21,9 +22,19 @@ const pctTxt = (v) => (v === null || v === undefined ? '—' : `${String(v).repl
  * Tarja de margem — FV-COM-001. Nunca trava: projeto pró bono ou bonificado
  * pode ficar abaixo do mínimo, é risco calculado do operador.
  */
-function TarjaMargem({ margem }) {
+function TarjaMargem({ margem, resumida = false }) {
   if (!margem) return null
   const { faixa, lucro_r: lucro, lucro_pct: pct, lucro_minimo_pct: min, piso_r: piso, custo_base_r: custo } = margem
+  // Sem "aprovar" no Comercial: o aviso aparece, os valores de custo e lucro não.
+  if (resumida) {
+    if (faixa !== 'vermelho' && faixa !== 'laranja') return null
+    return (
+      <div role="alert" data-testid="tarja-margem" data-faixa={faixa}
+        className="mt-2 rounded border border-orange-300 bg-orange-50 px-4 py-2 text-sm text-orange-800">
+        <strong>Preço abaixo do mínimo da empresa.</strong> Confirme com quem aprova o comercial antes de enviar.
+      </div>
+    )
+  }
   if (faixa === 'vermelho') {
     return (
       <div role="alert" data-testid="tarja-margem" data-faixa="vermelho"
@@ -63,6 +74,11 @@ export default function SecaoPreco() {
   const { projeto, carregando, erro } = useProjeto()
   const orcamentos = useOrcamentos()
   const cotacoes = useCotacoes()
+  // 2026-12-01: custo e margem só para quem aprova o Comercial ou vê o Financeiro;
+  // quem só vê o Comercial enxerga o preço de venda, sem editar.
+  const { pode } = usePermissao()
+  const veCusto = pode('fv.comercial', 'aprovar') || pode('financeiro', 'visualizar')
+  const podeEditar = pode('fv.comercial', 'editar')
 
   const [politica, setPolitica] = useState(null)
   useEffect(() => {
@@ -111,7 +127,7 @@ export default function SecaoPreco() {
   const temComissao = typeof politica?.comissao_pct === 'number' && politica.comissao_pct > 0
   const alterado = Object.keys(rasc).length > 0
     || (preco?.total_r != null && totalSalvo !== null && Math.abs(preco.total_r - totalSalvo) > 0.005)
-  const podeSalvar = !salvando && !pctInvalido && !descontoInvalido && preco?.total_r != null
+  const podeSalvar = podeEditar && !salvando && !pctInvalido && !descontoInvalido && preco?.total_r != null
 
   async function salvar() {
     setSalvando(true); setErroAcao(null); setMensagem(null)
@@ -174,7 +190,7 @@ export default function SecaoPreco() {
         </p>
       )}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <fieldset disabled={!podeEditar} className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="text-sm">
           <span className="text-slate-600">Distribuidor</span>
           <input aria-label="Distribuidor" value={fornecedor ?? ''} className={entrada}
@@ -203,7 +219,8 @@ export default function SecaoPreco() {
             Comissão de venda ({pctTxt(politica.comissao_pct)})
           </label>
         )}
-      </div>
+      </fieldset>
+      {!podeEditar && <p className="mt-2 text-xs text-slate-500">Somente leitura: seu acesso ao Comercial é de visualização.</p>}
       {pctInvalido && <p role="alert" className="mt-2 text-xs text-red-600">% Forte Solar inválido.</p>}
       {descontoInvalido && (
         <p role="alert" className="mt-2 text-xs text-red-600">Desconto inválido: use “10%” ou um valor em R$ (ex.: 500).</p>
@@ -215,7 +232,7 @@ export default function SecaoPreco() {
         {politica === null && (
           <div className="px-4 py-2 text-xs text-slate-500">Carregando preço e custos de Configurações…</div>
         )}
-        {linhas.map((l) => (
+        {linhas.filter((l) => podeEditar || l.categoria !== 'comissao').map((l) => (
           <div key={l.categoria} className="flex justify-between gap-4 px-4 py-2">
             <dt className={l.categoria === 'comissao' ? 'text-slate-500' : 'text-slate-600'}>
               {l.descricao}{l.categoria === 'comissao' && <span className="ml-1 text-xs">(interno)</span>}
@@ -230,10 +247,10 @@ export default function SecaoPreco() {
           </dd>
         </div>
       </dl>
-      <TarjaMargem margem={preco?.margem} />
+      <TarjaMargem margem={preco?.margem} resumida={!veCusto} />
 
       {/* Só para o operador: de onde saiu o valor Forte Solar */}
-      {memoria && memoria.modo_pacote && (
+      {veCusto && memoria && memoria.modo_pacote && (
         <details className="mt-2 text-xs text-slate-600">
           <summary className="cursor-pointer select-none">Como o valor Forte Solar foi calculado (interno)</summary>
           <ul className="mt-1 space-y-0.5 pl-4">
@@ -258,10 +275,10 @@ export default function SecaoPreco() {
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={salvar} disabled={!podeSalvar}
+        {podeEditar && <button type="button" onClick={salvar} disabled={!podeSalvar}
           className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
           {salvando ? 'Salvando…' : 'Salvar orçamento'}
-        </button>
+        </button>}
         {vigente && (
           <span className="text-xs text-slate-500" data-testid="estado-orcamento">
             {vigente.estado === 'APROVADO' ? 'Aprovado' : vigente.estado === 'EMITIDO' ? 'Emitido ao cliente' : 'Rascunho salvo'}

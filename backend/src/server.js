@@ -85,7 +85,15 @@ import rotasAtivos from './routes/ativos.js'   // P1-ASSET-CORE-01
 import rotasPainel from './routes/painel.js'
 import rotasAlertCenter from './routes/alertcenter.js'   // S8.8
 import rotasCatalogoDiagnostico from './routes/catalogoDiagnostico.js'  // CAT-P0-UNIFY
-import { decodificarUsuario, protegerModulo, exigirOrganizacao } from './middleware/rbacMiddleware.js'
+import {
+  decodificarUsuario, exigirOrganizacao,
+  protegerBloco, protegerProjetosFV, protegerProjetosEV, permissoesDaRequisicao,
+} from './middleware/rbacMiddleware.js'
+
+import {
+  CADASTRO, PAINEL_FV, CATALOGO, CONFIGURACOES, IA, EMPRESA, GESTAO, PAINEL,
+} from './middleware/guardasDeArea.js'
+
 import rotasProjetosEV from './routes/projetosEV.js'
 import rotasDashboard  from './routes/dashboard.js'
 import rotasUpload      from './routes/upload.js'
@@ -223,34 +231,42 @@ app.use('/api/integrations', rotasIntegrations)
 // 🌞 Motor de dimensionamento FV (Sprint 1 — sem efeito em dados existentes)
 app.use('/api/dimensionamento', rotasDimensionamento)
 // 🧪 Catálogo técnico — qualidade (S2.6.1 — endpoint admin de leitura)
-app.use('/api/admin/catalogo', protegerModulo('catalogo'), rotasAdminCatalogo)
-app.use('/api/materiais',      protegerModulo('catalogo'), exigirOrganizacao, rotasMateriais)
-app.use('/api/categorias-material', protegerModulo('catalogo'), exigirOrganizacao, rotasCategoriasMaterial)
+app.use('/api/admin/catalogo', CATALOGO, rotasAdminCatalogo)
+app.use('/api/materiais',      CATALOGO, exigirOrganizacao, rotasMateriais)
+app.use('/api/categorias-material', CATALOGO, exigirOrganizacao, rotasCategoriasMaterial)
 // 🔍 Motor de Recomendação de Kits FV (S2.14 — read-only analítico)
 app.use('/api/v1/kits',        rotasKitsV1)
 // app.use('/api/auth-legacy', rotasAuth)  // Rota antiga desabilitada
 app.use('/api/calculadora',  rotasCalculadora)
 // app.use('/api/carregadores-ev', rotasCarregadoresEV)  // ⚠️ DISABLED: pdfjs-dist blocker
-app.use('/api/dashboard',    protegerModulo('fv'), exigirOrganizacao, rotasDashboard)
-app.use('/api/clientes',     protegerModulo('crm'), exigirOrganizacao, rotasClientes)
-app.use('/api/projetos-fv',  protegerModulo('fv'), exigirOrganizacao, rotasProjetosFV)
-app.use('/api/instalacoes',  protegerModulo('fv'), exigirOrganizacao, rotasInstalacoes)   // S4A — Instalacao (isolado)
+app.use('/api/dashboard',    PAINEL_FV, exigirOrganizacao, rotasDashboard)
+app.use('/api/clientes',     CADASTRO, exigirOrganizacao, rotasClientes)
+app.use('/api/projetos-fv',  protegerProjetosFV, exigirOrganizacao, rotasProjetosFV)
+app.use('/api/instalacoes',  protegerBloco('fv.engenharia'), exigirOrganizacao, rotasInstalacoes)   // S4A — Instalacao (isolado)
 app.use('/api/publico',      rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
-app.use('/api/empresa',      protegerModulo('configuracoes'), rotasEmpresa)   // S7.1
-app.use('/api/gestao',       protegerModulo('configuracoes'), exigirOrganizacao, rotasGestao)    // S7.2
-app.use('/api/ativos',       protegerModulo('fv'), exigirOrganizacao, rotasAtivos)    // P1-ASSET-CORE-01 — Gêmeo Digital
-app.use('/api/painel',       protegerModulo('configuracoes'), exigirOrganizacao, rotasPainel)    // S7.3 — painel executivo, health, auditoria
-app.use('/api/alertcenter',  protegerModulo('fv'), exigirOrganizacao, rotasAlertCenter)  // S8.8 — AlertCenter unificado
+app.use('/api/empresa',      EMPRESA, rotasEmpresa)   // S7.1
+// As permissões da própria pessoa — a interface usa para mostrar/ocultar.
+app.get('/api/minhas-permissoes', async (req, res) => {
+  if (!req.auth) return res.status(401).json({ erro: 'Autenticação obrigatória.', codigo: 'NAO_AUTENTICADO' })
+  try {
+    res.json({ sucesso: true, perfil: req.auth.perfil, efetivas: await permissoesDaRequisicao(req) })
+  } catch (e) { res.status(500).json({ erro: e.message }) }
+})
+app.use('/api/gestao',       GESTAO, exigirOrganizacao, rotasGestao)    // S7.2
+app.use('/api/ativos',       protegerBloco('fv.engenharia'), exigirOrganizacao, rotasAtivos)    // P1-ASSET-CORE-01 — Gêmeo Digital
+app.use('/api/painel',       PAINEL, exigirOrganizacao, rotasPainel)    // S7.3 — painel executivo, health, auditoria
+app.use('/api/alertcenter',  PAINEL_FV, exigirOrganizacao, rotasAlertCenter)  // S8.8 — AlertCenter unificado
 app.use('/api/catalogo',     rotasCatalogoDiagnostico)  // CAT-P0-UNIFY — diagnóstico (read-only)
-app.use('/api/projetos-ev',  protegerModulo('ev'), exigirOrganizacao, rotasProjetosEV)
+app.use('/api/projetos-ev',  protegerProjetosEV, exigirOrganizacao, rotasProjetosEV)
 app.use('/api/upload',       rotasUpload)
 app.use('/api/engenharia',   rotasEngenharia)
 app.use('/api/string',       rotasString)
 app.use('/api/carga',        rotasCarga)
 app.use('/api/bess',         rotasBESS)
-app.use('/api/financeiro',   protegerModulo('financeiro'), rotasFinanceiro)
+// Simulador financeiro de venda: cálculo puro, para quem vende ou cuida do caixa.
+app.use('/api/financeiro',   protegerBloco(['fv.comercial', 'ev.comercial', 'financeiro'], { modo: 'qualquer', acao: 'visualizar' }), rotasFinanceiro)
 app.use('/api/orcamento',    rotasOrcamento)
-app.use('/api/crm',          protegerModulo('crm'), exigirOrganizacao, rotasCRM)
+app.use('/api/crm',          CADASTRO, exigirOrganizacao, rotasCRM)
 app.use('/api/projeto',      rotasProjeto)
 app.use('/api/recomendacao', rotasRecomendacao)
 app.use('/api/decisao',      rotasDecisao)
@@ -258,9 +274,9 @@ app.use('/api/admin',        rotasAdmin)
 app.use('/api/unifilar',     rotasUnifilar)
 app.use('/api/irradiancia',  rotasIrradiancia)
 app.use('/api/referencia',   rotasReferencia)   // biblioteca de topologias de referência
-app.use('/api/projetos-fv/:projetoId/homologacao', protegerModulo('fv'), exigirOrganizacao, rotasHomologacao)
-app.use('/api/projetos-fv/:projetoId/proposta', protegerModulo('fv'), exigirOrganizacao, rotasProposta)
-app.use('/api/projetos-fv/:id/beneficiarias', protegerModulo('fv'), exigirOrganizacao, rotasBeneficiarias)
+app.use('/api/projetos-fv/:projetoId/homologacao', protegerBloco('fv.homologacao'), exigirOrganizacao, rotasHomologacao)
+app.use('/api/projetos-fv/:projetoId/proposta', protegerBloco('fv.comercial'), exigirOrganizacao, rotasProposta)
+app.use('/api/projetos-fv/:id/beneficiarias', protegerBloco('fv.cadastro'), exigirOrganizacao, rotasBeneficiarias)
 // app.use('/api/fatura', rotasFatura)  // ⚠️ LAZY LOADED after polyfills
 // app.use('/api/parecer-acesso', rotasParecerAcesso)  // ⚠️ DISABLED: pdfjs-dist blocker
 // app.use('/api/bills', rotasBillIntake)  // ⚠️ DISABLED: pdfjs-dist blocker
@@ -356,15 +372,15 @@ async function iniciarServidor() {
      * válidos. Isolar o catálogo, se virar requisito, é decisão de domínio com
      * backfill — não um middleware a mais.
      */
-    app.use('/api/equipamentos', protegerModulo('catalogo'), rotasEquipamentos)
+    app.use('/api/equipamentos', CATALOGO, rotasEquipamentos)
     // Mesma régua do catálogo: estas rotas gastam cota de IA e seguram PDF de até
     // 25 MB em memória. Anônimo não chega ao multer nem ao provedor.
-    app.use('/api/datasheet',    protegerModulo('catalogo'), rotasDatasheet)
+    app.use('/api/datasheet',    CATALOGO, rotasDatasheet)
     // Conta de energia: lida por quem edita projeto ou cliente (inclui comercial e técnico).
-    app.use('/api/fatura',       protegerModulo('fv'), rotasFatura)
-    app.use('/api/faturas',      protegerModulo('fv'), exigirOrganizacao, rotasFaturasInteligente)
-    app.use('/api/carregadores-ev', protegerModulo('catalogo'), rotasCarregadoresEV)
-    app.use('/api/ai',           protegerModulo('configuracoes'), rotasAI)
+    app.use('/api/fatura',       CADASTRO, rotasFatura)
+    app.use('/api/faturas',      CADASTRO, exigirOrganizacao, rotasFaturasInteligente)
+    app.use('/api/carregadores-ev', CATALOGO, rotasCarregadoresEV)
+    app.use('/api/ai',           IA, rotasAI)
 
     console.log('✅ Parser routes loaded successfully before server start')
   } catch (err) {

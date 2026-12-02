@@ -51,7 +51,11 @@ const userSchema = new mongoose.Schema(
     reset_token_expira: { type: Date,   default: null },
     reset_token_usado:  { type: Boolean, default: false },
     reset_token_tipo:   { type: String, enum: ['convite', 'reset', null], default: null },
-    // Permissions
+    // 2026-12-01 — ajustes de permissão por bloco, só o que difere do padrão do
+    // perfil: { 'fv.comercial': 'aprovar', financeiro: 'editar', ... }.
+    // Vazio = vale o padrão do perfil (services/rbacBlocos.js).
+    permissoes_blocos: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    // Permissions (legado — não participam do controle de acesso)
     permissoes: {
       criar_projetos: { type: Boolean, default: true },
       editar_projetos: { type: Boolean, default: true },
