@@ -705,6 +705,9 @@ const projetoFVSchema = new mongoose.Schema({
   // e histórico de toda marcação/desmarcação. Ver dominio/trilhas/trilhasExecucao.js.
   trilhas_execucao: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
   trilhas_historico: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // 2026-12-02 — pedidos de quitação à vista (livro caixa): PENDENTE até o
+  // Financeiro aprovar ou rejeitar. Nada se apaga.
+  caixa_quitacoes: { type: [mongoose.Schema.Types.Mixed], default: [] },
 
   endereco_completo: {
     type: String,

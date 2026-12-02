@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { listarOpcoes, obterEnvioDaProposta, obterTrilhas, marcarPassoDaTrilha } from '../api/agregadosFvApi'
 import { EVENTO_ACEITE, EVENTO_ENVIO } from '../eventosAceite'
 import { linhaPrincipal, dataDoFato, hojeLocal } from '../situacaoProposta'
@@ -182,6 +183,9 @@ export default function SituacaoProjeto({ projeto, projetoId }) {
                 <div className="mb-1 md:mb-0 md:pt-0.5">
                   <p className="text-xs font-semibold text-slate-800">{t.rotulo}</p>
                   <p className="text-[11px] text-slate-500">{feitos} de {t.passos.length}{edita ? '' : ' · só leitura'}</p>
+                  {t.chave === 'financeiro' && (
+                    <Link to={`/fv/projetos/${aceitaId}/caixa`} className="text-[11px] text-sky-700 underline">Livro caixa</Link>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <Linha passos={passos} testid={`trilha-${t.chave}-passos`}
