@@ -14,7 +14,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Info, Plus, Save, Trash2 } from 'lucide-react'
-import Card, { CardHeader, CardBody } from '../ui/Card'
+import Card, { CardHeader, CardBody, CardFooter } from '../ui/Card'
 import Button from '../ui/Button'
 import { useEmpresa } from '../../contexts/EmpresaContext'
 import { politicaComercialFv, salvarPoliticaComercialFv } from '../../services/fvPadroesApi'
@@ -85,6 +85,7 @@ export default function PoliticaComercialFvConfig() {
   const [form, setForm] = useState(null)
   const [salvando, setSalvando] = useState(false)
   const [salvo, setSalvo] = useState(false)
+  const [alterado, setAlterado] = useState(false)
   const [erros, setErros] = useState([])
 
   useEffect(() => {
@@ -115,7 +116,7 @@ export default function PoliticaComercialFvConfig() {
     )
   }
 
-  const mudar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); setSalvo(false) }
+  const mudar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); setSalvo(false); setAlterado(true) }
   const campo = (chave) => ({ valor: form[chave], onChange: (v) => mudar(chave, v) })
   const mudarExtra = (tipo, valor) => mudar('extra', { ...form.extra, [tipo]: valor })
   const mudarCusto = (i, c, valor) =>
@@ -135,6 +136,7 @@ export default function PoliticaComercialFvConfig() {
       aplicarPoliticaFv?.(politica)
       setForm(formularioInicial(politica))
       setSalvo(true)
+      setAlterado(false)
     } catch (err) {
       setErros([err.message])
     } finally {
@@ -144,19 +146,11 @@ export default function PoliticaComercialFvConfig() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2 !py-3">
-        <div className="min-w-0">
-          <h2 className="font-semibold text-slate-900">Orçamento FV — preço e custos</h2>
-          <p className="text-xs text-slate-500">
-            O operador digita só o valor do kit; o resto sai daqui. O cliente vê o total, nunca %, comissão ou lucro.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {salvo && <span className="text-xs text-emerald-700">Salvo no sistema.</span>}
-          <Button icone={Save} tamanho="sm" onClick={salvar} disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Salvar preço e custos'}
-          </Button>
-        </div>
+      <CardHeader className="!py-3">
+        <h2 className="font-semibold text-slate-900">Orçamento FV — preço e custos</h2>
+        <p className="text-xs text-slate-500">
+          O operador digita só o valor do kit; o resto sai daqui. O cliente vê o total, nunca %, comissão ou lucro.
+        </p>
       </CardHeader>
 
       <CardBody className="space-y-3 !py-3">
@@ -172,12 +166,6 @@ export default function PoliticaComercialFvConfig() {
             Solar recebe, não sobre o kit. Confira o % e salve.
           </p>
         )}
-        {erros.length > 0 && (
-          <ul role="alert" className="space-y-0.5 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
-            {erros.map((e) => <li key={e}>{e}</li>)}
-          </ul>
-        )}
-
         {/* 1 · Preço e margem */}
         <Bloco titulo="Preço e margem">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -260,7 +248,7 @@ export default function PoliticaComercialFvConfig() {
               <div className="w-28"><Campo rotulo="Padrão exibido" sufixo="x" {...campo('cartaoPadrao')} /></div>
             </div>
           )}>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-6">
             {Array.from({ length: maxCartao }, (_, i) => {
               const s = simulacao.find((x) => x.n === i + 1)
               const exemplo = s ? `${i + 1} × ${MOEDA.format(s.parcela_r)} = ${MOEDA.format(s.total_r)}` : null
@@ -307,6 +295,26 @@ export default function PoliticaComercialFvConfig() {
           </Bloco>
         </div>
       </CardBody>
+
+      {/* Um botão para o quadro inteiro: grava todas as seções acima de uma vez. */}
+      <CardFooter className="sticky bottom-0 z-10 rounded-b-xl bg-white/95 !py-3 backdrop-blur">
+        {erros.length > 0 && (
+          <ul role="alert" className="mb-2 space-y-0.5 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+            {erros.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500" data-testid="estado-politica">
+            {alterado
+              ? <span className="font-medium text-amber-700">Há alterações não salvas neste quadro.</span>
+              : salvo ? <span className="text-emerald-700">Tudo salvo no sistema.</span>
+                : 'Salva todas as seções deste quadro de uma vez.'}
+          </p>
+          <Button icone={Save} tamanho="sm" onClick={salvar} disabled={salvando}>
+            {salvando ? 'Salvando…' : 'Salvar preço e custos'}
+          </Button>
+        </div>
+      </CardFooter>
     </Card>
   )
 }
