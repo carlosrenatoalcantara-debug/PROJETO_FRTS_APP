@@ -700,6 +700,12 @@ const projetoFVSchema = new mongoose.Schema({
     default: [],
   },
 
+  // 2026-12-01 — trilhas paralelas depois do aceite (Financeiro, Homologação,
+  // Engenharia e operação). Estado `{ trilha: { passo: { feito_em, por, por_nome } } }`
+  // e histórico de toda marcação/desmarcação. Ver dominio/trilhas/trilhasExecucao.js.
+  trilhas_execucao: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+  trilhas_historico: { type: [mongoose.Schema.Types.Mixed], default: [] },
+
   endereco_completo: {
     type: String,
     default: '',

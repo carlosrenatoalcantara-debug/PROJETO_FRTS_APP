@@ -3,6 +3,7 @@ import { Outlet, useParams, Link, useLocation } from 'react-router-dom'
 import { FvProviders } from '../providers/FvProviders'
 import { useProjeto } from '../providers/ProjetoProvider'
 import FluxoNav from '../componentes/FluxoNav'
+import SituacaoProjeto from '../componentes/SituacaoProjeto'
 import { listarOpcoes } from '../api/agregadosFvApi'
 import { EVENTO_ACEITE } from '../eventosAceite'
 
@@ -93,6 +94,7 @@ function Cabecalho() {
         </p>
       </header>
       <OpcoesDoGrupo projetoId={projetoId} grupoId={projeto?.proposta_grupo_id ?? null} />
+      <SituacaoProjeto projeto={projeto} projetoId={projetoId} />
     </>
   )
 }

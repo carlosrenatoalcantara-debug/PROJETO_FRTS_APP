@@ -7,7 +7,8 @@ import {
 } from '../../api/agregadosFvApi'
 import KitDaOpcao from '../../componentes/KitDaOpcao'
 import IndicadoresDaOpcao from '../../componentes/IndicadoresDaOpcao'
-import { avisarMudancaDeAceite } from '../../eventosAceite'
+import { avisarMudancaDeAceite, avisarMudancaDeEnvio } from '../../eventosAceite'
+import { ROTULO_CANAL, congelada, passosDaSituacao } from '../../situacaoProposta'
 
 /**
  * EtapaProposta — as opções da proposta, como no Orçamento (2026-12-01).
@@ -18,7 +19,7 @@ import { avisarMudancaDeAceite } from '../../eventosAceite'
  *
  * ── Uma página, organizada pelas opções ─────────────────────────────────────
  *   • título com o PDF da proposta completa;
- *   • situação: orçamento → envio → leitura → aceite (aprovado e congelado);
+ *   • (a situação foi para o topo do projeto: componentes/SituacaoProjeto);
  *   • bloco das opções, cujo cabeçalho é o envio da proposta COMPLETA (todas
  *     as opções num link só);
  *   • um cartão por opção: dados à esquerda, botões numa coluna à direita.
@@ -43,13 +44,6 @@ const CANAIS = [
   ['impresso', 'Impresso'],
   ['pessoalmente', 'Em mãos'],
 ]
-const ROTULO_CANAL = {
-  whatsapp: 'WhatsApp', email: 'E-mail', link: 'Link copiado', impresso: 'Impresso', pessoalmente: 'Em mãos',
-}
-
-const dataCurta = (d) => (d
-  ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  : '')
 
 /** wa.me com DDI 55 quando o número veio só com DDD. */
 function linkWhatsApp(telefone, texto) {
@@ -58,43 +52,9 @@ function linkWhatsApp(telefone, texto) {
   return `https://wa.me/${numero.length >= 12 ? numero : ''}?text=${encodeURIComponent(texto)}`
 }
 
-const congelada = (o) => o?.orcamento?.estado === 'APROVADO' && !!o?.baseline
-
-/** Situação da proposta, do orçamento ao aceite — só o que o servidor respondeu. */
-export function passosDaSituacao({ opcoes = [], envio = null, aceita = null }) {
-  const comOrc = opcoes.filter((o) => o.orcamento).length
-  const canais = envio?.canais ?? []
-  const vis = envio?.ultimo?.visualizacoes ?? 0
-  return [
-    {
-      rotulo: 'Orçamento salvo',
-      feito: opcoes.length > 0 && comOrc === opcoes.length,
-      detalhe: `${comOrc} de ${opcoes.length} ${opcoes.length === 1 ? 'opção' : 'opções'}`,
-    },
-    {
-      rotulo: 'Enviada ao cliente',
-      feito: !!envio?.enviada,
-      detalhe: !envio?.enviada ? 'ainda não'
-        : canais.length
-          ? canais.slice(0, 4).map((c) => `${ROTULO_CANAL[c.canal] ?? c.canal} ${dataCurta(c.em)}`).join(' · ')
-          : 'link gerado; canal não registrado',
-    },
-    {
-      rotulo: 'Visualizada pelo cliente',
-      feito: vis > 0,
-      detalhe: vis > 0 ? `${vis} ${vis === 1 ? 'visualização' : 'visualizações'}`
-        : envio?.enviada ? 'link ainda não aberto' : null,
-    },
-    {
-      // O aceite aprova e congela: um passo só.
-      rotulo: 'Aceita, aprovada e congelada',
-      feito: !!aceita && congelada(aceita),
-      detalhe: !aceita ? null
-        : congelada(aceita) ? (aceita.opcao_rotulo ?? aceita.nome)
-          : `${aceita.opcao_rotulo ?? aceita.nome}: aceite sem orçamento aprovado`,
-    },
-  ]
-}
+// 2026-12-01: a situação mora no topo do projeto (SituacaoProjeto); a regra é
+// pura e compartilhada. Reexportada para quem já a importava daqui.
+export { passosDaSituacao }
 
 /** Botão da coluna da direita — todos do mesmo tamanho. */
 function Botao({ children, tom = 'neutro', ...props }) {
@@ -150,6 +110,7 @@ export default function EtapaProposta() {
       const [g, e] = await Promise.all([listarOpcoes(id), obterEnvioDaProposta(id)])
       setGrupo(g)
       setEnvio(e)
+      avisarMudancaDeEnvio()
     } catch (e) {
       setErroAcao(e.message)
     } finally {
@@ -314,7 +275,6 @@ export default function EtapaProposta() {
 
   const opcoes = grupo?.opcoes ?? []
   const aceita = grupo?.aceita ?? null
-  const passos = passosDaSituacao({ opcoes, envio, aceita })
   const ult = envio?.ultimo ?? null
   const soUmaNoEnvio = ult?.escopo === 'opcao'
   const noUltimoEnvio = (o) => !ult?.opcoes?.length || ult.opcoes.some((x) => String(x) === String(o._id))
@@ -347,22 +307,6 @@ export default function EtapaProposta() {
             className="mt-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
             Ir para o Orçamento
           </button>
-        </div>
-      )}
-
-      {/* ── Situação ─────────────────────────────────────────────────────── */}
-      {opcoes.length > 0 && (
-        <div className="mt-4 rounded border border-slate-200 bg-white p-4" data-testid="situacao-proposta">
-          <h3 className="text-sm font-semibold text-slate-900">Situação</h3>
-          <ol className="mt-2 space-y-1.5">
-            {passos.map((p) => (
-              <li key={p.rotulo} className="flex items-baseline gap-3 text-sm">
-                <span aria-hidden className={p.feito ? 'text-emerald-600' : 'text-slate-300'}>{p.feito ? '●' : '○'}</span>
-                <span className={p.feito ? 'text-slate-900' : 'text-slate-500'}>{p.rotulo}</span>
-                {p.detalhe && <span className="text-xs text-slate-500">{p.detalhe}</span>}
-              </li>
-            ))}
-          </ol>
         </div>
       )}
 

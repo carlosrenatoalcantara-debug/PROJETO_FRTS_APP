@@ -8,6 +8,8 @@
  */
 export const EVENTO_ACEITE = 'fv:aceite-mudou'
 export const EVENTO_OPCOES = 'fv:opcoes-mudaram'
+/** EVENTO_ENVIO — envio/canal da proposta mudou; a Situação no topo relê. */
+export const EVENTO_ENVIO = 'fv:envio-mudou'
 
 const avisar = (nome) => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(nome))
@@ -15,3 +17,4 @@ const avisar = (nome) => {
 
 export function avisarMudancaDeAceite() { avisar(EVENTO_ACEITE) }
 export function avisarMudancaDeOpcoes() { avisar(EVENTO_OPCOES) }
+export function avisarMudancaDeEnvio() { avisar(EVENTO_ENVIO) }

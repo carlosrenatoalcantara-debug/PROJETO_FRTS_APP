@@ -401,6 +401,19 @@ export function obterEnvioDaProposta(projetoId) {
   return enviar(`${base(projetoId)}/proposta/envio`, {}, 'envioDaProposta')
 }
 
+// ─── 2026-12-01 · Trilhas depois do aceite ───────────────────────────────────
+/** `{ liberado, motivo, trilhas: [{ chave, rotulo, bloco, passos: [...] }] }`. */
+export function obterTrilhas(projetoId) {
+  return enviar(`${base(projetoId)}/trilhas`, {}, 'obterTrilhas')
+}
+
+/** Marca (feito=true, data opcional 'AAAA-MM-DD') ou desmarca um passo. */
+export function marcarPassoDaTrilha(projetoId, trilha, passo, { feito, data = null, observacao = null } = {}) {
+  return enviar(`${base(projetoId)}/trilhas/${trilha}/${passo}`,
+    { method: 'PUT', body: json({ feito, ...(data ? { data } : {}), ...(observacao ? { observacao } : {}) }) },
+    'marcarPassoDaTrilha')
+}
+
 // ─── FV-UX-036 · PDF da proposta ─────────────────────────────────────────────
 //
 // O documento é POR OPÇÃO — cada `ProjetoFV` do grupo gera o seu, identificado
