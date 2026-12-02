@@ -24,11 +24,12 @@ function ok(cond, nome) {
 }
 
 const ALVOS = [
-  { base: '/api/datasheet', variavel: 'rotasDatasheet', arquivo: 'datasheet', modulo: 'catalogo', minimo: 7 },
-  { base: '/api/fatura', variavel: 'rotasFatura', arquivo: 'fatura', modulo: 'fv', minimo: 2 },
-  { base: '/api/faturas', variavel: 'rotasFaturasInteligente', arquivo: 'faturasInteligente', modulo: 'fv', org: true, minimo: 8 },
-  { base: '/api/carregadores-ev', variavel: 'rotasCarregadoresEV', arquivo: 'carregadoresEV', modulo: 'catalogo', minimo: 10 },
-  { base: '/api/ai', variavel: 'rotasAI', arquivo: 'ai', modulo: 'configuracoes', minimo: 3 },
+  // 2026-12-01: guardas por BLOCO (services/rbacBlocos.js) — a constante é a montada no server.js.
+  { base: '/api/datasheet', variavel: 'rotasDatasheet', arquivo: 'datasheet', guarda: 'CATALOGO', minimo: 7 },
+  { base: '/api/fatura', variavel: 'rotasFatura', arquivo: 'fatura', guarda: 'CADASTRO', minimo: 2 },
+  { base: '/api/faturas', variavel: 'rotasFaturasInteligente', arquivo: 'faturasInteligente', guarda: 'CADASTRO', org: true, minimo: 8 },
+  { base: '/api/carregadores-ev', variavel: 'rotasCarregadoresEV', arquivo: 'carregadoresEV', guarda: 'CATALOGO', minimo: 10 },
+  { base: '/api/ai', variavel: 'rotasAI', arquivo: 'ai', guarda: 'IA', minimo: 3 },
 ]
 
 // ── server.js ───────────────────────────────────────────────────────────────
@@ -36,12 +37,12 @@ const ALVOS = [
   const linhas = readFileSync(path.join(RAIZ, 'backend/src/server.js'), 'utf8').split(/\r?\n/)
   const ativa = (l) => !/^\s*(\/\/|\*|\/\*)/.test(l)
   const decodifica = linhas.findIndex((l) => ativa(l) && l.includes('app.use(decodificarUsuario)'))
-  for (const { base, variavel, modulo, org } of ALVOS) {
+  for (const { base, variavel, guarda, org } of ALVOS) {
     const montagens = linhas.map((l, i) => [l, i])
       .filter(([l]) => ativa(l) && (new RegExp(`\\b${variavel}\\b`).test(l) || l.includes(`'${base}'`)) && l.includes('app.use('))
-    const esperado = new RegExp(`app\\.use\\('${base}',\\s*protegerModulo\\('${modulo}'\\),\\s*${org ? 'exigirOrganizacao,\\s*' : ''}${variavel}\\)`)
+    const esperado = new RegExp(`app\\.use\\('${base}',\\s*${guarda},\\s*${org ? 'exigirOrganizacao,\\s*' : ''}${variavel}\\)`)
     ok(montagens.length === 1 && esperado.test(montagens[0][0]) && decodifica >= 0 && montagens[0][1] > decodifica,
-      `server.js: ${base} uma vez só, com protegerModulo('${modulo}')${org ? ' + exigirOrganizacao' : ''}`)
+      `server.js: ${base} uma vez só, com ${guarda}${org ? ' + exigirOrganizacao' : ''}`)
   }
 }
 
@@ -51,7 +52,10 @@ process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
 process.env.JWT_REFRESH_SECRET = crypto.randomBytes(48).toString('hex')
 for (const k of Object.keys(process.env)) if (/GEMINI|GOOGLE_API|ANTHROPIC|CLAUDE_API|OPENAI/i.test(k)) delete process.env[k]
 
-const { decodificarUsuario, protegerModulo, exigirOrganizacao } = await import('../../middleware/rbacMiddleware.js')
+const { decodificarUsuario, protegerBloco, exigirOrganizacao } = await import('../../middleware/rbacMiddleware.js')
+void protegerBloco
+// Os mesmos guardas do server.js (módulo único), não cópias.
+const GUARDAS = await import('../../middleware/guardasDeArea.js')
 const { default: JWTService } = await import('../../security/jwt.js')
 const { default: errorHandler } = await import('../../middleware/errorHandler.js')
 const { LIMITE_DATASHEET_MB } = await import('../../middleware/uploadDatasheet.js')
@@ -64,7 +68,7 @@ app.use(express.json())
 app.use(decodificarUsuario)
 for (const a of ALVOS) {
   a.router = (await import(`../../routes/${a.arquivo}.js`)).default
-  app.use(a.base, protegerModulo(a.modulo), ...(a.org ? [exigirOrganizacao] : []), a.router)
+  app.use(a.base, GUARDAS[a.guarda], ...(a.org ? [exigirOrganizacao] : []), a.router)
 }
 app.use(errorHandler)
 const servidor = http.createServer(app)
@@ -108,8 +112,10 @@ for (const [rota, campo] of UPLOADS) {
 
 // Perfis. Corpo vazio: o 400 vem do controller e prova que passou sem acionar IA.
 const CATALOGO = ['administrador', 'diretor', 'engenheiro']
-const FV = [...CATALOGO, 'tecnico', 'comercial']
-const TODOS = [...FV, 'financeiro', 'visualizador']
+// Cadastro editável por padrão: administrador, diretor, engenheiro, comercial
+// (técnico só vê o cadastro desde 2026-12-01).
+const FV = [...CATALOGO, 'comercial']
+const TODOS = [...FV, 'tecnico', 'financeiro', 'visualizador']
 const ESCRITA = [
   ['/api/datasheet/extrair-multi', () => new FormData(), CATALOGO],
   ['/api/datasheet/extrair-datasheet', () => new FormData(), CATALOGO],
@@ -131,8 +137,9 @@ for (const [rota, corpo, podem] of ESCRITA) {
   ok(negados.every((r) => r.status === 403), 'excluir carregador: só administrador')
   const ping = await Promise.all(TODOS.slice(1).map((p) => chamar('POST', '/api/ai/ping', { auth: token(p) })))
   ok(ping.every((r) => r.status === 403), 'sondagem paga de IA: só administrador')
-  const saude = await chamar('GET', '/api/ai/health', { auth: token('engenheiro') })
-  ok(saude.status === 200, 'saúde da IA: leitura para quem vê configurações')
+  const saude = await chamar('GET', '/api/ai/health', { auth: token('diretor') })
+  const saudeEng = await chamar('GET', '/api/ai/health', { auth: token('engenheiro') })
+  ok(saude.status === 200 && saudeEng.status === 403, 'saúde da IA: leitura só para quem vê Configurações')
   const semOrg = await chamar('POST', '/api/faturas/analisar', { auth: token('engenheiro', null), body: new FormData() })
   ok(semOrg.status === 403 && semOrg.json?.codigo === 'TENANT_AUSENTE', 'fatura com revisão exige organização')
   const dup = await chamar('GET', '/api/datasheet/verificar-duplicata', { auth: token('visualizador') })

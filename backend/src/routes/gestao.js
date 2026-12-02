@@ -9,6 +9,10 @@ import { MATRIZ_RBAC, PERFIS, MODULOS, ACOES, LABEL_PERFIL } from '../services/r
 import { AuditLog } from '../models/AuditLog.js'
 import { calcularDelta, filtroEmailUnico } from '../utils/gestaoDelta.js'
 import { invalidarCacheAtivo } from '../security/auth-middleware.js'
+import { invalidarCachePermissoes } from '../middleware/rbacMiddleware.js'
+import {
+  CATALOGO_BLOCOS, padraoDoPerfil, permissoesEfetivas, ajustesMinimos, sanitizarAjustes,
+} from '../services/rbacBlocos.js'
 // P0-AUTH-MAIL-01
 import { gerarToken, enviarEmail, smtpConfigurado, verificarTransporte } from '../services/mailService.js'
 import { templateConvite, templateReset } from '../services/emailTemplates.js'
@@ -141,15 +145,99 @@ router.put('/usuarios/:id', async (req, res) => {
     const mudancas = {}
     for (const [k, v] of Object.entries({ nome, email, telefone, cargo, perfil, ativo })) if (v !== undefined) mudancas[k] = v
     const delta = calcularDelta(antes, mudancas)
+    // Perfil e ativo mudam permissões: exigem "administrar" em Configurações
+    // e não podem deixar a empresa sem administrador.
+    if (delta.perfil || delta.ativo) {
+      if (req.permissoes && req.permissoes.configuracoes !== 'administrar') {
+        return res.status(403).json({ erro: 'Mudar perfil ou ativar/desativar exige "administrar" em Configurações.', codigo: 'RBAC_NEGADO' })
+      }
+      const todos = await User.find(aplicarEscopo({}, req, { contexto: 'gestao.user' }))
+        .select('perfil ativo permissoes_blocos').lean()
+      const simulado = todos.map((u) => (String(u._id) === String(id) ? { ...u, ...mudancas } : u))
+      if (administradores(todos).length > 0 && administradores(simulado).length === 0) {
+        return res.status(409).json({
+          erro: 'Não é possível: ficaria sem ninguém com "administrar" em Configurações.',
+          codigo: 'ULTIMO_ADMINISTRADOR',
+        })
+      }
+    }
     const doc = await User.findOneAndUpdate(aplicarEscopo({ _id: id }, req, { contexto: 'gestao.user' }), { $set: mudancas }, { new: true, runValidators: true }).select('-senha_hash')
     if (Object.keys(delta).length) await auditarDelta(req, 'USUARIO_EDITADO', antes.nome || id, delta)
     if (delta.ativo) await auditarDelta(req, 'STATUS_ALTERADO', antes.nome || id, { ativo: delta.ativo })
     if (delta.ativo) invalidarCacheAtivo(id)   // desativação vale na hora, não em 60 s
+    if (delta.perfil || delta.ativo) invalidarCachePermissoes(id)   // novo perfil vale na hora
     res.json({ sucesso: true, item: doc, alteracoes: delta })
   } catch (e) { res.status(400).json({ erro: e.message }) }
 })
 // Limpa o cache de "ativo" DEPOIS de gravar (antes, uma chamada no meio recolocaria "ativo" por 60 s).
 router.delete('/usuarios/:id', (req, res, next) => { res.on('finish', () => invalidarCacheAtivo(req.params.id)); next() }, usuarios.remover)
+
+// ── Permissões por PESSOA e por BLOCO (2026-12-01) ────────────────────────
+// Montadas sob `/permissoes`: o server.js exige `administrar` em Configurações.
+
+/** Quem tem Configurações = administrar (e está ativo) depois do ajuste. */
+function administradores(usuarios) {
+  return usuarios.filter((u) => u.ativo !== false
+    && permissoesEfetivas(u.perfil, u.permissoes_blocos).configuracoes === 'administrar')
+}
+
+// GET /api/gestao/permissoes — a matriz: blocos e, por pessoa, padrão/ajustes/efetivas.
+router.get('/permissoes', async (req, res) => {
+  try {
+    if (!_dbOk(res)) return
+    const usuarios = await User.find(aplicarEscopo({}, req, { contexto: 'gestao.permissoes' }))
+      .select('nome email perfil cargo ativo permissoes_blocos').sort({ nome: 1 }).lean()
+    res.json({
+      sucesso: true,
+      blocos: CATALOGO_BLOCOS,
+      pessoas: usuarios.map((u) => ({
+        _id: u._id, nome: u.nome, email: u.email, perfil: u.perfil, cargo: u.cargo ?? null, ativo: u.ativo !== false,
+        padrao: padraoDoPerfil(u.perfil),
+        ajustes: sanitizarAjustes(u.permissoes_blocos),
+        efetivas: permissoesEfetivas(u.perfil, u.permissoes_blocos),
+      })),
+    })
+  } catch (e) { res.status(500).json({ erro: e.message }) }
+})
+
+// PUT /api/gestao/permissoes/:id — body { efetivas } (níveis desejados por bloco).
+// Grava só o que difere do padrão do perfil; audita cada bloco que mudou;
+// recusa tirar o último administrador de Configurações.
+router.put('/permissoes/:id', async (req, res) => {
+  try {
+    if (!_dbOk(res)) return
+    const { id } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido' })
+    const desejadas = req.body?.efetivas
+    if (!desejadas || typeof desejadas !== 'object') return res.status(400).json({ erro: 'Informe `efetivas`.' })
+
+    const usuarios = await User.find(aplicarEscopo({}, req, { contexto: 'gestao.permissoes' }))
+      .select('nome perfil ativo permissoes_blocos').lean()
+    const alvo = usuarios.find((u) => String(u._id) === String(id))
+    if (!alvo) return res.status(404).json({ erro: 'Não encontrado' })
+
+    const antes = permissoesEfetivas(alvo.perfil, alvo.permissoes_blocos)
+    const ajustes = ajustesMinimos(alvo.perfil, { ...antes, ...desejadas })
+    const depois = permissoesEfetivas(alvo.perfil, ajustes)
+
+    const simulado = usuarios.map((u) => (String(u._id) === String(id) ? { ...u, permissoes_blocos: ajustes } : u))
+    if (administradores(usuarios).length > 0 && administradores(simulado).length === 0) {
+      return res.status(409).json({
+        erro: 'Não é possível: ficaria sem ninguém com "administrar" em Configurações (equipe e permissões).',
+        codigo: 'ULTIMO_ADMINISTRADOR',
+      })
+    }
+
+    await User.updateOne(aplicarEscopo({ _id: id }, req, { contexto: 'gestao.permissoes' }),
+      { $set: { permissoes_blocos: ajustes } })
+    invalidarCachePermissoes(id)
+
+    const delta = {}
+    for (const c of Object.keys(depois)) if (antes[c] !== depois[c]) delta[c] = { de: antes[c], para: depois[c] }
+    if (Object.keys(delta).length) await auditarDelta(req, 'PERMISSAO_ALTERADA', alvo.nome || id, delta)
+    res.json({ sucesso: true, efetivas: depois, ajustes, alteracoes: delta })
+  } catch (e) { res.status(400).json({ erro: e.message }) }
+})
 
 // ── P0-AUTH-MAIL-01: Reset de senha / Reenvio de convite ──────────────────────
 // POST /api/gestao/usuarios/:id/reset-password

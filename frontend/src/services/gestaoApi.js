@@ -27,6 +27,14 @@ export const vendedoresApi = recurso('vendedores')
 
 export const buscarMatrizRBAC = () => _f('/api/gestao/rbac/matriz')
 
+// 2026-12-01: permissões por PESSOA e por BLOCO.
+export const permissoesApi = {
+  /** { blocos, pessoas: [{ _id, nome, perfil, padrao, ajustes, efetivas }] } */
+  listar: () => _f('/api/gestao/permissoes'),
+  /** Grava os níveis desejados; o servidor guarda só o que difere do perfil. */
+  salvar: (id, efetivas) => _f(`/api/gestao/permissoes/${id}`, { method: 'PUT', body: JSON.stringify({ efetivas }) }),
+}
+
 // P0-AUTH-MAIL-01: dispara reset de senha / reenvio de convite por e-mail (Zoho)
 export const resetarSenhaUsuario = (id, tipo = null) =>
   _f(`/api/gestao/usuarios/${id}/reset-password`, { method: 'POST', body: JSON.stringify(tipo ? { tipo } : {}) })
