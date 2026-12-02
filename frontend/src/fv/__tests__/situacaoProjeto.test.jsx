@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render as renderRtl, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+const render = (ui) => renderRtl(<MemoryRouter>{ui}</MemoryRouter>)
 
 /**
  * Situação no topo do projeto (2026-12-01): linha Cadastro → Orçamento →

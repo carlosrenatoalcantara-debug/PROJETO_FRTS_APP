@@ -86,6 +86,8 @@ export const ETAPAS_FLUXO = Object.freeze([
   { chave: 'financeiro', rotulo: 'Financeiro',        grupo: 'comercial', agregado: 'Orcamento', secaoDe: 'proposta' },
   { chave: 'baseline',   rotulo: 'Baseline',          grupo: 'contrato',  agregado: 'Baseline' },
   { chave: 'gate',       rotulo: 'Gate',              grupo: 'contrato',  agregado: 'Baseline' },
+  // 2026-12-02: livro caixa da opção aceita (receitas, despesas, quitação).
+  { chave: 'caixa',      rotulo: 'Livro caixa',       grupo: 'contrato',  agregado: 'LancamentoCaixa' },
   { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: null, paralela: true },
   // FV-UX-016: o unifilar é produto da engenharia elétrica. Não tem agregado
   // próprio — é DERIVADO do ProjetoFV pelo motor canônico (INV-58).

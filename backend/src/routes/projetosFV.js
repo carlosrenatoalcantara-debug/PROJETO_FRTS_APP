@@ -70,6 +70,10 @@ import {
 } from '../controllers/agregadosFvController.js'
 
 import { obterTrilhas, marcarPassoDaTrilha } from '../controllers/trilhasController.js'
+import {
+  obterCaixa, gerarPrevisto, criarLancamento, realizarLancamento, estornarLancamento,
+  pedirQuitacao, aprovarQuitacao, rejeitarQuitacao,
+} from '../controllers/caixaController.js'
 
 const router = Router()
 
@@ -101,6 +105,15 @@ router.post('/:id/proposta/canal',     registrarCanalDaProposta)
 // 2026-12-01 — trilhas paralelas depois do aceite (Financeiro, Homologação, Engenharia).
 router.get('/:id/trilhas',                obterTrilhas)
 router.put('/:id/trilhas/:trilha/:passo', marcarPassoDaTrilha)
+// 2026-12-02 — livro caixa da opção aceita.
+router.get('/:id/caixa',                          obterCaixa)
+router.post('/:id/caixa/gerar-previsto',          gerarPrevisto)
+router.post('/:id/caixa/quitacao',                pedirQuitacao)
+router.post('/:id/caixa/quitacao/:qid/aprovar',   aprovarQuitacao)
+router.post('/:id/caixa/quitacao/:qid/rejeitar',  rejeitarQuitacao)
+router.post('/:id/caixa',                         criarLancamento)
+router.post('/:id/caixa/:lid/realizar',           realizarLancamento)
+router.post('/:id/caixa/:lid/estornar',           estornarLancamento)
 
 // FV-DOM-042 — Parecer de Acesso. Pertence a um projeto que já existe (D2);
 // a confirmação humana é o portão antes de qualquer uso do dado.

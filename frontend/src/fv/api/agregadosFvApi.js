@@ -407,6 +407,19 @@ export function obterTrilhas(projetoId) {
   return enviar(`${base(projetoId)}/trilhas`, {}, 'obterTrilhas')
 }
 
+// ─── 2026-12-02 · Livro caixa da opção aceita ────────────────────────────────
+const postCaixa = (projetoId, caminho, corpo, nome) => enviar(`${base(projetoId)}/caixa${caminho}`,
+  { method: 'POST', body: json(corpo ?? {}) }, nome)
+/** `{ liberado, lancamentos[], resumo, quitacoes[], tem_previsto, categorias }`. */
+export const obterCaixa = (projetoId) => enviar(`${base(projetoId)}/caixa`, {}, 'obterCaixa')
+export const gerarPrevistoCaixa = (projetoId) => postCaixa(projetoId, '/gerar-previsto', {}, 'gerarPrevistoCaixa')
+export const criarLancamentoCaixa = (projetoId, dados) => postCaixa(projetoId, '', dados, 'criarLancamentoCaixa')
+export const realizarLancamentoCaixa = (projetoId, lid, dados) => postCaixa(projetoId, `/${lid}/realizar`, dados, 'realizarLancamentoCaixa')
+export const estornarLancamentoCaixa = (projetoId, lid, motivo) => postCaixa(projetoId, `/${lid}/estornar`, { motivo }, 'estornarLancamentoCaixa')
+export const pedirQuitacaoCaixa = (projetoId, dados) => postCaixa(projetoId, '/quitacao', dados, 'pedirQuitacaoCaixa')
+export const decidirQuitacaoCaixa = (projetoId, qid, aprovar, motivo = null) =>
+  postCaixa(projetoId, `/quitacao/${qid}/${aprovar ? 'aprovar' : 'rejeitar'}`, motivo ? { motivo } : {}, 'decidirQuitacaoCaixa')
+
 /** Marca (feito=true, data opcional 'AAAA-MM-DD') ou desmarca um passo. */
 export function marcarPassoDaTrilha(projetoId, trilha, passo, { feito, data = null, observacao = null } = {}) {
   return enviar(`${base(projetoId)}/trilhas/${trilha}/${passo}`,

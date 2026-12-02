@@ -4,6 +4,7 @@ import ProjetoFluxoLayout from './paginas/ProjetoFluxoLayout'
 import { PaginaCadastro, PaginaOrcamento, PaginaProposta } from './paginas/PaginaSecoes'
 import EtapaBaseline from './paginas/etapas/EtapaBaseline'
 import EtapaGate from './paginas/etapas/EtapaGate'
+import EtapaLivroCaixa from './paginas/etapas/EtapaLivroCaixa'
 import EtapaEngenharia from './paginas/etapas/EtapaEngenharia'
 import EtapaHomologacao from './paginas/etapas/EtapaHomologacao'
 import EtapaUnifilar from './paginas/etapas/EtapaUnifilar'
@@ -44,6 +45,7 @@ export const rotasFv = (
     <Route path="financeiro"  element={<PaginaProposta foco="aprovacao" />} />
     <Route path="baseline"    element={<EtapaBaseline />} />
     <Route path="gate"        element={<EtapaGate />} />
+    <Route path="caixa"       element={<EtapaLivroCaixa />} />
     <Route path="engenharia"  element={<EtapaEngenharia />} />
     <Route path="homologacao" element={<EtapaHomologacao />} />
     <Route path="unifilar"    element={<EtapaUnifilar />} />
