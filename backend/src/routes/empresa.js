@@ -22,6 +22,8 @@ function _dbOk(res) {
   return true
 }
 
+// Grupos institucionais: um campo preenchido só é apagado com `permitir_limpar`.
+const PROTEGIDOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads']
 const GRUPOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads', 'armazenamento', 'politica_comercial_ev', 'fv_padroes', 'textos_proposta_fv']
 
 async function obterSingleton() {
@@ -68,11 +70,28 @@ router.put('/', async (req, res) => {
     if (!vFv.ok) return res.status(400).json({ erro: vFv.erro, mensagem: vFv.erro, codigo: 'FV_PADROES_INVALIDO' })
     const vTx = validarTextosProposta(req.body.textos_proposta_fv)
     if (!vTx.ok) return res.status(400).json({ erro: vTx.erro, mensagem: vTx.erro, codigo: 'TEXTOS_PROPOSTA_INVALIDO' })
+    // 2026-12-01 — INCIDENTE: um navegador sem os dados do banco regravou a
+    // empresa com campos vazios. Agora, sem `permitir_limpar: true` (ação
+    // explícita do formulário), um campo PREENCHIDO não é apagado por vazio,
+    // nem a lista de contas por lista vazia.
+    const atual = await obterSingleton()
+    const permitirLimpar = req.body.permitir_limpar === true
+    const vazio = (v) => v === '' || v === null || v === undefined
+    const ignorados = []
     const $set = {}
     for (const g of GRUPOS) {
       if (req.body[g] && typeof req.body[g] === 'object') {
-        for (const [k, v] of Object.entries(req.body[g])) $set[`${g}.${k}`] = v
+        for (const [k, v] of Object.entries(req.body[g])) {
+          const antes = atual?.[g]?.[k]
+          if (PROTEGIDOS.includes(g) && !permitirLimpar && vazio(v) && !vazio(antes)) { ignorados.push(`${g}.${k}`); continue }
+          $set[`${g}.${k}`] = v
+        }
       }
+    }
+    if (Array.isArray(req.body.dados_bancarios) && req.body.dados_bancarios.length === 0
+      && !permitirLimpar && (atual?.dados_bancarios?.length ?? 0) > 0) {
+      ignorados.push('dados_bancarios')
+      delete req.body.dados_bancarios
     }
     // S8.3.2 — dados_bancarios: substitui o array inteiro quando enviado (lista de contas)
     if (Array.isArray(req.body.dados_bancarios)) {
@@ -82,12 +101,26 @@ router.put('/', async (req, res) => {
     if (req.body.empresa_config && typeof req.body.empresa_config === 'object') {
       auditarEmpresa(req, 'ORGANIZACAO_EDITADA', `org: ${req.body.empresa_config.nomeFantasia || req.body.empresa_config.razaoSocial || ''}`)
     }
+    // Guarda a versão anterior dos dados institucionais quando eles mudam.
+    const institucional = (d) => ({
+      empresa_config: d?.empresa_config ?? {},
+      responsavel_tecnico: d?.responsavel_tecnico ?? {},
+      dados_bancarios: d?.dados_bancarios ?? [],
+    })
+    const anterior = institucional(atual?.toObject ? atual.toObject() : atual)
+    const mexeInstitucional = Object.keys($set).some((k) => /^(empresa_config|responsavel_tecnico|dados_bancarios)/.test(k))
+    const update = { $set, $setOnInsert: { chave: 'default' } }
+    if (mexeInstitucional) {
+      update.$push = { historico_institucional: {
+        $each: [{ em: new Date(), por: req.auth?.id || req.auth?.email || null, ...anterior }], $slice: -30,
+      } }
+    }
     const doc = await EmpresaConfig.findOneAndUpdate(
-      { chave: 'default' },
-      { $set, $setOnInsert: { chave: 'default' } },
+      { chave: 'default' }, update,
       { upsert: true, new: true, setDefaultsOnInsert: true },
     )
-    res.json({ sucesso: true, config: doc })
+    if (ignorados.length) console.warn('[empresa] PUT: campos preenchidos não apagados por vazio:', ignorados.join(', '))
+    res.json({ sucesso: true, config: doc, ignorados })
   } catch (err) {
     console.error('[empresa] PUT:', err)
     res.status(500).json({ erro: err.message })

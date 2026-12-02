@@ -62,37 +62,52 @@ function lerArquivoBase64(file) {
 
 // ─── S7.1: Configuração institucional (Empresa + RT + Identidade Visual) ───────
 function ConfiguracaoEmpresa() {
-  const { empresa, salvarEmpresa, salvarRT, salvarBranding, salvarUploads } = useEmpresa()
-  const [form, setForm] = useState({
-    razaoSocial: empresa.razaoSocial || '', nomeFantasia: empresa.nomeFantasia || empresa.nomeEmpresa || '',
-    cnpj: empresa.cnpj || '', ie: empresa.ie || '', endereco: empresa.endereco || '',
-    cidade: empresa.cidade || '', estado: empresa.estado || '', cep: empresa.cep || '',
-    telefone: empresa.telefone || '', whatsapp: empresa.whatsapp || '', email: empresa.email || '', site: empresa.site || '',
+  const { empresa, carregado, erroCarga, salvarEmpresa, salvarBranding, salvarUploads } = useEmpresa()
+  const doEstado = (e) => ({
+    razaoSocial: e.razaoSocial || '', nomeFantasia: e.nomeFantasia || e.nomeEmpresa || '',
+    cnpj: e.cnpj || '', ie: e.ie || '', endereco: e.endereco || '',
+    cidade: e.cidade || '', estado: e.estado || '', cep: e.cep || '',
+    telefone: e.telefone || '', whatsapp: e.whatsapp || '', email: e.email || '', site: e.site || '',
   })
+  const [form, setForm] = useState(() => doEstado(empresa))
   const [rt, setRt] = useState({ ...PADRAO_EMPRESA.responsavelTecnico, ...empresa.responsavelTecnico })
   const [salvo, setSalvo] = useState('')
+  const [editado, setEditado] = useState(false)
+  // Os dados do banco chegam DEPOIS da primeira renderização: o formulário
+  // acompanha enquanto o usuário não começou a editar.
+  useEffect(() => {
+    if (editado) return
+    setForm(doEstado(empresa))
+    setRt({ ...PADRAO_EMPRESA.responsavelTecnico, ...empresa.responsavelTecnico })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregado, empresa.razaoSocial, empresa.cnpj, empresa.nomeFantasia, empresa.responsavelTecnico])
 
   const up = { ...PADRAO_EMPRESA.uploads, ...empresa.uploads }
 
-  function setF(k, v) { setForm(p => ({ ...p, [k]: v })) }
-  function setR(k, v) { setRt(p => ({ ...p, [k]: v })) }
-  function flash(msg) { setSalvo(msg); setTimeout(() => setSalvo(''), 2500) }
+  function setF(k, v) { setForm(p => ({ ...p, [k]: v })); setEditado(true) }
+  function setR(k, v) { setRt(p => ({ ...p, [k]: v })); setEditado(true) }
+  function flash(msg) { setSalvo(msg); setTimeout(() => setSalvo(''), 3500) }
+  const falhou = (e) => flash(`Erro: ${e.message}`)
 
-  function salvarTudo(e) {
+  async function salvarTudo(e) {
     e.preventDefault()
-    salvarEmpresa(form)
-    salvarRT(rt)
-    flash('Dados institucionais salvos!')
+    try {
+      await salvarEmpresa(form, rt)   // empresa + RT numa gravação só
+      setEditado(false)
+      flash('Dados institucionais salvos!')
+    } catch (err) { falhou(err) }
   }
 
   async function onUpload(campo, file) {
     if (!file) return
-    const dados = await lerArquivoBase64(file)
-    if (campo === 'logo' || campo === 'logoReduzida') salvarBranding({ [campo]: dados })
-    else if (campo === 'documentos') {
-      salvarUploads({ documentos: [...(up.documentos || []), { nome: file.name, dados }] })
-    } else salvarUploads({ [campo]: dados })
-    flash('Arquivo carregado!')
+    try {
+      const dados = await lerArquivoBase64(file)
+      if (campo === 'logo' || campo === 'logoReduzida') await salvarBranding({ [campo]: dados })
+      else if (campo === 'documentos') {
+        await salvarUploads({ documentos: [...(up.documentos || []), { nome: file.name, dados }] })
+      } else await salvarUploads({ [campo]: dados })
+      flash('Arquivo carregado!')
+    } catch (err) { falhou(err) }
   }
 
   const inp = 'w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500'
@@ -105,6 +120,13 @@ function ConfiguracaoEmpresa() {
         <h3 className="font-semibold text-slate-900">Empresa & Responsável Técnico (S7.1)</h3>
       </CardHeader>
       <CardBody>
+        {!carregado && (
+          <p className="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {erroCarga
+              ? `Não foi possível ler os dados da empresa do sistema (${erroCarga}). Recarregue a página; salvar fica bloqueado para não apagar nada.`
+              : 'Carregando os dados da empresa do sistema…'}
+          </p>
+        )}
         <form onSubmit={salvarTudo} className="space-y-5">
           {/* Empresa */}
           <div>
@@ -147,8 +169,8 @@ function ConfiguracaoEmpresa() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button type="submit" className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"><Save size={16} /> Salvar dados</button>
-            {salvo && <span className="flex items-center gap-1 text-sm text-emerald-700 font-medium"><Check size={16} /> {salvo}</span>}
+            <button type="submit" disabled={!carregado} className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium"><Save size={16} /> Salvar dados</button>
+            {salvo && <span className={`flex items-center gap-1 text-sm font-medium ${salvo.startsWith('Erro') ? 'text-red-700' : 'text-emerald-700'}`}>{!salvo.startsWith('Erro') && <Check size={16} />} {salvo}</span>}
           </div>
         </form>
 
@@ -159,8 +181,8 @@ function ConfiguracaoEmpresa() {
             <UploadCampo label="Logomarca" valor={empresa.logo} onFile={f => onUpload('logo', f)} accept="image/*" />
             <UploadCampo label="Logomarca reduzida" valor={empresa.logoReduzida} onFile={f => onUpload('logoReduzida', f)} accept="image/*" />
             <div className="flex items-center gap-3">
-              <div><label className={lab}>Cor principal</label><input type="color" value={empresa.corPrimaria} onChange={e => salvarBranding({ corPrimaria: e.target.value })} className="h-9 w-16 rounded border border-slate-300" /></div>
-              <div><label className={lab}>Cor secundária</label><input type="color" value={empresa.corSecundaria} onChange={e => salvarBranding({ corSecundaria: e.target.value })} className="h-9 w-16 rounded border border-slate-300" /></div>
+              <div><label className={lab}>Cor principal</label><input type="color" value={empresa.corPrimaria} disabled={!carregado} onChange={e => salvarBranding({ corPrimaria: e.target.value }).catch(falhou)} className="h-9 w-16 rounded border border-slate-300" /></div>
+              <div><label className={lab}>Cor secundária</label><input type="color" value={empresa.corSecundaria} disabled={!carregado} onChange={e => salvarBranding({ corSecundaria: e.target.value }).catch(falhou)} className="h-9 w-16 rounded border border-slate-300" /></div>
             </div>
             <UploadCampo label="Assinatura digital" valor={up.assinatura} onFile={f => onUpload('assinatura', f)} accept="image/*" />
             <UploadCampo label="Carimbo técnico" valor={up.carimbo} onFile={f => onUpload('carimbo', f)} accept="image/*" />
@@ -209,12 +231,14 @@ function DadosBancariosCard() {
   function adicionar() { setRascunho((p) => [...p, contaVazia()]) }
   function remover(i) { setRascunho((p) => p.filter((_, idx) => idx !== i)) }
   function cancelar() { setEditando(false); setRascunho(contas) }
-  function salvar() {
+  async function salvar() {
     const limpas = rascunho.filter((c) => c.banco || c.conta || c.pix)
-    salvarDadosBancarios(limpas)
-    registrarEventoPainel('BANCO_ALTERADO', `${limpas.length} conta(s) salva(s)`, null, 'configuracoes')
-    setEditando(false)
-    setSalvo('Dados bancários salvos!'); setTimeout(() => setSalvo(''), 2500)
+    try {
+      await salvarDadosBancarios(limpas)
+      registrarEventoPainel('BANCO_ALTERADO', `${limpas.length} conta(s) salva(s)`, null, 'configuracoes')
+      setEditando(false)
+      setSalvo('Dados bancários salvos!'); setTimeout(() => setSalvo(''), 2500)
+    } catch (e) { setSalvo(`Erro: ${e.message}`) }
   }
 
   return (
