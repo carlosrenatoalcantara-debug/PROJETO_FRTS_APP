@@ -29,6 +29,7 @@ const registrarCanalDaProposta = vi.fn()
 const cancelarAceite = vi.fn()
 const baixarPdfDaProposta = vi.fn()
 const baixarPdfDoGrupo = vi.fn()
+const calcularFinanceiro = vi.fn()
 const navegar = vi.fn()
 
 vi.mock('../api/agregadosFvApi', () => ({
@@ -41,6 +42,7 @@ vi.mock('../api/agregadosFvApi', () => ({
   cancelarAceite: (...a) => cancelarAceite(...a),
   baixarPdfDaProposta: (...a) => baixarPdfDaProposta(...a),
   baixarPdfDoGrupo: (...a) => baixarPdfDoGrupo(...a),
+  calcularFinanceiro: (...a) => calcularFinanceiro(...a),
 }))
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'p1' }),
@@ -79,12 +81,19 @@ const ENVIADA = {
     snapshot_hash: 'abc123', visualizacoes: 0, primeiro_acesso: null, ultimo_acesso: null,
     escopo: 'completo', opcoes: ['p1', 'p2'] },
 }
+const FIN = {
+  payback: { anos: 3.4 }, tir: { convergiu: true, valor_aa_pct: 28.5 }, vpl: { valor_r: 45000 },
+  economia: { anual_1ano_r: 6800, horizonte_r: 250000 }, lacunas: [],
+  premissas: { taxa_desconto_aa_pct: 10, inflacao_energia_aa_pct: 6, horizonte_anos: 25, tarifa_kwh: 0.95 },
+  entradas: { investimento_r: 30000, geracao_anual_kwh: 12000 }, contrato_versao: 'v1',
+}
 const NAO_ENVIADA = { enviada: false, vigente: false, envios: 0, ultimo: null }
 
 beforeEach(() => {
   vi.clearAllMocks()
   listarOpcoes.mockResolvedValue({ proposta_grupo_id: null, opcoes: [], aceita: null })
   obterEnvioDaProposta.mockResolvedValue(ENVIADA)
+  calcularFinanceiro.mockResolvedValue({ financeiro: FIN })
 })
 
 // ═══ 1 · Lugar no fluxo ═════════════════════════════════════════════════════
@@ -502,5 +511,42 @@ describe('Proposta · cancelar o aceite', () => {
     fireEvent.click(screen.getByText('Voltar'))
     expect(screen.queryByText('Confirmar cancelamento')).toBe(null)
     expect(cancelarAceite).not.toHaveBeenCalled()
+  })
+})
+
+// ═══ 2026-12-01 · Retorno financeiro no cartão (era a página Financeiro) ═════
+describe('indicadores financeiros no cartão da opção', () => {
+  const COM_ORC = { ...OP1, orcamento: { estado: 'RASCUNHO', total_venda_r: 30000 } }
+
+  it('14 · opção com orçamento mostra payback, TIR, VPL e economia numa linha', async () => {
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [COM_ORC, OP2], aceita: null })
+    await montar()
+    const ind = await screen.findByTestId('indicadores-p1')
+    expect(calcularFinanceiro).toHaveBeenCalledWith('p1')
+    expect(ind.textContent).toMatch(/Payback\s*3,4 anos/)
+    expect(ind.textContent).toMatch(/TIR\s*28,5% a\.a\./)
+    expect(ind.textContent).toMatch(/Economia 1º ano/)
+    expect(ind.querySelector('details').open).toBe(false)            // premissas recolhidas
+    expect(screen.queryByTestId('indicadores-p2')).toBe(null)       // sem orçamento, sem cálculo
+  })
+
+  it('15 · lacunas são nomeadas; TIR que não convergiu fica "—"', async () => {
+    calcularFinanceiro.mockResolvedValue({ financeiro: { ...FIN, tir: { convergiu: false, motivo: 'teto' },
+      lacunas: ['inflacao_energia_aa_pct'] } })
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [COM_ORC], aceita: null })
+    await montar()
+    const ind = await screen.findByTestId('indicadores-p1')
+    expect(ind.textContent).toMatch(/TIR\s*—/)
+    expect(ind.textContent).toMatch(/Falta: inflação energética/)
+  })
+
+  it('16 · depois do aceite: só a escolhida calcula, marcada como congelada', async () => {
+    const ACEITA = { ...OP2, proposta_aceite: { aceita: true },
+      orcamento: { estado: 'APROVADO', total_venda_r: 1 }, baseline: { hash: 'h' } }
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [COM_ORC, ACEITA], aceita: ACEITA })
+    await montar()
+    const ind = await screen.findByTestId('indicadores-p2')
+    expect(ind.textContent).toMatch(/do orçamento congelado/)
+    expect(screen.queryByTestId('indicadores-p1')).toBe(null)
   })
 })

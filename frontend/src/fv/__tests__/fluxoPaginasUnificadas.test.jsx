@@ -17,9 +17,10 @@ describe('fluxo · páginas compostas', () => {
 
   it('2 · comercial: Orçamento → Proposta (com Aprovação dentro); seções fora da nav', () => {
     const raiz = etapasRaizDoGrupo('comercial').map((e) => e.chave)
-    expect(raiz.slice(0, 3)).toEqual(['orcamentos', 'proposta', 'financeiro'])
-    // 2026-12-01: Aprovação é seção da Proposta.
-    expect(secoesDe('proposta').map((e) => e.chave)).toEqual(['aprovacao'])
+    expect(raiz.slice(0, 2)).toEqual(['orcamentos', 'proposta'])
+    // 2026-12-01: Aprovação e Financeiro são seções da Proposta (indicadores no cartão).
+    expect(secoesDe('proposta').map((e) => e.chave)).toEqual(['aprovacao', 'financeiro'])
+    expect(raiz).not.toContain('financeiro')
     expect(paginaDaEtapa('aprovacao')).toBe('proposta')
     for (const s of ['dimensionamento', 'equipamentos', 'estrutura', 'mppt', 'cotacao', 'aprovacao']) {
       expect(raiz).not.toContain(s)

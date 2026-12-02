@@ -6,6 +6,7 @@ import {
   baixarPdfDoGrupo, registrarCanalDaProposta, cancelarAceite,
 } from '../../api/agregadosFvApi'
 import KitDaOpcao from '../../componentes/KitDaOpcao'
+import IndicadoresDaOpcao from '../../componentes/IndicadoresDaOpcao'
 import { avisarMudancaDeAceite } from '../../eventosAceite'
 
 /**
@@ -440,6 +441,12 @@ export default function EtapaProposta() {
                       )}
                     </div>
                     <KitDaOpcao opcao={o} className="mt-1" />
+                    {/* Retorno financeiro da opção (era a página Financeiro). Sem
+                        orçamento salvo não há investimento: nada a calcular. */}
+                    {o.orcamento && !apagada && (
+                      <IndicadoresDaOpcao projetoId={o._id} congelado={escolhida && congelada(o)}
+                        className="mt-1.5 border-t border-slate-100 pt-1.5" />
+                    )}
                     {escolhida && congelada(o) && (
                       <p className="mt-1 text-xs text-emerald-800">Orçamento aprovado e congelado.</p>
                     )}
