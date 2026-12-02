@@ -81,7 +81,9 @@ export const ETAPAS_FLUXO = Object.freeze([
   { chave: 'aprovacao',  rotulo: 'Aprovação',         grupo: 'comercial', agregado: 'Orcamento', secaoDe: 'proposta' },
   // FV-UX-017: o Financeiro é DERIVADO do projeto + orçamento vigente (INV-58),
   // não tem agregado próprio. Fica no comercial porque é o retorno da proposta.
-  { chave: 'financeiro', rotulo: 'Financeiro',        grupo: 'comercial', agregado: 'Orcamento' },
+  // 2026-12-01: os indicadores foram para o cartão de cada opção da Proposta;
+  // `/financeiro` abre a Proposta.
+  { chave: 'financeiro', rotulo: 'Financeiro',        grupo: 'comercial', agregado: 'Orcamento', secaoDe: 'proposta' },
   { chave: 'baseline',   rotulo: 'Baseline',          grupo: 'contrato',  agregado: 'Baseline' },
   { chave: 'gate',       rotulo: 'Gate',              grupo: 'contrato',  agregado: 'Baseline' },
   { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: null, paralela: true },

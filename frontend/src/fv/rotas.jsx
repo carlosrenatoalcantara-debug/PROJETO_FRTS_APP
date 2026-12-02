@@ -2,7 +2,6 @@ import { Navigate, Route } from 'react-router-dom'
 import ListaProjetos from './paginas/ListaProjetos'
 import ProjetoFluxoLayout from './paginas/ProjetoFluxoLayout'
 import { PaginaCadastro, PaginaOrcamento, PaginaProposta } from './paginas/PaginaSecoes'
-import EtapaFinanceiro from './paginas/etapas/EtapaFinanceiro'
 import EtapaBaseline from './paginas/etapas/EtapaBaseline'
 import EtapaGate from './paginas/etapas/EtapaGate'
 import EtapaEngenharia from './paginas/etapas/EtapaEngenharia'
@@ -41,7 +40,8 @@ export const rotasFv = (
     {/* 2026-12-01: Aprovação virou seção da Proposta. */}
     <Route path="aprovacao"   element={<PaginaProposta foco="aprovacao" />} />
     <Route path="proposta"    element={<PaginaProposta />} />
-    <Route path="financeiro"  element={<EtapaFinanceiro />} />
+    {/* 2026-12-01: indicadores no cartão de cada opção; a rota abre a Proposta. */}
+    <Route path="financeiro"  element={<PaginaProposta foco="aprovacao" />} />
     <Route path="baseline"    element={<EtapaBaseline />} />
     <Route path="gate"        element={<EtapaGate />} />
     <Route path="engenharia"  element={<EtapaEngenharia />} />
