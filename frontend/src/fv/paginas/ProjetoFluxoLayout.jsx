@@ -48,10 +48,13 @@ export function OpcoesDoGrupo({ projetoId, grupoId }) {
   const aceita = grupo?.aceita ?? null
   const atual = opcoes.find((o) => String(o._id) === String(projetoId))
   const foraDaEscolha = aceita && String(aceita._id) !== String(projetoId)
+  if (aceita && !foraDaEscolha) return null
 
+  // 2026-12-05: depois do aceite não há o que comutar — o seletor some. Na
+  // opção aceita nada aparece; numa não aceita (link direto) só o aviso.
   return (
     <div className="px-4 pt-2" data-testid="opcoes-do-grupo">
-      <nav className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Opções da proposta">
+      {!aceita && <nav className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Opções da proposta">
         {opcoes.map((o) => {
           const ehAtual = String(o._id) === String(projetoId)
           const ehAceita = o.proposta_aceite?.aceita === true
@@ -66,7 +69,7 @@ export function OpcoesDoGrupo({ projetoId, grupoId }) {
             </Link>
           )
         })}
-      </nav>
+      </nav>}
       {foraDaEscolha && (
         <p role="status" className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           Você está na <strong>{atual?.opcao_rotulo ?? 'opção'}</strong>, que não foi a escolhida.
@@ -104,8 +107,9 @@ export default function ProjetoFluxoLayout() {
   return (
     <FvProviders projetoId={id}>
       <div className="min-h-full bg-slate-50">
-        <Cabecalho />
+        {/* 2026-12-05: menu em abas, fixo no topo, acima do nome do cliente. */}
         <FluxoNav projetoId={id} />
+        <Cabecalho />
         <main><Outlet /></main>
       </div>
     </FvProviders>

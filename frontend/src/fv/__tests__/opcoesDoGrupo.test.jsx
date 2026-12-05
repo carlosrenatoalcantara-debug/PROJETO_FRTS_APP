@@ -29,7 +29,16 @@ describe('OpcoesDoGrupo', () => {
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
     expect(screen.getByRole('status').textContent).toMatch(/Opção 03.*não foi a escolhida.*Opção 01/)
     expect(screen.getByText('Ir para a Opção 01').getAttribute('href')).toBe('/fv/projetos/p1/gate')
-    expect(screen.getByText('Opção 01 ✓ aceita')).toBeTruthy()
+    // 2026-12-05: depois do aceite o seletor some; fica só o aviso.
+    expect(screen.queryByText('Opção 01 ✓ aceita')).toBe(null)
+  })
+
+  it('1b · na opção aceita, nada aparece (não há o que comutar)', async () => {
+    listarOpcoes.mockResolvedValue({ opcoes: [O1, O3], aceita: O1 })
+    render(<MemoryRouter initialEntries={['/fv/projetos/p1/proposta']}><OpcoesDoGrupo projetoId="p1" grupoId="g1" /></MemoryRouter>)
+    await waitFor(() => expect(listarOpcoes).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryByTestId('opcoes-do-grupo')).toBe(null)
   })
 
   it('2 · sem aceite, só o seletor; sem aviso', async () => {

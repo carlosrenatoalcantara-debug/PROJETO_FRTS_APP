@@ -87,7 +87,7 @@ export const ETAPAS_FLUXO = Object.freeze([
   { chave: 'baseline',   rotulo: 'Baseline',          grupo: 'contrato',  agregado: 'Baseline' },
   { chave: 'gate',       rotulo: 'Gate',              grupo: 'contrato',  agregado: 'Baseline' },
   // 2026-12-02: livro caixa da opção aceita (receitas, despesas, quitação).
-  { chave: 'caixa',      rotulo: 'Livro caixa',       grupo: 'contrato',  agregado: 'LancamentoCaixa' },
+  { chave: 'caixa',      rotulo: 'Livro caixa',       grupo: 'caixa',     agregado: 'LancamentoCaixa' },
   { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: null, paralela: true },
   // FV-UX-016: o unifilar é produto da engenharia elétrica. Não tem agregado
   // próprio — é DERIVADO do ProjetoFV pelo motor canônico (INV-58).
@@ -105,6 +105,8 @@ export const GRUPOS_FLUXO = Object.freeze([
   { chave: 'contrato',  rotulo: 'Contrato',  descricao: 'Baseline congelada e liberação' },
   { chave: 'execucao',  rotulo: 'Execução',  descricao: 'Engenharia, homologação e executivo' },
   { chave: 'entrega',   rotulo: 'Entrega',   descricao: 'Obra, as-built e comissionamento' },
+  // 2026-12-05: aba própria no menu do projeto.
+  { chave: 'caixa',     rotulo: 'Livro caixa', descricao: 'Receitas e despesas da opção aceita' },
 ])
 
 export function etapaPorChave(chave) {
@@ -177,6 +179,7 @@ export function progressoDosGrupos({ temOrcamento = false, orcamentoAprovado = f
     contrato: orcamentoAprovado,
     execucao: execucaoLiberada,
     entrega: false,
+    caixa: orcamentoAprovado,
   }
   return GRUPOS_FLUXO.map((g) => ({
     ...g,
