@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ArrowLeft, Save, Check, ExternalLink, ToggleLeft, ToggleRight, Lock, AlertCircle, Loader, Eye, EyeOff, Trash2, Plus, DollarSign } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import TemplatesConfig from '../components/configuracoes/TemplatesConfig'
 import PoliticaComercialConfig from '../components/configuracoes/PoliticaComercialConfig'
 import FvPadroesConfig from '../components/configuracoes/FvPadroesConfig'
 import PoliticaComercialFvConfig from '../components/configuracoes/PoliticaComercialFvConfig'
@@ -68,6 +69,9 @@ function ConfiguracaoEmpresa() {
     cnpj: e.cnpj || '', ie: e.ie || '', endereco: e.endereco || '',
     cidade: e.cidade || '', estado: e.estado || '', cep: e.cep || '',
     telefone: e.telefone || '', whatsapp: e.whatsapp || '', email: e.email || '', site: e.site || '',
+    // 2026-12-05 — quem assina o contrato pela empresa.
+    representanteNome: e.representanteNome || '', representanteCpf: e.representanteCpf || '',
+    representanteCargo: e.representanteCargo || '',
   })
   const [form, setForm] = useState(() => doEstado(empresa))
   const [rt, setRt] = useState({ ...PADRAO_EMPRESA.responsavelTecnico, ...empresa.responsavelTecnico })
@@ -146,6 +150,17 @@ function ConfiguracaoEmpresa() {
               <div><label className={lab}>WhatsApp</label><input className={inp} value={form.whatsapp} onChange={e => setF('whatsapp', e.target.value)} /></div>
               <div><label className={lab}>Email</label><input className={inp} type="email" value={form.email} onChange={e => setF('email', e.target.value)} /></div>
               <div><label className={lab}>Website</label><input className={inp} value={form.site} onChange={e => setF('site', e.target.value)} /></div>
+            </div>
+          </div>
+
+          {/* Representante legal — assina o contrato pela empresa */}
+          <div className="pt-4 border-t border-slate-100">
+            <p className="text-sm font-semibold text-slate-700 mb-1">Representante legal</p>
+            <p className="text-xs text-slate-500 mb-2">Quem assina os contratos pela empresa.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={lab}>Nome</label><input className={inp} value={form.representanteNome} onChange={e => setF('representanteNome', e.target.value)} /></div>
+              <div><label className={lab}>CPF</label><input className={inp} value={form.representanteCpf} onChange={e => setF('representanteCpf', e.target.value)} /></div>
+              <div><label className={lab}>Cargo</label><input className={inp} value={form.representanteCargo} onChange={e => setF('representanteCargo', e.target.value)} placeholder="Sócio-administrador" /></div>
             </div>
           </div>
 
@@ -310,8 +325,39 @@ function DadosBancariosCard() {
   )
 }
 
+// ─── 2026-12-05: Configurações em abas (mesmo padrão do fichário do projeto) ───
+export const ABAS_CONFIG = [
+  { chave: 'empresa',    rotulo: 'Empresa' },
+  { chave: 'financeiro', rotulo: 'Financeiro' },
+  { chave: 'templates',  rotulo: 'Templates' },
+  { chave: 'acessos',    rotulo: 'Acessos' },
+]
+
+function AbasConfiguracoes({ aba, trocar }) {
+  return (
+    <div role="tablist" aria-label="Seções das configurações"
+      className="sticky -top-6 z-20 flex gap-1 overflow-x-auto border-b border-slate-300 bg-slate-100 px-3 pt-2">
+      {ABAS_CONFIG.map((a) => {
+        const on = a.chave === aba
+        return (
+          <button key={a.chave} type="button" role="tab" aria-selected={on} onClick={() => trocar(a.chave)}
+            className={`-mb-px shrink-0 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-sm transition ${
+              on ? 'border-slate-300 bg-white font-medium text-slate-900'
+                : 'border-transparent text-slate-600 hover:bg-white/60'}`}>
+            {a.rotulo}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Configuracoes() {
   const navigate = useNavigate()
+  // `?aba=financeiro` abre direto na aba — links de outras telas usam isso.
+  const [params, setParams] = useSearchParams()
+  const aba = ABAS_CONFIG.some((a) => a.chave === params.get('aba')) ? params.get('aba') : 'empresa'
+  const trocarAba = (chave) => setParams({ aba: chave }, { replace: true })
   const { token } = useAuth()
   const { pode: podePerm } = usePermissao()
 
@@ -645,19 +691,30 @@ export default function Configuracoes() {
         </button>
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Configurações</h1>
-          <p className="text-sm text-slate-600">Gerenciar chaves de API com segurança</p>
+          <p className="text-sm text-slate-600">Empresa, financeiro, templates e acessos</p>
         </div>
       </div>
 
-      {/* FEATURE-004 — Política Comercial EV */}
-      <PoliticaComercialConfig />
+      <AbasConfiguracoes aba={aba} trocar={trocarAba} />
 
-      {/* Padrões do módulo FV (eficiência padrão) */}
-      <FvPadroesConfig />
+      {aba === 'empresa' && <ConfiguracaoEmpresa />}
 
-      {/* FV-COM-001 — preço e custos do orçamento FV, gravados no banco */}
-      <PoliticaComercialFvConfig />
+      {aba === 'financeiro' && (
+        <>
+          {/* S8.3.2: Dados bancários (múltiplas contas, máscara por perfil) */}
+          <DadosBancariosCard />
+          {/* FV-COM-001 — preço e custos do orçamento FV, gravados no banco */}
+          <PoliticaComercialFvConfig />
+          {/* Padrões do módulo FV (eficiência padrão — afeta geração e retorno) */}
+          <FvPadroesConfig />
+          {/* FEATURE-004 — Política Comercial EV */}
+          <PoliticaComercialConfig />
+        </>
+      )}
 
+      {aba === 'templates' && <TemplatesConfig />}
+
+      {aba === 'acessos' && (<>
       {/* Alertas */}
       {erro && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
@@ -901,12 +958,6 @@ export default function Configuracoes() {
         </Card>
       )}
 
-      {/* Dados da empresa */}
-      <ConfiguracaoEmpresa />
-
-      {/* S8.3.2: Dados bancários (múltiplas contas, máscara por perfil) */}
-      <DadosBancariosCard />
-
       {podePerm('configuracoes', 'administrar') && <ConfiguracaoGestao />}
 
       {/* Guia de Integração */}
@@ -943,6 +994,7 @@ export default function Configuracoes() {
           </div>
         </CardBody>
       </Card>
+      </>)}
     </div>
   )
 }
