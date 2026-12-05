@@ -1,16 +1,29 @@
-import { NavLink, useLocation } from 'react-router-dom'
-import {
-  ETAPAS_FLUXO, etapasRaizDoGrupo, subEtapasDe, progressoDosGrupos, paginaDaEtapa,
-} from '../fluxo'
+import { useEffect, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { etapasRaizDoGrupo, progressoDosGrupos, paginaDaEtapa } from '../fluxo'
+import { useOrcamentos } from '../providers/OrcamentosProvider'
+import { useContrato } from '../providers/ContratoProvider'
 
 /**
- * Um item de navegação. Extraído para que etapa e sub-etapa compartilhem
- * exatamente o mesmo comportamento — inclusive o bloqueio por agregado ausente.
+ * FluxoNav — menu do projeto em abas de fichário (2026-12-05).
  *
- * Fica ativo também quando a rota aberta é uma SEÇÃO da sua página
- * (ex.: `/dimensionamento` acende "Cadastro").
+ * Uma linha de abas (Projeto · Comercial · Contrato · Execução · Entrega ·
+ * Livro caixa), fixa no topo da página do projeto. Clicar numa aba com vários
+ * itens só abre a faixa de sub-itens dela; aba de item único abre a página
+ * direto. A aba aberta ao carregar é a da página atual.
+ *
+ * Itens cujo agregado ainda não existe aparecem apagados e não navegam.
  */
-function ItemEtapa({ etapa, projetoId, miuda = false }) {
+
+/** Grupo que contém a página aberta. */
+export function grupoDaRota(pathname) {
+  const atual = pathname.split('/').filter(Boolean).pop()
+  const pagina = paginaDaEtapa(atual) ?? atual
+  return ['origem', 'comercial', 'contrato', 'execucao', 'entrega', 'caixa']
+    .find((g) => etapasRaizDoGrupo(g).some((e) => e.chave === pagina)) ?? 'origem'
+}
+
+function ItemEtapa({ etapa, projetoId }) {
   const indisponivel = etapa.agregado == null
   const { pathname } = useLocation()
   const atual = pathname.split('/').filter(Boolean).pop()
@@ -19,82 +32,63 @@ function ItemEtapa({ etapa, projetoId, miuda = false }) {
     <NavLink
       to={`/fv/projetos/${projetoId}/${etapa.chave}`}
       aria-disabled={indisponivel}
-      title={indisponivel ? 'Agregado ainda não implementado no domínio' : etapa.rotulo}
-      className={({ isActive: ativaPorRota }) => [
-        'rounded px-2 py-1 transition',
-        miuda ? 'text-xs' : 'text-sm',
+      title={indisponivel ? 'Ainda não disponível' : etapa.rotulo}
+      className={({ isActive }) => [
+        'rounded px-2.5 py-1 text-sm transition',
         indisponivel ? 'cursor-not-allowed text-slate-300' : 'text-slate-700 hover:bg-slate-100',
-        (ativaPorRota || ativaPorSecao) && !indisponivel ? 'bg-slate-900 text-white hover:bg-slate-900' : '',
+        (isActive || ativaPorSecao) && !indisponivel ? 'bg-slate-900 text-white hover:bg-slate-900' : '',
       ].join(' ')}
       onClick={(ev) => { if (indisponivel) ev.preventDefault() }}
     >
       {etapa.rotulo}
-      {etapa.paralela && <span className="ml-1 text-[10px] text-slate-400">∥</span>}
     </NavLink>
   )
 }
-import { useOrcamentos } from '../providers/OrcamentosProvider'
-import { useContrato } from '../providers/ContratoProvider'
 
-/**
- * FluxoNav — navegação do fluxo canônico — FV-UX-010.
- *
- * Diferente do `Stepper` do wizard antigo: não há numeração nem "próximo passo".
- * O fluxo canônico não é linear (Engenharia ∥ Homologação) e as etapas não são
- * passos de formulário — são estados do projeto.
- *
- * Etapas cujo agregado ainda não existe aparecem, mas desabilitadas: esconder
- * daria a impressão de que o fluxo termina no Gate.
- */
 export default function FluxoNav({ projetoId }) {
   const { temOrcamento, aprovado } = useOrcamentos()
-  // FV-UX-011: a liberação vem POR FASE, direto da API. Nada é recalculado aqui.
   const { liberadaPara } = useContrato()
+  const { pathname } = useLocation()
+  const navegar = useNavigate()
   const grupos = progressoDosGrupos({
     temOrcamento,
     orcamentoAprovado: !!aprovado,
-    // O grupo "execução" é alcançável quando o Gate liberou a bifurcação.
     execucaoLiberada: liberadaPara('engenharia') === true,
   })
+  const [aberta, setAberta] = useState(() => grupoDaRota(pathname))
+  // Mudou de página por outro caminho (link, voltar): a aba acompanha.
+  useEffect(() => { setAberta(grupoDaRota(pathname)) }, [pathname])
+
+  const itens = etapasRaizDoGrupo(aberta)
+
+  const clicar = (g) => {
+    const lista = etapasRaizDoGrupo(g.chave).filter((e) => e.agregado != null)
+    if (etapasRaizDoGrupo(g.chave).length === 1 && lista.length === 1) {
+      navegar(`/fv/projetos/${projetoId}/${lista[0].chave}`)
+    }
+    setAberta(g.chave)
+  }
 
   return (
-    <nav aria-label="Fluxo do projeto" className="border-b border-slate-200 bg-white">
-      <ol className="flex flex-wrap gap-x-6 gap-y-2 px-4 py-3">
-        {grupos.map((g) => (
-          <li key={g.chave} className="min-w-[9rem]">
-            <p className={`text-xs font-semibold uppercase tracking-wide ${
-              g.alcancado ? 'text-emerald-700' : 'text-slate-400'}`}>
+    <nav aria-label="Menu do projeto" className="sticky top-0 z-20 bg-slate-100 pt-2" data-testid="menu-projeto">
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-300 px-3">
+        {grupos.map((g) => {
+          const on = g.chave === aberta
+          return (
+            <button key={g.chave} type="button" role="tab" aria-selected={on} onClick={() => clicar(g)}
+              className={`-mb-px shrink-0 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-sm transition ${
+                on ? 'border-slate-300 bg-white font-medium text-slate-900'
+                  : `border-transparent hover:bg-white/60 ${g.alcancado ? 'text-emerald-700' : 'text-slate-400'}`}`}>
               {g.rotulo}
-            </p>
-            <ul className="mt-1 flex flex-wrap gap-2">
-              {etapasRaizDoGrupo(g.chave).map((e) => {
-                const subs = subEtapasDe(e.chave)
-                return (
-                  <li key={e.chave}>
-                    <ItemEtapa etapa={e} projetoId={projetoId} />
-                    {/* Sub-etapas de Equipamentos: mesma rota de sempre, apenas
-                        aninhadas sob o pai — configuração da composição, não
-                        etapa independente do fluxo. */}
-                    {subs.length > 0 && (
-                      <ul className="ml-3 mt-1 flex flex-wrap gap-1 border-l border-slate-200 pl-2">
-                        {subs.map((s) => (
-                          <li key={s.chave}>
-                            <ItemEtapa etapa={s} projetoId={projetoId} miuda />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </li>
-        ))}
-      </ol>
-      <p className="px-4 pb-2 text-[11px] text-slate-400">
-        {ETAPAS_FLUXO.filter((e) => e.agregado == null).length} etapas aguardam agregados do domínio ·
-        ∥ = fases paralelas
-      </p>
+            </button>
+          )
+        })}
+      </div>
+      {itens.length > 1 && (
+        <ul className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-white px-3 py-2" data-testid="sub-itens">
+          {itens.map((e) => <li key={e.chave}><ItemEtapa etapa={e} projetoId={projetoId} /></li>)}
+        </ul>
+      )}
     </nav>
   )
 }
