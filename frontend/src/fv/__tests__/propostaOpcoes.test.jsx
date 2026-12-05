@@ -30,9 +30,11 @@ const cancelarAceite = vi.fn()
 const baixarPdfDaProposta = vi.fn()
 const baixarPdfDoGrupo = vi.fn()
 const calcularFinanceiro = vi.fn()
+const garantirGrupoDaOpcao = vi.fn()
 const navegar = vi.fn()
 
 vi.mock('../api/agregadosFvApi', () => ({
+  garantirGrupoDaOpcao: (...a) => garantirGrupoDaOpcao(...a),
   listarOpcoes: (...a) => listarOpcoes(...a),
   criarOpcao: (...a) => criarOpcao(...a),
   aceitarOpcao: (...a) => aceitarOpcao(...a),
@@ -92,6 +94,7 @@ const NAO_ENVIADA = { enviada: false, vigente: false, envios: 0, ultimo: null }
 beforeEach(() => {
   vi.clearAllMocks()
   listarOpcoes.mockResolvedValue({ proposta_grupo_id: null, opcoes: [], aceita: null })
+  garantirGrupoDaOpcao.mockRejectedValue(Object.assign(new Error('Salve um orçamento'), { codigo: 'SEM_ORCAMENTO' }))
   obterEnvioDaProposta.mockResolvedValue(ENVIADA)
   calcularFinanceiro.mockResolvedValue({ financeiro: FIN })
 })
@@ -117,6 +120,17 @@ describe('FV-DOM-032 · projeto sem opções', () => {
     expect(screen.queryByText('Criar nova opção')).toBe(null)
     fireEvent.click(screen.getByText('Ir para o Orçamento'))
     expect(navegar).toHaveBeenCalledWith('/fv/projetos/p1/orcamentos')
+  })
+
+  it('2b · opção única com orçamento vira "Opção 01" — sem laço com o Orçamento', async () => {
+    listarOpcoes
+      .mockResolvedValueOnce({ proposta_grupo_id: null, opcoes: [], aceita: null })
+      .mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: [OP1], aceita: null })
+    garantirGrupoDaOpcao.mockResolvedValue({ sucesso: true, proposta_grupo_id: 'g1', convertido: true })
+    await montar()
+    await waitFor(() => expect(screen.queryByText(/ainda não tem opções de proposta/)).toBe(null))
+    expect(garantirGrupoDaOpcao).toHaveBeenCalledWith('p1')
+    expect(screen.getAllByText(/Opção 01/).length).toBeGreaterThan(0)
   })
 
   it('3 · com opções, também não há "Criar nova opção"', async () => {

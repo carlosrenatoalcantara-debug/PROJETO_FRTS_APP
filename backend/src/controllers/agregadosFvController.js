@@ -27,6 +27,7 @@ import { NecessidadeDoGrupoService } from '../services/NecessidadeDoGrupoService
 import { OrcamentoService } from '../services/OrcamentoService.js'
 import { BaselineService } from '../services/BaselineService.js'
 import { FASES_BIFURCACAO } from '../dominio/gate/index.js'
+import { garantirGrupo } from '../services/grupoDaOpcao.js'
 
 /** Resolve o projeto dentro do escopo do tenant. `null` = 404. */
 async function projetoNoEscopo(req) {
@@ -338,8 +339,37 @@ export const criarOrcamento = async (req, res) => {
       cotacao_ref, numero, itens, condicoes, precificacao,
       criado_por: autorDe(req),
     })
+    // 2026-12-05: orçamento salvo = projeto vira "Opção 01" de um grupo, para
+    // que Proposta, envio e aceite funcionem com uma opção só. Falha aqui não
+    // desfaz o orçamento: a Proposta repete a garantia ao abrir.
+    try { await garantirGrupo({ projetoId: projeto._id, empresaId: tenantDoReq(req) }) } catch (e) {
+      console.error('⚠️ garantirGrupo após criar orçamento:', e.message)
+    }
     res.status(201).json(envelope(projeto, { orcamento: serializarOrcamento(doc) }))
   } catch (err) { tratar(res, err, 'criarOrcamento') }
+}
+
+/**
+ * POST /api/projetos-fv/:id/opcoes/grupo — garante o grupo de opções de um
+ * projeto que já tem orçamento (corrige os de opção única criados antes).
+ * Idempotente. Sem orçamento: 409, nada muda.
+ */
+export const garantirGrupoDaOpcao = async (req, res) => {
+  try {
+    const { erro, projeto } = await projetoNoEscopo(req)
+    if (erro) return res.status(erro.status).json(erro.corpo)
+    if (!projeto.proposta_grupo_id) {
+      const temOrcamento = await Orcamento.exists({
+        projeto_ref: projeto._id, empresa_id: tenantDoReq(req), estado: { $nin: ['CANCELADO', 'REJEITADO'] },
+      })
+      if (!temOrcamento) {
+        return res.status(409).json({ erro: 'Salve um orçamento antes de gerar a proposta.', codigo: 'SEM_ORCAMENTO' })
+      }
+    }
+    const r = await garantirGrupo({ projetoId: projeto._id, empresaId: tenantDoReq(req) })
+    if (!r.grupo) return res.status(409).json({ erro: 'Este projeto não pode ter opções.', codigo: r.motivo ?? 'SEM_GRUPO' })
+    res.json({ sucesso: true, proposta_grupo_id: r.grupo, convertido: r.convertido })
+  } catch (err) { tratar(res, err, 'garantirGrupoDaOpcao') }
 }
 
 /** GET /api/projetos-fv/:id/orcamentos/:orcamentoId */

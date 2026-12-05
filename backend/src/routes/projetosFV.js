@@ -67,6 +67,7 @@ import {
   aprovarOrcamento,
   rejeitarOrcamento,
   cancelarOrcamento,
+  garantirGrupoDaOpcao,
 } from '../controllers/agregadosFvController.js'
 
 import { obterTrilhas, marcarPassoDaTrilha } from '../controllers/trilhasController.js'
@@ -96,6 +97,7 @@ router.put('/:id/etapa',           salvarEtapaProjetoFV)
 // FV-DOM-032 — opções concorrentes da MESMA proposta comercial.
 router.get('/:id/opcoes',              listarOpcoesFV)
 router.post('/:id/opcoes',             criarOpcaoFV)
+router.post('/:id/opcoes/grupo',       garantirGrupoDaOpcao)   // 2026-12-05: opção única vira "Opção 01"
 router.post('/:id/proposta/aceitar',   aceitarOpcaoDaProposta)
 router.post('/:id/proposta/cancelar-aceite', cancelarAceiteDaProposta)
 // FV-UX-035 — o envio ao cliente precede o aceite.

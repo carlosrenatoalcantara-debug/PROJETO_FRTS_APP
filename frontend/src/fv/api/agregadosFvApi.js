@@ -325,6 +325,14 @@ export function listarOpcoes(projetoId) {
   return p
 }
 
+/**
+ * Projeto de opção única com orçamento → "Opção 01" de um grupo, sem criar
+ * irmã (2026-12-05). Idempotente; 409 SEM_ORCAMENTO se não há orçamento.
+ */
+export function garantirGrupoDaOpcao(projetoId) {
+  return enviar(`${base(projetoId)}/opcoes/grupo`, { method: 'POST', body: json({}) }, 'garantirGrupoDaOpcao')
+}
+
 /** Cria uma opção irmã. A primeira chamada converte a origem em "Opção 01". */
 export function criarOpcao(projetoId, rotulo = null) {
   return enviar(`${base(projetoId)}/opcoes`,
