@@ -18,7 +18,7 @@ export default function EtapaGate() {
 
   return (
     <section className="mx-auto max-w-2xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Gate de Bifurcação</h2>
+      <h2 className="text-lg font-semibold text-slate-900">Liberação</h2>
       <p className="mt-1 text-xs text-slate-500">
         {gateAutoritativo ? 'Decisão do domínio (autoritativa).' : 'Decisão não confirmada pelo servidor.'}
         {baselineRef ? ` · baseline ${String(baselineRef).slice(-6)}` : ''}

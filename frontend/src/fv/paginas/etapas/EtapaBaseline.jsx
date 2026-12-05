@@ -18,9 +18,9 @@ export default function EtapaBaseline() {
   if (!temBaseline) {
     return (
       <section className="mx-auto max-w-2xl p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Baseline Contratual</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Acordo aprovado</h2>
         <p className="mt-4 text-sm text-slate-500">
-          Ainda não há Baseline. Ela nasce da aprovação de um orçamento.
+          Ainda não há acordo congelado. Ele nasce da aprovação de um orçamento.
         </p>
       </section>
     )
@@ -29,7 +29,10 @@ export default function EtapaBaseline() {
   const totais = conteudo?.orcamento?.totais ?? {}
   return (
     <section className="mx-auto max-w-3xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Baseline Contratual</h2>
+      <h2 className="text-lg font-semibold text-slate-900">Acordo aprovado</h2>
+      <p className="mt-1 text-xs text-slate-500">
+        O que foi vendido, congelado no aceite (baseline). Contrato e homologação partem daqui.
+      </p>
 
       <div className={`mt-4 rounded border p-4 text-sm ${
         baselineIntegra ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50'}`}>

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { etapasRaizDoGrupo, progressoDosGrupos, paginaDaEtapa } from '../fluxo'
+import { GRUPOS_FLUXO, etapasRaizDoGrupo, progressoDosGrupos, paginaDaEtapa } from '../fluxo'
 import { useOrcamentos } from '../providers/OrcamentosProvider'
-import { useContrato } from '../providers/ContratoProvider'
 
 /**
  * FluxoNav — menu do projeto em abas de fichário (2026-12-05).
  *
- * Uma linha de abas (Projeto · Comercial · Contrato · Execução · Entrega ·
+ * Uma linha de abas (Projeto · Comercial · Formalização · Execução · Entrega ·
  * Livro caixa), fixa no topo da página do projeto. Clicar numa aba com vários
  * itens só abre a faixa de sub-itens dela; aba de item único abre a página
  * direto. A aba aberta ao carregar é a da página atual.
@@ -19,7 +18,7 @@ import { useContrato } from '../providers/ContratoProvider'
 export function grupoDaRota(pathname) {
   const atual = pathname.split('/').filter(Boolean).pop()
   const pagina = paginaDaEtapa(atual) ?? atual
-  return ['origem', 'comercial', 'contrato', 'execucao', 'entrega', 'caixa']
+  return GRUPOS_FLUXO.map((g) => g.chave)
     .find((g) => etapasRaizDoGrupo(g).some((e) => e.chave === pagina)) ?? 'origem'
 }
 
@@ -47,14 +46,9 @@ function ItemEtapa({ etapa, projetoId }) {
 
 export default function FluxoNav({ projetoId }) {
   const { temOrcamento, aprovado } = useOrcamentos()
-  const { liberadaPara } = useContrato()
   const { pathname } = useLocation()
   const navegar = useNavigate()
-  const grupos = progressoDosGrupos({
-    temOrcamento,
-    orcamentoAprovado: !!aprovado,
-    execucaoLiberada: liberadaPara('engenharia') === true,
-  })
+  const grupos = progressoDosGrupos({ temOrcamento, orcamentoAprovado: !!aprovado })
   const [aberta, setAberta] = useState(() => grupoDaRota(pathname))
   // Mudou de página por outro caminho (link, voltar): a aba acompanha.
   useEffect(() => { setAberta(grupoDaRota(pathname)) }, [pathname])
