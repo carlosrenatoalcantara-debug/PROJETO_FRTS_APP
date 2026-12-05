@@ -1,0 +1,214 @@
+/**
+ * contratoController.js — gerar contrato a partir de template (2026-12-05).
+ *
+ *   GET  /:id/contrato                 templates de contrato + contratos já gerados
+ *   POST /:id/contrato/previa          valores e pendências (não grava)
+ *   POST /:id/contrato/rascunho        PDF com marca RASCUNHO (não grava; aceita pendências)
+ *   POST /:id/contrato/gerar           grava o contrato nº N (recusa com pendências)
+ *   GET  /:id/contrato/:docId/pdf      redesenha o PDF do contrato gravado
+ *
+ * Só a opção ACEITA com orçamento APROVADO gera contrato — o contrato parte do
+ * acordo congelado. Permissão por bloco cobrada antes (services/rbacRotas.js).
+ */
+import mongoose from 'mongoose'
+import { ProjetoFV } from '../models/ProjetoFV.js'
+import { Orcamento } from '../models/Orcamento.js'
+import { Cotacao } from '../models/Cotacao.js'
+import { Cliente } from '../models/Cliente.js'
+import { EmpresaConfig } from '../models/EmpresaConfig.js'
+import { TemplateDocumento } from '../models/TemplateDocumento.js'
+import { DocumentoGerado } from '../models/DocumentoGerado.js'
+import User from '../models/User.js'
+import { aplicarEscopo } from '../dominio/tenancy/index.js'
+import { previstoDoOrcamento } from '../dominio/caixa/livroCaixa.js'
+import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
+import { CAMPOS, CAMPOS_MANUAIS, camposDoTemplate } from '../dominio/templates/camposTemplate.js'
+import { resolverCampos, montarContrato } from '../dominio/templates/documentoContrato.js'
+import { renderizarContratoPdf } from '../services/contratoPdf.js'
+
+const ROTULO_CAMPO = Object.fromEntries(CAMPOS.map((c) => [c.chave, c.rotulo]))
+
+class ErroContrato extends Error {
+  constructor(status, mensagem, codigo, extra = {}) { super(mensagem); this.status = status; this.codigo = codigo; this.extra = extra }
+}
+
+async function projetoDoReq(req) {
+  if (mongoose.connection.readyState !== 1) throw new ErroContrato(503, 'MongoDB indisponível.', 'DB_OFFLINE')
+  if (!mongoose.isValidObjectId(req.params.id)) throw new ErroContrato(400, 'ID inválido.', 'ID_INVALIDO')
+  const projeto = await ProjetoFV.findOne(aplicarEscopo({ _id: req.params.id }, req, { contexto: 'contrato' })).lean()
+  if (!projeto) throw new ErroContrato(404, 'Projeto não encontrado.', 'NAO_ENCONTRADO')
+  return projeto
+}
+
+async function orcamentoAprovado(projeto) {
+  return Orcamento.findOne({ projeto_ref: projeto._id, empresa_id: projeto.empresa_id, estado: 'APROVADO' })
+    .sort({ aprovado_em: -1 }).lean()
+}
+
+function exigirLiberado(projeto, orcamento) {
+  if (projeto.proposta_aceite?.aceita !== true) throw new ErroContrato(409, 'Só a opção aceita gera contrato.', 'OPCAO_NAO_ACEITA')
+  if (!orcamento) throw new ErroContrato(409, 'Sem orçamento aprovado: o contrato parte do acordo congelado.', 'SEM_ORCAMENTO_APROVADO')
+}
+
+async function templateDoReq(req, projeto) {
+  const id = req.body?.template_id
+  if (!mongoose.isValidObjectId(id)) throw new ErroContrato(400, 'Escolha o template do contrato.', 'TEMPLATE_OBRIGATORIO')
+  const t = await TemplateDocumento.findOne({ _id: id, empresa_id: projeto.empresa_id, tipo: 'contrato', arquivado: false }).lean()
+  if (!t) throw new ErroContrato(404, 'Template de contrato não encontrado (ou arquivado).', 'TEMPLATE_NAO_ENCONTRADO')
+  return t
+}
+
+/** Valores dos campos manuais: o que veio na geração, senão o padrão do template. */
+function manuaisDe(req, template) {
+  const vindos = req.body?.manuais && typeof req.body.manuais === 'object' ? req.body.manuais : {}
+  const out = {}
+  for (const k of CAMPOS_MANUAIS) {
+    const v = typeof vindos[k] === 'string' ? vindos[k].trim().slice(0, 1000) : null
+    out[k] = v || template.valores_padrao?.[k] || null
+  }
+  return out
+}
+
+/** Anexos pedidos, restritos aos que o template tem. Sem pedido → os marcados por padrão. */
+function anexosDe(req, template) {
+  const doTemplate = (template.secoes ?? []).filter((s) => s.tipo === 'anexo')
+  if (!Array.isArray(req.body?.anexos)) return doTemplate.filter((s) => s.marcado_padrao !== false).map((s) => s.id)
+  return doTemplate.filter((s) => req.body.anexos.includes(s.id)).map((s) => s.id)
+}
+
+async function montar(req) {
+  const projeto = await projetoDoReq(req)
+  const orcamento = await orcamentoAprovado(projeto)
+  exigirLiberado(projeto, orcamento)
+  const template = await templateDoReq(req, projeto)
+  const manuais = manuaisDe(req, template)
+  const anexos = anexosDe(req, template)
+
+  const [empresa, cliente, cotacao] = await Promise.all([
+    EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1, 'fv_padroes.comercial': 1 }).lean(),
+    projeto.clienteId && mongoose.isValidObjectId(projeto.clienteId)
+      ? Cliente.findOne(aplicarEscopo({ _id: projeto.clienteId }, req, { contexto: 'contrato.cliente' })).lean()
+      : null,
+    orcamento.cotacao_ref ? Cotacao.findById(orcamento.cotacao_ref).lean() : null,
+  ])
+  const mods = (cotacao?.composicao ?? []).filter((i) => i.papel === 'modulo').reduce((s, i) => s + (Number(i.quantidade) || 0), 0)
+  const previsto = previstoDoOrcamento({
+    orcamento, quantidadeModulos: mods > 0 ? mods : null,
+    tipoEstrutura: projeto.equipamentos?.estrutura?.tipo ?? null, politica: empresa?.fv_padroes?.comercial ?? {},
+  })
+  const compart = (projeto.compartilhamentos ?? []).filter((c) => c.origem === 'canonico')
+  const envio = compart.find((c) => c.share_id && c.share_id === projeto.proposta_aceite?.share_id) ?? compart.at(-1) ?? null
+
+  let financeiro = null
+  const anexoFin = (template.secoes ?? []).find((s) => s.bloco === 'resumo_financeiro' && anexos.includes(s.id))
+  if (anexoFin) {
+    try {
+      const { calcularFinanceiroDoProjeto } = await import('../dominio/financeiro/index.js')
+      financeiro = calcularFinanceiroDoProjeto(projeto, { orcamento, cotacao })
+    } catch (e) { console.warn('[contrato] financeiro indisponível:', e.message) }
+  }
+
+  const valores = resolverCampos({ empresa, cliente, projeto, arranjo: arranjoDaOpcao(projeto), previsto, envio, orcamento, manuais })
+  const documento = montarContrato({ template, valores, anexos, financeiro, projeto, cliente })
+  return { projeto, template, manuais, anexos, documento, valores }
+}
+
+async function autor(req) {
+  const por = req.auth?.id || req.auth?.email || null
+  let nome = req.auth?.nome || null
+  if (!nome && req.auth?.id && mongoose.isValidObjectId(req.auth.id)) {
+    const u = await User.findById(req.auth.id, { nome: 1, email: 1 }).lean().catch(() => null)
+    nome = u?.nome || u?.email || null
+  }
+  return { por, nome }
+}
+
+const tratar = (fn) => async (req, res) => {
+  try { await fn(req, res) } catch (err) {
+    if (err instanceof ErroContrato) return res.status(err.status).json({ erro: err.message, codigo: err.codigo, ...err.extra })
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    console.error('❌ Contrato:', err)
+    res.status(500).json({ erro: err.message })
+  }
+}
+
+const enviarPdf = (res, buffer, nome) => {
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', `inline; filename="${nome}"`)
+  res.setHeader('Cache-Control', 'no-store')
+  res.send(buffer)
+}
+
+const resumoDoc = (d) => ({
+  _id: d._id, numero: d.numero, template_nome: d.template_nome, template_versao: d.template_versao,
+  anexos: d.anexos, hash: d.hash, situacao: d.situacao, gerado_em: d.gerado_em, gerado_por_nome: d.gerado_por_nome,
+})
+
+export const obterContrato = tratar(async (req, res) => {
+  const projeto = await projetoDoReq(req)
+  const orcamento = await orcamentoAprovado(projeto)
+  const [templates, documentos] = await Promise.all([
+    TemplateDocumento.find({ empresa_id: projeto.empresa_id, tipo: 'contrato', arquivado: false, modulo: { $in: ['fv', 'geral'] } })
+      .sort({ nome: 1 }).lean(),
+    DocumentoGerado.find({ projeto_ref: projeto._id, empresa_id: projeto.empresa_id, tipo: 'contrato' }).sort({ numero: -1 }).lean(),
+  ])
+  res.json({
+    sucesso: true,
+    liberado: projeto.proposta_aceite?.aceita === true && !!orcamento,
+    motivo: projeto.proposta_aceite?.aceita !== true ? 'OPCAO_NAO_ACEITA' : (!orcamento ? 'SEM_ORCAMENTO_APROVADO' : null),
+    templates: templates.map((t) => ({
+      _id: t._id, nome: t.nome, versao: t.versao, valores_padrao: t.valores_padrao ?? {},
+      // Só os campos manuais que ESTE template usa, com rótulo — o formulário da geração.
+      campos_manuais: camposDoTemplate(t).filter((c) => CAMPOS_MANUAIS.includes(c)).map((c) => ({ chave: c, rotulo: ROTULO_CAMPO[c] ?? c })),
+      anexos: (t.secoes ?? []).filter((s) => s.tipo === 'anexo').map((s) => ({ id: s.id, titulo: s.titulo, bloco: s.bloco, marcado_padrao: s.marcado_padrao !== false })),
+    })),
+    documentos: documentos.map(resumoDoc),
+  })
+})
+
+export const previaContrato = tratar(async (req, res) => {
+  const { documento, manuais, anexos } = await montar(req)
+  res.json({ sucesso: true, pendencias: documento.pendencias, manuais, anexos, hash: documento.hash })
+})
+
+export const rascunhoContrato = tratar(async (req, res) => {
+  const { documento, template } = await montar(req)
+  const pdf = await renderizarContratoPdf(documento, { rascunho: true, templateNome: template.nome, templateVersao: template.versao })
+  enviarPdf(res, pdf, 'contrato-rascunho.pdf')
+})
+
+export const gerarContrato = tratar(async (req, res) => {
+  const { projeto, template, manuais, anexos, documento } = await montar(req)
+  if (documento.pendencias.length) {
+    throw new ErroContrato(422, 'Há dados faltando no contrato. Complete-os ou gere um rascunho.', 'CONTRATO_COM_PENDENCIAS',
+      { pendencias: documento.pendencias })
+  }
+  const { por, nome } = await autor(req)
+  const ultimo = await DocumentoGerado.findOne({ projeto_ref: projeto._id, tipo: 'contrato' }, { numero: 1 }).sort({ numero: -1 }).lean()
+  // Dois cliques simultâneos: o índice único (projeto, tipo, número) barra o segundo.
+  let doc
+  for (let tentativa = 0; tentativa < 3 && !doc; tentativa++) {
+    try {
+      doc = await DocumentoGerado.create({
+        empresa_id: projeto.empresa_id, projeto_ref: projeto._id, tipo: 'contrato',
+        numero: (ultimo?.numero ?? 0) + 1 + tentativa,
+        template_ref: template._id, template_nome: template.nome, template_versao: template.versao,
+        anexos, manuais, conteudo: { titulo: documento.titulo, secoes: documento.secoes }, hash: documento.hash,
+        gerado_por: por, gerado_por_nome: nome,
+      })
+    } catch (e) { if (e?.code !== 11000) throw e }
+  }
+  if (!doc) throw new ErroContrato(409, 'Outro contrato foi gerado ao mesmo tempo. Tente de novo.', 'CONCORRENCIA')
+  res.status(201).json({ sucesso: true, documento: resumoDoc(doc) })
+})
+
+export const pdfDoContrato = tratar(async (req, res) => {
+  const projeto = await projetoDoReq(req)
+  if (!mongoose.isValidObjectId(req.params.docId)) throw new ErroContrato(400, 'ID inválido.', 'ID_INVALIDO')
+  const d = await DocumentoGerado.findOne({ _id: req.params.docId, projeto_ref: projeto._id, empresa_id: projeto.empresa_id }).lean()
+  if (!d) throw new ErroContrato(404, 'Contrato não encontrado.', 'NAO_ENCONTRADO')
+  const pdf = await renderizarContratoPdf({ ...d.conteudo, hash: d.hash }, {
+    numero: d.numero, geradoEm: d.gerado_em, templateNome: d.template_nome, templateVersao: d.template_versao,
+  })
+  enviarPdf(res, pdf, `contrato-${d.numero}.pdf`)
+})

@@ -32,6 +32,7 @@ async function enviar(url, init, contexto) {
     erro.status = r.status
     erro.codigo = corpo?.codigo ?? null
     erro.erros = corpo?.erros ?? null
+    erro.pendencias = corpo?.pendencias ?? null
     throw erro
   }
   return corpo
@@ -436,6 +437,37 @@ export const estornarLancamentoCaixa = (projetoId, lid, motivo) => postCaixa(pro
 export const pedirQuitacaoCaixa = (projetoId, dados) => postCaixa(projetoId, '/quitacao', dados, 'pedirQuitacaoCaixa')
 export const decidirQuitacaoCaixa = (projetoId, qid, aprovar, motivo = null) =>
   postCaixa(projetoId, `/quitacao/${qid}/${aprovar ? 'aprovar' : 'rejeitar'}`, motivo ? { motivo } : {}, 'decidirQuitacaoCaixa')
+
+// ─── 2026-12-05 · Contrato a partir de template (Formalização) ───────────────
+// corpo = { template_id, manuais: { 'manual.x': '...' }, anexos: ['anx_...'] }
+/** `{ liberado, motivo, templates[], documentos[] }`. */
+export const obterContrato = (projetoId) => enviar(`${base(projetoId)}/contrato`, {}, 'obterContrato')
+/** `{ pendencias[], manuais, anexos, hash }` — não grava. */
+export const previaContrato = (projetoId, corpo) =>
+  enviar(`${base(projetoId)}/contrato/previa`, { method: 'POST', body: json(corpo) }, 'previaContrato')
+/** Grava o contrato nº N. 422 CONTRATO_COM_PENDENCIAS traz `erro.pendencias`. */
+export const gerarContrato = (projetoId, corpo) =>
+  enviar(`${base(projetoId)}/contrato/gerar`, { method: 'POST', body: json(corpo) }, 'gerarContrato')
+
+async function blobOuErro(r, contexto) {
+  if (r.ok) return r.blob()
+  const corpo = await r.json().catch(() => null)
+  const erro = new Error(corpo?.erro || corpo?.mensagem || `${contexto}: ${r.status}`)
+  erro.status = r.status
+  erro.codigo = corpo?.codigo ?? null
+  throw erro
+}
+/** PDF com marca RASCUNHO (aceita pendências; não grava). */
+export async function rascunhoContratoPdf(projetoId, corpo) {
+  const r = await apiFetch(`${base(projetoId)}/contrato/rascunho`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json(corpo),
+  })
+  return blobOuErro(r, 'rascunhoContratoPdf')
+}
+/** PDF de um contrato gravado (redesenhado do registro). */
+export async function pdfDoContrato(projetoId, docId) {
+  return blobOuErro(await apiFetch(`${base(projetoId)}/contrato/${docId}/pdf`, { method: 'GET' }), 'pdfDoContrato')
+}
 
 /** Marca (feito=true, data opcional 'AAAA-MM-DD') ou desmarca um passo. */
 export function marcarPassoDaTrilha(projetoId, trilha, passo, { feito, data = null, observacao = null } = {}) {
