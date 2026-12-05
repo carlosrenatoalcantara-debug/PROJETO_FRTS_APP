@@ -147,7 +147,10 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
 
   const doc = digitos(cliente?.cpf_cnpj) || digitos(fe.cpf_cnpj)
   const tipoDoc = doc.length === 14 ? 'CNPJ' : doc.length === 11 ? 'CPF' : null
-  const subgrupo = txt(fe.subgrupo) ?? txt(fe.grupo_tarifario)
+  // `classificacao` às vezes traz o subgrupo (B1, A4…): aí não é a classe.
+  const ehSubgrupo = (x) => /^[AB]\d?[a-z]?$/i.test(String(x ?? '').trim())
+  const classe = ehSubgrupo(fe.classificacao) ? null : txt(fe.classificacao)
+  const subgrupo = [fe.subgrupo, fe.classificacao, fe.grupo_tarifario].map(txt).find((x) => x && ehSubgrupo(x)) ?? txt(fe.subgrupo)
   const nivel = subgrupo ? (/^B/i.test(subgrupo) ? 'Baixa tensão' : /^A[34]/i.test(subgrupo) ? 'Média tensão' : /^A/i.test(subgrupo) ? 'Alta tensão' : null) : null
   const tensao = num(fe.tensao_v) ?? tensaoPadrao(fe.tipo_ligacao)
   const lat = paraGMS(loc.latitude ?? fe.latitude)
@@ -165,7 +168,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
       c('tipo_documento', 'Tipo de documento', tipoDoc, 'sistema', true),
       c('documento', 'CPF/CNPJ', doc || null, 'sistema', true),
-      c('classe', 'Classe', txt(fe.classificacao), 'sistema'),
+      c('classe', 'Classe', classe, 'sistema'),
       ...(tipoDoc === 'CNPJ' ? [
         c('cnae_codigo', 'Código da atividade (CNAE)', dados.cnae_codigo, 'folha'),
         c('cnae_descricao', 'Descrição da atividade', dados.cnae_descricao, 'folha'),

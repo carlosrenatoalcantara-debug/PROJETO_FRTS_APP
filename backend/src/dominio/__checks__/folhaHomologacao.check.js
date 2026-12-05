@@ -54,6 +54,8 @@ ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
 ok(campo(f1, 'lat_graus').valor === '-5' && campo(f1, 'lat_segundos').valor === '42,12', 'coordenadas G/M/S na folha')
 ok(campo(f1, 'tensao_atendimento').valor === '220' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
+const fb = montarFolha({ projeto: { fatura_extracao: { classificacao: 'B1' } }, dados: { motivo: 'ligacao_nova' } })
+ok(campo(fb, 'classe').valor === null && campo(fb, 'subgrupo').valor === 'B1', 'classificacao = B1 vira subgrupo, não classe')
 ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação local', 'B1 = baixa; sem beneficiária = compensação local')
 ok(['carga_instalada_kw', 'fator_potencia', 'ramal_tipo', 'disjuntor_entrada_a', 'uc_logradouro'].every((k) => f1.faltando.some((x) => x.chave === k)),
   'faltam padrão de entrada e endereço em partes')
