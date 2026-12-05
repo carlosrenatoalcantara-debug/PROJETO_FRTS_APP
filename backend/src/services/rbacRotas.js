@@ -76,6 +76,11 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
       const bloco = { financeiro: 'financeiro', homologacao: 'fv.homologacao', engenharia: 'fv.engenharia' }[seg[2]]
       return um(bloco ?? 'fv.cadastro', 'editar')
     }
+    case 'contrato':
+      // 2026-12-05 — Formalização: ver = qualquer área do projeto; gerar
+      // (prévia, rascunho, contrato) = quem edita o comercial OU a homologação.
+      if (acao === 'visualizar') return { chaves: VISTA_DO_PROJETO, modo: 'qualquer', acao }
+      return { chaves: ['fv.comercial', 'fv.homologacao'], modo: 'qualquer', acao: 'editar' }
     case 'baseline': case 'gate': case 'fases': case 'totais':
       // Leituras de situação: qualquer área do projeto as usa.
       return { chaves: VISTA_DO_PROJETO, modo: 'qualquer', acao }

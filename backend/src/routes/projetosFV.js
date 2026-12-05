@@ -72,6 +72,9 @@ import {
 
 import { obterTrilhas, marcarPassoDaTrilha } from '../controllers/trilhasController.js'
 import {
+  obterContrato, previaContrato, rascunhoContrato, gerarContrato, pdfDoContrato,
+} from '../controllers/contratoController.js'
+import {
   obterCaixa, gerarPrevisto, criarLancamento, realizarLancamento, estornarLancamento,
   pedirQuitacao, aprovarQuitacao, rejeitarQuitacao,
 } from '../controllers/caixaController.js'
@@ -116,6 +119,13 @@ router.post('/:id/caixa/quitacao/:qid/rejeitar',  rejeitarQuitacao)
 router.post('/:id/caixa',                         criarLancamento)
 router.post('/:id/caixa/:lid/realizar',           realizarLancamento)
 router.post('/:id/caixa/:lid/estornar',           estornarLancamento)
+
+// 2026-12-05 — contrato a partir de template (Formalização).
+router.get('/:id/contrato',                obterContrato)
+router.post('/:id/contrato/previa',        previaContrato)
+router.post('/:id/contrato/rascunho',      rascunhoContrato)
+router.post('/:id/contrato/gerar',         gerarContrato)
+router.get('/:id/contrato/:docId/pdf',     pdfDoContrato)
 
 // FV-DOM-042 — Parecer de Acesso. Pertence a um projeto que já existe (D2);
 // a confirmação humana é o portão antes de qualquer uso do dado.

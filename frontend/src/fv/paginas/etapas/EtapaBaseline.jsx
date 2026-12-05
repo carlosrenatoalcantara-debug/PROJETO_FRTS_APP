@@ -1,4 +1,5 @@
 import { useContrato } from '../../providers/ContratoProvider'
+import SecaoContrato from '../../componentes/SecaoContrato'
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -22,6 +23,7 @@ export default function EtapaBaseline() {
         <p className="mt-4 text-sm text-slate-500">
           Ainda não há acordo congelado. Ele nasce da aprovação de um orçamento.
         </p>
+        <SecaoContrato />
       </section>
     )
   }
@@ -64,6 +66,8 @@ export default function EtapaBaseline() {
       <p className="mt-3 text-xs text-slate-500">
         Conteúdo autocontido: alterar a cotação ou o catálogo não muda o que foi contratado.
       </p>
+
+      <SecaoContrato />
     </section>
   )
 }
