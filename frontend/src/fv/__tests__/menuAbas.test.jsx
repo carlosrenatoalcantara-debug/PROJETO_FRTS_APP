@@ -45,7 +45,7 @@ describe('Menu em abas', () => {
 
   it('5 · menu fixo no topo', () => {
     montar('/fv/projetos/p1/proposta')
-    expect(screen.getByTestId('menu-projeto').className).toMatch(/sticky top-0/)
+    expect(screen.getByTestId('menu-projeto').className).toMatch(/sticky -top-6/)
   })
 
   it('6 · grupo da rota, inclusive seções', () => {

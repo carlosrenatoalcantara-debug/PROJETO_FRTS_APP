@@ -70,7 +70,9 @@ export default function FluxoNav({ projetoId }) {
   }
 
   return (
-    <nav aria-label="Menu do projeto" className="sticky top-0 z-20 bg-slate-100 pt-2" data-testid="menu-projeto">
+    // `-top-6`: o <main> do app tem p-6; com top-0 o menu parava 24 px abaixo
+    // da borda e o conteúdo aparecia por cima dele ao rolar.
+    <nav aria-label="Menu do projeto" className="sticky -top-6 z-20 bg-slate-100 pt-2" data-testid="menu-projeto">
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-300 px-3">
         {grupos.map((g) => {
           const on = g.chave === aberta
