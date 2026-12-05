@@ -10,6 +10,7 @@ import {
 } from '../../api/agregadosFvApi'
 // FV-UX-043 — o parecer é da concessionária; mora nesta fase.
 import ParecerDeAcesso from '../../componentes/ParecerDeAcesso'
+import FolhaHomologacao from '../../componentes/FolhaHomologacao'
 
 /**
  * EtapaHomologacao — fase paralela — FV-API-001 / FV-UX-034.
@@ -139,14 +140,14 @@ export default function EtapaHomologacao() {
       <div className={`mt-4 rounded border p-4 text-sm ${
         fase.liberada ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
         <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-slate-700'}>
-          {fase.liberada ? 'Liberada pelo Gate' : 'Bloqueada pelo Gate'}
+          {fase.liberada ? 'Liberada: acordo aprovado' : 'Aguardando o acordo aprovado (aceite)'}
         </p>
         {fase.motivo_bloqueio && (
           <p className="mt-1 text-xs text-slate-500">
             Motivo: <code className="font-mono">{fase.motivo_bloqueio}</code>
           </p>
         )}
-        <p className="mt-2 text-xs text-slate-500">Fase paralela — corre junto com a outra.</p>
+        <p className="mt-2 text-xs text-slate-500">Corre junto com o contrato; não espera a assinatura.</p>
       </div>
 
       {erroAcao && (
@@ -154,6 +155,8 @@ export default function EtapaHomologacao() {
           {erroAcao}
         </p>
       )}
+
+      <FolhaHomologacao projetoId={id} />
 
       <div className="mt-6 rounded border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold text-slate-800">Processo na concessionária</h3>

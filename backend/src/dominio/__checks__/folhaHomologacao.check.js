@@ -1,0 +1,105 @@
+/**
+ * folhaHomologacao.check.js — 2026-12-05
+ *
+ *   1. decimal → graus/minutos/segundos (sinal, arredondamento 59,999…);
+ *   2. validação: campo desconhecido, número fora da faixa, opção inválida, '' apaga;
+ *   3. motivo: sugerido (ampliação = 3; com UC = 2; sem = 1); sem escolha só
+ *      mostra a identificação; cada motivo mostra os blocos certos;
+ *   4. falta = obrigatório sem valor; CNAE só para CNPJ; modalidade derivada;
+ *   5. rotas GET/PUT /folha: grava mesclando, '' remove, 400 inválido, outro tenant 404.
+ *
+ *   node backend/src/dominio/__checks__/folhaHomologacao.check.js
+ */
+import http from 'node:http'
+import express from 'express'
+import mongoose from 'mongoose'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha } from '../homologacao/folhaHomologacao.js'
+
+let falhas = 0
+const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
+
+// ── 1. GMS ──────────────────────────────────────────────────────────────────
+const g = paraGMS(-5.795033)
+ok(g.graus === -5 && g.minutos === 47 && Math.abs(g.segundos - 42.12) < 0.01, `-5,795033 → -5° 47' 42,12" (${JSON.stringify(g)})`)
+const h = paraGMS(-35.2099999999)
+ok(h.graus === -35 && h.minutos === 12 && h.segundos === 36, `arredonda sem 60" (${JSON.stringify(h)})`)
+ok(paraGMS(null) === null && paraGMS('x') === null && paraGMS(200) === null, 'inválido → null')
+
+// ── 2. Validação ────────────────────────────────────────────────────────────
+ok(!validarDadosFolha({ xyz: 1 }).ok, 'campo desconhecido recusado')
+ok(!validarDadosFolha({ fator_potencia: 1.5 }).ok && !validarDadosFolha({ disjuntor_entrada_a: 'abc' }).ok, 'número fora da faixa / não numérico recusado')
+ok(!validarDadosFolha({ motivo: 'outro' }).ok && !validarDadosFolha({ data_implantacao: '05/12/2026' }).ok, 'opção e data inválidas recusadas')
+const v = validarDadosFolha({ fator_potencia: '0,92', uc_numero: ' 12 ', uc_bairro: '', motivo: 'ligacao_nova' })
+ok(v.ok && v.dados.fator_potencia === 0.92 && v.dados.uc_numero === '12' && v.dados.uc_bairro === null, 'vírgula decimal, trim, vazio = apagar')
+
+// ── 3. Motivo e blocos ──────────────────────────────────────────────────────
+ok(motivoSugerido({ tipo_projeto: 'ampliacao' }) === 'modificacao_projeto', 'ampliação sugere 3')
+ok(motivoSugerido({ fatura_extracao: { codigo_instalacao: '7000' } }) === 'modificacao_contratual_conexao', 'UC existente sugere 2')
+ok(motivoSugerido({}) === 'ligacao_nova', 'sem UC sugere 1')
+
+const PROJ = {
+  fatura_extracao: { nome: 'Titular Teste', cpf_cnpj: '123.456.789-01', classificacao: 'Residencial', subgrupo: 'B1',
+    tipo_ligacao: 'monofasico', cidade: 'Natal', cep: '59000-000', codigo_instalacao: '7000' },
+  localizacao: { latitude: -5.795033, longitude: -35.21 },
+}
+const CLI = { email: 'cliente@teste.invalid', telefone: '84 9 0000-0000' }
+const EMP = { empresa_config: { razaoSocial: 'Empresa Teste', telefone: '84 0000-0000', email: 'emp@teste.invalid' } }
+const sem = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP })
+ok(sem.motivo === null && sem.blocos.length === 1 && sem.faltando.some((f) => f.chave === 'motivo'), 'sem motivo: só identificação, motivo falta')
+const f1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
+ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,coordenadas,geracao,uc,solicitante', 'motivo 2: blocos completos')
+const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
+ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento').valor === 'CPF', 'documento só dígitos + tipo')
+ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
+ok(campo(f1, 'lat_graus').valor === '-5' && campo(f1, 'lat_segundos').valor === '42,12', 'coordenadas G/M/S na folha')
+ok(campo(f1, 'tensao_atendimento').valor === '220' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
+ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação local', 'B1 = baixa; sem beneficiária = compensação local')
+ok(['carga_instalada_kw', 'fator_potencia', 'ramal_tipo', 'disjuntor_entrada_a', 'uc_logradouro'].every((k) => f1.faltando.some((x) => x.chave === k)),
+  'faltam padrão de entrada e endereço em partes')
+const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'lista_compensacao' },
+  beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 40 }] })
+ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%', 'motivo 6: lista de compensação')
+ok(campo(f6, 'modalidade').valor === null && f6.faltando.some((x) => x.chave === 'modalidade'), 'com beneficiária: modalidade não é inventada')
+const pj = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678000199' } }, dados: { motivo: 'email_fatura' } })
+ok(campo(pj, 'tipo_documento').valor === 'CNPJ' && !!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
+
+// ── 5. Rotas ────────────────────────────────────────────────────────────────
+const { default: rotas } = await import('../../routes/homologacao.js')
+const { ProjetoFV } = await import('../../models/ProjetoFV.js')
+const { EmpresaConfig } = await import('../../models/EmpresaConfig.js')
+const mongo = await MongoMemoryServer.create()
+await mongoose.connect(mongo.getUri())
+const tenant = new mongoose.Types.ObjectId()
+const pid = new mongoose.Types.ObjectId()
+await ProjetoFV.collection.insertOne({ _id: pid, empresa_id: tenant, ...PROJ })
+await EmpresaConfig.collection.insertOne({ chave: 'default', ...EMP })
+let auth = { id: 'u1', nome: 'Alice', empresa_id: tenant }
+const app = express()
+app.use(express.json())
+app.use((req, _r, n) => { req.auth = auth; n() })
+app.use('/p/:projetoId/homologacao', rotas)
+const srv = http.createServer(app)
+await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+const base = `http://127.0.0.1:${srv.address().port}/p/${pid}/homologacao/folha`
+const req = async (m, corpo) => {
+  const r = await fetch(base, { method: m, headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined })
+  return { s: r.status, b: await r.json() }
+}
+let r = await req('GET')
+ok(r.s === 200 && r.b.motivo === null && r.b.motivo_sugerido === 'modificacao_contratual_conexao' && r.b.motivos.length === 7, 'GET: sem motivo, sugestão e 7 opções')
+r = await req('PUT', { dados: { motivo: 'modificacao_contratual_conexao', disjuntor_entrada_a: 50, uc_bairro: 'Centro' } })
+ok(r.s === 200 && r.b.motivo === 'modificacao_contratual_conexao' && r.b.atualizado_por === 'Alice', 'PUT grava motivo e autor')
+r = await req('PUT', { dados: { fator_potencia: 0.92, uc_bairro: '' } })
+const doc = await ProjetoFV.findById(pid).lean()
+ok(doc.homologacao.folha.dados.disjuntor_entrada_a === 50 && doc.homologacao.folha.dados.fator_potencia === 0.92
+  && !('uc_bairro' in doc.homologacao.folha.dados), 'PUT mescla; vazio remove')
+ok((await req('PUT', { dados: { fator_potencia: 3 } })).s === 400, 'inválido: 400')
+auth = { id: 'u2', empresa_id: new mongoose.Types.ObjectId() }
+ok((await req('GET')).s === 404 && (await req('PUT', { dados: { uc_numero: '1' } })).s === 404, 'outro tenant: 404')
+
+srv.close()
+await mongoose.disconnect()
+await mongo.stop()
+console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
+process.exit(falhas ? 1 : 0)

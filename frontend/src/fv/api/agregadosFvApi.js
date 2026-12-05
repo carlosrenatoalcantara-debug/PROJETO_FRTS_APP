@@ -438,6 +438,13 @@ export const pedirQuitacaoCaixa = (projetoId, dados) => postCaixa(projetoId, '/q
 export const decidirQuitacaoCaixa = (projetoId, qid, aprovar, motivo = null) =>
   postCaixa(projetoId, `/quitacao/${qid}/${aprovar ? 'aprovar' : 'rejeitar'}`, motivo ? { motivo } : {}, 'decidirQuitacaoCaixa')
 
+// ─── 2026-12-05 · Folha de homologação (campos na ordem do portal) ──────────
+/** `{ motivo, motivo_sugerido, blocos[], faltando[], dados, motivos, modalidades, ramal_tipos, ramal_isolacoes }`. */
+export const obterFolhaHomologacao = (projetoId) => enviar(`${base(projetoId)}/homologacao/folha`, {}, 'obterFolhaHomologacao')
+/** Mescla `dados` ({ campo: valor | null }) e devolve a folha refeita. */
+export const salvarFolhaHomologacao = (projetoId, dados) =>
+  enviar(`${base(projetoId)}/homologacao/folha`, { method: 'PUT', body: json({ dados }) }, 'salvarFolhaHomologacao')
+
 // ─── 2026-12-05 · Contrato a partir de template (Formalização) ───────────────
 // corpo = { template_id, manuais: { 'manual.x': '...' }, anexos: ['anx_...'] }
 /** `{ liberado, motivo, templates[], documentos[] }`. */
