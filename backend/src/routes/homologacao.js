@@ -22,6 +22,11 @@ import {
   gerarChecklist, validarDocumentos, montarPacoteDocumental, STATUS_HOMOLOGACAO,
 } from '../utils/homologacao/homologacaoAssistida.js'
 import { obterRegras, CONCESSIONARIAS_COM_REGRAS } from '../utils/homologacao/concessionariaProvider.js'
+import { Cliente } from '../models/Cliente.js'
+import { EmpresaConfig } from '../models/EmpresaConfig.js'
+import {
+  montarFolha, validarDadosFolha, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES,
+} from '../dominio/homologacao/folhaHomologacao.js'
 
 const router = Router({ mergeParams: true })
 
@@ -55,6 +60,63 @@ async function _auditar(req, acao, projetoId, detalhe = null) {
     })
   } catch { /* silencioso */ }
 }
+
+// ─── 2026-12-05 · Folha de homologação (Formalização) ────────────────────
+// Campos na ordem do portal, cada um com origem; o que falta aparece.
+// Não passa pelo Gate: homologação corre a partir do aceite (decisão 05/12).
+async function _folha(req) {
+  const dados = await _carregarProjeto(req.params.projetoId, req)
+  if (!dados) return null
+  const { projeto, beneficiarias } = dados
+  const [cliente, empresa] = await Promise.all([
+    projeto.clienteId && mongoose.Types.ObjectId.isValid(projeto.clienteId)
+      ? Cliente.findOne(aplicarEscopo({ _id: projeto.clienteId }, req, { contexto: 'homolog.cliente' })).lean()
+      : null,
+    EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean(),
+  ])
+  const folha = projeto.homologacao?.folha ?? {}
+  return {
+    sucesso: true,
+    ...montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {} }),
+    motivos: MOTIVOS, modalidades: MODALIDADES, ramal_tipos: RAMAL_TIPOS, ramal_isolacoes: RAMAL_ISOLACOES,
+    atualizado_em: folha.atualizado_em ?? null, atualizado_por: folha.atualizado_por ?? null,
+  }
+}
+
+router.get('/folha', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _folha(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    res.json(r)
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+// PUT { dados: { campo: valor|null } } — mescla com o que já está gravado.
+router.put('/folha', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const v = validarDadosFolha(req.body?.dados)
+    if (!v.ok) return res.status(400).json({ erro: v.erros.join('; '), codigo: 'FOLHA_INVALIDA', erros: v.erros })
+    if (!mongoose.Types.ObjectId.isValid(req.params.projetoId)) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const filtro = aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.folha' })
+    const atual = await ProjetoFV.findOne(filtro, { 'homologacao.folha': 1 }).lean()
+    if (!atual) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const dados = { ...(atual.homologacao?.folha?.dados ?? {}) }
+    for (const [k, x] of Object.entries(v.dados)) { if (x === null) delete dados[k]; else dados[k] = x }
+    await ProjetoFV.updateOne(filtro, { $set: { 'homologacao.folha': {
+      dados, atualizado_em: new Date(), atualizado_por: req.auth?.nome || req.auth?.email || req.auth?.id || null,
+    } } })
+    _auditar(req, 'FOLHA_ATUALIZADA', req.params.projetoId, Object.keys(v.dados).join(','))
+    res.json(await _folha(req))
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
 
 // POST para gerar memorial descritivo
 router.post('/memorial', gerarMemorial)

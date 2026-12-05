@@ -1,0 +1,68 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+
+/**
+ * 2026-12-05 — Folha de homologação.
+ *  1. sem motivo: mostra a sugestão; escolher grava o motivo;
+ *  2. Copiar põe o valor na área de transferência; campo sem valor não copia;
+ *  3. campo digitável grava ao sair, só se mudou; vazio = null.
+ */
+const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn(), salvarFolhaHomologacao: vi.fn() }))
+vi.mock('../api/agregadosFvApi', () => api)
+const { default: FolhaHomologacao } = await import('../componentes/FolhaHomologacao')
+
+const MOTIVOS = [
+  { chave: 'ligacao_nova', rotulo: '1. Ligação Nova - Conexão - MMGD', ajuda: 'sem ligação' },
+  { chave: 'modificacao_contratual_conexao', rotulo: '2. Modificação Contratual com Conexão MMGD', ajuda: 'cativo vira GD' },
+]
+const base = (extra = {}) => ({
+  motivo: null, motivo_sugerido: 'modificacao_contratual_conexao', motivos: MOTIVOS,
+  modalidades: [{ chave: 'compensacao_local', rotulo: 'Compensação local' }], ramal_tipos: [], ramal_isolacoes: [],
+  dados: {}, faltando: [{ chave: 'motivo', rotulo: 'Motivo da solicitação' }],
+  blocos: [{ chave: 'identificacao', titulo: 'Identificação', campos: [
+    { chave: 'motivo', rotulo: 'Motivo da solicitação', valor: null, origem: 'folha', obrigatorio: true },
+    { chave: 'documento', rotulo: 'CPF/CNPJ', valor: '12345678901', origem: 'sistema', obrigatorio: true },
+    { chave: 'celular', rotulo: 'Celular do titular', valor: null, origem: 'sistema', obrigatorio: true },
+    { chave: 'uc_numero', rotulo: 'Número', valor: null, origem: 'folha', obrigatorio: true },
+  ] }],
+  ...extra,
+})
+
+beforeEach(() => {
+  Object.values(api).forEach((f) => f.mockReset())
+  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue() } })
+})
+
+describe('FolhaHomologacao', () => {
+  it('sugere o motivo e grava a escolha', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base())
+    api.salvarFolhaHomologacao.mockResolvedValue(base({ motivo: 'ligacao_nova', faltando: [] }))
+    render(<FolhaHomologacao projetoId="p1" />)
+    expect(await screen.findByText(/Sugestão do sistema: 2\. Modificação Contratual/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Motivo da solicitação'), { target: { value: 'ligacao_nova' } })
+    await waitFor(() => expect(api.salvarFolhaHomologacao).toHaveBeenCalledWith('p1', { motivo: 'ligacao_nova' }))
+    expect(await screen.findByText('sem ligação')).toBeTruthy()
+  })
+
+  it('Copiar leva o valor; sem valor não copia', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base())
+    render(<FolhaHomologacao projetoId="p1" />)
+    fireEvent.click(await screen.findByLabelText('Copiar CPF/CNPJ'))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('12345678901'))
+    expect(await screen.findByText('Copiado')).toBeTruthy()
+    expect(screen.getByLabelText('Copiar Celular do titular').disabled).toBe(true)
+    expect(screen.getByText('falta no cadastro')).toBeTruthy()
+  })
+
+  it('campo digitável grava ao sair só se mudou', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base())
+    api.salvarFolhaHomologacao.mockResolvedValue(base({ dados: { uc_numero: '12' } }))
+    render(<FolhaHomologacao projetoId="p1" />)
+    const campo = await screen.findByLabelText('Editar Número')
+    fireEvent.blur(campo)
+    expect(api.salvarFolhaHomologacao).not.toHaveBeenCalled()
+    fireEvent.change(campo, { target: { value: ' 12 ' } })
+    fireEvent.blur(campo)
+    await waitFor(() => expect(api.salvarFolhaHomologacao).toHaveBeenCalledWith('p1', { uc_numero: '12' }))
+  })
+})

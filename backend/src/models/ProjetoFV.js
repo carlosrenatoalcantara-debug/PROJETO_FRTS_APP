@@ -1100,6 +1100,10 @@ const projetoFVSchema = new mongoose.Schema({
     // Campos do status legado (rota /status, sem uso na UI) — migrados p/ Mongo:
     art_numero:     { type: String, default: null },
     data_aprovacao: { type: Date,   default: null },
+    // 2026-12-05 — folha de homologação: motivo da solicitação e dados que o
+    // sistema não tem em outro lugar (padrão de entrada, endereço em partes…).
+    // Validada em dominio/homologacao/folhaHomologacao.js (CAMPOS_FOLHA).
+    folha: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   observacoes: String,
 
