@@ -26,6 +26,11 @@ export const EMPRESA = (req, res, next) => {
   return protegerBloco('configuracoes', { acao: 'editar' })(req, res, next)
 }
 export const QUALQUER_AREA = protegerBloco(CHAVES_BLOCOS, { modo: 'qualquer', acao: 'visualizar' })
+// /api/templates (2026-12-05): quem gera documento (Formalização) precisa ler
+// os templates; cadastrar, editar e arquivar é Configurações.
+export const TEMPLATES = (req, res, next) => (req.method === 'GET' || req.method === 'HEAD'
+  ? QUALQUER_AREA(req, res, next)
+  : protegerBloco('configuracoes', { acao: 'editar' })(req, res, next))
 // /api/gestao: as listas de técnicos e vendedores alimentam o cadastro do
 // projeto (todos leem); usuários, equipe e permissões são Configurações.
 export const GESTAO = (req, res, next) => {

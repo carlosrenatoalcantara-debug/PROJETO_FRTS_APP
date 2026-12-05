@@ -91,8 +91,9 @@ import {
 } from './middleware/rbacMiddleware.js'
 
 import {
-  CADASTRO, PAINEL_FV, CATALOGO, CONFIGURACOES, IA, EMPRESA, GESTAO, PAINEL,
+  CADASTRO, PAINEL_FV, CATALOGO, CONFIGURACOES, IA, EMPRESA, GESTAO, PAINEL, TEMPLATES,
 } from './middleware/guardasDeArea.js'
+import rotasTemplates from './routes/templates.js'   // 2026-12-05 — templates de documento
 
 import rotasProjetosEV from './routes/projetosEV.js'
 import rotasDashboard  from './routes/dashboard.js'
@@ -245,6 +246,7 @@ app.use('/api/projetos-fv',  protegerProjetosFV, exigirOrganizacao, rotasProjeto
 app.use('/api/instalacoes',  protegerBloco('fv.engenharia'), exigirOrganizacao, rotasInstalacoes)   // S4A — Instalacao (isolado)
 app.use('/api/publico',      rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
 app.use('/api/empresa',      EMPRESA, rotasEmpresa)   // S7.1
+app.use('/api/templates',    TEMPLATES, exigirOrganizacao, rotasTemplates)
 // As permissões da própria pessoa — a interface usa para mostrar/ocultar.
 app.get('/api/minhas-permissoes', async (req, res) => {
   if (!req.auth) return res.status(401).json({ erro: 'Autenticação obrigatória.', codigo: 'NAO_AUTENTICADO' })

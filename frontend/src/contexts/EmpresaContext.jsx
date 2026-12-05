@@ -21,6 +21,9 @@ export const PADRAO_EMPRESA = {
   whatsapp:      '',             // S7.1
   email:         '',
   site:          '',
+  representanteNome:  '',        // 2026-12-05 — assina o contrato pela empresa
+  representanteCpf:   '',
+  representanteCargo: '',
   corPrimaria:   '#f97316',
   corSecundaria: '#0f172a',
   responsavelTecnico: {
@@ -104,6 +107,8 @@ function paraGrupos(e) {
       cnpj: e.cnpj, ie: e.ie, endereco: e.endereco, cidade: e.cidade,
       uf: e.estado, cep: e.cep, telefone: e.telefone, whatsapp: e.whatsapp,
       email: e.email, website: e.site,
+      representante_nome: e.representanteNome, representante_cpf: e.representanteCpf,
+      representante_cargo: e.representanteCargo,
     },
     responsavel_tecnico: { ...(e.responsavelTecnico || {}) },
     branding: {
@@ -140,6 +145,9 @@ function deGrupos(doc) {
   if (ec.whatsapp != null) flat.whatsapp = ec.whatsapp
   if (ec.email != null) flat.email = ec.email
   if (ec.website != null) flat.site = ec.website
+  if (ec.representante_nome != null) flat.representanteNome = ec.representante_nome
+  if (ec.representante_cpf != null) flat.representanteCpf = ec.representante_cpf
+  if (ec.representante_cargo != null) flat.representanteCargo = ec.representante_cargo
   if (Object.keys(rt).length) flat.responsavelTecnico = { ...PADRAO_EMPRESA.responsavelTecnico, ...rt }
   if (br.logo != null) flat.logo = br.logo
   if (br.logoReduzida != null) flat.logoReduzida = br.logoReduzida
