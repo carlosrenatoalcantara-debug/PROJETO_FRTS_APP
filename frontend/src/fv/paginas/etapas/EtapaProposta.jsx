@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import {
-  aceitarOpcao, listarOpcoes, enviarProposta, obterEnvioDaProposta,
+  aceitarOpcao, listarOpcoes, enviarProposta, obterEnvioDaProposta, garantirGrupoDaOpcao,
   baixarPdfDoGrupo, registrarCanalDaProposta, cancelarAceite,
 } from '../../api/agregadosFvApi'
 import KitDaOpcao from '../../componentes/KitDaOpcao'
@@ -107,7 +107,17 @@ export default function EtapaProposta() {
     setCarregandoGrupo(true)
     try {
       // O estado do ENVIO decide se o aceite pode sequer ser oferecido.
-      const [g, e] = await Promise.all([listarOpcoes(id), obterEnvioDaProposta(id)])
+      let [g, e] = await Promise.all([listarOpcoes(id), obterEnvioDaProposta(id)])
+      // 2026-12-05: opção única sem grupo (laço Proposta ↔ Orçamento). Se há
+      // orçamento, o servidor a converte em "Opção 01"; sem orçamento, 409 e
+      // a tela segue mandando ao Orçamento, como deve.
+      if (!g?.proposta_grupo_id && !(g?.opcoes?.length)) {
+        const r = await garantirGrupoDaOpcao(id).catch(() => null)
+        if (r?.proposta_grupo_id) {
+          ;[g, e] = await Promise.all([listarOpcoes(id), obterEnvioDaProposta(id)])
+          avisarMudancaDeAceite()   // cabeçalho e Situação releem o grupo
+        }
+      }
       setGrupo(g)
       setEnvio(e)
       avisarMudancaDeEnvio()
