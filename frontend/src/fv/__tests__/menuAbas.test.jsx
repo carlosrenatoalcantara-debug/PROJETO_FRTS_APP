@@ -4,9 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 /** Menu do projeto em abas de fichário (2026-12-05). */
 vi.mock('../providers/OrcamentosProvider', () => ({ useOrcamentos: () => ({ temOrcamento: true, aprovado: { _id: 'o' } }) }))
-vi.mock('../providers/ContratoProvider', () => ({ useContrato: () => ({ liberadaPara: () => true }) }))
 
 import FluxoNav, { grupoDaRota } from '../componentes/FluxoNav'
+import { progressoDosGrupos } from '../fluxo'
 
 function Onde() { return <p data-testid="onde">{useLocation().pathname}</p> }
 const montar = (rota) => render(
@@ -18,7 +18,7 @@ describe('Menu em abas', () => {
   it('1 · uma linha com as seis abas, Livro caixa incluído', () => {
     montar('/fv/projetos/p1/proposta')
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
-      .toEqual(['Projeto', 'Comercial', 'Contrato', 'Execução', 'Entrega', 'Livro caixa'])
+      .toEqual(['Projeto', 'Comercial', 'Formalização', 'Execução', 'Entrega', 'Livro caixa'])
   })
 
   it('2 · abre na aba da página atual, com os sub-itens dela', () => {
@@ -31,8 +31,11 @@ describe('Menu em abas', () => {
 
   it('3 · clicar numa aba de vários itens só mostra os sub-itens; não navega', () => {
     montar('/fv/projetos/p1/proposta')
-    fireEvent.click(screen.getByRole('tab', { name: 'Contrato' }))
-    expect(within(screen.getByTestId('sub-itens')).getByText('Baseline')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Formalização' }))
+    const sub = within(screen.getByTestId('sub-itens'))
+    // Ordem do trabalho de quem formaliza: acordo → homologação → liberação.
+    expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['Acordo aprovado', 'Homologação', 'Liberação'])
+    expect(sub.getByText('Homologação').getAttribute('aria-disabled')).toBe('false')
     expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/proposta')
   })
 
@@ -51,6 +54,15 @@ describe('Menu em abas', () => {
   it('6 · grupo da rota, inclusive seções', () => {
     expect(grupoDaRota('/fv/projetos/p1/dimensionamento')).toBe('comercial')
     expect(grupoDaRota('/fv/projetos/p1/caixa')).toBe('caixa')
-    expect(grupoDaRota('/fv/projetos/p1/gate')).toBe('contrato')
+    expect(grupoDaRota('/fv/projetos/p1/gate')).toBe('formalizacao')
+    expect(grupoDaRota('/fv/projetos/p1/homologacao')).toBe('formalizacao')
+    expect(grupoDaRota('/fv/projetos/p1/unifilar')).toBe('execucao')
+  })
+
+  it('7 · Execução abre no aceite, sem esperar a liberação', () => {
+    const g = progressoDosGrupos({ temOrcamento: true, orcamentoAprovado: true })
+    expect(g.find((x) => x.chave === 'execucao').alcancado).toBe(true)
+    expect(g.find((x) => x.chave === 'formalizacao').alcancado).toBe(true)
+    expect(progressoDosGrupos({ temOrcamento: true }).find((x) => x.chave === 'execucao').alcancado).toBe(false)
   })
 })

@@ -84,15 +84,21 @@ export const ETAPAS_FLUXO = Object.freeze([
   // 2026-12-01: os indicadores foram para o cartão de cada opção da Proposta;
   // `/financeiro` abre a Proposta.
   { chave: 'financeiro', rotulo: 'Financeiro',        grupo: 'comercial', agregado: 'Orcamento', secaoDe: 'proposta' },
-  { chave: 'baseline',   rotulo: 'Baseline',          grupo: 'contrato',  agregado: 'Baseline' },
-  { chave: 'gate',       rotulo: 'Gate',              grupo: 'contrato',  agregado: 'Baseline' },
+  // 2026-12-05 — FORMALIZAÇÃO: o trabalho de quem fecha o pedido com o cliente
+  // e a concessionária (acordo aprovado → contrato → homologação → liberação).
+  // Contrato e homologação são feitos juntos, pela mesma pessoa: ficam na mesma
+  // aba. Chaves e rotas não mudaram — só rótulo, grupo e ordem.
+  { chave: 'baseline',   rotulo: 'Acordo aprovado',   grupo: 'formalizacao', agregado: 'Baseline' },
+  // `agregado: null` deixava o item apagado no menu, embora a página e a API
+  // (status, checklist, protocolo, parecer) existam desde FV-UX-034.
+  { chave: 'homologacao', rotulo: 'Homologação',      grupo: 'formalizacao', agregado: 'Homologacao', paralela: true },
+  { chave: 'gate',       rotulo: 'Liberação',         grupo: 'formalizacao', agregado: 'Baseline' },
   // 2026-12-02: livro caixa da opção aceita (receitas, despesas, quitação).
   { chave: 'caixa',      rotulo: 'Livro caixa',       grupo: 'caixa',     agregado: 'LancamentoCaixa' },
   { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: null, paralela: true },
   // FV-UX-016: o unifilar é produto da engenharia elétrica. Não tem agregado
   // próprio — é DERIVADO do ProjetoFV pelo motor canônico (INV-58).
   { chave: 'unifilar',    rotulo: 'Unifilar',         grupo: 'execucao', agregado: 'ProjetoFV' },
-  { chave: 'homologacao', rotulo: 'Homologação',      grupo: 'execucao', agregado: null, paralela: true },
   { chave: 'executivo',  rotulo: 'Projeto Executivo', grupo: 'execucao',  agregado: null },
   { chave: 'execucao',   rotulo: 'Execução',          grupo: 'entrega',   agregado: null },
   { chave: 'asbuilt',    rotulo: 'As-Built',          grupo: 'entrega',   agregado: null },
@@ -102,8 +108,8 @@ export const ETAPAS_FLUXO = Object.freeze([
 export const GRUPOS_FLUXO = Object.freeze([
   { chave: 'origem',    rotulo: 'Projeto',   descricao: 'Conta de energia e beneficiárias' },
   { chave: 'comercial', rotulo: 'Comercial', descricao: 'Necessidade, equipamentos, preço, proposta e aprovação' },
-  { chave: 'contrato',  rotulo: 'Contrato',  descricao: 'Baseline congelada e liberação' },
-  { chave: 'execucao',  rotulo: 'Execução',  descricao: 'Engenharia, homologação e executivo' },
+  { chave: 'formalizacao', rotulo: 'Formalização', descricao: 'Acordo aprovado, contrato, homologação e liberação' },
+  { chave: 'execucao',  rotulo: 'Execução',  descricao: 'Engenharia, unifilar e executivo' },
   { chave: 'entrega',   rotulo: 'Entrega',   descricao: 'Obra, as-built e comissionamento' },
   // 2026-12-05: aba própria no menu do projeto.
   { chave: 'caixa',     rotulo: 'Livro caixa', descricao: 'Receitas e despesas da opção aceita' },
@@ -172,12 +178,15 @@ export function vizinhas(chave) {
  * NÃO decide regra de negócio: recebe o que a API canônica já respondeu
  * (Gate liberado por fase, estado do orçamento) e traduz em rótulos.
  */
-export function progressoDosGrupos({ temOrcamento = false, orcamentoAprovado = false, execucaoLiberada = false } = {}) {
+export function progressoDosGrupos({ temOrcamento = false, orcamentoAprovado = false } = {}) {
+  // 2026-12-05: Execução abre no aceite, como as trilhas de engenharia — o
+  // projeto elétrico e o unifilar são feitos ANTES da liberação (a concessionária
+  // pede o unifilar no pedido de acesso). A liberação trava compra e obra.
   const alcancado = {
     origem: true,
     comercial: true,
-    contrato: orcamentoAprovado,
-    execucao: execucaoLiberada,
+    formalizacao: orcamentoAprovado,
+    execucao: orcamentoAprovado,
     entrega: false,
     caixa: orcamentoAprovado,
   }
