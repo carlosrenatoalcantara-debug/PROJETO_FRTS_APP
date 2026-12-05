@@ -119,9 +119,12 @@ export default function SituacaoProjeto({ projeto, projetoId }) {
 
   const carregar = useCallback(() => {
     let vivo = true
-    Promise.all([listarOpcoes(projetoId), obterEnvioDaProposta(projetoId).catch(() => null)])
+    // Falha transitória (502 em rajada, servidor reiniciando): tenta de novo
+    // em 2, 4 e 8 s antes de desistir — antes a faixa sumia em silêncio.
+    const tentar = (n) => Promise.all([listarOpcoes(projetoId), obterEnvioDaProposta(projetoId).catch(() => null)])
       .then(([g, e]) => { if (vivo) { setGrupo(g); setEnvio(e) } })
-      .catch(() => { if (vivo) setGrupo(null) })
+      .catch(() => { if (vivo && n < 3) setTimeout(() => vivo && tentar(n + 1), 2000 * 2 ** n) })
+    tentar(0)
     return () => { vivo = false }
   }, [projetoId])
 

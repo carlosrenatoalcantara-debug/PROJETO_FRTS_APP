@@ -312,8 +312,17 @@ export const cancelarOrcamento = acao('cancelar')
 // só transporta — quem decide numeração, herança e aceite é o servidor.
 
 /** Opções irmãs do grupo de proposta, na ordem. Sem grupo → lista vazia. */
+// 2026-12-05: cabeçalho, Situação e Proposta pedem as opções ao mesmo tempo;
+// a rota é lenta (~2 s) e, em rajada, voltava 502. Chamadas simultâneas do
+// mesmo projeto compartilham UMA requisição (nada fica em cache depois dela).
+const opcoesEmVoo = new Map()
 export function listarOpcoes(projetoId) {
-  return enviar(`${base(projetoId)}/opcoes`, {}, 'listarOpcoes')
+  const chave = String(projetoId)
+  if (opcoesEmVoo.has(chave)) return opcoesEmVoo.get(chave)
+  const p = enviar(`${base(projetoId)}/opcoes`, {}, 'listarOpcoes')
+    .finally(() => opcoesEmVoo.delete(chave))
+  opcoesEmVoo.set(chave, p)
+  return p
 }
 
 /** Cria uma opção irmã. A primeira chamada converte a origem em "Opção 01". */
