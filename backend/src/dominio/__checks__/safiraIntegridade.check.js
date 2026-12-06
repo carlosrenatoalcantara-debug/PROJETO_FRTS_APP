@@ -91,6 +91,19 @@ ok(cod === 'BUSCA_INDISPONIVEL', `sem nenhum buscador respondendo: BUSCA_INDISPO
 const umOk = await localizarFichaNaWeb({ fabricante: 'SAJ', modelo: 'X' }, { buscadores: [fora[0], ['claude', async () => []]] })
 ok(umOk.indisponiveis.length === 1, 'um respondeu sem achar: continua sendo "não achou"')
 
+// link oficial quebrado → busca a ficha da série
+const { serieDoModelo } = await import('../../services/fichaFabricanteService.js')
+ok(serieDoModelo('R5-8K-S2') === 'R5-S2' && serieDoModelo('M2-2.25K-S4') === 'M2-S4' && serieDoModelo('TSM-NEG21C') === null, 'série sem a potência')
+const buscas = []
+let codSerie = null
+try {
+  await buscarFicha({ equipamento: { tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-8K-S2', especificacoes: {} }, soWeb: true,
+    extrair: async () => ({ itens: [] }),
+    localizar: async (a) => { buscas.push(a.modelo); return { candidatos: [{ url: 'https://x.example/quebrado.pdf', pdf: true }], buscadores: ['gemini'], indisponiveis: [] } },
+    baixarDoc: async () => { throw new Error('404') } })
+} catch (e) { codSerie = e.codigo }
+ok(buscas.length === 2 && buscas[1].startsWith('R5-S2') && codSerie === 'SEM_FICHA', `PDF não baixou: 2ª busca pela série (${buscas})`)
+
 // ── 3c. auditoria de valores preenchidos ──
 const { valoresSuspeitos, pendenciasDoCadastro } = await import('../safira/safira.js')
 const { equipamentosDoProjeto } = await import('../safira/integridade.js')

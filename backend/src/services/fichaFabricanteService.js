@@ -106,6 +106,13 @@ function fonteDe(doc, extra = {}) {
  * "considerada" com as diferenças. PDF de outro modelo é descartado; ficha da
  * mesma família sem casar fica de reserva (o operador escolhe a variante).
  */
+/** Série do modelo sem a potência: "R5-8K-S2" → "R5-S2"; "SUN2000G3-US-220" → "SUN-G3-US-220". */
+export function serieDoModelo(modelo) {
+  const m = String(modelo ?? '').trim()
+  const s = m.replace(/(^|[-\s])\d+(?:[.,]\d+)?\s*K(?:W|TL)?(?=[-\s]|$)/i, '$1').replace(/--+/g, '-').replace(/^-|-$/g, '').trim()
+  return s.length >= 3 && s !== m ? s : null
+}
+
 async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc }) {
   const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo }
   const { candidatos, buscadores, indisponiveis = [] } = await localizar(alvo)
@@ -113,23 +120,36 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
   if (!candidatos.length && buscadores.length && indisponiveis.length >= buscadores.length) {
     throw new ErroFicha('BUSCA_INDISPONIVEL', `A busca na web não respondeu (${indisponiveis.join('; ')}). Tente de novo mais tarde.`)
   }
-  const fila = candidatos.map((c) => c.url)
   const tentados = new Set()
   const pdfs = []
   const hashes = new Set()
-  while (fila.length && pdfs.length < MAX_PDFS_WEB && tentados.size < 12) {
-    const url = fila.shift()
-    if (tentados.has(url)) continue
-    tentados.add(url)
-    let doc
-    try { doc = await baixarDoc(url) } catch { continue }
-    if (doc.html) { fila.unshift(...pdfsDaPagina(doc.html, doc.url, alvo.modelo)); continue }
-    const h = sha256(doc.pdf)
-    if (hashes.has(h)) continue          // mesmo arquivo em dois endereços
-    hashes.add(h)
-    const d = { bytes: doc.pdf, url: doc.url, lastModified: doc.lastModified, origem: ORIGEM_DOCUMENTO.BUSCA_WEB }
-    d.data = dataDoDocumento(d)
-    pdfs.push(d)
+  const baixarFila = async (urls) => {
+    const fila = [...urls]
+    while (fila.length && pdfs.length < MAX_PDFS_WEB && tentados.size < 20) {
+      const url = fila.shift()
+      if (tentados.has(url)) continue
+      tentados.add(url)
+      let doc
+      try { doc = await baixarDoc(url) } catch { continue }
+      if (doc.html) { fila.unshift(...pdfsDaPagina(doc.html, doc.url, alvo.modelo)); continue }
+      const h = sha256(doc.pdf)
+      if (hashes.has(h)) continue          // mesmo arquivo em dois endereços
+      hashes.add(h)
+      const d = { bytes: doc.pdf, url: doc.url, lastModified: doc.lastModified, origem: ORIGEM_DOCUMENTO.BUSCA_WEB }
+      d.data = dataDoDocumento(d)
+      pdfs.push(d)
+    }
+  }
+  await baixarFila(candidatos.map((c) => c.url))
+  // Nenhum PDF baixou (link quebrado, 404): procura a ficha da SÉRIE — uma ficha cobre
+  // todas as potências ("R5-8K-S2" → "R5-S2"). A variante certa é escolhida depois.
+  const serie = serieDoModelo(alvo.modelo)
+  if (!pdfs.length && serie && serie !== alvo.modelo) {
+    try {
+      const r2 = await localizar({ ...alvo, modelo: `${serie} (série; ficha que inclua ${alvo.modelo})` })
+      buscadores.push(...(r2.buscadores ?? []).map((b) => `${b} (série)`))
+      await baixarFila(r2.candidatos.map((c) => c.url))
+    } catch { /* segunda busca é bônus */ }
   }
   pdfs.sort((a, b) => String(b.data ?? '').localeCompare(String(a.data ?? '')))
 
