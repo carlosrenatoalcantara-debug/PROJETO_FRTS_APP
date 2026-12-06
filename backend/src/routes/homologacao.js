@@ -25,7 +25,7 @@ import { obterRegras, CONCESSIONARIAS_COM_REGRAS } from '../utils/homologacao/co
 import { Cliente } from '../models/Cliente.js'
 import { EmpresaConfig } from '../models/EmpresaConfig.js'
 import {
-  montarFolha, validarDadosFolha, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES, PROTECAO_TIPOS,
+  montarFolha, validarDadosFolha, formatarDocumento, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES, PROTECAO_TIPOS,
 } from '../dominio/homologacao/folhaHomologacao.js'
 import { composicaoDoProjeto } from '../services/arranjosService.js'
 import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js'
@@ -82,8 +82,22 @@ async function _folha(req) {
     EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean(),
   ])
   const folha = projeto.homologacao?.folha ?? {}
+  const composicao = (() => { try { return composicaoDoProjeto(projeto) } catch { return null } })()
+  // Cadastro dos inversores: corrente CC por MPPT e corrente CA de saída.
+  const idsInv = (composicao?.inversores ?? []).map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
+  const catalogoInversores = {}
+  if (idsInv.length) {
+    for (const eq of await Equipamento.find({ _id: { $in: idsInv } }, { especificacoes: 1, specs_canonicas: 1 }).lean()) {
+      const esp = eq.especificacoes ?? {}; const can = eq.specs_canonicas ?? {}
+      const n = (...v) => { for (const x of v) { const y = Number(x); if (x !== null && x !== undefined && x !== '' && Number.isFinite(y) && y > 0) return y } return null }
+      catalogoInversores[String(eq._id)] = {
+        corrente_max_por_mppt: n(can.corrente_max_por_mppt, esp.corrente_max_por_mppt, esp.corrente_max_mppt, esp.corrente_max_entrada_dc_a),
+        corrente_ac_saida: n(can.corrente_ac_saida, esp.corrente_ac_saida, esp.corrente_ac_saida_a),
+      }
+    }
+  }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
-    composicao: (() => { try { return composicaoDoProjeto(projeto) } catch { return null } })() })
+    composicao, catalogoInversores })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {
@@ -129,6 +143,15 @@ router.put('/folha', async (req, res) => {
       'homologacao.folha.dados': dados, 'homologacao.folha.atualizado_em': new Date(),
       'homologacao.folha.atualizado_por': req.auth?.nome || req.auth?.email || req.auth?.id || null,
     } })
+    // CPF/CNPJ digitado aqui completa o cadastro do cliente (só se estiver vazio).
+    if (v.dados.documento) {
+      const proj = await ProjetoFV.findOne(filtro, { clienteId: 1 }).lean()
+      if (proj?.clienteId && mongoose.Types.ObjectId.isValid(proj.clienteId)) {
+        await Cliente.updateOne(aplicarEscopo({ _id: proj.clienteId, $or: [{ cpf_cnpj: '' }, { cpf_cnpj: null }, { cpf_cnpj: { $exists: false } }] },
+          req, { contexto: 'homolog.cliente.doc' }),
+        { $set: { cpf_cnpj: formatarDocumento(v.dados.documento), tipo: v.dados.documento.length === 14 ? 'Pessoa Jurídica' : 'Pessoa Física' } })
+      }
+    }
     _auditar(req, 'FOLHA_ATUALIZADA', req.params.projetoId, Object.keys(v.dados).join(','))
     res.json(await _folha(req))
   } catch (err) {

@@ -91,7 +91,10 @@ const DISJUNTORES_COMERCIAIS = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 16
  * comercial. Mono/bi pela tensão de fase (220 V); tri por √3·380 V.
  * Sugestão: o unifilar e a ficha do inversor prevalecem.
  */
-export function disjuntorCaSugerido({ potenciaKw, fases }) {
+export function disjuntorCaSugerido({ potenciaKw, fases, correnteSaidaA = null }) {
+  // Corrente de saída do cadastro do inversor manda; sem ela, potência ÷ tensão.
+  const ic = Number(correnteSaidaA)
+  if (Number.isFinite(ic) && ic > 0) return DISJUNTORES_COMERCIAIS.find((v) => v >= ic * 1.25) ?? null
   const p = Number(potenciaKw)
   if (!Number.isFinite(p) || p <= 0 || ![1, 2, 3].includes(fases)) return null
   const i = fases === 3 ? (p * 1000) / (Math.sqrt(3) * 380) : (p * 1000) / 220
@@ -114,6 +117,8 @@ export const CAMPOS_FOLHA = Object.freeze({
   uc_complemento: { tipo: 'texto' }, uc_cep: { tipo: 'texto' },
   // Portal: "Código da unidade" aceita só números (máx. 15).
   uc_codigo: { tipo: 'digitos', max: 15 },
+  // CPF/CNPJ do titular digitado na homologação (também vai ao cadastro do cliente).
+  documento: { tipo: 'cpf_cnpj' },
   cnae_codigo: { tipo: 'texto' }, cnae_descricao: { tipo: 'texto' },
   data_implantacao: { tipo: 'data' },
   carga_instalada_kw: { tipo: 'numero', min: 0.01, max: 100000 },
@@ -131,6 +136,34 @@ export const CAMPOS_FOLHA = Object.freeze({
   protecao_cc_a: { tipo: 'numero', min: 1, max: 10000 },
 })
 
+/** CPF (11) ou CNPJ (14) com dígitos verificadores corretos. */
+export function documentoValido(d) {
+  d = String(d ?? '').replace(/\D/g, '')
+  if (!/^(\d{11}|\d{14})$/.test(d) || /^(\d)\1+$/.test(d)) return false
+  const dv = (base, pesos) => {
+    const r = base.split('').reduce((a, x, i) => a + Number(x) * pesos[i], 0) % 11
+    return r < 2 ? 0 : 11 - r
+  }
+  if (d.length === 11) {
+    const p1 = [10, 9, 8, 7, 6, 5, 4, 3, 2]
+    const d1 = (() => { const r = (d.slice(0, 9).split('').reduce((a, x, i) => a + Number(x) * p1[i], 0) * 10) % 11; return r === 10 ? 0 : r })()
+    const p2 = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]
+    const d2 = (() => { const r = (d.slice(0, 10).split('').reduce((a, x, i) => a + Number(x) * p2[i], 0) * 10) % 11; return r === 10 ? 0 : r })()
+    return d1 === Number(d[9]) && d2 === Number(d[10])
+  }
+  const p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+  const p2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+  return dv(d.slice(0, 12), p1) === Number(d[12]) && dv(d.slice(0, 13), p2) === Number(d[13])
+}
+
+/** Máscara de exibição: 000.000.000-00 / 00.000.000/0000-00. */
+export function formatarDocumento(d) {
+  d = String(d ?? '').replace(/\D/g, '')
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+  return d
+}
+
 /** Valida e normaliza o que veio da tela. `null`/'' apaga o campo. */
 export function validarDadosFolha(entrada) {
   const dados = {}
@@ -147,6 +180,10 @@ export function validarDadosFolha(entrada) {
       const d = typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\D/g, '') : ''
       if (!d) erros.push(`${k}: só números`)
       else if (d.length > def.max) erros.push(`${k}: no máximo ${def.max} dígitos`)
+      else dados[k] = d
+    } else if (def.tipo === 'cpf_cnpj') {
+      const d = typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\D/g, '') : ''
+      if (!documentoValido(d)) erros.push(`${k}: CPF/CNPJ inválido (confira os dígitos)`)
       else dados[k] = d
     } else if (def.tipo === 'numero') {
       const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v
@@ -236,7 +273,7 @@ export function separarEndereco(texto) {
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null } = {}) {
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, catalogoInversores = {} } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -245,7 +282,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const motivo = CHAVES_MOTIVO.includes(dados.motivo) ? dados.motivo : null
   const tem = (k) => dados[k] !== undefined && dados[k] !== null
 
-  const doc = digitos(cliente?.cpf_cnpj) || digitos(fe.cpf_cnpj)
+  const doc = digitos(dados.documento) || digitos(cliente?.cpf_cnpj) || digitos(fe.cpf_cnpj)
   const tipoDoc = doc.length === 14 ? 'CNPJ' : doc.length === 11 ? 'CPF' : null
   // A extração às vezes troca subgrupo e classe ("Residencial" em subgrupo, "B1" em classificacao).
   const ehSubgrupo = (x) => /^[AB]\d?[a-z]?$/i.test(String(x ?? '').trim())
@@ -279,14 +316,23 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const lat = paraGMS(loc.latitude ?? fe.latitude)
   const lon = paraGMS(loc.longitude ?? fe.longitude)
   const modSug = modalidadeSugerida({ beneficiarias, docTitular: doc })
+  // Beneficiárias do cadastro do projeto: por % ou por prioridade (ordem).
+  const benefs = beneficiarias.filter((b) => b && b.ativa !== false)
+    .sort((a, b) => (a.tipoRateio === 'prioridade' && b.tipoRateio === 'prioridade' ? Number(a.valor) - Number(b.valor) : 0))
+  const tipoComp = !benefs.length ? null : benefs.every((b) => b.tipoRateio === 'percentual') ? 'Porcentagem'
+    : benefs.every((b) => b.tipoRateio === 'prioridade') ? 'Prioridade' : null
+  const somaPct = benefs.reduce((a, b) => a + (b.tipoRateio === 'percentual' ? Number(b.valor) || 0 : 0), 0)
   // Equipamentos (composição do projeto). Fabricante/modelo: procurar igual no catálogo do portal.
   const modulos = composicao?.modulos ?? []
   const inversores = composicao?.inversores ?? []
   const fasesNum = (f) => (typeof f === 'number' ? f : fasesDaLigacao(f))
   const fasesInv = inversores.length && inversores.every((v) => fasesNum(v.fases) === fasesNum(inversores[0].fases))
     ? fasesNum(inversores[0].fases) : null
+  // Cadastro (catálogo) do inversor: corrente CC máx. por MPPT e corrente CA de saída.
+  const cat0 = inversores.length === 1 ? (catalogoInversores?.[String(inversores[0].equipamento_id)] ?? null) : null
   const disjCa = inversores.length === 1 && Number(inversores[0].quantidade ?? 1) === 1
-    ? disjuntorCaSugerido({ potenciaKw: inversores[0].potencia_kw, fases: fasesInv }) : null
+    ? disjuntorCaSugerido({ potenciaKw: inversores[0].potencia_kw, fases: fasesInv, correnteSaidaA: cat0?.corrente_ac_saida }) : null
+  const correnteCc = num(cat0?.corrente_max_por_mppt)
   const opcao = (lista, chave) => lista.find((o) => o.chave === chave)?.rotulo ?? null
   const sim = (b) => (b === true ? 'Sim' : b === false ? 'Não' : null)
 
@@ -318,8 +364,8 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
       ...(motivo !== 'ligacao_nova' ? [ed('uc_codigo', 'Código da unidade consumidora (só números)', {
         padrao: digitos(fe.codigo_instalacao) || digitos(fe.numero_cliente) || null, obrigatorio: true })] : []),
-      c('tipo_documento', 'Tipo de documento', tipoDoc, 'sistema', true),
-      c('documento', 'CPF/CNPJ', doc || null, 'sistema', true),
+      { ...ed('documento', 'CPF/CNPJ do titular', { padrao: doc || null, obrigatorio: true }),
+        nota: tipoDoc ? `No portal, escolha ${tipoDoc}.` : null },
     ] },
     titular: { titulo: 'Titular e endereço', campos: [
       c('classe', 'Classe', classe, 'sistema'),
@@ -367,7 +413,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),
       ed('protecao_cc_tipo', 'Proteção CC: tipo', { padrao: 'integrada', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
-      ed('protecao_cc_a', 'Proteção CC: corrente (A)', { fmt: (x) => br(x, 0), obrigatorio: true }),
+      ed('protecao_cc_a', 'Proteção CC: corrente (A)', { padrao: correnteCc, origemPadrao: 'sistema', fmt: (x) => br(x, 1), obrigatorio: true }),
     ] },
     uc: { titulo: 'Dados da unidade consumidora', campos: [
       ...(grupoA ? [] : [ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
@@ -385,9 +431,15 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('tarifa_branca', 'Tarifa branca', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
       ed('carga_perturbadora', 'Carga perturbadora', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
     ] },
-    compensacao: { titulo: 'Lista de compensação', campos: beneficiarias.length
-      ? beneficiarias.map((b, i) => c(`benef_${i + 1}`, `Unidade ${i + 1}`,
-        [b.contaContrato, b.titular, b.tipoRateio === 'percentual' ? `${br(b.valor)}%` : `prioridade ${b.valor}`].filter(Boolean).join(' · '), 'sistema'))
+    compensacao: { titulo: 'Lista de compensação', campos: benefs.length
+      ? [
+        c('tipo_compensacao', 'Tipo de compensação', tipoComp, 'sistema', true,
+          { nota: tipoComp === 'Porcentagem' && Math.abs(somaPct - 100) > 0.01 ? `Os percentuais somam ${br(somaPct)}% (devem somar 100%).` : null }),
+        ...benefs.map((b, i) => c(`benef_${i + 1}`, tipoComp === 'Prioridade' ? `${i + 1}ª prioridade` : `Unidade ${i + 1}`,
+          [b.contaContrato, b.titular, b.tipoRateio === 'percentual' ? `${br(b.valor)}%` : null].filter(Boolean).join(' · '), 'sistema', false,
+          { partes: [{ rotulo: 'conta contrato', valor: digitos(b.contaContrato) || null },
+            ...(b.tipoRateio === 'percentual' ? [{ rotulo: '%', valor: br(b.valor) }] : [])].filter((x) => x.valor) })),
+      ]
       : [c('benef_nenhuma', 'Unidades beneficiárias', null, 'sistema', motivo === 'lista_compensacao')] },
     solicitante: { titulo: 'Solicitante', campos: [
       c('solicitante_nome', 'Nome do solicitante', txt(ec.razaoSocial) ?? txt(ec.nomeFantasia), 'sistema', true),
@@ -400,7 +452,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
 
   // Compensação só aparece com beneficiárias (ou no motivo 6).
   const chaves = (motivo ? BLOCOS_POR_MOTIVO[motivo] : ['identificacao'])
-    .filter((k) => k !== 'compensacao' || beneficiarias.length || motivo === 'lista_compensacao')
+    .filter((k) => k !== 'compensacao' || benefs.length || motivo === 'lista_compensacao')
   const ucExiste = motivo && motivo !== 'ligacao_nova'
   // O que a Alice faz em cada campo: preencher (falta ou é dela), conferir (veio pronto) ou nada (o portal traz).
   const acao = (x) => (ucExiste && PORTAL_PREENCHE.has(x.chave) ? 'portal'
@@ -412,7 +464,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const bloqueios = []
   if (!tipoDoc) {
     bloqueios.push({ codigo: 'SEM_DOCUMENTO', campos: ['documento'],
-      texto: 'Falta o CPF/CNPJ do titular. Sem ele não se homologa: peça ao comercial para completar o cadastro do cliente.' })
+      texto: 'Falta o CPF/CNPJ do titular. Sem ele não se homologa: digite no campo CPF/CNPJ (vai também para o cadastro do cliente) ou peça ao comercial.' })
   }
   if (fases === 2) {
     bloqueios.push({ codigo: 'BIFASICO', campos: ['tipo_conexao'],

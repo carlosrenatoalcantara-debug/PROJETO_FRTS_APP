@@ -14,7 +14,7 @@ import http from 'node:http'
 import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido } from '../homologacao/folhaHomologacao.js'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido, documentoValido, formatarDocumento } from '../homologacao/folhaHomologacao.js'
 import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela } from '../homologacao/padraoEntradaCosern.js'
 
 let falhas = 0
@@ -51,7 +51,7 @@ ok(sem.motivo === null && sem.blocos.length === 1 && sem.faltando.some((f) => f.
 const f1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
 ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,coordenadas,geracao,equipamentos,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
-ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento').valor === 'CPF', 'documento só dígitos + tipo')
+ok(campo(f1, 'documento').valor === '12345678901' && !campo(f1, 'tipo_documento') && campo(f1, 'documento').nota === 'No portal, escolha CPF.', 'documento só dígitos; sem quadro de tipo')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
 ok(campo(f1, 'latitude').valor === `-5° 47' 42"` && campo(f1, 'latitude').partes.map((x) => x.valor).join('|') === '-5|47|42',
   'coordenadas em inteiros (listas do portal), graus/min/seg copiáveis')
@@ -94,10 +94,10 @@ ok(bitolaDaTabela(cat('T12'), { isolacao: 'pvc_cobre' }) === 70 && bitolaDaTabel
   'T12 PVC 70; subterrâneo pela coluna subterrâneo')
 const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'lista_compensacao' },
   beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 40 }] })
-ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%', 'motivo 6: lista de compensação')
+ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%' && campo(f6, 'tipo_compensacao').valor === 'Porcentagem', 'motivo 6: lista de compensação')
 ok(campo(f6, 'modalidade').valor === null && f6.faltando.some((x) => x.chave === 'modalidade'), 'com beneficiária: modalidade não é inventada')
 const pj = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678000199' } }, dados: { motivo: 'email_fatura' } })
-ok(campo(pj, 'tipo_documento').valor === 'CNPJ' && !!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
+ok(campo(pj, 'documento').nota === 'No portal, escolha CNPJ.' && !!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
 
 ok(montarFolha({ projeto: {} }).bloqueios.some((b) => b.codigo === 'SEM_DOCUMENTO') && !f1.bloqueios.length, 'sem CPF/CNPJ: bloqueio; com CPF: livre')
 const bi = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678901', tipo_ligacao: 'Bifásico' } }, dados: { motivo: 'ligacao_nova' } })
@@ -140,6 +140,11 @@ const doc = await ProjetoFV.findById(pid).lean()
 ok(doc.homologacao.folha.dados.disjuntor_entrada_a === 50 && doc.homologacao.folha.dados.fator_potencia === 0.92
   && !('uc_bairro' in doc.homologacao.folha.dados), 'PUT mescla; vazio remove')
 ok((await req('PUT', { dados: { fator_potencia: 3 } })).s === 400, 'inválido: 400')
+ok((await req('PUT', { dados: { documento: '111.111.111-11' } })).s === 400 && (await req('PUT', { dados: { documento: '529.982.247-20' } })).s === 400,
+  'CPF com dígito errado: 400')
+r = await req('PUT', { dados: { documento: '529.982.247-25' } })
+ok(r.s === 200 && r.b.dados.documento === '52998224725' && !r.b.bloqueios.some((b) => b.codigo === 'SEM_DOCUMENTO'), 'CPF válido digitado: grava e desbloqueia')
+await req('PUT', { dados: { documento: null } })
 ok((await fetch(base + '/pedido-comercial', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status === 409,
   'com CPF: nada a pedir (409)')
 await ProjetoFV.updateOne({ _id: pid }, { $unset: { 'fatura_extracao.cpf_cnpj': 1 } })
@@ -209,6 +214,26 @@ await mongo.stop()
   const semEq = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' } })
   ok(semEq.faltando.some((f) => f.chave === 'inversor_1'), 'sem inversor no projeto: falta')
   ok(!montarFolha({ projeto: PROJ, dados: { motivo: 'desconexao' }, composicao: comp }).blocos.some((b) => b.chave === 'equipamentos'), 'desconexão: sem equipamentos')
+}
+
+ok(documentoValido('52998224725') && documentoValido('11.222.333/0001-81') && !documentoValido('11111111111') && !documentoValido('123'),
+  'validação de CPF/CNPJ pelos dígitos verificadores')
+ok(formatarDocumento('52998224725') === '529.982.247-25' && formatarDocumento('11222333000181') === '11.222.333/0001-81', 'máscara do documento')
+
+{
+  // Correntes do cadastro do inversor; lista de compensação do cadastro de beneficiárias.
+  const comp = { modulos: [], inversores: [{ marca: 'G', modelo: 'X', quantidade: 1, potencia_kw: 12, fases: 3, equipamento_id: 'e1' }] }
+  const fc = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova' }, composicao: comp,
+    catalogoInversores: { e1: { corrente_max_por_mppt: 16, corrente_ac_saida: 30 } } })
+  ok(campo(fc, 'protecao_cc_a').valor === '16' && campo(fc, 'protecao_cc_a').acao === 'conferir', 'corrente CC do cadastro do inversor (16 A)')
+  ok(campo(fc, 'protecao_ca_a').valor === '40', 'disjuntor CA pela corrente de saída do cadastro: 30 × 1,25 = 37,5 → 40 A')
+  const pr = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'lista_compensacao' }, beneficiarias: [
+    { contaContrato: '7002', tipoRateio: 'prioridade', valor: 2 }, { contaContrato: '7001', tipoRateio: 'prioridade', valor: 1 }] })
+  ok(campo(pr, 'tipo_compensacao').valor === 'Prioridade' && campo(pr, 'benef_1').rotulo === '1ª prioridade' && campo(pr, 'benef_1').valor === '7001',
+    'prioridade: tipo e ordem do cadastro')
+  const pc = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'lista_compensacao' }, beneficiarias: [
+    { contaContrato: '7001', tipoRateio: 'percentual', valor: 60 }, { contaContrato: '7002', tipoRateio: 'percentual', valor: 30 }] })
+  ok(campo(pc, 'tipo_compensacao').valor === 'Porcentagem' && /90%/.test(campo(pc, 'tipo_compensacao').nota ?? ''), 'porcentagem: avisa quando não soma 100%')
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
