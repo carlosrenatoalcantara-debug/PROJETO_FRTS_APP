@@ -53,8 +53,10 @@ ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,coordenadas,geracao,u
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
 ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento').valor === 'CPF', 'documento só dígitos + tipo')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
-ok(campo(f1, 'latitude').valor === `-5° 47' 42,12"` && campo(f1, 'latitude').partes.map((x) => x.valor).join('|') === '-5|47|42,12',
-  'coordenadas numa linha, com graus/min/seg copiáveis')
+ok(campo(f1, 'latitude').valor === `-5° 47' 42"` && campo(f1, 'latitude').partes.map((x) => x.valor).join('|') === '-5|47|42',
+  'coordenadas em inteiros (listas do portal), graus/min/seg copiáveis')
+const arred = montarFolha({ projeto: { localizacao: { latitude: -5.99999, longitude: -35.2 } }, dados: { motivo: 'ligacao_nova' } })
+ok(campo(arred, 'latitude').partes.map((x) => x.valor).join('|') === '-6|0|0', '59,96 seg arredonda para -6 0 0 (vai um)')
 ok(campo(f1, 'tensao_atendimento').valor === '220' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
 ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação local', 'B1 = baixa; sem beneficiária = compensação local')
 ok(campo(f1, 'fator_potencia').valor === '0,92' && campo(f1, 'fator_potencia').origem === 'padrao', 'fator de potência 0,92 pré-preenchido')
@@ -156,5 +158,17 @@ ok((await req('GET')).s === 404 && (await req('PUT', { dados: { uc_numero: '1' }
 srv.close()
 await mongoose.disconnect()
 await mongo.stop()
+
+{
+  const v = validarDadosFolha({ uc_codigo: '2215.057.032-0' })
+  ok(v.ok && v.dados.uc_codigo === '22150570320', 'código da UC: tira pontuação, fica só número')
+  ok(!validarDadosFolha({ uc_codigo: 'abc' }).ok, 'código da UC sem dígito é recusado')
+  ok(!validarDadosFolha({ uc_codigo: '1234567890123456' }).ok, 'código da UC com mais de 15 dígitos é recusado')
+  const f2 = montarFolha({ projeto: { fatura_extracao: { codigo_instalacao: '7000-123.45' } }, dados: { motivo: 'modificacao_contratual_conexao' } })
+  ok(campo(f2, 'uc_codigo')?.valor === '700012345', 'motivo 2: código da UC vem da fatura, só dígitos')
+  const f1n = montarFolha({ projeto: { fatura_extracao: { codigo_instalacao: '7000' } }, dados: { motivo: 'ligacao_nova' } })
+  ok(!campo(f1n, 'uc_codigo'), 'ligação nova: sem código da UC')
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
 process.exit(falhas ? 1 : 0)
