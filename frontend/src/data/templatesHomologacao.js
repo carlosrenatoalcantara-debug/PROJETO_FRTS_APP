@@ -1,3 +1,4 @@
+import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 // Templates de documentos para homologação de sistemas fotovoltaicos
 // AVISO: Estes templates são modelos orientativos. Devem ser revisados por
 // profissional habilitado (engenheiro eletricista com CREA ativo) antes do uso.
@@ -231,20 +232,23 @@ AVISO: Modelo orientativo. Adaptar conforme exigências específicas da concessi
 
 export function gerarDadosART(d) {
   const { empresa = {}, cliente = {}, projeto = {}, localizacao = {}, consumo = {}, dimensionamento = {} } = d
+  // 2026-12-06: o documento segue o registro do RT — TRT (CFT) ou ART (CREA).
+  const rt = empresa.responsavelTecnico
+  const doc = documentoDeResponsabilidade(rt)
   return `
-DADOS PARA PREENCHIMENTO DE ART (CREA/CFT)
-Sistema: e-CAT CREA ou Sistema CFT online
+DADOS PARA PREENCHIMENTO DE ${doc.sigla} (${doc.conselho})
+Sistema: ${doc.sistema}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 DADOS DO PROFISSIONAL
   Nome completo   : ${empresa.responsavelTecnico?.nome ?? '________________________________'}
-  Registro        : ${empresa.responsavelTecnico?.tipoRegistro ?? 'CREA'} ${empresa.responsavelTecnico?.registro ?? '_____________'} / ${empresa.responsavelTecnico?.uf ?? '__'}
-  Especialidade   : Engenharia Elétrica
+  Registro        : ${registroDoRT(rt) || '_____________'}
+  Modalidade      : ${rt?.modalidade || (doc.conselho === 'CFT' ? 'Técnico em Eletrotécnica' : doc.conselho === 'CREA' ? 'Engenharia Elétrica' : '_____________')}
 
-TIPO DE ART
-  ☐ ART de Projeto
-  ☐ ART de Execução
-  ☐ ART de Projeto + Execução (quando permitido)
+TIPO DE ${doc.sigla}
+  ☐ ${doc.sigla} de Projeto
+  ☐ ${doc.sigla} de Execução
+  ☐ ${doc.sigla} de Projeto + Execução (quando permitido)
 
 DADOS DO CONTRATANTE
   Nome/Razão Social: ${cliente.nome ?? '________________________________'}
@@ -262,17 +266,17 @@ DESCRIÇÃO DOS SERVIÇOS (sugestão)
 ENQUADRAMENTO NA TABELA DE ATIVIDADES (sugestão)
   • Código: 01 – Projeto / Instalações Elétricas
   • Descrição: Projeto de instalação elétrica de baixa tensão (sistema fotovoltaico)
-  • Valor de referência: Verificar tabela de honorários do CREA/UF vigente
+  • Valor de referência: verificar a tabela vigente do ${doc.conselho}
 
 VALOR DA OBRA/SERVIÇO
   Valor estimado dos equipamentos: R$ ${projeto.valorReais?.toLocaleString('pt-BR') ?? '__________'}
-  Obs: O valor da ART é calculado automaticamente pelo sistema do CREA
+  Obs: A taxa da ${doc.sigla} é calculada pelo sistema do ${doc.conselho}
 
 ANOTAÇÕES IMPORTANTES
-  • Guardar cópia da ART assinada para o dossiê do projeto
+  • Guardar cópia da ${doc.sigla} assinada para o dossiê do projeto
   • Enviar cópia ao cliente e arquivar via dossiê
   • Para sistemas > 75 kWp: verificar necessidade de licença ambiental
-  • Para execução: ART deve ser registrada ANTES do início dos serviços
+  • Para execução: a ${doc.sigla} deve ser registrada ANTES do início dos serviços
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 AVISO: Apenas o profissional habilitado pode emitir e assinar a ART.

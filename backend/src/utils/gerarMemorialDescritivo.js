@@ -31,6 +31,7 @@
  *    (projeto.especificacao) — o que SERÁ instalado. É a mesma estrutura que alimenta
  *    o Unifilar e a Lista de Materiais, então os três não podem divergir.
  */
+import { registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 import { especificacaoDoProjeto } from '@fortesolar/diagram-engine/adapters/especificacao-ev'
 
 // Capacidade de condução (Iz) por bitola — NBR 5410 Tab.36 (Cu 70°C, método B1),
@@ -313,7 +314,9 @@ function ouBranco(valor, { sufixo = '', casas = null } = {}) {
 //    no endereço completo). Entra quando o lote do endereço estruturado + CEP for feito.
 function blocoIdentificacao(doc, x, y, largura, projeto, cliente, tecnico) {
   const rtNome = esc(tecnico?.nome) || '—'
-  const rtReg = tecnico?.crea ? `CREA ${esc(tecnico.crea)}` : (tecnico?.cft ? `CFT ${esc(tecnico.cft)}` : '')
+  // Aceita Técnico/snapshot/Configurações (2026-12-06): antes só `crea`/`cft`,
+  // que o cadastro atual não grava — o registro saía em branco.
+  const rtReg = esc(registroDoRT(tecnico))
   const data = esc(projeto.data) || new Date().toLocaleDateString('pt-BR')
   const ou = (v) => (v === 0 ? '0' : (esc(v) || '—'))
   const cidadeUF = [esc(cliente?.cidade), esc(cliente?.estado)].filter(Boolean).join(' / ') || '—'
@@ -643,7 +646,7 @@ export function desenharMemorialDescritivo(doc, projetoOriginal, clienteOriginal
   doc.moveTo(margem, linhaY).lineTo(margem + larguraAssin, linhaY).stroke('#94a3b8')
   doc.moveTo(xDir, linhaY).lineTo(xDir + larguraAssin, linhaY).stroke('#94a3b8')
   doc.font('Helvetica').fontSize(7.6).fillColor('#334155')
-    .text(`Responsável Técnico: ${esc(tecnico.nome) || '—'}${tecnico.crea ? ` — CREA ${esc(tecnico.crea)}` : ''}${tecnico.cft ? ` — CFT ${esc(tecnico.cft)}` : ''}`,
+    .text(`Responsável Técnico: ${esc(tecnico.nome) || '—'}${registroDoRT(tecnico) ? ` — ${esc(registroDoRT(tecnico))}` : ''}`,
       margem, linhaY + 3, { width: larguraAssin })
   doc.text(`Cliente: ${esc(cliente.nome) || '—'}${cliente.cpf_cnpj ? ` — CPF/CNPJ ${esc(cliente.cpf_cnpj)}` : ''}`, xDir, linhaY + 3, { width: larguraAssin })
 }

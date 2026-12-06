@@ -7,6 +7,7 @@
  * pode não estar disponível no path relativo. Import dinâmico com fallback garante
  * que o servidor inicia mesmo sem o Engine — o endpoint retorna 501 nesse caso.
  */
+import { registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 import PDFDocument from 'pdfkit'
 import SVGtoPDF from 'svg-to-pdfkit'
 import mongoose from 'mongoose'
@@ -81,7 +82,7 @@ export function desenharLogoEAssinaturasP2(doc, logoBase64, cliente = {}, tecnic
   const H = doc.page.height
   const yTop = H - 100
   const colW = 212
-  const rtReg = tecnico?.crea ? `CREA ${esc2(tecnico.crea)}` : (tecnico?.cft ? `CFT ${esc2(tecnico.cft)}` : '')
+  const rtReg = esc2(registroDoRT(tecnico))
   const colunas = [
     [268, 'CLIENTE', esc2(cliente?.nome), cliente?.cpf_cnpj ? `CPF/CNPJ ${esc2(cliente.cpf_cnpj)}` : ''],
     [488, 'RESPONSÁVEL TÉCNICO', esc2(tecnico?.nome), rtReg],

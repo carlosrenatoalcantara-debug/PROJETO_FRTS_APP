@@ -1,4 +1,5 @@
 import { montarPayloadEngenharia } from './engineeringPresentation.js'
+import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 // ── P1-PARECER-ENGINEERING-WIRE-01 — helpers do fluxo de documentos ──────────
 const DISCLAIMER_FALLBACK = 'Valor estimado conservadoramente — sujeito à validação técnica.'
@@ -327,7 +328,10 @@ export function gerarMemorialDescritivo(projeto, cliente, opts = {}) {
     : 'Especificações do snapshot do projeto (catálogo não vinculado por ID).'
 
   const dataTentativa = new Date().toLocaleDateString('pt-BR')
-  const responsavelTecnico = process.env.RESPONSAVEL_TECNICO || 'Engenheiro Responsável'
+  // RT do cadastro (snapshot do projeto ou Configurações), não de variável de ambiente.
+  const responsavelTecnico = opts.rt?.nome || 'Responsável técnico não cadastrado'
+  const registroRT = registroDoRT(opts.rt) || 'Registro não cadastrado'
+  const docRT = documentoDeResponsabilidade(opts.rt)
 
   const memorial = `
 ═══════════════════════════════════════════════════════════════════════════
@@ -421,7 +425,7 @@ Lado AC:
   ✓ ABNT NBR 14039:2005 - Instalações elétricas de média tensão (13,8kV)
   ✓ NR10 - Segurança em instalações e serviços em eletricidade
   ✓ ABNT NBR IEC 61936-1:2015 - Segurança de sistemas elétricos
-  ✓ Resolução ANEEL nº 482/2012 - Microgeração distribuída
+  ✓ Lei 14.300/2022 e REN ANEEL 1.000/2021 - Micro e minigeração distribuída
   ✓ Norma Técnica da Concessionária Local (${concessionaria || 'N/A'})
 
 10.1 CERTIFICAÇÕES DOS EQUIPAMENTOS (catálogo)
@@ -443,7 +447,7 @@ Empresa Instaladora: Forte Solar Energia
 Data do Projeto: ${dataTentativa}
 Assinado por: _________________________________
                  ${responsavelTecnico}
-                 ${process.env.CREA_NÚMERO || 'CREA/CFT nº'}
+                 ${registroRT}
 
 ════════════════════════════════════════════════════════════════════════════
 Documento gerado automaticamente em ${dataTentativa}
@@ -467,7 +471,10 @@ export function gerarCartaConcessionaria(projeto, cliente, opts = {}) {
   } = projeto
 
   const dataAtual = new Date().toLocaleDateString('pt-BR')
-  const responsavelTecnico = process.env.RESPONSAVEL_TECNICO || 'Engenheiro Responsável'
+  // RT do cadastro (snapshot do projeto ou Configurações), não de variável de ambiente.
+  const responsavelTecnico = opts.rt?.nome || 'Responsável técnico não cadastrado'
+  const registroRT = registroDoRT(opts.rt) || 'Registro não cadastrado'
+  const docRT = documentoDeResponsabilidade(opts.rt)
 
   const carta = `
 ════════════════════════════════════════════════════════════════════════════
@@ -518,7 +525,7 @@ DOCUMENTAÇÃO ANEXADA
 
 [✓] Memorial Descritivo do Sistema
 [✓] Diagrama Unifilar
-[✓] ART (Anotação de Responsabilidade Técnica)
+[✓] ${docRT.sigla} (${docRT.nome})
 [✓] Projeto de Aterramento
 [✓] Relatório Técnico da Concessionária Local
 [✓] Comprovante de Propriedade do Imóvel
@@ -531,7 +538,7 @@ INFORMAÇÕES TÉCNICAS
 O sistema foi dimensionado conforme normas técnicas:
 • ABNT NBR 16690:2019 (Instalação de sistemas fotovoltaicos)
 • ABNT NBR 5410:2008 (Instalações elétricas de baixa tensão)
-• Resolução ANEEL nº 482/2012 (Microgeração distribuída)
+• Lei 14.300/2022 e REN ANEEL 1.000/2021 (micro e minigeração distribuída)
 • Normas técnicas de ${concessionaria || 'sua concessionária'}
 
 O sistema possui:
@@ -545,7 +552,7 @@ RESPONSÁVEL TÉCNICO
 ════════════════════════════════════════════════════════════════════════════
 
 Nome: ${responsavelTecnico}
-Registro: ${process.env.CREA_NÚMERO || 'CREA/CFT nº'}
+Registro: ${registroRT}
 Empresa: Forte Solar Energia
 
 ════════════════════════════════════════════════════════════════════════════
@@ -582,16 +589,17 @@ export function gerarDadosART(projeto, cliente, opts = {}) {
     endereco_completo = '',
   } = projeto
 
-  const responsavelTecnico = process.env.RESPONSAVEL_TECNICO || 'Engenheiro Responsável'
-  const creaNumero = process.env.CREA_NÚMERO || 'CREA/CFT nº'
+  // 2026-12-06: o RT vem do cadastro (snapshot do projeto ou Configurações) e o
+  // documento segue o registro dele — TRT (CFT) ou ART (CREA). Antes: nome de
+  // variável de ambiente, "Engenheiro Responsável" fixo e uma taxa inventada.
+  const rt = opts.rt ?? null
+  const documento = documentoDeResponsabilidade(rt)
   const dataAtual = new Date().toLocaleDateString('pt-BR')
 
-  // Cálculo estimado de valor da ART (referência CREA)
-  const valorART = potencia_kwp <= 5 ? 150 : potencia_kwp <= 10 ? 250 : 400
-
   const dadosART = {
-    responsavel_tecnico: responsavelTecnico,
-    crea_numero: creaNumero,
+    documento: `${documento.sigla} — ${documento.nome}`,
+    responsavel_tecnico: rt?.nome || 'Cadastre o responsável técnico em Configurações',
+    registro: registroDoRT(rt) || 'Registro não cadastrado',
     tipo_atividade: 'Projeto e Execução de Sistema de Geração Fotovoltaica',
     potencia_instalada: `${_potenciaInstalada(potencia_kwp, arranjosDoc)} kWp`,
     potencia_ac: `${_potenciaCA(inversor, arranjosDoc)} kW`,
@@ -601,25 +609,28 @@ export function gerarDadosART(projeto, cliente, opts = {}) {
     tipo_obra: 'Instalação em Edificação Existente',
     data_inicio_prevista: dataAtual,
     duracao_estimada: '7 a 10 dias',
-    valor_art_sugerido: `R$ ${valorART.toFixed(2)}`,
-    observacoes: 'Microgeração Distribuída conforme Resolução ANEEL 482/2012',
+    taxa: `Conforme a tabela vigente do ${documento.conselho}`,
+    observacoes: 'Micro/minigeração distribuída — Lei 14.300/2022 e REN ANEEL 1.000/2021',
     normas_aplicaveis: [
       'ABNT NBR 16690:2019',
       'ABNT NBR 5410:2008',
       'NR10 - Eletricidade',
-      'Resolução ANEEL 482/2012',
+      'Lei 14.300/2022 e REN ANEEL 1.000/2021',
     ],
   }
 
   return dadosART
 }
 
-export function gerarChecklistDocumentos(estado, concessionaria) {
+export function gerarChecklistDocumentos(estado, concessionaria, rt = null) {
+  // O documento de responsabilidade segue o registro do RT (TRT no CFT, ART no CREA).
+  const doc = documentoDeResponsabilidade(rt)
+  const RESP = { documento: `${doc.sigla} (${doc.nome})`, obrigatorio: true, descricao: `Emitida pelo responsável técnico no ${doc.conselho}` }
   const concessionariasChecklistMap = {
     COSERN: [
       { documento: 'Memorial Descritivo', obrigatorio: true, descricao: 'Descrição técnica do sistema' },
       { documento: 'Diagrama Unifilar', obrigatorio: true, descricao: 'Esquema de ligação do sistema' },
-      { documento: 'ART (Anotação de Responsabilidade Técnica)', obrigatorio: true, descricao: 'Registro profissional do engenheiro' },
+      RESP,
       { documento: 'Projeto de Aterramento', obrigatorio: true, descricao: 'Cálculo e esquema de aterramento' },
       { documento: 'Comprovante de Propriedade', obrigatorio: true, descricao: 'Escritura ou contrato do imóvel' },
       { documento: 'Identidade e CPF do Titular', obrigatorio: true, descricao: 'Cópias dos documentos' },
@@ -628,7 +639,7 @@ export function gerarChecklistDocumentos(estado, concessionaria) {
     CPFL: [
       { documento: 'Memorial Descritivo', obrigatorio: true, descricao: 'Descrição técnica do sistema' },
       { documento: 'Diagrama Unifilar', obrigatorio: true, descricao: 'Esquema de ligação' },
-      { documento: 'ART', obrigatorio: true, descricao: 'Anotação de Responsabilidade Técnica' },
+      RESP,
       { documento: 'Formulário de Conexão CPFL', obrigatorio: true, descricao: 'Formulário próprio da concessionária' },
       { documento: 'Planta da Edificação', obrigatorio: false, descricao: 'Localização dos componentes' },
       { documento: 'Comprovante de Propriedade', obrigatorio: true, descricao: 'Escritura ou contrato' },
@@ -636,7 +647,7 @@ export function gerarChecklistDocumentos(estado, concessionaria) {
     CEMIG: [
       { documento: 'Memorial Descritivo', obrigatorio: true },
       { documento: 'Diagrama Unifilar', obrigatorio: true },
-      { documento: 'ART', obrigatorio: true },
+      RESP,
       { documento: 'Formulário de Solicitação CEMIG', obrigatorio: true },
       { documento: 'Comprovante de Propriedade', obrigatorio: true },
       { documento: 'RG e CPF', obrigatorio: true },

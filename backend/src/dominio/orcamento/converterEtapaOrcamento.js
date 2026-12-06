@@ -39,7 +39,7 @@ export function itensDoKit(kit) {
   return [
     itemDeValor(kit.fornecedor ? `Kit fotovoltaico — ${kit.fornecedor}` : 'Kit fotovoltaico', kit.valor_kit_r, 'material'),
     itemDeValor('Frete', kit.frete_r, 'material'),
-    itemDeValor('Projeto elétrico / ART', kit.projeto_r, 'servico'),
+    itemDeValor('Projeto elétrico / ART-TRT', kit.projeto_r, 'servico'),
     itemDeValor('Mão de obra', kit.mao_obra_r, 'servico'),
   ].filter(Boolean)
 }

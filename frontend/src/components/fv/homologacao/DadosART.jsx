@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Copy, ExternalLink, Download } from 'lucide-react'
 import Button from '../../ui/Button'
 import { gerarPdfHomologacao } from '../../../utils/gerarPdfHomologacao'
+import { useEmpresa } from '../../../contexts/EmpresaContext'
+import { documentoDeResponsabilidade } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
@@ -16,11 +18,19 @@ const CREAS_POR_ESTADO = {
   'RS': 'https://www.crea-rs.org.br',
 }
 
+/** RT de Configurações; fora do EmpresaProvider (testes, telas isoladas) é null. */
+function useRTOpcional() {
+  try { return useEmpresa()?.empresa?.responsavelTecnico ?? null } catch { return null }
+}
+
 export default function DadosART({ projetoId, projeto, estado }) {
   const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
+  // O documento segue o registro do RT de Configurações: TRT (CFT) ou ART (CREA).
+  const docPadrao = documentoDeResponsabilidade(useRTOpcional())
+  const [docRT, setDocRT] = useState(docPadrao)
 
   async function obterDados() {
     setCarregando(true)
@@ -34,11 +44,12 @@ export default function DadosART({ projetoId, projeto, estado }) {
       })
 
       if (!res.ok) {
-        throw new Error('Erro ao obter dados ART')
+        throw new Error(`Erro ao obter dados da ${docRT.sigla}`)
       }
 
       const resposta = await res.json()
       setDados(resposta.dados)
+      if (resposta.documento?.sigla) setDocRT(resposta.documento)
     } catch (err) {
       setErro(`Erro: ${err.message}`)
     } finally {
@@ -47,7 +58,7 @@ export default function DadosART({ projetoId, projeto, estado }) {
   }
 
   function baixarPDF() {
-    const linhas = ['DADOS PARA PREENCHIMENTO DA ART', '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', '']
+    const linhas = [`DADOS PARA PREENCHIMENTO DA ${docRT.sigla}`, '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', '']
     for (const [chave, valor] of Object.entries(dados)) {
       if (Array.isArray(valor)) {
         linhas.push(chave.replace(/_/g, ' ').toUpperCase() + ':')
@@ -58,9 +69,9 @@ export default function DadosART({ projetoId, projeto, estado }) {
       linhas.push('')
     }
     linhas.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-    linhas.push('A ART deve ser registrada no CREA da região antes do início da instalação.')
+    linhas.push(`A ${docRT.sigla} deve ser registrada no ${docRT.conselho} antes do início da instalação.`)
     const doc = gerarPdfHomologacao({ tipo: 'art', dados: {}, texto: linhas.join('\n') })
-    doc.save(`dados-art-${projetoId}.pdf`)
+    doc.save(`dados-${docRT.sigla.toLowerCase().replace('/', '-')}-${projetoId}.pdf`)
   }
 
   function copiarTodosDados() {
@@ -78,29 +89,29 @@ export default function DadosART({ projetoId, projeto, estado }) {
     setTimeout(() => setCopiado(false), 2000)
   }
 
-  const urlCREA = CREAS_POR_ESTADO[estado] || 'https://www.confea.org.br'
+  const urlConselho = docRT.conselho === 'CREA' ? (CREAS_POR_ESTADO[estado] || docRT.url) : (docRT.url || 'https://www.cft.org.br')
 
   return (
     <div className="space-y-4">
       {!dados ? (
         <div className="bg-purple-50 border border-purple-200 rounded-lg p-6 space-y-4">
           <p className="text-sm text-slate-700">
-            Obtenha todos os dados necessários para preenchimento da ART (Anotação de Responsabilidade Técnica)
-            no CREA de sua região. A ART deve ser registrada ANTES de iniciar a instalação.
+            Obtenha todos os dados necessários para preenchimento da {docRT.sigla} ({docRT.nome})
+            no {docRT.conselho}. A {docRT.sigla} deve ser registrada ANTES de iniciar a instalação.
           </p>
           <Button
             onClick={obterDados}
             disabled={carregando}
             className="w-full"
           >
-            {carregando ? 'Carregando...' : 'Obter Dados para ART'}
+            {carregando ? 'Carregando...' : `Obter Dados para ${docRT.sigla}`}
           </Button>
         </div>
       ) : (
         <>
-          {/* Campos da ART */}
+          {/* Campos do documento de responsabilidade */}
           <div className="border border-slate-200 rounded-lg bg-white p-6 space-y-4">
-            <h4 className="font-semibold text-slate-900 mb-4">Informações para Preenchimento da ART</h4>
+            <h4 className="font-semibold text-slate-900 mb-4">Informações para Preenchimento da {docRT.sigla}</h4>
 
             {Object.entries(dados).map(([chave, valor]) => (
               <div key={chave} className="border-b border-slate-100 pb-3 last:border-0">
@@ -141,13 +152,13 @@ export default function DadosART({ projetoId, projeto, estado }) {
             </Button>
             <Button
               as="a"
-              href={urlCREA}
+              href={urlConselho}
               target="_blank"
               rel="noopener noreferrer"
               icone={ExternalLink}
               className="flex-1"
             >
-              CREA {estado}
+              {docRT.conselho === 'CREA' ? `CREA ${estado ?? ''}` : docRT.conselho}
             </Button>
           </div>
 
@@ -162,12 +173,12 @@ export default function DadosART({ projetoId, projeto, estado }) {
           {/* Instruções */}
           <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg space-y-3 text-xs text-purple-800">
             <p>
-              <strong>Como registrar a ART:</strong>
+              <strong>Como registrar a {docRT.sigla}:</strong>
             </p>
             <ol className="list-decimal list-inside space-y-1">
-              <li>Acesse o site do CREA de sua região</li>
+              <li>Acesse o {docRT.sistema}</li>
               <li>Faça login com seu cadastro profissional</li>
-              <li>Selecione "Nova ART" ou "Registrar Atividade"</li>
+              <li>Selecione "Nova {docRT.sigla}" ou "Registrar Atividade"</li>
               <li>Preencha com os dados acima</li>
               <li>Imprima e arquive o comprovante</li>
               <li>Envie à concessionária junto com os demais documentos</li>

@@ -6,6 +6,22 @@ import {
   gerarChecklistDocumentos,
 } from '../services/memorialDescritivoService.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
+import { EmpresaConfig } from '../models/EmpresaConfig.js'
+import { documentoDeResponsabilidade } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
+
+/**
+ * Responsável técnico dos documentos (2026-12-06): o congelado no projeto
+ * (snapshot) e, sem ele, o de Configurações. `null` quando nenhum existe —
+ * os textos ficam neutros (ART/TRT) em vez de supor engenheiro.
+ */
+async function _rtDosDocumentos(projDoc) {
+  const snap = projDoc?.governanca?.snapshot_responsavel_tecnico
+  if (snap?.nome) return snap
+  if (mongoose.connection.readyState !== 1) return null
+  const cfg = await EmpresaConfig.findOne({ chave: 'default' }).select('responsavel_tecnico').lean().catch(() => null)
+  const rt = cfg?.responsavel_tecnico
+  return rt && Object.values(rt).some((v) => v !== null && v !== undefined && String(v).trim() !== '') ? rt : null
+}
 import { Equipamento } from '../models/Equipamento.js'
 import { UnidadeBeneficiaria } from '../models/UnidadeBeneficiaria.js'
 import { projetoEstaCongelado } from '@fortesolar/fv-shared/estados/congelamento'
@@ -403,7 +419,8 @@ export async function gerarMemorial(req, res) {
     // bloco por grupo de inversor, em vez de descrever o primeiro como se fosse
     // o sistema inteiro.
     const arranjosDoc = _arranjosDocumentais(projDoc, deps.equipamentos)
-    const memorial = gerarMemorialDescritivo(projDoc, cliente, { ...deps, micros, arranjosDoc })
+    const rt = await _rtDosDocumentos(projDoc)
+    const memorial = gerarMemorialDescritivo(projDoc, cliente, { ...deps, micros, arranjosDoc, rt })
 
     res.json({
       sucesso: true,
@@ -433,7 +450,8 @@ export async function gerarCarta(req, res) {
     const { projeto: projDoc, origem } = _aplicarSnapshotEquip(projeto)
     if (_recusarSeNaoRepresentavel(projDoc, res)) return
     const arranjosDoc = _arranjosDocumentais(projDoc)
-    const carta = gerarCartaConcessionaria(projDoc, cliente, { arranjosDoc })
+    const rt = await _rtDosDocumentos(projDoc)
+    const carta = gerarCartaConcessionaria(projDoc, cliente, { arranjosDoc, rt })
 
     res.json({
       sucesso: true,
@@ -463,19 +481,22 @@ export async function obterDadosART(req, res) {
     const { projeto: projDoc, origem } = _aplicarSnapshotEquip(projeto)
     if (_recusarSeNaoRepresentavel(projDoc, res)) return
     const arranjosDoc = _arranjosDocumentais(projDoc)
-    const dadosART = gerarDadosART(projDoc, {}, { arranjosDoc })
+    const rt = await _rtDosDocumentos(projDoc)
+    const doc = documentoDeResponsabilidade(rt)
+    const dadosART = gerarDadosART(projDoc, {}, { arranjosDoc, rt })
 
     res.json({
       sucesso: true,
       tipo: 'dados_art',
       dados: dadosART,
+      documento: doc,
       origem,
       usou_snapshot: origem === 'snapshot',
       data_geracao: new Date().toISOString(),
       observacoes: {
-        1: 'Acesse o site do CREA de sua região para registrar a ART',
-        2: 'Potência ≤ 5kWp geralmente tem custo menor',
-        3: 'ART deve ser registrada ANTES da instalação iniciar',
+        1: `Registre a ${doc.sigla} no ${doc.sistema}`,
+        2: `A taxa segue a tabela vigente do ${doc.conselho}`,
+        3: `A ${doc.sigla} deve ser registrada ANTES do início da instalação`,
       },
     })
   } catch (err) {
@@ -519,7 +540,7 @@ export async function obterChecklist(req, res) {
     }
 
     // Template determinístico (base / fallback quando nunca foi salvo)
-    const template = gerarChecklistDocumentos(estado, concessionaria)
+    const template = gerarChecklistDocumentos(estado, concessionaria, await _rtDosDocumentos(null))
 
     // P1-NEW01-HOMOLOGACAO-PERSISTENCE-FIX-01: retorna o ESTADO REAL persistido no
     // Mongo (antes o GET gerava o template e ignorava o que foi salvo no Map).

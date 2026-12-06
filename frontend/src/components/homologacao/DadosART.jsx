@@ -3,6 +3,7 @@ import { Copy, Check, Download, Award, ExternalLink } from 'lucide-react'
 import Button from '../ui/Button'
 import { gerarDadosART } from '../../data/templatesHomologacao'
 import { gerarPdfHomologacao } from '../../utils/gerarPdfHomologacao'
+import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 export default function DadosART({ dados }) {
   const [copiado, setCopiado] = useState(false)
@@ -20,6 +21,7 @@ export default function DadosART({ dados }) {
   }
 
   const rt = dados.empresa?.responsavelTecnico
+  const docRT = documentoDeResponsabilidade(rt)
 
   return (
     <div className="space-y-4">
@@ -27,8 +29,8 @@ export default function DadosART({ dados }) {
         <div className="flex items-center gap-2">
           <Award size={18} className="text-slate-600" />
           <div>
-            <h3 className="font-semibold text-slate-900">Dados para ART</h3>
-            <p className="text-xs text-slate-500">Roteiro para preenchimento no e-CAT CREA</p>
+            <h3 className="font-semibold text-slate-900">Dados para {docRT.sigla}</h3>
+            <p className="text-xs text-slate-500">Roteiro para preenchimento no {docRT.sistema}</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -42,7 +44,7 @@ export default function DadosART({ dados }) {
       {/* Alertas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
-          <strong>⚠️ Importante:</strong> Somente o profissional habilitado pode emitir e assinar a ART.
+          <strong>⚠️ Importante:</strong> Somente o profissional habilitado pode emitir e assinar a {docRT.sigla}.
           Este documento é apenas um roteiro de preenchimento.
         </div>
         <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-800">
@@ -66,7 +68,7 @@ export default function DadosART({ dados }) {
           <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Responsável Técnico (das Configurações)</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
             <div><span className="text-slate-500">Nome: </span><strong>{rt.nome}</strong></div>
-            <div><span className="text-slate-500">Registro: </span><strong>{rt.tipoRegistro} {rt.registro}/{rt.uf}</strong></div>
+            <div><span className="text-slate-500">Registro: </span><strong>{registroDoRT(rt) || '—'}</strong></div>
           </div>
           {(!rt.nome || !rt.registro) && (
             <p className="text-xs text-amber-600 mt-2">
