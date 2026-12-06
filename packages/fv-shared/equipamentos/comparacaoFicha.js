@@ -16,8 +16,21 @@ export const SITUACAO = Object.freeze({ NOVO: 'novo', CONFERE: 'confere', DIVERG
  */
 export const CAMPOS_ESSENCIAIS = Object.freeze({
   modulo: Object.freeze({ obrigatorios: ['potencia_wp', 'voc', 'vmp', 'isc', 'coef_temp_voc'], complementares: ['noct', 'fusivel_serie_max'] }),
-  inversor: Object.freeze({ obrigatorios: ['potencia_kw', 'corrente_ac_saida'], complementares: [] }),
+  // Complementares do inversor: a janela CC que o dimensionamento confere
+  // (string: MPPT, tensões, corrente por MPPT; micro: entradas, faixa MPPT,
+  // corrente de entrada e potência de módulo — nunca oversizing, ver micro).
+  inversor: Object.freeze({
+    obrigatorios: ['potencia_kw', 'corrente_ac_saida'],
+    complementares: ['fases', 'n_mppts', 'entradas_por_mppt', 'tensao_max_entrada', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_por_mppt'],
+    complementaresMicro: ['entradas', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_entrada', 'potencia_modulo_max_w'],
+  }),
 })
+
+/** Microinversor pela especificação (topologia, subtipo ou nº de entradas). */
+export function ehMicro(espec = {}) {
+  const t = `${espec?.tipo_topologia ?? ''} ${espec?.subtipo ?? ''}`.toUpperCase()
+  return /MICRO/.test(t) || (Number(espec?.entradas) > 0 && !(Number(espec?.n_mppts) > 1 && /STRING/.test(t)))
+}
 
 const presente = (v) => v != null && !(typeof v === 'string' && v.trim() === '') && !(Array.isArray(v) && !v.length)
 
@@ -50,6 +63,8 @@ function valorBruto(espec, campo) {
  *   marcado; `diverge` desmarcado (o operador decide); `confere` não se aplica.
  */
 export function compararComFicha(tipo, especAtual = {}, especFicha = {}, ctx = {}) {
+  // Micro sem topologia no cadastro: a ficha (ou as entradas) decide, para os campos de micro entrarem.
+  if (ctx?.micro === undefined && tipo === 'inversor') ctx = { ...ctx, micro: ehMicro(especAtual) || ehMicro(especFicha) }
   const atuais = classificarCampos(tipo, especAtual || {}, {}, ctx)
   const propostos = new Map(classificarCampos(tipo, especFicha || {}, {}, ctx).map((c) => [c.key, c]))
   const linhas = []
@@ -93,10 +108,15 @@ export function aplicarFicha(especAtual, linhas, {
 export function lacunasDoEquipamento(tipo, especificacoes = {}) {
   const regra = CAMPOS_ESSENCIAIS[tipo]
   if (!regra) return { obrigatorios: [], complementares: [] }
-  const valores = new Map(classificarCampos(tipo, especificacoes || {}).map((c) => [c.key, c.valor]))
+  const micro = tipo === 'inversor' && ehMicro(especificacoes)
+  const valores = new Map(classificarCampos(tipo, especificacoes || {}, {}, { micro }).map((c) => [c.key, c.valor]))
+  // Número tem de ser número ≠ 0; texto (ex.: entradas por MPPT "2/2") basta estar presente.
   const falta = (k) => {
-    const n = Number(valores.get(k))
-    return !(presente(valores.get(k)) && Number.isFinite(n) && n !== 0)
+    const v = valores.get(k)
+    if (!presente(v)) return true
+    const n = Number(v)
+    return typeof v !== 'string' || /^[\d.,\s-]+$/.test(v) ? !(Number.isFinite(n) && n !== 0) : false
   }
-  return { obrigatorios: regra.obrigatorios.filter(falta), complementares: regra.complementares.filter(falta) }
+  const complementares = micro && regra.complementaresMicro ? regra.complementaresMicro : regra.complementares
+  return { obrigatorios: regra.obrigatorios.filter(falta), complementares: complementares.filter(falta) }
 }

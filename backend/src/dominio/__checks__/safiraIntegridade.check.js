@@ -16,6 +16,7 @@ import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { grafiaCanonica, normalizacoesDeMarca, planoUnificacao, reapontarIds, comMarcaCerta } from '../safira/integridade.js'
 import { Equipamento } from '../../models/Equipamento.js'
+import { lacunasDoEquipamento } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { SafiraProposta } from '../../models/Safira.js'
 import { iniciarRodada, aprovarProposta } from '../../services/safiraService.js'
 import { unificar } from '../../services/safiraUnificar.js'
@@ -33,6 +34,20 @@ const n = normalizacoesDeMarca([
   { _id: 'd', fabricante: 'Trina Solar' }, { _id: 'e', fabricante: 'Não especificado no documento' },
 ])
 ok(n.length === 1 && n[0].canonica === 'Deye' && n[0].trocar.map((t) => t._id).join() === 'b', 'só o DEYE é trocado; placeholder e marca única ficam fora')
+const saj = normalizacoesDeMarca([
+  { _id: 's1', fabricante: 'SAJ' }, { _id: 's2', fabricante: 'SAJ' },
+  { _id: 's3', fabricante: 'SAJ - Guangzhou Sanjing Electric Co.,Ltd.' },
+])
+ok(saj.length === 1 && saj[0].canonica === 'SAJ' && saj[0].trocar.map((t) => t._id).join() === 's3', 'razão social pendurada: "SAJ - Guangzhou…" → SAJ')
+
+// Inversor: janela CC conta como lacuna; micro tem a sua lista (sem oversizing).
+const lStr = lacunasDoEquipamento('inversor', { potencia_kw: 8, corrente_ac_saida: 34.8, fases: 1, n_mppts: 2 })
+ok(!lStr.obrigatorios.length && lStr.complementares.includes('tensao_mppt_max') && !lStr.complementares.includes('n_mppts'),
+  `string completo no obrigatório ainda vira alvo pela janela CC (${lStr.complementares})`)
+const lMic = lacunasDoEquipamento('inversor', { tipo_topologia: 'MICRO', potencia_kw: 2, corrente_ac_saida: 9.1, entradas: 4, entradas_por_mppt: [1, 1, 1, 1] })
+ok(lMic.complementares.includes('corrente_max_entrada') && !lMic.complementares.includes('n_mppts') && !lMic.complementares.includes('entradas')
+  && !lMic.complementares.includes('oversizing_max'), `micro: lista própria (${lMic.complementares})`)
+
 const p0 = { status: 'sem_ficha', campos: [] }
 const p1 = comMarcaCerta(p0, { fabricante: 'DEYE' }, 'Deye')
 ok(p1.status === 'pendente' && p1.campos[0].proposto === 'Deye', 'sem ficha + marca errada → pendente com a marca')
@@ -99,7 +114,7 @@ try {
   ok(copia?.removido?.modelo === 'SUN2000G3-US-220', 'cópia integral do apagado guardada')
 
   // marca: cadastro completo escrito "DEYE" vira proposta só de marca
-  const caixa = await Equipamento.create({ tipo: 'inversor', fabricante: 'DEYE', modelo: 'SUN1800G3-US-220', especificacoes: { potencia_kw: 1.8, corrente_ac_saida: 8.2 } })
+  const caixa = await Equipamento.create({ tipo: 'inversor', fabricante: 'DEYE', modelo: 'SUN1800G3-US-220', especificacoes: { tipo_topologia: 'MICRO', potencia_kw: 1.8, corrente_ac_saida: 8.2, entradas: 4, tensao_mppt_min: 20, tensao_mppt_max: 60, corrente_max_entrada: 13, potencia_modulo_max_w: 600 } })
   const r = await iniciarRodada({ gatilho: 'manual', ids: [String(caixa._id)] })
   ok(r.marcas === 1 && r.ignorados[0]?.motivo.startsWith('só a marca'), `botão: marca vai para a fila (${JSON.stringify(r.ignorados)})`)
   const pm = await SafiraProposta.findOne({ equipamento_id: caixa._id }).lean()

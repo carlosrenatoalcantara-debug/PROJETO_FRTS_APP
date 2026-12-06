@@ -15,6 +15,12 @@ import { chaveFabricante, fabricanteAusente } from '../equipamento/identidade.js
 const presente = (v) => v !== null && v !== undefined && !(typeof v === 'string' && !v.trim())
   && !(Array.isArray(v) && !v.length) && !(typeof v === 'number' && !Number.isFinite(v))
 
+/**
+ * Chave da MARCA: ignora a razão social pendurada no nome
+ * ("SAJ - Guangzhou Sanjing Electric Co.,Ltd." → "saj"; "Deye (Ningbo)" → "deye").
+ */
+export const chaveMarca = (f) => chaveFabricante(String(f ?? '').split(/\s+[-–]\s+|\s*\(|,/)[0])
+
 const todaMaiuscula = (s) => /[A-Z]/.test(s) && s === s.toUpperCase()
 
 /** Grafia certa de um fabricante entre as variantes encontradas. */
@@ -35,7 +41,8 @@ export function normalizacoesDeMarca(equipamentos = []) {
   const grupos = new Map()
   for (const e of equipamentos) {
     if (!e?._id || fabricanteAusente(e.fabricante)) continue
-    const k = chaveFabricante(e.fabricante)
+    const k = chaveMarca(e.fabricante)
+    if (!k) continue
     if (!grupos.has(k)) grupos.set(k, [])
     grupos.get(k).push(e)
   }
