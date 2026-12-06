@@ -283,11 +283,32 @@ const TABELA_CABO_B1 = [
   { imax: 192, secao: '70' }, { imax: 232, secao: '95' }, { imax: 269, secao: '120' },
 ]
 
-/** Menor seção do método B1 com ampacidade ≥ `corrente`; `null` acima da tabela. */
-export function caboB1(corrente) {
+/**
+ * Mesma Tabela 36, método B1, TRÊS condutores carregados (circuito trifásico, ou
+ * duas fases + neutro — NBR 5410 Tab. 46). Auditoria 2026-12-06: o trifásico
+ * usava a coluna de 2 condutores e punha 32 A em 4 mm² (Iz 28 A).
+ */
+const TABELA_CABO_B1_3C = [
+  { imax: 15.5, secao: '1.5' }, { imax: 21, secao: '2.5' }, { imax: 28, secao: '4' },
+  { imax: 36, secao: '6' }, { imax: 50, secao: '10' }, { imax: 68, secao: '16' },
+  { imax: 89, secao: '25' }, { imax: 110, secao: '35' }, { imax: 134, secao: '50' },
+  { imax: 171, secao: '70' }, { imax: 207, secao: '95' }, { imax: 239, secao: '120' },
+]
+
+/**
+ * Menor seção do método B1 com ampacidade ≥ `corrente`; `null` acima da tabela.
+ * `condutores`: condutores carregados — 2 (fase-neutro, fase-fase) ou 3 (trifásico).
+ */
+export function caboB1(corrente, { condutores = 2 } = {}) {
   const i = Number(corrente)
   if (!Number.isFinite(i) || i <= 0) return null
-  return TABELA_CABO_B1.find((r) => r.imax >= i) ?? null
+  const tabela = condutores === 3 ? TABELA_CABO_B1_3C : TABELA_CABO_B1
+  return tabela.find((r) => r.imax >= i) ?? null
+}
+
+/** Condutores carregados do circuito CA: 3 no trifásico, 2 nos demais. */
+export function condutoresCarregados(fases) {
+  return Number(fases) === 3 ? 3 : 2
 }
 
 /**
@@ -431,7 +452,7 @@ export function montarModeloEletrico({
   // micros — corrente de saída + 5 % → disjuntor padrão → cabo que o suporta
   // (NBR 5410 B1). A coluna `disj` da tabela não olha a corrente: 12 kW tri
   // (18,2 A) saía com disjuntor de 16 A, abaixo da corrente.
-  const protAC    = protecaoCoordenada(iac)
+  const protAC    = protecaoCoordenada(iac, { condutores: condutoresCarregados(fasesAC) })
   const caboAC    = protAC.disjuntor_a === null
     ? selecionarCabo(iac, { tipo: 'ca' })
     : { secao: String(protAC.cabo_mm2), disj: String(protAC.disjuntor_a), imax: null }

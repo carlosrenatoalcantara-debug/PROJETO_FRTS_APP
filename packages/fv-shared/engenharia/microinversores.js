@@ -76,7 +76,8 @@ function _protecaoMicro(micros, modelos, { fasesAC, tensaoAC }) {
         ramais.push({
           modelo: i, rotulo: [modelos[i]?.marca, modelos[i]?.modelo].filter(Boolean).join(' ') || null,
           micros: a.micros.map((x) => _int(x)).filter((x) => x !== null),
-          fase: a?.fase ?? null, corrente_a: corrente, ...protecaoCoordenada(corrente),
+          fase: a?.fase ?? null, corrente_a: corrente,
+          ...protecaoCoordenada(corrente, { condutores: _int(m?.fases) === 3 ? 3 : 2 }),
         })
       }
     })
@@ -94,7 +95,7 @@ function _protecaoMicro(micros, modelos, { fasesAC, tensaoAC }) {
     // trifásico sem a divisão gravada reparte por igual (aproximação declarada).
     const total = correntes.reduce((s, c, i) => s + c * (_int(micros[i]?.quantidade) ?? 0), 0)
     const porFase = fasesAC === 3 ? +(total / 3).toFixed(2) : fasesAC === 2 ? +(total / 2).toFixed(2) : +total.toFixed(2)
-    if (porFase > 0) geral = { por_fase: null, corrente_a: porFase, ...protecaoCoordenada(porFase) }
+    if (porFase > 0) geral = { por_fase: null, corrente_a: porFase, ...protecaoCoordenada(porFase, { condutores: fasesAC === 3 ? 3 : 2 }) }
   }
   return { ramais, geral, correntes_por_micro: correntes, ramais_gravados: comRamais }
 }
@@ -517,7 +518,7 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
   // proteção; sem as correntes dos micros, a estimativa pela potência total.
   const iac = protecao.geral?.corrente_a ?? (potenciaCA !== null && tensaoAC !== null
     ? calcularCorrenteAC(potenciaCA, fasesAC, tensaoAC) : null)
-  const geral = protecao.geral ?? (iac === null ? null : { corrente_a: iac, ...protecaoCoordenada(iac) })
+  const geral = protecao.geral ?? (iac === null ? null : { corrente_a: iac, ...protecaoCoordenada(iac, { condutores: fasesAC === 3 ? 3 : 2 }) })
 
   // Cabo CC módulo → micro: a maior Isc de projeto entre as entradas, pela mesma
   // regra do cabo CC da string (mín. 4 mm², NBR 16690). Sem Isc do módulo, null.

@@ -67,10 +67,12 @@ async function carregarReferencia() {
   //  saída + 5 % → disjuntor padrão → cabo B1 que o suporta (`protecaoCoordenada`).
   //  O original tirava o disjuntor da coluna `disj`, que não olha a corrente
   //  (5 kW mono, 22,7 A, saía com 20 A).
+  //  2026-12-06 · trifásico pela coluna de 3 condutores carregados (B1): 20 kW
+  //  tri, 40 A, passa de 6 mm² (Iz 36 A) para 10 mm².
   if (!norm.includes(linhaAC)) throw new Error('referência mudou: linha do cabo AC não encontrada')
   norm = `import { protecaoCoordenada as __protecaoCoordenada } from '${pathToFileURL(path.join(RAIZ_PKG, 'correnteMicro.js')).href}'
 `
-    + norm.replace(linhaAC, `  const __prot = __protecaoCoordenada(iac)
+    + norm.replace(linhaAC, `  const __prot = __protecaoCoordenada(iac, { condutores: fasesAC === 3 ? 3 : 2 })
   const caboAC    = __prot.disjuntor_a === null ? selecionarCabo(iac, { tipo: 'ca' })
     : { secao: String(__prot.cabo_mm2), disj: String(__prot.disjuntor_a), imax: null }`)
   writeFileSync(path.join(dir, 'engenhariaNormativa.js'), norm)

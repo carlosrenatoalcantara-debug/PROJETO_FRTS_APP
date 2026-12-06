@@ -224,10 +224,10 @@ const SECAO_MINIMA_FORCA_MM2 = 2.5
  * NÃO considera queda de tensão, temperatura nem agrupamento: é mínimo, não
  * projeto. `null` sem corrente ou acima da tabela.
  */
-export function caboDoRamal(corrente) {
+export function caboDoRamal(corrente, { condutores = 2 } = {}) {
   const i = _num(corrente)
   if (i === null || i <= 0) return null
-  const linha = caboB1(i)
+  const linha = caboB1(i, { condutores })
   return linha === null ? null : Math.max(SECAO_MINIMA_FORCA_MM2, Number(linha.secao))
 }
 
@@ -256,7 +256,9 @@ export function circuitoDaJuncao(ramais) {
     porFase[f] = +((porFase[f] ?? 0) + _num(r.corrente_a)).toFixed(2)
   }
   const corrente = Math.max(...Object.values(porFase))
-  return { por_fase: porFase, corrente_a: corrente, ...protecaoCoordenada(corrente) }
+  // Duas ou três fases no circuito (com neutro) = 3 condutores carregados (Tab. 46).
+  const condutores = Object.keys(porFase).length >= 2 ? 3 : 2
+  return { por_fase: porFase, corrente_a: corrente, ...protecaoCoordenada(corrente, { condutores }) }
 }
 
 /** Correntes nominais padronizadas de disjuntor (A). */
@@ -273,12 +275,12 @@ export const MARGEM_PROTECAO = 1.05
  * Ib × margem ≤ In ≤ Iz: menor disjuntor padrão ≥ corrente com a margem, e o
  * cabo que conduz In. `null`/`null` quando a corrente passa da tabela.
  */
-export function protecaoCoordenada(corrente) {
+export function protecaoCoordenada(corrente, { condutores = 2 } = {}) {
   const i = _num(corrente)
   // Arredonda em centésimos: 30,476 × 1,05 dá 31,99998 e não pode virar 40 A.
   const projeto = i === null || i <= 0 ? null : Math.round(i * MARGEM_PROTECAO * 100) / 100
   const disj = projeto === null ? null : DISJUNTORES_PADRAO.find((d) => d >= projeto) ?? null
-  const cabo = disj === null ? null : caboDoRamal(disj)
+  const cabo = disj === null ? null : caboDoRamal(disj, { condutores })
   return cabo === null ? { cabo_mm2: null, disjuntor_a: null } : { cabo_mm2: cabo, disjuntor_a: disj }
 }
 
