@@ -75,6 +75,22 @@ ok(rr.doc.equipamentos.inversor.id === String(oid(1)) && rr.doc.arranjos[0].inve
 ok(String(rr.doc.arranjos[0].inversores[1].equipamento_id) === String(oid(7)) && rr.doc.criado_em instanceof Date, 'o resto fica igual')
 ok(rr.raizesAlteradas.sort().join() === 'arranjos,equipamentos', 'só as raízes alteradas vão para o $set')
 
+// ── 3b. busca fora do ar ≠ ficha inexistente ──
+const { localizarFichaNaWeb, BuscadorIndisponivel } = await import('../../services/buscaWebFicha.js')
+const { buscarFicha, ErroFicha } = await import('../../services/fichaFabricanteService.js')
+const fora = [['gemini', async () => { throw new BuscadorIndisponivel('gemini', 'cota esgotada (429)') }],
+  ['claude', async () => { throw new BuscadorIndisponivel('claude', 'sem crédito na conta da Anthropic') }]]
+const lw = await localizarFichaNaWeb({ fabricante: 'SAJ', modelo: 'R5-8K-S2' }, { buscadores: fora })
+ok(lw.indisponiveis.length === 2 && lw.candidatos.length === 0, 'buscadores fora do ar são registrados, não viram lista vazia muda')
+let cod = null
+try {
+  await buscarFicha({ equipamento: { tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-8K-S2', especificacoes: {} }, soWeb: true,
+    extrair: async () => ({ itens: [] }), localizar: (a) => localizarFichaNaWeb(a, { buscadores: fora }) })
+} catch (e) { cod = e instanceof ErroFicha ? e.codigo : e.message }
+ok(cod === 'BUSCA_INDISPONIVEL', `sem nenhum buscador respondendo: BUSCA_INDISPONIVEL (${cod})`)
+const umOk = await localizarFichaNaWeb({ fabricante: 'SAJ', modelo: 'X' }, { buscadores: [fora[0], ['claude', async () => []]] })
+ok(umOk.indisponiveis.length === 1, 'um respondeu sem achar: continua sendo "não achou"')
+
 // ── 4. banco ──
 const mongo = await MongoMemoryServer.create()
 await mongoose.connect(mongo.getUri())

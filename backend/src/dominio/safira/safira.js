@@ -64,7 +64,8 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
     const { lacunas } = pend
     const ultima = ultimaProposta.get(id)
     if (ultima && AGUARDANDO.has(ultima.status)) continue
-    if (ultima && !pedidos && new Date(ultima.criada_em).getTime() > corte) continue
+    // Erro (busca fora do ar, falha técnica) não espera 30 dias: volta na próxima rodada.
+    if (ultima && !pedidos && ultima.status !== STATUS_PROPOSTA.ERRO && new Date(ultima.criada_em).getTime() > corte) continue
     alvos.push({ equipamento: eq, lacunas, semFabricante: pend.semFabricante })
   }
   alvos.sort((a, b) => (b.lacunas.obrigatorios.length > 0) - (a.lacunas.obrigatorios.length > 0))

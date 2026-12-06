@@ -108,7 +108,11 @@ function fonteDe(doc, extra = {}) {
  */
 async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc }) {
   const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo }
-  const { candidatos, buscadores } = await localizar(alvo)
+  const { candidatos, buscadores, indisponiveis = [] } = await localizar(alvo)
+  // Nenhum buscador respondeu: não é "ficha inexistente", é busca fora do ar.
+  if (!candidatos.length && buscadores.length && indisponiveis.length >= buscadores.length) {
+    throw new ErroFicha('BUSCA_INDISPONIVEL', `A busca na web não respondeu (${indisponiveis.join('; ')}). Tente de novo mais tarde.`)
+  }
   const fila = candidatos.map((c) => c.url)
   const tentados = new Set()
   const pdfs = []

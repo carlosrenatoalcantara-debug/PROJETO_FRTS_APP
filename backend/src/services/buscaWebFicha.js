@@ -27,6 +27,11 @@ const pergunta = ({ fabricante, modelo }) => [
 const RE_URL = /https?:\/\/[^\s<>"'`)\]]+/gi
 const limparUrl = (u) => String(u).replace(/[.,;:]+$/, '')
 
+/** O buscador não respondeu (cota, crédito, rede) — diferente de "procurou e não achou". */
+export class BuscadorIndisponivel extends Error {
+  constructor(nome, motivo) { super(`${nome}: ${motivo}`); this.nome = nome; this.motivo = motivo }
+}
+
 /** Gemini + Google Search (REST: a ferramenta google_search não depende da versão do SDK). */
 async function viaGemini(alvo, { fetchFn = fetch } = {}) {
   const key = getGoogleKey()
@@ -46,19 +51,20 @@ async function viaGemini(alvo, { fetchFn = fetch } = {}) {
         const msg = `${res.status} ${j?.error?.message ?? ''}`
         if (ehErroDeModelo(msg) || ehErroDeCapacidade(msg)) continue
         console.warn('[busca-ficha] gemini recusou:', res.status)
-        return []
+        throw new BuscadorIndisponivel('gemini', res.status === 429 ? 'cota esgotada (429)' : `recusou (${res.status})`)
       }
       const cand = j?.candidates?.[0]
       const texto = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('\n')
       const fontes = (cand?.groundingMetadata?.groundingChunks ?? []).map((c) => c?.web?.uri).filter(Boolean)
       return [...(texto.match(RE_URL) ?? []), ...fontes].map(limparUrl)
     } catch (e) {
-      if (!ehErroDeCapacidade(e)) { console.warn('[busca-ficha] gemini falhou:', e?.message); return [] }
+      if (e instanceof BuscadorIndisponivel) throw e
+      if (!ehErroDeCapacidade(e)) { console.warn('[busca-ficha] gemini falhou:', e?.message); throw new BuscadorIndisponivel('gemini', String(e?.message ?? e).slice(0, 120)) }
     } finally {
       clearTimeout(t)
     }
   }
-  return []
+  throw new BuscadorIndisponivel('gemini', 'todos os modelos sem capacidade agora')
 }
 
 /** Claude + web_search (ferramenta do servidor da Anthropic). */
@@ -83,7 +89,8 @@ async function viaClaude(alvo) {
     return urls.map(limparUrl)
   } catch (e) {
     console.warn('[busca-ficha] claude falhou:', e?.message)
-    return []
+    const msg = String(e?.message ?? e)
+    throw new BuscadorIndisponivel('claude', /credit balance/i.test(msg) ? 'sem crédito na conta da Anthropic' : msg.slice(0, 120))
   }
 }
 
@@ -110,18 +117,23 @@ export function ordenarCandidatos(urls, { fabricante } = {}) {
 /**
  * @param {{fabricante:string, modelo:string}} alvo
  * @param {{buscadores?: Array<Function>}} [cfg]  injetável em teste
- * @returns {Promise<{candidatos: Array<{url,pdf,oficial}>, buscadores: string[]}>}
+ * @returns {Promise<{candidatos: Array<{url,pdf,oficial}>, buscadores: string[], indisponiveis: string[]}>}
  */
 export async function localizarFichaNaWeb(alvo, { buscadores = [['gemini', viaGemini], ['claude', viaClaude]] } = {}) {
   const usados = []
+  const indisponiveis = []
   let candidatos = []
   for (const [nome, buscar] of buscadores) {
-    const urls = await buscar(alvo)
+    let urls = []
+    try { urls = (await buscar(alvo)) ?? [] } catch (e) {
+      if (!(e instanceof BuscadorIndisponivel)) throw e
+      indisponiveis.push(e.message)
+    }
     usados.push(nome)
     candidatos = ordenarCandidatos([...candidatos.map((c) => c.url), ...urls], alvo)
     if (candidatos.some((c) => c.pdf)) break   // achou PDF: não gasta o segundo buscador
   }
-  return { candidatos, buscadores: usados }
+  return { candidatos, buscadores: usados, indisponiveis }
 }
 
 /** Links .pdf dentro de uma página HTML (a busca às vezes devolve a página do produto). */

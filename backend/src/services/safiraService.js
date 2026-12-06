@@ -154,13 +154,14 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false }, { busc
   } catch (e) {
     if (!(e instanceof ErroFicha)) return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e?.message)
     // SEM_FICHA aqui já inclui a busca na web; só o PDF do cadastro ilegível justifica outra tentativa.
+    if (e.codigo === 'BUSCA_INDISPONIVEL') return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e.message)
     if (e.codigo !== 'EXTRACAO_VAZIA') return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.SEM_FICHA, e.message)
   }
   try {
     const r = await buscar({ equipamento, soWeb: true, extrair: ext })
     return montarProposta(equipamento, lacunas, r)
   } catch (e) {
-    const status = e instanceof ErroFicha ? STATUS_PROPOSTA.SEM_FICHA : STATUS_PROPOSTA.ERRO
+    const status = e instanceof ErroFicha && e.codigo !== 'BUSCA_INDISPONIVEL' ? STATUS_PROPOSTA.SEM_FICHA : STATUS_PROPOSTA.ERRO
     return propostaDeFalha(equipamento, lacunas, status, e?.message)
   }
 }

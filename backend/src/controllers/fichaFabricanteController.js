@@ -14,7 +14,7 @@ import { agruparRepetidos } from '../dominio/equipamento/identidade.js'
 import { projetosQueUsam } from '../services/usoEquipamento.js'
 
 const STATUS = {
-  URL_RECUSADA: 400, NAO_E_PDF: 422, SEM_FICHA: 422, EXTRACAO_VAZIA: 422, PDF_GRANDE: 413, DOWNLOAD_FALHOU: 502,
+  URL_RECUSADA: 400, NAO_E_PDF: 422, SEM_FICHA: 422, EXTRACAO_VAZIA: 422, PDF_GRANDE: 413, DOWNLOAD_FALHOU: 502, BUSCA_INDISPONIVEL: 503,
 }
 const TIPOS = new Set(['inversor', 'modulo'])
 
