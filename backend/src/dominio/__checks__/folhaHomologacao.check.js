@@ -14,7 +14,7 @@ import http from 'node:http'
 import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido, documentoValido, formatarDocumento } from '../homologacao/folhaHomologacao.js'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido, documentoValido, formatarDocumento, tensaoPortal } from '../homologacao/folhaHomologacao.js'
 import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela } from '../homologacao/padraoEntradaCosern.js'
 
 let falhas = 0
@@ -57,7 +57,7 @@ ok(campo(f1, 'latitude').valor === `-5° 47' 42"` && campo(f1, 'latitude').parte
   'coordenadas em inteiros (listas do portal), graus/min/seg copiáveis')
 const arred = montarFolha({ projeto: { localizacao: { latitude: -5.99999, longitude: -35.2 } }, dados: { motivo: 'ligacao_nova' } })
 ok(campo(arred, 'latitude').partes.map((x) => x.valor).join('|') === '-6|0|0', '59,96 seg arredonda para -6 0 0 (vai um)')
-ok(campo(f1, 'tensao_atendimento').valor === '220V' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
+ok(campo(f1, 'tensao_atendimento').valor === '380/220V' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
 ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação Local', 'B1 = baixa; sem beneficiária = compensação local')
 ok(campo(f1, 'fator_potencia').valor === '0,92' && campo(f1, 'fator_potencia').origem === 'padrao', 'fator de potência 0,92 pré-preenchido')
 ok(campo(f1, 'categoria_padrao').valor === 'M2' && campo(f1, 'carga_instalada_kw').valor === '10' && campo(f1, 'disjuntor_entrada_a').valor === '40'
@@ -74,7 +74,7 @@ ok(campo(R, 'classe').valor === 'Residencial' && campo(R, 'subgrupo').valor === 
 ok(campo(R, 'uc_logradouro').valor === 'RUA TESTE DAS FLORES' && campo(R, 'uc_numero').valor === '299' && campo(R, 'uc_complemento').valor === 'AP-301',
   'endereço da localização separado em logradouro/número/complemento')
 ok(campo(R, 'uc_cep').valor === '59000-000' && campo(R, 'uc_cidade').valor === 'Natal', 'CEP e cidade da localização')
-ok(campo(R, 'tensao_atendimento').valor === '220V' && campo(R, 'tensao_atendimento').origem === 'sistema' && campo(R, 'tipo_conexao').valor === 'Monofásica',
+ok(campo(R, 'tensao_atendimento').valor === '380/220V' && campo(R, 'tensao_atendimento').origem === 'sistema' && campo(R, 'tipo_conexao').valor === 'Monofásica',
   '"Monofásico 220V" → monofásico, 220 V')
 ok(campo(R, 'categoria_padrao').valor === 'M3' && campo(R, 'disjuntor_entrada_a').valor === '63' && campo(R, 'carga_instalada_kw').valor === '15',
   'usina 9,5 kW não cabe no M2 (8,8 kW): M3, 63 A, 15 kW')
@@ -235,6 +235,9 @@ ok(formatarDocumento('52998224725') === '529.982.247-25' && formatarDocumento('1
     { contaContrato: '7001', tipoRateio: 'percentual', valor: 60 }, { contaContrato: '7002', tipoRateio: 'percentual', valor: 30 }] })
   ok(campo(pc, 'tipo_compensacao').valor === 'Porcentagem' && /90%/.test(campo(pc, 'tipo_compensacao').nota ?? ''), 'porcentagem: avisa quando não soma 100%')
 }
+
+ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensaoPortal(127) === '220/127V' && tensaoPortal(13800, true) === '13800V'
+  && tensaoPortal(null) === null, 'tensão no formato do portal (380/220V)')
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
 process.exit(falhas ? 1 : 0)

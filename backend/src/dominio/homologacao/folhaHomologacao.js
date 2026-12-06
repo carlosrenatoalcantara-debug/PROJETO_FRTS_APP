@@ -235,6 +235,20 @@ export function motivoSugerido(projeto) {
   return 'ligacao_nova'
 }
 
+/**
+ * Tensão como o portal lista (fase-fase/fase-neutro): a rede da Cosern em BT é
+ * 380/220 V — monofásico 220 V é fase-neutro dela. Grupo A: tensão nominal.
+ */
+export function tensaoPortal(v, grupoA = false) {
+  const t = Number(v)
+  if (!Number.isFinite(t) || t <= 0) return null
+  if (grupoA) return `${t}V`
+  if (t === 127) return '220/127V'
+  if (t === 220 || t === 380) return '380/220V'
+  if (t === 277 || t === 460) return '460/277V'
+  return `${t}V`
+}
+
 const rotuloFases = { 1: 'Monofásica', 2: 'Bifásica', 3: 'Trifásica' }   // como no portal
 
 /**
@@ -421,7 +435,8 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: cat?.carga_max_kw ?? null, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
       c('tipo_conexao', 'Quantidade de fases', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
-      c('tensao_atendimento', 'Tensão de atendimento', tensao ? `${tensao}V` : null, tensaoFatura !== null ? 'sistema' : 'derivado', true),
+      c('tensao_atendimento', 'Tensão de atendimento', tensaoPortal(tensao, grupoA), tensaoFatura !== null ? 'sistema' : 'derivado', true),
+      ...(grupoA ? [] : [c('tipo_padrao_entrada', 'Tipo de padrão de entrada', 'Não Se Aplica', 'fixo', true)]),
       ed('fator_potencia', 'Fator de potência', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
       ed('ramal_tipo', 'Ramal', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
       ed('ramal_isolacao', 'Isolação do ramal', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
