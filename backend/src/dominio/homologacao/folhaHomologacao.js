@@ -304,12 +304,12 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const subgrupo = brutos.find(ehSubgrupo) ?? null
   const classe = [fe.classificacao, fe.subgrupo].map(txt).find((x) => x && !ehSubgrupo(x)) ?? null
 
-  // Endereço: fatura → localização do projeto → cadastro do cliente.
+  // Endereço da INSTALAÇÃO (conta de energia da geradora / local do projeto).
+  // Nunca o do cadastro do cliente: ele pode morar em outro lugar (05/12).
   const enderecoTexto = txt(fe.endereco) ?? txt(loc.endereco_completo) ?? txt(projeto?.endereco_completo)
-    ?? txt(cliente?.endereco_completo) ?? txt(cliente?.endereco)
   const end = separarEndereco(enderecoTexto)
-  const cepSistema = txt(fe.cep) ?? txt(loc.cep) ?? txt(cliente?.cep)
-  const cidade = txt(fe.cidade) ?? txt(loc.cidade) ?? txt(cliente?.cidade)
+  const cepSistema = txt(fe.cep) ?? txt(loc.cep)
+  const cidade = txt(fe.cidade) ?? txt(loc.cidade)
 
   // Padrão de entrada (tabela da Cosern) — só baixa tensão. Grupo A (média
   // tensão) tem subestação própria: a tabela não se aplica.

@@ -239,5 +239,11 @@ ok(formatarDocumento('52998224725') === '529.982.247-25' && formatarDocumento('1
 ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensaoPortal(127) === '220/127V' && tensaoPortal(13800, true) === '13800V'
   && tensaoPortal(null) === null, 'tensão no formato do portal (380/220V)')
 
+{
+  const fx = montarFolha({ projeto: {}, cliente: { endereco_completo: 'RUA DO CLIENTE 1', cep: '59000-000', cidade: 'Natal' }, dados: { motivo: 'ligacao_nova' } })
+  ok(campo(fx, 'uc_logradouro').valor === null && campo(fx, 'uc_cep').valor === null && campo(fx, 'uc_cidade').valor === null,
+    'endereço do cadastro do cliente nunca vira endereço da instalação')
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
 process.exit(falhas ? 1 : 0)
