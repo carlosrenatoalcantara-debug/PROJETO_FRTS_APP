@@ -33,7 +33,7 @@ const CHAVES_MOTIVO = MOTIVOS.map((m) => m.chave)
  * Blocos da folha por motivo, na ORDEM das seções do portal Cosern
  * (observado em 05/12). Motivos 4–7 confirmados só na 1ª solicitação real.
  */
-const COMPLETO = ['identificacao', 'titular', 'unidade', 'coordenadas', 'geracao', 'uc', 'compensacao', 'solicitante']
+const COMPLETO = ['identificacao', 'titular', 'unidade', 'coordenadas', 'geracao', 'equipamentos', 'uc', 'compensacao', 'solicitante']
 const BLOCOS_POR_MOTIVO = {
   ligacao_nova: COMPLETO,
   modificacao_contratual_conexao: COMPLETO,
@@ -79,6 +79,25 @@ export function modalidadeSugerida({ beneficiarias = [], docTitular = '' }) {
   if (docs.some((d) => !d) || !docTitular) return { chave: null, nota: 'Beneficiária ou titular sem CPF/CNPJ: não dá para separar autoconsumo remoto de geração compartilhada.' }
   return { chave: 'geracao_compartilhada', nota: 'Beneficiária de outro CPF/CNPJ: só vale como geração compartilhada (cooperativa, consórcio ou associação). Confira.' }
 }
+// Portal: tipo de proteção CA e CC (mesma lista).
+export const PROTECAO_TIPOS = Object.freeze([
+  { chave: 'disjuntor', rotulo: 'Disjuntor' }, { chave: 'fusivel', rotulo: 'Fusível' },
+  { chave: 'integrada', rotulo: 'Integrada ao inversor' }, { chave: 'string_box', rotulo: 'String Box' },
+])
+const DISJUNTORES_COMERCIAIS = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400]
+
+/**
+ * Disjuntor CA sugerido do inversor: corrente nominal × 1,25 → próximo valor
+ * comercial. Mono/bi pela tensão de fase (220 V); tri por √3·380 V.
+ * Sugestão: o unifilar e a ficha do inversor prevalecem.
+ */
+export function disjuntorCaSugerido({ potenciaKw, fases }) {
+  const p = Number(potenciaKw)
+  if (!Number.isFinite(p) || p <= 0 || ![1, 2, 3].includes(fases)) return null
+  const i = fases === 3 ? (p * 1000) / (Math.sqrt(3) * 380) : (p * 1000) / 220
+  return DISJUNTORES_COMERCIAIS.find((v) => v >= i * 1.25) ?? null
+}
+
 export const RAMAL_TIPOS = Object.freeze([{ chave: 'aereo', rotulo: 'Aéreo' }, { chave: 'subterraneo', rotulo: 'Subterrâneo' }])
 export const RAMAL_ISOLACOES = Object.freeze([
   { chave: 'xlpe_hepr_cobre', rotulo: 'XLPE/HEPR Cobre' }, { chave: 'pvc_cobre', rotulo: 'PVC Cobre' },
@@ -106,6 +125,10 @@ export const CAMPOS_FOLHA = Object.freeze({
   tarifa_branca: { tipo: 'booleano' }, carga_perturbadora: { tipo: 'booleano' },
   email_fatura: { tipo: 'texto' },
   categoria_padrao: { tipo: 'opcao', opcoes: CATEGORIAS_COSERN.map((c) => c.chave) },
+  protecao_ca_tipo: { tipo: 'opcao', opcoes: PROTECAO_TIPOS.map((m) => m.chave) },
+  protecao_ca_a: { tipo: 'numero', min: 1, max: 10000 },
+  protecao_cc_tipo: { tipo: 'opcao', opcoes: PROTECAO_TIPOS.map((m) => m.chave) },
+  protecao_cc_a: { tipo: 'numero', min: 1, max: 10000 },
 })
 
 /** Valida e normaliza o que veio da tela. `null`/'' apaga o campo. */
@@ -213,7 +236,7 @@ export function separarEndereco(texto) {
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null } = {}) {
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -256,6 +279,14 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const lat = paraGMS(loc.latitude ?? fe.latitude)
   const lon = paraGMS(loc.longitude ?? fe.longitude)
   const modSug = modalidadeSugerida({ beneficiarias, docTitular: doc })
+  // Equipamentos (composição do projeto). Fabricante/modelo: procurar igual no catálogo do portal.
+  const modulos = composicao?.modulos ?? []
+  const inversores = composicao?.inversores ?? []
+  const fasesNum = (f) => (typeof f === 'number' ? f : fasesDaLigacao(f))
+  const fasesInv = inversores.length && inversores.every((v) => fasesNum(v.fases) === fasesNum(inversores[0].fases))
+    ? fasesNum(inversores[0].fases) : null
+  const disjCa = inversores.length === 1 && Number(inversores[0].quantidade ?? 1) === 1
+    ? disjuntorCaSugerido({ potenciaKw: inversores[0].potencia_kw, fases: fasesInv }) : null
   const opcao = (lista, chave) => lista.find((o) => o.chave === chave)?.rotulo ?? null
   const sim = (b) => (b === true ? 'Sim' : b === false ? 'Não' : null)
 
@@ -320,6 +351,23 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('tipo_geracao', 'Tipo de geração', 'Conversor eletrônico/inversor', 'fixo', true),
       c('tipo_fonte', 'Despacho', 'Não despachável', 'fixo', true),
       c('fonte', 'Fonte', 'Solar', 'fixo', true),
+    ] },
+    equipamentos: { titulo: 'Equipamentos da geração', campos: [
+      ...modulos.map((m, i) => c(`modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
+        [m.marca, m.modelo, `${m.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
+        { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
+          { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor) })),
+      ...(modulos.length ? [] : [c('modulo_1', 'Módulo', null, 'sistema', true)]),
+      ...inversores.map((v, i) => c(`inversor_${i + 1}`, `Inversor ${inversores.length > 1 ? i + 1 : ''}`.trim(),
+        [v.marca, v.modelo, `${v.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
+        { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
+          { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor) })),
+      ...(inversores.length ? [] : [c('inversor_1', 'Inversor', null, 'sistema', true)]),
+      c('inversor_conexao', 'Tipo de conexão do inversor', rotuloFases[fasesInv] ?? null, 'sistema', true),
+      ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
+      ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),
+      ed('protecao_cc_tipo', 'Proteção CC: tipo', { padrao: 'integrada', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
+      ed('protecao_cc_a', 'Proteção CC: corrente (A)', { fmt: (x) => br(x, 0), obrigatorio: true }),
     ] },
     uc: { titulo: 'Dados da unidade consumidora', campos: [
       ...(grupoA ? [] : [ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,

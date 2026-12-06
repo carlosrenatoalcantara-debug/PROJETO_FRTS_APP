@@ -26,6 +26,8 @@ const EDITAVEIS = {
   uc_bairro: { tipo: 'texto' }, uc_complemento: { tipo: 'texto' },
   cnae_codigo: { tipo: 'texto' }, cnae_descricao: { tipo: 'texto' }, email_fatura: { tipo: 'texto' },
   uc_codigo: { tipo: 'texto' },
+  protecao_ca_tipo: { tipo: 'opcao', opcoes: 'protecao_tipos' }, protecao_cc_tipo: { tipo: 'opcao', opcoes: 'protecao_tipos' },
+  protecao_ca_a: { tipo: 'numero' }, protecao_cc_a: { tipo: 'numero' },
 }
 
 /** O que a Alice faz no campo (o backend decide). */

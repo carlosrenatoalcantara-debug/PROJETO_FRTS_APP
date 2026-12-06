@@ -14,7 +14,7 @@ import http from 'node:http'
 import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida } from '../homologacao/folhaHomologacao.js'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido } from '../homologacao/folhaHomologacao.js'
 import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela } from '../homologacao/padraoEntradaCosern.js'
 
 let falhas = 0
@@ -49,7 +49,7 @@ const EMP = { empresa_config: { razaoSocial: 'Empresa Teste', telefone: '84 0000
 const sem = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP })
 ok(sem.motivo === null && sem.blocos.length === 1 && sem.faltando.some((f) => f.chave === 'motivo'), 'sem motivo: só identificação, motivo falta')
 const f1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
-ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,coordenadas,geracao,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
+ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,coordenadas,geracao,equipamentos,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
 ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento').valor === 'CPF', 'documento só dígitos + tipo')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
@@ -191,6 +191,24 @@ await mongo.stop()
   ok(!campo(gA, 'categoria_padrao') && campo(gA, 'disjuntor_entrada_a').valor === null && campo(gA, 'carga_instalada_kw').valor === null
     && campo(gA, 'nivel_tensao').valor === 'Média tensão' && campo(gA, 'tensao_atendimento').valor === '13800V' && gA.padrao_entrada.grupo_a,
     'grupo A: sem categoria/disjuntor/carga da tabela BT; média tensão 13800V')
+}
+
+{
+  // Equipamentos da geração (composição do projeto).
+  const comp = { modulos: [{ marca: 'Trina Solar', modelo: 'TSM-645', quantidade: 10 }],
+    inversores: [{ marca: 'GOODWE', modelo: 'GW12K-DT', quantidade: 1, potencia_kw: 12, fases: 'trifasico' }] }
+  const fe = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' }, composicao: comp })
+  ok(fe.blocos.some((b) => b.chave === 'equipamentos'), 'bloco equipamentos nos motivos 1–3')
+  ok(campo(fe, 'modulo_1').partes.map((x) => x.valor).join('|') === 'Trina Solar|TSM-645|10', 'módulo: fabricante, modelo, quantidade copiáveis')
+  ok(campo(fe, 'inversor_conexao').valor === 'Trifásica', 'inversor trifásico')
+  // 12 kW tri: 18,2 A × 1,25 = 22,8 → 25 A
+  ok(campo(fe, 'protecao_ca_a').valor === '25' && campo(fe, 'protecao_ca_a').acao === 'conferir', 'disjuntor CA sugerido 25 A (conferir)')
+  ok(campo(fe, 'protecao_cc_tipo').valor === 'Integrada ao inversor' && campo(fe, 'protecao_cc_a').acao === 'preencher', 'CC: integrada; corrente a preencher')
+  ok(disjuntorCaSugerido({ potenciaKw: 5, fases: 1 }) === 32 && disjuntorCaSugerido({ potenciaKw: 0, fases: 1 }) === null
+    && disjuntorCaSugerido({ potenciaKw: 5, fases: null }) === null, 'disjuntor mono 5 kW = 32 A; sem dado = nada')
+  const semEq = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' } })
+  ok(semEq.faltando.some((f) => f.chave === 'inversor_1'), 'sem inversor no projeto: falta')
+  ok(!montarFolha({ projeto: PROJ, dados: { motivo: 'desconexao' }, composicao: comp }).blocos.some((b) => b.chave === 'equipamentos'), 'desconexão: sem equipamentos')
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
