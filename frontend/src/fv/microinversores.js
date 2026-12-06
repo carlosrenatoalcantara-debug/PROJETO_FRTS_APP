@@ -249,6 +249,7 @@ function envelopeDoBloco(bloco) {
     // Limite de CURTO-CIRCUITO — grandeza distinta do limite de trabalho acima.
     corrente_isc_max: bloco?._corrente_isc_max ?? null,
     corrente_ac_saida: bloco?._corrente_ac_saida ?? null,
+    potencia_kw: bloco?._potencia_kw ?? null,
   }
 }
 
@@ -315,7 +316,7 @@ export function sugestoesDeArranjo(config, fases) {
     ramais: o.ramais.map((r) => {
       const { micro } = modelos[r.modelo]
       const corrente_a = correnteDoRamal({
-        correnteAcSaida: micro.corrente_ac_saida, micros: r.micros,
+        correnteAcSaida: micro.corrente_ac_saida, potenciaKw: micro.potencia_kw, micros: r.micros,
       }).corrente_a
       // Ib ≤ In ≤ Iz: disjuntor do ramal e o cabo que o suporta.
       return { ...r, rotulo: micro.rotulo, corrente_a, ...protecaoCoordenada(corrente_a) }

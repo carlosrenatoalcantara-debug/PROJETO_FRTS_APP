@@ -72,11 +72,12 @@ describe('FolhaHomologacao', () => {
     expect(screen.queryByText('Pedir ao comercial')).toBeNull()
   })
 
-  it('coordenadas: graus, minutos e segundos copiáveis na mesma linha', async () => {
+  it('coordenadas: uma linha e um Copiar por eixo', async () => {
     api.obterFolhaHomologacao.mockResolvedValue(base())
     render(<FolhaHomologacao projetoId="p1" />)
-    fireEvent.click(await screen.findByLabelText('Copiar Latitude seg'))
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('42,12'))
+    fireEvent.click(await screen.findByLabelText('Copiar Latitude'))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`-5° 47' 42,12"`))
+    expect(screen.queryByLabelText('Copiar Latitude seg')).toBeNull()
   })
 
   it('etiqueta o que preencher, conferir e o que o portal traz', async () => {

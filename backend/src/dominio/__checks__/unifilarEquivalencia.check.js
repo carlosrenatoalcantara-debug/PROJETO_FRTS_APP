@@ -58,8 +58,21 @@ async function carregarReferencia() {
     writeFileSync(path.join(dir, destino), conteudo)
   }
   // O original importava o catálogo de `../data/`; aqui os três são irmãos.
-  const norm = readFileSync(path.join(dir, 'engenhariaNormativa.js'), 'utf8')
+  const linhaAC = "  const caboAC    = selecionarCabo(iac, { tipo: 'ca' })"
+  let norm = readFileSync(path.join(dir, 'engenhariaNormativa.js'), 'utf8')
     .replace("from '../data/catalogoEletrico.js'", "from './catalogoEletrico.js'")
+  // MUDANÇAS DELIBERADAS sobre o original — cada uma aplicada à referência
+  // também, para a equivalência continuar provando todo o resto byte a byte.
+  //  2026-12-05 · disjuntor CA da string pela regra do responsável técnico:
+  //  saída + 5 % → disjuntor padrão → cabo B1 que o suporta (`protecaoCoordenada`).
+  //  O original tirava o disjuntor da coluna `disj`, que não olha a corrente
+  //  (5 kW mono, 22,7 A, saía com 20 A).
+  if (!norm.includes(linhaAC)) throw new Error('referência mudou: linha do cabo AC não encontrada')
+  norm = `import { protecaoCoordenada as __protecaoCoordenada } from '${pathToFileURL(path.join(RAIZ_PKG, 'correnteMicro.js')).href}'
+`
+    + norm.replace(linhaAC, `  const __prot = __protecaoCoordenada(iac)
+  const caboAC    = __prot.disjuntor_a === null ? selecionarCabo(iac, { tipo: 'ca' })
+    : { secao: String(__prot.cabo_mm2), disj: String(__prot.disjuntor_a), imax: null }`)
   writeFileSync(path.join(dir, 'engenhariaNormativa.js'), norm)
 
   const mod = await import(pathToFileURL(path.join(dir, 'gerarUnifilarSVG.js')).href)

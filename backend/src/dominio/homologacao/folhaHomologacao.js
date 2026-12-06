@@ -102,18 +102,18 @@ export const PROTECAO_TIPOS = Object.freeze([
 const DISJUNTORES_COMERCIAIS = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400]
 
 /**
- * Disjuntor CA sugerido do inversor: corrente nominal × 1,25 → próximo valor
+ * Disjuntor CA sugerido do inversor: corrente de saída + 5 % (regra do RT) → próximo valor
  * comercial. Mono/bi pela tensão de fase (220 V); tri por √3·380 V.
  * Sugestão: o unifilar e a ficha do inversor prevalecem.
  */
 export function disjuntorCaSugerido({ potenciaKw, fases, correnteSaidaA = null }) {
   // Corrente de saída do cadastro do inversor manda; sem ela, potência ÷ tensão.
   const ic = Number(correnteSaidaA)
-  if (Number.isFinite(ic) && ic > 0) return DISJUNTORES_COMERCIAIS.find((v) => v >= ic * 1.25) ?? null
+  if (Number.isFinite(ic) && ic > 0) return DISJUNTORES_COMERCIAIS.find((v) => v >= Math.round(ic * 105) / 100) ?? null
   const p = Number(potenciaKw)
   if (!Number.isFinite(p) || p <= 0 || ![1, 2, 3].includes(fases)) return null
   const i = fases === 3 ? (p * 1000) / (Math.sqrt(3) * 380) : (p * 1000) / 220
-  return DISJUNTORES_COMERCIAIS.find((v) => v >= i * 1.25) ?? null
+  return DISJUNTORES_COMERCIAIS.find((v) => v >= Math.round(i * 105) / 100) ?? null
 }
 
 export const RAMAL_TIPOS = Object.freeze([{ chave: 'aereo', rotulo: 'Aéreo' }, { chave: 'subterraneo', rotulo: 'Subterrâneo' }])
@@ -302,7 +302,7 @@ export function separarEndereco(texto) {
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, catalogoInversores = {} } = {}) {
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, catalogoInversores = {}, protecaoCa = null } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -359,8 +359,10 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     ? fasesNum(inversores[0].fases) : null
   // Cadastro (catálogo) do inversor: corrente CC máx. por MPPT e corrente CA de saída.
   const cat0 = inversores.length === 1 ? (catalogoInversores?.[String(inversores[0].equipamento_id)] ?? null) : null
-  const disjCa = inversores.length === 1 && Number(inversores[0].quantidade ?? 1) === 1
-    ? disjuntorCaSugerido({ potenciaKw: inversores[0].potencia_kw, fases: fasesInv, correnteSaidaA: cat0?.corrente_ac_saida }) : null
+  // Proteção CA: a do unifilar do projeto manda; sem ela, pela saída do inversor.
+  const disjProjeto = num(protecaoCa?.disjuntor_a)
+  const disjCa = disjProjeto ?? (inversores.length === 1 && Number(inversores[0].quantidade ?? 1) === 1
+    ? disjuntorCaSugerido({ potenciaKw: inversores[0].potencia_kw, fases: fasesInv, correnteSaidaA: cat0?.corrente_ac_saida }) : null)
   const correnteCc = num(cat0?.corrente_max_por_mppt)
   const opcao = (lista, chave) => lista.find((o) => o.chave === chave)?.rotulo ?? null
   const sim = (b) => (b === true ? 'Sim' : b === false ? 'Não' : null)
@@ -457,7 +459,10 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ...(inversores.length ? [] : [c('inversor_1', 'Inversor', null, 'sistema', true)]),
       c('inversor_conexao', 'Tipo de conexão do inversor', rotuloFases[fasesInv] ?? null, 'sistema', true),
       ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
-      ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),
+      { ...ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: disjProjeto !== null ? 'sistema' : 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),
+        nota: disjProjeto !== null
+          ? `Do unifilar do projeto${num(protecaoCa?.corrente_a) ? `: ${br(protecaoCa.corrente_a)} A + 5 %` : ''}.`
+          : disjCa !== null ? 'Saída do inversor + 5 % (sem unifilar do projeto).' : null },
       ed('protecao_cc_tipo', 'Proteção CC: tipo', { padrao: 'integrada', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       ed('protecao_cc_a', 'Proteção CC: corrente (A)', { padrao: correnteCc, origemPadrao: 'sistema', fmt: (x) => br(x, 1), obrigatorio: true }),
     ] },

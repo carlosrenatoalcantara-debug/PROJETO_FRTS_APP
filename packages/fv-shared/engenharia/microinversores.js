@@ -32,15 +32,16 @@ import {
   calcularTemperaturas, calcularVocMaxString, calcularVmppMinString,
   calcularIscMax, calcularCorrenteAC, selecionarDPS, coefParaFracao,
 } from './engenhariaNormativa.js'
-import { protecaoCoordenada, circuitoDaJuncao } from './correnteMicro.js'
+import { protecaoCoordenada, circuitoDaJuncao, correnteMicroProjeto } from './correnteMicro.js'
 
 /**
  * Corrente CA de UM micro: a do catálogo (`corrente_ac_saida`) ou, sem ela,
  * potência ÷ tensão fase-neutro. `null` sem os dois.
  */
 function _correnteDoMicro(m, { fasesAC, tensaoAC }) {
-  const doCatalogo = _num(m?.corrente_ac_saida)
-  if (doCatalogo !== null && doCatalogo > 0) return doCatalogo
+  // Maior entre a do catálogo e potência ÷ 220 V (fichas declaram em 230 V).
+  const projeto = correnteMicroProjeto({ correnteAcSaida: m?.corrente_ac_saida, potenciaKw: m?.potencia_kw, fasesMicro: m?.fases })
+  if (projeto !== null) return projeto
   const p = _num(m?.potencia_kw)
   if (p === null || p <= 0 || tensaoAC === null) return null
   const fasesMicro = _int(m?.fases) ?? 1

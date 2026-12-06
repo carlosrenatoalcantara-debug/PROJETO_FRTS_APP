@@ -18,6 +18,8 @@
  */
 
 import { DADOS_ELETRICOS_PAINEIS } from './catalogoEletrico.js'
+// Ciclo seguro: os dois módulos só se usam DENTRO de funções (nada no topo).
+import { protecaoCoordenada } from './correnteMicro.js'
 
 // ─── TEMPERATURAS DE PROJETO POR UF ──────────────────────────────────────────
 // Tmin: temperatura ambiente mínima de projeto (°C)
@@ -425,7 +427,14 @@ export function montarModeloEletrico({
   const iscStrMax = calcularIscMax(isc)
   const caboDC    = selecionarCabo(iscStrMax, { tipo: 'cc' })
   const iac       = calcularCorrenteAC(invPotKW, fasesAC, tensaoAC)
-  const caboAC    = selecionarCabo(iac, { tipo: 'ca' })
+  // 2026-12-05: disjuntor CA pela regra do responsável técnico, a mesma dos
+  // micros — corrente de saída + 5 % → disjuntor padrão → cabo que o suporta
+  // (NBR 5410 B1). A coluna `disj` da tabela não olha a corrente: 12 kW tri
+  // (18,2 A) saía com disjuntor de 16 A, abaixo da corrente.
+  const protAC    = protecaoCoordenada(iac)
+  const caboAC    = protAC.disjuntor_a === null
+    ? selecionarCabo(iac, { tipo: 'ca' })
+    : { secao: String(protAC.cabo_mm2), disj: String(protAC.disjuntor_a), imax: null }
   const dpsGlobal = selecionarDPS(vocMaxGlobal)
 
   // ── Labels de fase ──────────────────────────────────────────────────────────

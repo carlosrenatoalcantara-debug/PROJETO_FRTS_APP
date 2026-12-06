@@ -199,7 +199,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                     <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                     <span className={`shrink-0 rounded px-1 text-[10px] ${a.tag}`} title={ORIGEM[c.origem] ?? c.origem}>{a.texto}</span>
                   </div>
-                  {c.partes ? (
+                  {c.partes && b.chave !== 'coordenadas' ? (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       {c.partes.map((p) => (
                         <span key={p.rotulo} className="flex items-center gap-1">

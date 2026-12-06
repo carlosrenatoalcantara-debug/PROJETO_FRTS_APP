@@ -86,8 +86,10 @@ async function _folha(req) {
   // Cadastro dos inversores: corrente CC por MPPT e corrente CA de saída.
   const idsInv = (composicao?.inversores ?? []).map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
   const catalogoInversores = {}
+  const inversoresDocs = {}
   if (idsInv.length) {
-    for (const eq of await Equipamento.find({ _id: { $in: idsInv } }, { especificacoes: 1, specs_canonicas: 1 }).lean()) {
+    for (const eq of await Equipamento.find({ _id: { $in: idsInv } }).lean()) {
+      inversoresDocs[String(eq._id)] = eq
       const esp = eq.especificacoes ?? {}; const can = eq.specs_canonicas ?? {}
       const n = (...v) => { for (const x of v) { const y = Number(x); if (x !== null && x !== undefined && x !== '' && Number.isFinite(y) && y > 0) return y } return null }
       catalogoInversores[String(eq._id)] = {
@@ -96,8 +98,20 @@ async function _folha(req) {
       }
     }
   }
+  // Proteção CA: a MESMA do unifilar do projeto (saída do inversor, ou soma dos
+  // micros da fase mais carregada, + 5 % → disjuntor padrão). Best-effort.
+  let protecaoCa = null
+  try {
+    const refMod = projeto?.equipamentos?.paineis?.[0]?.equipamento_id
+    const moduloCatalogo = refMod && mongoose.Types.ObjectId.isValid(refMod) ? await Equipamento.findById(refMod).lean() : null
+    const { gerarUnifilarDoProjeto } = await import('../dominio/unifilar/index.js')
+    const u = gerarUnifilarDoProjeto(projeto, { moduloCatalogo, inversoresCatalogo: inversoresDocs })
+    const e = u?.especificacoes
+    const disj = Number(e?.disjuntor_ac_a)
+    if (Number.isFinite(disj) && disj > 0) protecaoCa = { disjuntor_a: disj, corrente_a: Number(e?.corrente_ac_a) || null }
+  } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
-    composicao, catalogoInversores })
+    composicao, catalogoInversores, protecaoCa })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {

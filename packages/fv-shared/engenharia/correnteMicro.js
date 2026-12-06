@@ -168,6 +168,26 @@ export function correnteDoMicro({ correnteAcSaida = null } = {}) {
 }
 
 /**
+ * Corrente CA de projeto de UM micro na rede local — 2026-12-05.
+ *
+ * A MAIOR entre a declarada no catálogo e potência ÷ tensão da rede (220 V
+ * fase-neutro; micro trifásico: √3 × 380 V). Fichas costumam declarar a
+ * corrente em 230 V: o Deye SUN-M225G4 diz 10 A, mas em 220 V entrega
+ * 2250 ÷ 220 = 10,23 A — 3 deles são 30,7 A, não 30 A, e com a margem de 5 %
+ * o disjuntor passa de 32 A (4 mm²) para 40 A (6 mm²). Erro visto no projeto
+ * da Rhanna; o responsável técnico usa a soma real.
+ */
+export const TENSAO_FASE_NEUTRO_V = 220
+export function correnteMicroProjeto({ correnteAcSaida = null, potenciaKw = null, fasesMicro = 1 } = {}) {
+  const i = _num(correnteAcSaida)
+  const p = _num(potenciaKw)
+  const pelaPotencia = p === null || p <= 0 ? null
+    : +((p * 1000) / (_int(fasesMicro) === 3 ? Math.sqrt(3) * 380 : TENSAO_FASE_NEUTRO_V)).toFixed(2)
+  const candidatos = [i !== null && i > 0 ? i : null, pelaPotencia].filter((x) => x !== null)
+  return candidatos.length ? Math.max(...candidatos) : null
+}
+
+/**
  * Corrente CA acumulada de UM RAMAL (arranjo) — N micros no mesmo cabo tronco.
  *
  * O VALOR é calculado. O VEREDITO é sempre `nao_avaliado`, porque o limite do
@@ -175,8 +195,8 @@ export function correnteDoMicro({ correnteAcSaida = null } = {}) {
  * catálogo. Dizer "ok" sem limite seria afirmar o que não se sabe; a E2 chama
  * isso de mascarar a ausência.
  */
-export function correnteDoRamal({ correnteAcSaida = null, micros = null } = {}) {
-  const i = _num(correnteAcSaida)
+export function correnteDoRamal({ correnteAcSaida = null, micros = null, potenciaKw = null, fasesMicro = 1 } = {}) {
+  const i = correnteMicroProjeto({ correnteAcSaida, potenciaKw, fasesMicro })
   const n = _int(micros)
   const lacunas = []
   if (i === null) lacunas.push('inversor.corrente_ac_saida')
@@ -314,5 +334,5 @@ export function avaliarCorrenteMicro({
 }
 
 export default {
-  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteDoRamal, caboDoRamal, circuitoDaJuncao, protecaoCoordenada, DISJUNTORES_PADRAO, MARGEM_PROTECAO, avaliarCorrenteMicro,
+  VEREDITO, correnteDaEntrada, correnteDoMicro, correnteMicroProjeto, correnteDoRamal, caboDoRamal, circuitoDaJuncao, protecaoCoordenada, DISJUNTORES_PADRAO, MARGEM_PROTECAO, avaliarCorrenteMicro,
 }

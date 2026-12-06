@@ -206,11 +206,15 @@ await mongo.stop()
   ok(fe.blocos.some((b) => b.chave === 'equipamentos'), 'bloco equipamentos nos motivos 1–3')
   ok(campo(fe, 'modulo_1').partes.map((x) => x.valor).join('|') === 'Trina Solar|TSM-645|10', 'módulo: fabricante, modelo, quantidade copiáveis')
   ok(campo(fe, 'inversor_conexao').valor === 'Trifásica', 'inversor trifásico')
-  // 12 kW tri: 18,2 A × 1,25 = 22,8 → 25 A
-  ok(campo(fe, 'protecao_ca_a').valor === '25' && campo(fe, 'protecao_ca_a').acao === 'conferir', 'disjuntor CA sugerido 25 A (conferir)')
+  // 12 kW tri: 18,23 A + 5 % = 19,14 → 20 A (regra do RT)
+  ok(campo(fe, 'protecao_ca_a').valor === '20' && campo(fe, 'protecao_ca_a').acao === 'conferir', 'disjuntor CA sem unifilar: saída + 5 % = 20 A (conferir)')
+  const fu = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova' }, composicao: comp,
+    protecaoCa: { disjuntor_a: 40, corrente_a: 30.69 } })
+  ok(campo(fu, 'protecao_ca_a').valor === '40' && /unifilar do projeto: 30,69 A \+ 5 %/.test(campo(fu, 'protecao_ca_a').nota),
+    'disjuntor CA = o do unifilar do projeto (caso Rhanna: 30,69 A → 40 A)')
   ok(campo(fe, 'protecao_cc_tipo').valor === 'Integrada ao inversor' && campo(fe, 'protecao_cc_a').acao === 'preencher', 'CC: integrada; corrente a preencher')
-  ok(disjuntorCaSugerido({ potenciaKw: 5, fases: 1 }) === 32 && disjuntorCaSugerido({ potenciaKw: 0, fases: 1 }) === null
-    && disjuntorCaSugerido({ potenciaKw: 5, fases: null }) === null, 'disjuntor mono 5 kW = 32 A; sem dado = nada')
+  ok(disjuntorCaSugerido({ potenciaKw: 5, fases: 1 }) === 25 && disjuntorCaSugerido({ potenciaKw: 0, fases: 1 }) === null
+    && disjuntorCaSugerido({ potenciaKw: 5, fases: null }) === null, 'disjuntor mono 5 kW (22,7 A + 5 %) = 25 A; sem dado = nada')
   const semEq = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' } })
   ok(semEq.faltando.some((f) => f.chave === 'inversor_1'), 'sem inversor no projeto: falta')
   ok(!montarFolha({ projeto: PROJ, dados: { motivo: 'desconexao' }, composicao: comp }).blocos.some((b) => b.chave === 'equipamentos'), 'desconexão: sem equipamentos')
@@ -226,7 +230,7 @@ ok(formatarDocumento('52998224725') === '529.982.247-25' && formatarDocumento('1
   const fc = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova' }, composicao: comp,
     catalogoInversores: { e1: { corrente_max_por_mppt: 16, corrente_ac_saida: 30 } } })
   ok(campo(fc, 'protecao_cc_a').valor === '16' && campo(fc, 'protecao_cc_a').acao === 'conferir', 'corrente CC do cadastro do inversor (16 A)')
-  ok(campo(fc, 'protecao_ca_a').valor === '40', 'disjuntor CA pela corrente de saída do cadastro: 30 × 1,25 = 37,5 → 40 A')
+  ok(campo(fc, 'protecao_ca_a').valor === '32', 'disjuntor CA pela corrente de saída do cadastro: 30 A + 5 % = 31,5 → 32 A')
   const pr = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'lista_compensacao' }, beneficiarias: [
     { contaContrato: '7002', tipoRateio: 'prioridade', valor: 2 }, { contaContrato: '7001', tipoRateio: 'prioridade', valor: 1 }] })
   ok(campo(pr, 'tipo_compensacao').valor === 'Prioridade' && campo(pr, 'benef_1').rotulo === '1ª prioridade' && campo(pr, 'benef_1').valor === '7001',
