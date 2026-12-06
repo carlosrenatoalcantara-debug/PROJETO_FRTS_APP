@@ -231,7 +231,9 @@ ok(i('estrutura') > i('equipamentos'), 'Estrutura vem depois de Equipamentos')
 // descreve como essa composição se fixa. O que a FV-UX-030 garante continua
 // verificado acima e abaixo: Estrutura depois de Equipamentos, antes do
 // Orçamento, e gravada em `equipamentos.estrutura`.
-ok(i('estrutura') > i('mppt'), 'Estrutura vem depois da Topologia')
+// 864bfbb/6b326a6 (2026-11-22/25): Equipamentos, Estrutura e Topologia viraram
+// seções de UMA página, nesta ordem — a Estrutura mora em Equipamentos.
+ok(i('estrutura') < i('mppt'), 'Estrutura é seção de Equipamentos, antes da Topologia')
 ok(i('dimensionamento') < i('equipamentos'), 'Dimensionamento vem ANTES de Equipamentos (Sprint A)')
 ok(i('estrutura') < i('orcamentos'), 'Estrutura vem antes do Orçamento')
 ok(ler('frontend/src/fv/rotas.jsx').includes('path="estrutura"'), 'rota registrada')

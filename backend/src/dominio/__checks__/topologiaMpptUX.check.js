@@ -59,9 +59,13 @@ for (const p of ['Math.pow', 'fatorTermico', 'temperaturaCelula', 'correnteProje
   ok(!fontes.includes(p), `ausente no cliente: \`${p}\``)
 }
 ok(ETAPA.includes('validarCompatibilidadeEletrica'), 'a tela chama o validador canônico')
-const importsPkg = ETAPA.split('\n').filter((l) => l.includes('@fortesolar/fv-shared'))
-ok(importsPkg.length === 1 && importsPkg[0].includes('calcularTemperaturas'),
-  'A2 — único import do pacote é `calcularTemperaturas` (tabela canônica)')
+// O clima saiu da tela para `sugestaoStrings.climaDoProjeto`: a tela não importa
+// o pacote; quem importa `calcularTemperaturas` é o módulo de mapeamento.
+const SUGESTAO = ler('frontend/src/fv/sugestaoStrings.js')
+ok(!ETAPA.split('\n').some((l) => l.includes('@fortesolar/fv-shared')),
+  'A2 — a tela não importa o pacote direto')
+ok(SUGESTAO.includes("import { calcularTemperaturas } from '@fortesolar/fv-shared/engenharia/normativa'"),
+  'A2 — temperaturas da tabela canônica (`calcularTemperaturas`)')
 
 secao('4 · Ausência ≠ zero, e nenhum default técnico')
 for (const d of ['?? 8', '|| 8', '?? 6', '|| 6', '?? 14', '|| 14', '?? 550', '?? 2,']) {
@@ -145,8 +149,10 @@ secao('8 · Oversizing global de topologia desigual fica PENDENTE, não inventad
 // O validador só descreve arranjo uniforme (`total = mps × strings × nMppts`).
 // Para topologia desigual não existe tripla uniforme que reproduza o total real,
 // e a tela declara a pendência em vez de calcular por conta própria.
-ok(ETAPA.includes('não é avaliado pelo validador') || ETAPA.includes('permanece pendente'),
-  'a tela declara a limitação do oversizing')
+// 8b482e3: o CC/CA do inversor inteiro deixou de ficar pendente — é fechado pelo
+// classificador canônico (`resumoDoInversor` → `classificarOversizing`).
+ok(ETAPA.includes('resumoDoInversor(') && ler('frontend/src/fv/resumoValidacao.js').includes('classificarOversizing('),
+  'CC/CA do inversor inteiro vem do classificador canônico')
 ok(!semComentarios(ETAPA).includes('potencia_cc'), 'a tela não calcula potência CC')
 ok(!semComentarios(ETAPA).includes('/ potencia_ca'), 'a tela não calcula oversizing')
 
@@ -193,10 +199,9 @@ ok(catSemCom.includes('tecnologiaInversor('), 'classificação vem da regra do d
 // que só tem uma tecnologia não informa nada; o agrupamento passou a ser por
 // MARCA. O que esta seção protege — a classificação vir da regra do domínio, e
 // não de opinião da tela — continua verificado na linha acima.
-ok(!EQUIP.includes('aria-label="Inversor"'),
-  'Equipamentos não tem mais o seletor final de inversor (D2)')
-ok(EQUIP.includes('escolhido na etapa'),
-  'e diz ao usuário onde o inversor passou a ser escolhido')
+// 6b326a6: Equipamentos virou uma seção só (estrutura, módulos, topologia e
+// inversor) — o seletor voltou para cá, com o rótulo enriquecido.
+ok(EQUIP.includes('aria-label="Inversor"'), 'o inversor é escolhido na seção Equipamentos')
 ok(EQUIP.includes('rotuloDoInversor'), 'a tela usa o rótulo enriquecido')
 
 secao('13 · A4 — aviso de fase, sem bloqueio')
@@ -211,12 +216,13 @@ secao('14 · A1 — separador inequívoco no rótulo do MPPT')
 ok(ETAPA.includes("{' · '}"), 'separador presente entre o número e a contagem')
 
 secao('15 · A2 — clima pela UF, sem tabela nova')
-ok(ETAPA.includes('calcularTemperaturas('), 'consome a função canônica')
-ok(!semComentarios(ETAPA).includes('TEMPERATURAS_UF'), 'não replica a tabela')
-ok(ETAPA.includes("fonte: 'localizacao'") && ETAPA.includes("fonte: 'uf'"),
+ok(ETAPA.includes('climaDoProjeto(projeto)') && SUGESTAO.includes('calcularTemperaturas('), 'consome a função canônica')
+ok(!semComentarios(ETAPA).includes('TEMPERATURAS_UF') && !semComentarios(SUGESTAO).includes('TEMPERATURAS_UF'), 'não replica a tabela')
+ok(SUGESTAO.includes("fonte: 'localizacao'") && SUGESTAO.includes("fonte: 'uf'"),
   'declara a origem das temperaturas')
 // Precedência: persistido > UF > lacuna.
-const trechoClima = ETAPA.slice(ETAPA.indexOf('const clima = useMemo'), ETAPA.indexOf('const persistida'))
+const inicioClima = SUGESTAO.indexOf('export function climaDoProjeto')
+const trechoClima = SUGESTAO.slice(inicioClima, SUGESTAO.indexOf('\n}', inicioClima))
 ok(trechoClima.indexOf('tmin !== null && tmax !== null') < trechoClima.indexOf('calcularTemperaturas'),
   'persistido tem precedência sobre a UF')
 ok(trechoClima.includes('temperatura_min_historica_c: tmin, temperatura_max_historica_c: tmax, uf, fonte: null }'),

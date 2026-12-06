@@ -99,7 +99,8 @@ secao('4 · `entradas` e `modulos_por_entrada` são canônicos')
 
   const vazio = paraDimensionamento({ topologia: 'micro' }, {})
   ok(vazio.entradas === null && vazio.modulos_por_entrada === null, 'ausência é null, não 1')
-  ok(vazio.lacunas_micro.join(',') === 'entradas,modulos_por_entrada,potencia_kw,oversizing_max',
+  // Micro não tem limite CC/CA a declarar (regra do RT): `oversizing_max` não é lacuna.
+  ok(vazio.lacunas_micro.join(',') === 'entradas,modulos_por_entrada,potencia_kw',
     `lacuna nomeada: ${vazio.lacunas_micro.join(',')}`)
   // FV-DOM-029 intacta: `lacunas` do lado string não mudou de semântica.
   ok(Array.isArray(vazio.lacunas) && vazio.lacunas.includes('tensao_max_entrada'),
@@ -162,9 +163,10 @@ secao('5 · Limite do catálogo, micro mais carregado, sem default')
   // Sem limite: aviso, não veredito.
   const semLimite = avaliarModeloMicro({ modulos: 24, quantidade: 6,
     micro: { entradas: 4, modulos_por_entrada: 1, potencia_kw: 2.0 }, potenciaModuloW: 650 })
-  ok(semLimite.bloqueios.length === 0 && semLimite.avisos.join(' ').includes('não declara `oversizing_max`'),
-    'sem limite declarado: avisa, não aprova contra 1,5 inventado')
-  ok(semLimite.lacunas.includes('oversizing_max'), 'e declara a lacuna')
+  // Micro se confere por potência/tensão/corrente; a relação CC/CA é só informativa.
+  ok(semLimite.bloqueios.length === 0 && semLimite.avisos.join(' ').includes('(informativa)'),
+    'sem limite declarado: CC/CA informativo, não reprova contra 1,5 inventado')
+  ok(!semLimite.lacunas.includes('oversizing_max'), 'e não cobra `oversizing_max` do micro')
 
   // Sem envelope: recusa, não assume 1 entrada.
   const semEnvelope = avaliarModeloMicro({ modulos: 24, quantidade: 6, micro: {}, potenciaModuloW: 650 })

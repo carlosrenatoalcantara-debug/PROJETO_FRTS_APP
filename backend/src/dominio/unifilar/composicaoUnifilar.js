@@ -136,10 +136,11 @@ function _comCatalogo(micros, inversoresCatalogo) {
   if (!Array.isArray(micros)) return micros
   return micros.map((m) => {
     const eq = inversoresCatalogo?.[String(m?.equipamento_id)] ?? null
+    // Só `especificacoes` (SSOT): `specs_canonicas` é projeção relatada, nunca
+    // fonte de engenharia (fontesDerivadasF10).
     const esp = eq?.especificacoes ?? {}
-    const can = eq?.specs_canonicas ?? {}
-    const corrente = Number(esp.corrente_ac_saida ?? can.corrente_ac_saida)
-    const fases = Number(esp.fases ?? can.fases)
+    const corrente = Number(esp.corrente_ac_saida)
+    const fases = Number(esp.fases)
     return {
       ...m,
       corrente_ac_saida: Number.isFinite(corrente) && corrente > 0 ? corrente : (m.corrente_ac_saida ?? null),
