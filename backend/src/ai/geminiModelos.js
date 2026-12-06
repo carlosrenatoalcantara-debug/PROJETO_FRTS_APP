@@ -19,6 +19,15 @@ export function modelosGemini() {
   return [...new Set([override, ...MODELOS_FIXOS].filter(Boolean))]
 }
 
+/**
+ * Busca na web (ferramenta google_search): a cota gratuita da busca é POR
+ * MODELO. Em 2026-12-06 a do 2.5-flash esgotou e a do 2.5-flash-lite seguia
+ * livre — o lite vem primeiro (basta achar o link; quem lê o PDF é outro passo).
+ */
+export function modelosBuscaGemini() {
+  return [...new Set(['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', ...modelosGemini()])]
+}
+
 export function ehErroDeModelo(err) {
   const msg = String(err?.message || err || '')
   return /not found|not supported|404|does not exist|no longer available/i.test(msg)

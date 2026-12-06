@@ -10,7 +10,7 @@
  * banco; chaves só via aiKeys; nada de segredo em log.
  */
 import { getAnthropicKey, getGoogleKey } from '../ai/aiKeys.js'
-import { modelosGemini, ehErroDeModelo, ehErroDeCapacidade } from '../ai/geminiModelos.js'
+import { modelosBuscaGemini, ehErroDeModelo, ehErroDeCapacidade } from '../ai/geminiModelos.js'
 import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
 
@@ -49,7 +49,7 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
   if (!key) return []
   const esgotados = []
   const corpo = { contents: [{ parts: [{ text: pergunta(alvo) }] }], tools: [{ google_search: {} }] }
-  for (const modelo of modelosGemini()) {
+  for (const modelo of modelosBuscaGemini()) {
     const ctrl = new AbortController()
     const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
     try {
