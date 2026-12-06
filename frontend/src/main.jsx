@@ -8,6 +8,13 @@ import App from './App'
 import './index.css'
 import { getGoogleMapsApiKey } from './utils/googleMapsKey'
 import { instalarInterceptorHttp } from './services/http'
+import { recarregarParaVersaoNova } from './utils/versaoNova'
+
+// Aba aberta durante um deploy: o Vite avisa que não achou o arquivo da página;
+// recarrega para pegar a versão nova em vez de mostrar tela de erro.
+window.addEventListener('vite:preloadError', (e) => {
+  if (recarregarParaVersaoNova()) e.preventDefault()
+})
 
 // Camada HTTP única: injeta Authorization nas chamadas à API desta aplicação.
 // Instalado antes do render para cobrir qualquer fetch disparado no mount.

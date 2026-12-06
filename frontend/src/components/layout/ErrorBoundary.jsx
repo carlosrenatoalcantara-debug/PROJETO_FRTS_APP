@@ -1,4 +1,5 @@
 import React from 'react'
+import { ehErroDeVersaoAntiga, recarregarParaVersaoNova } from '../../utils/versaoNova'
 
 /**
  * ErrorBoundary — captura crashes de componentes filhos e renderiza fallback
@@ -19,6 +20,8 @@ export default class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('[ErrorBoundary]', error, errorInfo)
+    // Página de uma versão já substituída: recarrega e abre a versão nova.
+    if (ehErroDeVersaoAntiga(error)) recarregarParaVersaoNova()
   }
 
   reset = () => {
