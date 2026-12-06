@@ -27,6 +27,8 @@ import { EmpresaConfig } from '../models/EmpresaConfig.js'
 import {
   montarFolha, validarDadosFolha, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES,
 } from '../dominio/homologacao/folhaHomologacao.js'
+import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js'
+import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 
 const router = Router({ mergeParams: true })
 
@@ -64,6 +66,10 @@ async function _auditar(req, acao, projetoId, detalhe = null) {
 // ─── 2026-12-05 · Folha de homologação (Formalização) ────────────────────
 // Campos na ordem do portal, cada um com origem; o que falta aparece.
 // Não passa pelo Gate: homologação corre a partir do aceite (decisão 05/12).
+function _potenciaCa(projeto) {
+  try { return arranjoDaOpcao(projeto).potencia_ca_kw } catch { return null }
+}
+
 async function _folha(req) {
   const dados = await _carregarProjeto(req.params.projetoId, req)
   if (!dados) return null
@@ -77,7 +83,9 @@ async function _folha(req) {
   const folha = projeto.homologacao?.folha ?? {}
   return {
     sucesso: true,
-    ...montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {} }),
+    ...montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto) }),
+    categorias_padrao: CATEGORIAS_COSERN.map((c) => ({ chave: c.chave,
+      rotulo: `${c.chave} — ${c.fases === 1 ? 'monofásico' : 'trifásico'} ${c.tensao} V, disjuntor ${c.disjuntor_a} A, até ${c.carga_max_kw} kW` })),
     motivos: MOTIVOS, modalidades: MODALIDADES, ramal_tipos: RAMAL_TIPOS, ramal_isolacoes: RAMAL_ISOLACOES,
     atualizado_em: folha.atualizado_em ?? null, atualizado_por: folha.atualizado_por ?? null,
   }

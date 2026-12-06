@@ -70,6 +70,7 @@ export const CAMPOS_FOLHA = Object.freeze({
   disjuntor_entrada_a: { tipo: 'numero', min: 1, max: 10000 },
   tarifa_branca: { tipo: 'booleano' }, carga_perturbadora: { tipo: 'booleano' },
   email_fatura: { tipo: 'texto' },
+  categoria_padrao: { tipo: 'opcao', opcoes: CATEGORIAS_COSERN.map((c) => c.chave) },
 })
 
 /** Valida e normaliza o que veio da tela. `null`/'' apaga o campo. */
@@ -109,6 +110,10 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
 const br = (n, casas = 2) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas })
 const digitos = (s) => String(s ?? '').replace(/\D/g, '')
 
+import {
+  CATEGORIAS_COSERN, FONTE_TABELA, categoriaSugerida, bitolaDaTabela, fasesDaLigacao, potenciaDisponivelKw,
+} from './padraoEntradaCosern.js'
+
 /** Decimal → graus/minutos/segundos (SIRGAS2000). Graus levam o sinal (S/O negativos). */
 export function paraGMS(decimal) {
   const d = num(decimal)
@@ -130,38 +135,99 @@ export function motivoSugerido(projeto) {
   return 'ligacao_nova'
 }
 
-const ROTULO_TIPO_LIGACAO = { monofasico: 'Monofásico', bifasico: 'Bifásico', trifasico: 'Trifásico' }
-const tensaoPadrao = (lig) => (/^mono|^bi/i.test(String(lig ?? '')) ? 220 : /^tri/i.test(String(lig ?? '')) ? 380 : null)
+const rotuloFases = { 1: 'Monofásico', 2: 'Bifásico', 3: 'Trifásico' }
 
 /**
- * @returns {{ motivo, motivo_sugerido, blocos: [{chave, titulo, campos:[{chave, rotulo, valor, origem, obrigatorio}]}],
- *             faltando: [{chave, rotulo, bloco}], dados }}
- *   origem: 'sistema' (cadastro/fatura/projeto) | 'folha' (digitado aqui) | 'fixo' | 'derivado'
+ * Separa um endereço de texto único em partes (sugestão; a Alice ajusta).
+ *   "RUA X 299 AP-301"            → logradouro "RUA X", número "299", complemento "AP-301"
+ *   "Rua X, 123, Centro"          → logradouro, número, bairro
+ *   "Av. Y, 45 - Bloco B, Lagoa"  → logradouro, número, complemento, bairro
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {} } = {}) {
+export function separarEndereco(texto) {
+  const s = txt(texto)
+  if (!s) return {}
+  const partes = s.split(',').map((x) => x.trim()).filter(Boolean)
+  const NUM = /^(\d+[A-Za-z]?|S\/?N)\b\s*(?:[-–]\s*)?(.*)$/i
+  const NO_FIM = /^(.*?\D)\s+(\d+[A-Za-z]?|S\/?N)(?:\s+(.+))?$/i
+  const out = {}
+  const primeiro = partes.shift()
+  const m = primeiro.match(NO_FIM)
+  if (m && !/^\d/.test(primeiro)) {
+    out.logradouro = m[1].trim(); out.numero = m[2].toUpperCase(); if (m[3]) out.complemento = m[3].trim()
+  } else {
+    out.logradouro = primeiro
+  }
+  if (!out.numero && partes.length) {
+    const n = partes[0].match(NUM)
+    if (n) { out.numero = n[1].toUpperCase(); if (n[2]) out.complemento = n[2].trim(); partes.shift() }
+  }
+  // O que sobra: bairro (o primeiro que não é cidade/UF/CEP).
+  const bairro = partes.find((x) => !/\d{5}-?\d{3}/.test(x) && !/^[A-Z]{2}$/.test(x) && !/\/\s*[A-Z]{2}$/.test(x))
+  if (bairro) out.bairro = bairro.replace(/^bairro\s*:?\s*/i, '')
+  return out
+}
+
+/**
+ * @param potenciaCaKw  potência CA da usina (sugere a categoria do padrão)
+ * @returns {{ motivo, motivo_sugerido, blocos: [{chave, titulo, campos:[{chave, rotulo, valor, origem, obrigatorio, padrao?, partes?}]}],
+ *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
+ *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
+ */
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null } = {}) {
+  dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
   const ec = empresa?.empresa_config ?? {}
   const sugerido = motivoSugerido(projeto)
-  const motivo = CHAVES_MOTIVO.includes(dados?.motivo) ? dados.motivo : null
+  const motivo = CHAVES_MOTIVO.includes(dados.motivo) ? dados.motivo : null
+  const tem = (k) => dados[k] !== undefined && dados[k] !== null
 
   const doc = digitos(cliente?.cpf_cnpj) || digitos(fe.cpf_cnpj)
   const tipoDoc = doc.length === 14 ? 'CNPJ' : doc.length === 11 ? 'CPF' : null
-  // `classificacao` às vezes traz o subgrupo (B1, A4…): aí não é a classe.
+  // A extração às vezes troca subgrupo e classe ("Residencial" em subgrupo, "B1" em classificacao).
   const ehSubgrupo = (x) => /^[AB]\d?[a-z]?$/i.test(String(x ?? '').trim())
-  const classe = ehSubgrupo(fe.classificacao) ? null : txt(fe.classificacao)
-  const subgrupo = [fe.subgrupo, fe.classificacao, fe.grupo_tarifario].map(txt).find((x) => x && ehSubgrupo(x)) ?? txt(fe.subgrupo)
-  const nivel = subgrupo ? (/^B/i.test(subgrupo) ? 'Baixa tensão' : /^A[34]/i.test(subgrupo) ? 'Média tensão' : /^A/i.test(subgrupo) ? 'Alta tensão' : null) : null
-  const tensao = num(fe.tensao_v) ?? tensaoPadrao(fe.tipo_ligacao)
+  const brutos = [fe.subgrupo, fe.classificacao, fe.grupo_tarifario].map(txt).filter(Boolean)
+  const subgrupo = brutos.find(ehSubgrupo) ?? null
+  const classe = [fe.classificacao, fe.subgrupo].map(txt).find((x) => x && !ehSubgrupo(x)) ?? null
+
+  // Endereço: fatura → localização do projeto → cadastro do cliente.
+  const enderecoTexto = txt(fe.endereco) ?? txt(loc.endereco_completo) ?? txt(projeto?.endereco_completo)
+    ?? txt(cliente?.endereco_completo) ?? txt(cliente?.endereco)
+  const end = separarEndereco(enderecoTexto)
+  const cepSistema = txt(fe.cep) ?? txt(loc.cep) ?? txt(cliente?.cep)
+  const cidade = txt(fe.cidade) ?? txt(loc.cidade) ?? txt(cliente?.cidade)
+
+  // Padrão de entrada (tabela da Cosern).
+  const fases = fasesDaLigacao(fe.tipo_ligacao)
+  const sug = categoriaSugerida({ fases, potenciaCaKw })
+  const cat = CATEGORIAS_COSERN.find((x) => x.chave === dados.categoria_padrao) ?? sug.categoria
+  const ramalTipo = dados.ramal_tipo ?? null
+  const isolacao = dados.ramal_isolacao ?? 'xlpe_hepr_cobre'
+  const bitolaTabela = bitolaDaTabela(cat, { ramalTipo, isolacao })
+  const tensaoFatura = num(fe.tensao_v) ?? num(String(fe.tipo_ligacao ?? '').match(/(\d{3})\s*V/i)?.[1])
+  const tensao = tensaoFatura ?? (fases === 3 ? 380 : fases ? 220 : (cat ? (cat.fases === 3 ? 380 : 220) : null))
+  const nivel = subgrupo ? (/^B/i.test(subgrupo) ? 'Baixa tensão' : /^A[34]/i.test(subgrupo) ? 'Média tensão' : 'Alta tensão')
+    : (fases || cat ? 'Baixa tensão' : null)
+
   const lat = paraGMS(loc.latitude ?? fe.latitude)
   const lon = paraGMS(loc.longitude ?? fe.longitude)
-  const modalidadeDerivada = beneficiarias.length ? null : 'compensacao_local'
-  const modalidade = dados?.modalidade ?? modalidadeDerivada
+  const modalidade = dados.modalidade ?? (beneficiarias.length ? null : 'compensacao_local')
   const opcao = (lista, chave) => lista.find((o) => o.chave === chave)?.rotulo ?? null
   const sim = (b) => (b === true ? 'Sim' : b === false ? 'Não' : null)
 
-  const c = (chave, rotulo, valor, origem, obrigatorio = false) =>
-    ({ chave, rotulo, valor: valor === null || valor === undefined || valor === '' ? null : String(valor), origem, obrigatorio })
+  const c = (chave, rotulo, valor, origem, obrigatorio = false, extra = {}) =>
+    ({ chave, rotulo, valor: valor === null || valor === undefined || valor === '' ? null : String(valor), origem, obrigatorio, ...extra })
+  /** Campo digitável com valor pré-preenchido: `padrao` é o valor bruto para o editor. */
+  const ed = (chave, rotulo, { padrao = null, origemPadrao = 'sistema', fmt = (x) => x, obrigatorio = false } = {}) => {
+    const efetivo = tem(chave) ? dados[chave] : padrao
+    return c(chave, rotulo, efetivo === null || efetivo === undefined ? null : fmt(efetivo),
+      tem(chave) ? 'folha' : (padrao !== null && padrao !== undefined ? origemPadrao : 'folha'), obrigatorio,
+      { padrao: padrao ?? null })
+  }
+  const gms = (g) => (g ? [
+    { rotulo: 'graus', valor: String(g.graus) }, { rotulo: 'min', valor: String(g.minutos) }, { rotulo: 'seg', valor: br(g.segundos) },
+  ] : null)
+  const gmsTexto = (g) => (g ? `${g.graus}° ${g.minutos}' ${br(g.segundos)}"` : null)
 
   const BLOCOS = {
     identificacao: { titulo: 'Identificação da unidade consumidora', campos: [
@@ -170,30 +236,26 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('documento', 'CPF/CNPJ', doc || null, 'sistema', true),
       c('classe', 'Classe', classe, 'sistema'),
       ...(tipoDoc === 'CNPJ' ? [
-        c('cnae_codigo', 'Código da atividade (CNAE)', dados.cnae_codigo, 'folha'),
-        c('cnae_descricao', 'Descrição da atividade', dados.cnae_descricao, 'folha'),
+        ed('cnae_codigo', 'Código da atividade (CNAE)'),
+        ed('cnae_descricao', 'Descrição da atividade'),
       ] : []),
       c('titular', 'Nome do titular da conta contrato', txt(fe.nome) ?? txt(cliente?.nome), 'sistema', true),
       c('email_titular', 'E-mail do titular', txt(cliente?.email), 'sistema', true),
-      c('uc_cep', 'CEP', dados.uc_cep ?? txt(fe.cep) ?? txt(cliente?.cep), dados.uc_cep ? 'folha' : 'sistema', true),
-      c('uc_logradouro', 'Logradouro', dados.uc_logradouro, 'folha', true),
-      c('uc_numero', 'Número', dados.uc_numero, 'folha', true),
-      c('uc_bairro', 'Bairro', dados.uc_bairro, 'folha', true),
-      c('uc_cidade', 'Cidade', txt(fe.cidade) ?? txt(cliente?.cidade), 'sistema', true),
-      c('uc_complemento', 'Complemento', dados.uc_complemento, 'folha'),
       c('celular', 'Celular do titular', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', true),
+      ed('uc_cep', 'CEP', { padrao: cepSistema, obrigatorio: true }),
+      ed('uc_logradouro', 'Logradouro', { padrao: end.logradouro ?? null, obrigatorio: true }),
+      ed('uc_numero', 'Número', { padrao: end.numero ?? null, obrigatorio: true }),
+      ed('uc_complemento', 'Complemento', { padrao: end.complemento ?? null }),
+      ed('uc_bairro', 'Bairro', { padrao: end.bairro ?? null, obrigatorio: true }),
+      c('uc_cidade', 'Cidade', cidade, 'sistema', true),
       c('subgrupo', 'Subgrupo tarifário', subgrupo, 'sistema'),
-      c('modalidade', 'Modalidade', opcao(MODALIDADES, modalidade), dados?.modalidade ? 'folha' : 'derivado', true),
-      c('data_implantacao', 'Data da implantação da unidade geradora',
-        dados.data_implantacao ? dados.data_implantacao.split('-').reverse().join('/') : null, 'folha'),
+      ed('modalidade', 'Modalidade', { padrao: dados.modalidade ? null : modalidade, origemPadrao: 'derivado',
+        fmt: (x) => opcao(MODALIDADES, x), obrigatorio: true }),
+      ed('data_implantacao', 'Data da implantação da unidade geradora', { fmt: (x) => x.split('-').reverse().join('/') }),
     ] },
     coordenadas: { titulo: 'Coordenadas (SIRGAS2000)', campos: [
-      c('lat_graus', 'Latitude — graus', lat?.graus, 'derivado', true),
-      c('lat_minutos', 'Latitude — minutos', lat?.minutos, 'derivado', true),
-      c('lat_segundos', 'Latitude — segundos', lat ? br(lat.segundos) : null, 'derivado', true),
-      c('lon_graus', 'Longitude — graus', lon?.graus, 'derivado', true),
-      c('lon_minutos', 'Longitude — minutos', lon?.minutos, 'derivado', true),
-      c('lon_segundos', 'Longitude — segundos', lon ? br(lon.segundos) : null, 'derivado', true),
+      c('latitude', 'Latitude', gmsTexto(lat), 'derivado', true, { partes: gms(lat) }),
+      c('longitude', 'Longitude', gmsTexto(lon), 'derivado', true, { partes: gms(lon) }),
     ] },
     geracao: { titulo: 'Dados de geração', campos: [
       c('tipo_geracao', 'Tipo de geração', 'Conversor eletrônico/inversor', 'fixo', true),
@@ -201,17 +263,20 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('fonte', 'Fonte', 'Solar', 'fixo', true),
     ] },
     uc: { titulo: 'Dados da unidade consumidora', campos: [
-      c('carga_instalada_kw', 'Carga instalada (kW)', num(dados.carga_instalada_kw) !== null ? br(dados.carga_instalada_kw) : null, 'folha', true),
+      ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
+        origemPadrao: 'tabela', obrigatorio: true }),
+      ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: cat?.carga_max_kw ?? null, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
-      c('tipo_conexao', 'Tipo de conexão', ROTULO_TIPO_LIGACAO[String(fe.tipo_ligacao ?? '').toLowerCase()] ?? txt(fe.tipo_ligacao), 'sistema', true),
-      c('tensao_atendimento', 'Tensão de atendimento (V)', tensao, num(fe.tensao_v) !== null ? 'sistema' : 'derivado', true),
-      c('fator_potencia', 'Fator de potência da carga', num(dados.fator_potencia) !== null ? br(dados.fator_potencia) : null, 'folha', true),
-      c('ramal_tipo', 'Tipo de ramal de entrada', opcao(RAMAL_TIPOS, dados.ramal_tipo), 'folha', true),
-      c('ramal_isolacao', 'Isolação do ramal de entrada', opcao(RAMAL_ISOLACOES, dados.ramal_isolacao), 'folha', true),
-      c('ramal_bitola_mm2', 'Bitola do ramal de entrada (mm²)', num(dados.ramal_bitola_mm2) !== null ? br(dados.ramal_bitola_mm2) : null, 'folha', true),
-      c('disjuntor_entrada_a', 'Corrente do disjuntor de entrada (A)', num(dados.disjuntor_entrada_a) !== null ? br(dados.disjuntor_entrada_a, 0) : null, 'folha', true),
-      c('tarifa_branca', 'Tarifa branca', sim(dados.tarifa_branca) ?? 'Não', dados.tarifa_branca !== undefined && dados.tarifa_branca !== null ? 'folha' : 'derivado'),
-      c('carga_perturbadora', 'Carga perturbadora', sim(dados.carga_perturbadora) ?? 'Não', dados.carga_perturbadora !== undefined && dados.carga_perturbadora !== null ? 'folha' : 'derivado'),
+      c('tipo_conexao', 'Tipo de conexão', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
+      c('tensao_atendimento', 'Tensão de atendimento (V)', tensao, tensaoFatura !== null ? 'sistema' : 'derivado', true),
+      ed('fator_potencia', 'Fator de potência da carga', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
+      ed('ramal_tipo', 'Tipo de ramal de entrada', { fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
+      ed('ramal_isolacao', 'Isolação do ramal de entrada', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
+        fmt: (x) => opcao(RAMAL_ISOLACOES, x), obrigatorio: true }),
+      ed('ramal_bitola_mm2', 'Bitola do ramal de entrada (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
+      ed('disjuntor_entrada_a', 'Corrente do disjuntor de entrada (A)', { padrao: cat?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
+      ed('tarifa_branca', 'Tarifa branca', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
+      ed('carga_perturbadora', 'Carga perturbadora', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
     ] },
     compensacao: { titulo: 'Lista de compensação', campos: beneficiarias.length
       ? beneficiarias.map((b, i) => c(`benef_${i + 1}`, `Unidade ${i + 1}`,
@@ -221,8 +286,8 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('solicitante_nome', 'Nome do solicitante', txt(ec.razaoSocial) ?? txt(ec.nomeFantasia), 'sistema', true),
       c('solicitante_telefone', 'Telefone do solicitante', txt(ec.telefone) ?? txt(ec.whatsapp), 'sistema', true),
       c('solicitante_email', 'E-mail do solicitante', txt(ec.email), 'sistema', true),
-      c('email_fatura', 'E-mail da fatura eletrônica', dados.email_fatura ?? txt(cliente?.email), dados.email_fatura ? 'folha' : 'sistema', true),
-      c('email_demonstrativos', 'E-mail dos demonstrativos', dados.email_fatura ?? txt(cliente?.email), dados.email_fatura ? 'folha' : 'sistema'),
+      ed('email_fatura', 'E-mail da fatura eletrônica', { padrao: txt(cliente?.email), obrigatorio: true }),
+      c('email_demonstrativos', 'E-mail dos demonstrativos', dados.email_fatura ?? txt(cliente?.email), tem('email_fatura') ? 'folha' : 'sistema'),
     ] },
   }
 
@@ -230,5 +295,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k] }))
   const faltando = blocos.flatMap((b) => b.campos.filter((x) => x.obrigatorio && x.valor === null)
     .map((x) => ({ chave: x.chave, rotulo: x.rotulo, bloco: b.titulo })))
-  return { motivo, motivo_sugerido: sugerido, blocos, faltando, dados: dados ?? {} }
+  const padrao_entrada = {
+    categoria: cat?.chave ?? null, sugerida: sug.categoria?.chave ?? null, motivo_sugestao: sug.motivo,
+    potencia_disponivel_kw: potenciaDisponivelKw(cat), potencia_usina_kw: num(potenciaCaKw), fonte: FONTE_TABELA,
+  }
+  return { motivo, motivo_sugerido: sugerido, blocos, faltando, dados, padrao_entrada }
 }

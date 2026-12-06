@@ -23,7 +23,10 @@ const base = (extra = {}) => ({
     { chave: 'motivo', rotulo: 'Motivo da solicitação', valor: null, origem: 'folha', obrigatorio: true },
     { chave: 'documento', rotulo: 'CPF/CNPJ', valor: '12345678901', origem: 'sistema', obrigatorio: true },
     { chave: 'celular', rotulo: 'Celular do titular', valor: null, origem: 'sistema', obrigatorio: true },
-    { chave: 'uc_numero', rotulo: 'Número', valor: null, origem: 'folha', obrigatorio: true },
+    { chave: 'uc_numero', rotulo: 'Número', valor: '299', origem: 'sistema', obrigatorio: true, padrao: '299' },
+  ] }, { chave: 'coordenadas', titulo: 'Coordenadas', campos: [
+    { chave: 'latitude', rotulo: 'Latitude', valor: `-5° 47' 42,12"`, origem: 'derivado', obrigatorio: true,
+      partes: [{ rotulo: 'graus', valor: '-5' }, { rotulo: 'min', valor: '47' }, { rotulo: 'seg', valor: '42,12' }] },
   ] }],
   ...extra,
 })
@@ -54,11 +57,19 @@ describe('FolhaHomologacao', () => {
     expect(screen.getByText('falta no cadastro')).toBeTruthy()
   })
 
-  it('campo digitável grava ao sair só se mudou', async () => {
+  it('coordenadas: graus, minutos e segundos copiáveis na mesma linha', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base())
+    render(<FolhaHomologacao projetoId="p1" />)
+    fireEvent.click(await screen.findByLabelText('Copiar Latitude seg'))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('42,12'))
+  })
+
+  it('pré-preenchido aparece no campo; grava ao sair só se mudou', async () => {
     api.obterFolhaHomologacao.mockResolvedValue(base())
     api.salvarFolhaHomologacao.mockResolvedValue(base({ dados: { uc_numero: '12' } }))
     render(<FolhaHomologacao projetoId="p1" />)
     const campo = await screen.findByLabelText('Editar Número')
+    expect(campo.value).toBe('299')
     fireEvent.blur(campo)
     expect(api.salvarFolhaHomologacao).not.toHaveBeenCalled()
     fireEvent.change(campo, { target: { value: ' 12 ' } })
