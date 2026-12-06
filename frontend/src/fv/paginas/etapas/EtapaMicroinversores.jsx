@@ -4,6 +4,9 @@ import { useProjeto } from '../../providers/ProjetoProvider'
 import EdicaoInversor from '../../../components/equipamentos/EdicaoInversor'
 import { avisoDeFase, fasesDoInversor, ligacaoDoMicro } from '../../catalogo'
 import { linkEdicaoCatalogo } from '../../../utils/linkEdicaoCatalogo'
+
+/** Corrente em pt-BR (30,69). */
+const aBr = (v) => (typeof v === 'number' ? v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : v)
 import {
   avaliar, capacidadeDoBloco, capacidadePorMicro, coerenciaComComposicao, configDaComposicao,
   correnteDoBloco, entradaDoBloco, STATUS_ENTRADA, daConfigPersistida, distribuicaoDoBloco, divergenciasDaComposicao, inteiro,
@@ -509,7 +512,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     >
                       {corrente.entrada.operacao.corrente_a === null
                         ? 'não avaliada'
-                        : `${corrente.entrada.operacao.corrente_a} A`}
+                        : `${aBr(corrente.entrada.operacao.corrente_a)} A`}
                       {corrente.entrada.operacao.limite_a === null
                         ? ' · limite de trabalho não cadastrado'
                         : ` · limite de trabalho ${corrente.entrada.operacao.limite_a} A`}
@@ -525,7 +528,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     >
                       {corrente.entrada.curto_circuito.corrente_a === null
                         ? 'não avaliada'
-                        : `${corrente.entrada.curto_circuito.corrente_a} A`}
+                        : `${aBr(corrente.entrada.curto_circuito.corrente_a)} A`}
                       {corrente.entrada.curto_circuito.limite_a === null
                         ? ' · limite de curto não cadastrado'
                         : ` · limite ${corrente.entrada.curto_circuito.limite_a} A`}
@@ -537,7 +540,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     <dd className="inline text-slate-500">
                       {corrente.entrada.projeto_normativa.corrente_a === null
                         ? 'não calculada'
-                        : `${corrente.entrada.projeto_normativa.corrente_a} A = Isc × ` +
+                        : `${aBr(corrente.entrada.projeto_normativa.corrente_a)} A = Isc × ` +
                           `${corrente.entrada.projeto_normativa.fator}`}
                       {corrente.entrada.projeto_normativa.acima_do_trabalho
                         ? ' · acima da corrente de trabalho — dimensiona cabo e proteção, '
@@ -552,7 +555,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                       <dd className="inline text-slate-700">
                         {corrente.micro.corrente_a === null
                           ? `não avaliada — ${corrente.micro.motivo}`
-                          : `${corrente.micro.corrente_a} A`}
+                          : `${aBr(corrente.micro.corrente_a)} A`}
                       </dd>
                     </div>
                     {(corrente.ramais ?? []).map((ra) => (
@@ -561,7 +564,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                         <dd className="inline text-amber-700">
                           {ra.corrente_a === null
                             ? 'não avaliada — limite do ramal não cadastrado'
-                            : `${ra.corrente_a} A (${ra.micros} micros) — ` +
+                            : `${aBr(ra.corrente_a)} A (${ra.micros} micros) — ` +
                               'não avaliada: limite do ramal não cadastrado'}
                         </dd>
                       </div>
@@ -695,13 +698,13 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                         {atual.length > 1 && r.rotulo ? ` ${r.rotulo}` : ''}
                         {r.corrente_a === null
                           ? ' · corrente de saída não cadastrada'
-                          : ` · ${r.corrente_a} A · ${r.cabo_mm2 === null ? 'cabo acima da tabela' : `cabo ${r.cabo_mm2} mm² · disjuntor ${r.disjuntor_a} A`}`}
+                          : ` · ${aBr(r.corrente_a)} A · ${r.cabo_mm2 === null ? 'cabo acima da tabela' : `cabo ${r.cabo_mm2} mm² · disjuntor ${r.disjuntor_a} A`}`}
                       </span>
                     ))}
                     {o.juncao && (
                       <span className="block text-slate-500" data-testid="juncao-ramais">
                         Junção dos {o.ramais.length} ramais → circuito único até o quadro
-                        {composicao?.fases?.n === 1 ? '' : ' (fase mais carregada)'}: {o.juncao.corrente_a} A
+                        {composicao?.fases?.n === 1 ? '' : ' (fase mais carregada)'}: {aBr(o.juncao.corrente_a)} A
                         {o.juncao.cabo_mm2 === null ? ' · cabo acima da tabela'
                           : ` · cabo ${o.juncao.cabo_mm2} mm²${o.juncao.disjuntor_a ? ` · disjuntor ${o.juncao.disjuntor_a} A` : ''}`}
                       </span>

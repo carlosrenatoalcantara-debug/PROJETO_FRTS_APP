@@ -148,8 +148,8 @@ describe('quadro Fases', () => {
     const quadro = screen.getByLabelText('Fases da composição')
     expect(quadro.textContent).toContain('Micro monofásico 220 V em rede trifásica 380 V: ligação fase-neutro')
     expect(document.body.textContent).not.toContain('adequação da entrada elétrica')
-    expect(quadro.textContent).toContain('L1: 2 micros · 20.46 A · cabo 4 mm²')
-    expect(quadro.textContent).toContain('L1: 3 micros · 30.69 A · cabo 6 mm² · disjuntor 40 A')
+    expect(quadro.textContent).toContain('L1: 2 micros · 20,46 A · cabo 4 mm²')
+    expect(quadro.textContent).toContain('L1: 3 micros · 30,69 A · cabo 6 mm² · disjuntor 40 A')
     expect(screen.getByLabelText('Opção 1: Fases equilibradas').checked).toBe(true)
     expect(screen.getByLabelText('Fase L3').textContent).toContain('2 micro(s)')
     // Saída e ramal não se repetem no bloco do modelo.
