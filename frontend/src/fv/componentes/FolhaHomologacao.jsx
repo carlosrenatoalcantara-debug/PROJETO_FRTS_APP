@@ -219,7 +219,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <span className="max-w-[45%] shrink-0 truncate text-xs text-slate-600" title={c.rotulo}>
+                      <span className="line-clamp-2 max-w-[42%] shrink-0 text-xs leading-tight text-slate-600" title={c.rotulo}>
                         {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
                       </span>
                       <span className="min-w-0 flex-1">
