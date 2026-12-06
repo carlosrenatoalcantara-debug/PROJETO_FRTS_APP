@@ -152,7 +152,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
             {b.campos.filter((c) => c.chave !== 'motivo').map((c) => {
               const def = EDITAVEIS[c.chave]
               return (
-                <li key={c.chave} className={`rounded border px-3 py-1.5 text-sm ${c.obrigatorio && c.valor === null ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'} ${c.partes ? 'md:col-span-1' : ''}`}>
+                <li key={c.chave} className={`rounded border px-3 py-1.5 text-sm ${c.obrigatorio && c.valor === null ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'} ${c.partes ? 'md:col-span-2' : ''}`}>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && <span className="text-red-600"> *</span>}</span>
                     <span className="text-[10px] text-slate-400">{ORIGEM[c.origem] ?? c.origem}</span>
