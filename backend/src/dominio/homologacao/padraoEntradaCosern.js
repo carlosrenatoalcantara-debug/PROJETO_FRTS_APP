@@ -40,10 +40,15 @@ export const CATEGORIAS_COSERN = Object.freeze([
     ramal: { embutido: { xlpe: 50, pvc: 70 }, subterraneo_xlpe: 50 }, eletroduto: '2 pol.' },
 ])
 
-/** Potência que o padrão disponibiliza (kW, fp = 1): mono V·I; tri √3·V·I. */
+/**
+ * Potência que o padrão disponibiliza (kW), como a Cosern calcula: mono V·I;
+ * tri √3·V·I; × fator de potência 0,92 (confere com a análise da Alice:
+ * T6 32 A → 19,38 kW).
+ */
+export const FP_DISPONIBILIZADA = 0.92
 export function potenciaDisponivelKw(cat) {
   if (!cat) return null
-  const kw = cat.fases === 1 ? (220 * cat.disjuntor_a) / 1000 : (Math.sqrt(3) * 380 * cat.disjuntor_a) / 1000
+  const kw = (cat.fases === 1 ? (220 * cat.disjuntor_a) / 1000 : (Math.sqrt(3) * 380 * cat.disjuntor_a) / 1000) * FP_DISPONIBILIZADA
   return Math.round(kw * 100) / 100
 }
 

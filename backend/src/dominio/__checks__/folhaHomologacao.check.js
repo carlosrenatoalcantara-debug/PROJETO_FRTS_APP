@@ -14,8 +14,8 @@ import http from 'node:http'
 import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido, documentoValido, formatarDocumento, tensaoPortal } from '../homologacao/folhaHomologacao.js'
-import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela } from '../homologacao/padraoEntradaCosern.js'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida, disjuntorCaSugerido, documentoValido, formatarDocumento, tensaoPortal, classificarGeracao } from '../homologacao/folhaHomologacao.js'
+import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela, potenciaDisponivelKw } from '../homologacao/padraoEntradaCosern.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
@@ -49,7 +49,7 @@ const EMP = { empresa_config: { razaoSocial: 'Empresa Teste', telefone: '84 0000
 const sem = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP })
 ok(sem.motivo === null && sem.blocos.length === 1 && sem.faltando.some((f) => f.chave === 'motivo'), 'sem motivo: só identificação, motivo falta')
 const f1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
-ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,coordenadas,geracao,equipamentos,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
+ok(f1.blocos.map((b) => b.chave).join() === 'analise,identificacao,titular,unidade,coordenadas,geracao,equipamentos,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
 ok(campo(f1, 'documento').valor === '12345678901' && !campo(f1, 'tipo_documento') && campo(f1, 'documento').nota === 'No portal, escolha CPF.', 'documento só dígitos; sem quadro de tipo')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
@@ -243,6 +243,19 @@ ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensa
   const fx = montarFolha({ projeto: {}, cliente: { endereco_completo: 'RUA DO CLIENTE 1', cep: '59000-000', cidade: 'Natal' }, dados: { motivo: 'ligacao_nova' } })
   ok(campo(fx, 'uc_logradouro').valor === null && campo(fx, 'uc_cep').valor === null && campo(fx, 'uc_cidade').valor === null,
     'endereço do cadastro do cliente nunca vira endereço da instalação')
+}
+
+{
+  // Análise de acesso (nota da Alice: T6 → 19,38 kW).
+  ok(potenciaDisponivelKw(CATEGORIAS_COSERN.find((c) => c.chave === 'T6')) === 19.38, 'T6 disponibiliza 19,38 kW (FP 0,92, como a Cosern)')
+  ok(classificarGeracao(13.5).classe === 'Microgeração' && classificarGeracao(13.5).garantia === false
+    && classificarGeracao(600).classe === 'Minigeração' && classificarGeracao(600).garantia === true, 'micro/mini e garantia > 500 kW')
+  const an = montarFolha({ projeto: { fatura_extracao: { tipo_ligacao: 'Trifásico', subgrupo: 'B1' } }, potenciaCaKw: 13.5,
+    dados: { motivo: 'modificacao_contratual_conexao', categoria_padrao: 'T6' } })
+  ok(campo(an, 'an_potencia_disponibilizada').valor === '19,38' && campo(an, 'an_aumento_carga').valor === 'Não', 'T6 comporta 13,5 kW: sem aumento')
+  const au = montarFolha({ projeto: { fatura_extracao: { tipo_ligacao: 'Trifásico', subgrupo: 'B1' } }, potenciaCaKw: 25,
+    dados: { motivo: 'modificacao_contratual_conexao', categoria_padrao: 'T6' } })
+  ok(/^Sim: pedir junto, padrão T8/.test(campo(au, 'an_aumento_carga').valor) && au.padrao_entrada.aumento_carga === 'T8', '25 kW no T6: aumento de carga para T8')
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')

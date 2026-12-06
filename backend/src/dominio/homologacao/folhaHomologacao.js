@@ -33,7 +33,22 @@ const CHAVES_MOTIVO = MOTIVOS.map((m) => m.chave)
  * Blocos da folha por motivo, na ORDEM das seções do portal Cosern
  * (observado em 05/12). Motivos 4–7 confirmados só na 1ª solicitação real.
  */
-const COMPLETO = ['identificacao', 'titular', 'unidade', 'coordenadas', 'geracao', 'equipamentos', 'uc', 'compensacao', 'solicitante']
+const COMPLETO = ['analise', 'identificacao', 'titular', 'unidade', 'coordenadas', 'geracao', 'equipamentos', 'uc', 'compensacao', 'solicitante']
+/**
+ * Análise de acesso (o que a Alice anotava no SolarMarket): classificação pela
+ * potência de geração (CA, inversores). Lei 14.300/2022: micro até 75 kW;
+ * mini acima, até 3 MW para fonte não despachável (solar); garantia de fiel
+ * cumprimento acima de 500 kW.
+ */
+export function classificarGeracao(potenciaKw) {
+  const p = Number(potenciaKw)
+  if (!Number.isFinite(p) || p <= 0) return { classe: null, garantia: null }
+  return {
+    classe: p <= 75 ? 'Microgeração' : p <= 3000 ? 'Minigeração' : 'Acima do limite de MMGD (3 MW, solar)',
+    garantia: p > 500,
+  }
+}
+
 const BLOCOS_POR_MOTIVO = {
   ligacao_nova: COMPLETO,
   modificacao_contratual_conexao: COMPLETO,
@@ -373,7 +388,24 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   ] : null }
   const gmsTexto = (g) => { const x = gmsInt(g); return x ? `${x.graus}° ${x.minutos}' ${x.segundos}"` : null }
 
+  // Análise de acesso: o padrão informado (o existente do cliente) comporta a usina?
+  const pGer = num(potenciaCaKw)
+  const pDisp = potenciaDisponivelKw(cat)
+  const cls = classificarGeracao(pGer)
+  const precisaAumento = !grupoA && pGer !== null && pDisp !== null && pGer > pDisp
+  const sugAumento = precisaAumento ? categoriaSugerida({ fases: cat?.fases ?? fases, potenciaCaKw: pGer }).categoria : null
   const BLOCOS = {
+    analise: { titulo: 'Análise de acesso', campos: [
+      c('an_potencia_disponibilizada', 'Potência disponibilizada (kW)', pDisp !== null ? br(pDisp) : null, 'derivado', !grupoA,
+        { nota: cat ? `Padrão ${cat.chave} (${cat.disjuntor_a} A) × FP ${br(0.92)}.` : (grupoA ? 'Grupo A: pela demanda contratada.' : null) }),
+      c('an_potencia_geracao', 'Potência de geração (kW)', pGer !== null ? br(pGer) : null, 'derivado', true,
+        { nota: 'Soma dos inversores (CA).' }),
+      c('an_classificacao', 'Classificação da geração', cls.classe, 'derivado', true),
+      c('an_garantia', 'Garantia de fiel cumprimento?', cls.garantia === null ? null : cls.garantia ? 'Sim (acima de 500 kW)' : 'Não', 'derivado'),
+      c('an_aumento_carga', 'Aumento de carga?', grupoA || pGer === null || pDisp === null ? null
+        : precisaAumento ? `Sim: pedir junto, padrão ${sugAumento?.chave ?? 'maior'}` : 'Não', 'derivado', false,
+        { nota: precisaAumento ? `A usina (${br(pGer)} kW) passa da potência disponibilizada (${br(pDisp)} kW).` : null }),
+    ] },
     identificacao: { titulo: 'Identificação', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
       ...(motivo !== 'ligacao_nova' ? [ed('uc_codigo', 'Código da unidade consumidora (só números)', {
@@ -430,8 +462,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('protecao_cc_a', 'Proteção CC: corrente (A)', { padrao: correnteCc, origemPadrao: 'sistema', fmt: (x) => br(x, 1), obrigatorio: true }),
     ] },
     uc: { titulo: 'Dados da unidade consumidora', campos: [
-      ...(grupoA ? [] : [ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
-        origemPadrao: 'tabela', obrigatorio: true })]),
+      ...(grupoA ? [] : [{ ...ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
+        origemPadrao: 'tabela', obrigatorio: true }),
+      nota: motivo && motivo !== 'ligacao_nova' ? 'Cliente já ligado: informe o padrão EXISTENTE; a análise diz se precisa de aumento de carga.' : null }]),
       ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: cat?.carga_max_kw ?? null, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
       c('tipo_conexao', 'Quantidade de fases', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
@@ -487,7 +520,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   }
   const padrao_entrada = {
     categoria: cat?.chave ?? null, sugerida: sug.categoria?.chave ?? null, motivo_sugestao: sug.motivo,
-    potencia_disponivel_kw: potenciaDisponivelKw(cat), potencia_usina_kw: num(potenciaCaKw), fonte: grupoA ? null : FONTE_TABELA, grupo_a: grupoA,
+    potencia_disponivel_kw: pDisp, aumento_carga: precisaAumento ? (sugAumento?.chave ?? true) : false, potencia_usina_kw: num(potenciaCaKw), fonte: grupoA ? null : FONTE_TABELA, grupo_a: grupoA,
   }
   return { motivo, motivo_sugerido: sugerido, blocos, faltando, bloqueios, dados, padrao_entrada }
 }
