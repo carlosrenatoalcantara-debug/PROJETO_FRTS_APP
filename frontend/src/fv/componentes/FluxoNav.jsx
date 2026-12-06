@@ -7,9 +7,8 @@ import { useOrcamentos } from '../providers/OrcamentosProvider'
  * FluxoNav — menu do projeto em abas de fichário (2026-12-05).
  *
  * Uma linha de abas (Projeto · Comercial · Formalização · Execução · Entrega ·
- * Livro caixa), fixa no topo da página do projeto. Clicar numa aba com vários
- * itens só abre a faixa de sub-itens dela; aba de item único abre a página
- * direto. A aba aberta ao carregar é a da página atual.
+ * Livro caixa), fixa no topo da página do projeto. Clicar numa aba abre a
+ * primeira página disponível dela e a faixa de sub-itens. A aba aberta ao carregar é a da página atual.
  *
  * Itens cujo agregado ainda não existe aparecem apagados e não navegam.
  */
@@ -55,9 +54,12 @@ export default function FluxoNav({ projetoId }) {
 
   const itens = etapasRaizDoGrupo(aberta)
 
+  // 2026-12-05: clicar numa aba abre a PRIMEIRA página disponível dela
+  // (Projeto → Cadastro, Comercial → Orçamento, Formalização → Acordo aprovado,
+  // Execução → Engenharia ou a seguinte disponível). Já estando na aba, fica.
   const clicar = (g) => {
     const lista = etapasRaizDoGrupo(g.chave).filter((e) => e.agregado != null)
-    if (etapasRaizDoGrupo(g.chave).length === 1 && lista.length === 1) {
+    if (lista.length > 0 && grupoDaRota(pathname) !== g.chave) {
       navegar(`/fv/projetos/${projetoId}/${lista[0].chave}`)
     }
     setAberta(g.chave)

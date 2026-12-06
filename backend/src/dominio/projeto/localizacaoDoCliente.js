@@ -28,6 +28,7 @@ export function localizacaoDoCliente(cliente) {
     cidade: texto(cliente.cidade),
     cep: texto(cliente.cep),
     endereco_completo: texto(cliente.endereco_completo),
+    bairro: texto(cliente.bairro),
   }
   return Object.fromEntries(Object.entries(campos).filter(([, v]) => v !== null))
 }

@@ -23,7 +23,8 @@ RETORNE APENAS JSON válido, sem markdown, sem explicação. Use null para campo
   "telefone": "telefone do cliente no formato (XX) 9XXXX-XXXX",
   "numeroCliente": "número da unidade consumidora (UC): rótulo \"NÚMERO DA UNIDADE CONSUMIDORA\" (formato 000.000.000-00) ou, em faturas antigas, \"CÓDIGO DO CLIENTE\". NUNCA o código de débito em conta, o número do medidor, a nota fiscal ou a chave de acesso",
   "codigoInstalacao": "código da instalação ou UC",
-  "endereco": "endereço completo do cliente",
+  "endereco": "logradouro e número da unidade consumidora (sem bairro, CEP e cidade)",
+  "bairro": "bairro da unidade consumidora",
   "cep": "CEP formato 00000-000",
   "cidade": "cidade",
   "estado": "sigla UF 2 letras",
@@ -238,7 +239,7 @@ export async function extrairDadosFatura(req, res) {
 function templateVazio(aviso) {
   return {
     nome: null, cpfCnpj: null, numeroCliente: null, codigoInstalacao: null,
-    endereco: null, cep: null, cidade: null, estado: null,
+    endereco: null, bairro: null, cep: null, cidade: null, estado: null,
     distribuidora: null, classificacao: null, subgrupo: null, tipoLigacao: null,
     consumoKwh: null, mediaAnual: null, historico12Meses: null, periodoMeses: null,
     valorR: null, valorKwh: null, aviso,

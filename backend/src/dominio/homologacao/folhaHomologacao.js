@@ -426,7 +426,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('uc_cep', 'CEP', { padrao: cepSistema, obrigatorio: true }),
       ed('uc_logradouro', 'Logradouro', { padrao: end.logradouro ?? null, obrigatorio: true }),
       ed('uc_numero', 'Número', { padrao: end.numero ?? null, obrigatorio: true }),
-      ed('uc_bairro', 'Bairro', { padrao: end.bairro ?? null, obrigatorio: true }),
+      ed('uc_bairro', 'Bairro', { padrao: txt(fe.bairro) ?? txt(loc.bairro) ?? end.bairro ?? null, obrigatorio: true }),
       c('uc_cidade', 'Cidade', cidade, 'sistema', true),
       ed('uc_complemento', 'Complemento', { padrao: end.complemento ?? null }),
       c('celular', 'Celular / telefone', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', true),
@@ -447,10 +447,14 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('fonte', 'Fonte', 'Solar', 'fixo', true),
     ] },
     equipamentos: { titulo: 'Equipamentos da geração', campos: [
-      ...modulos.map((m, i) => c(`modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
-        [m.marca, m.modelo, `${m.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
-        { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
-          { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor) })),
+      ...modulos.map((m, i) => {
+        // Portal: "potência de geração unitária (kWp)" — 645 W → 0,645.
+        const kwp = num(m.potencia_w) !== null && num(m.potencia_w) > 0 ? br(num(m.potencia_w) / 1000, 3) : null
+        return c(`modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
+          [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
+          { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
+            { rotulo: 'kWp unitária', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor) })
+      }),
       ...(modulos.length ? [] : [c('modulo_1', 'Módulo', null, 'sistema', true)]),
       ...inversores.map((v, i) => c(`inversor_${i + 1}`, `Inversor ${inversores.length > 1 ? i + 1 : ''}`.trim(),
         [v.marca, v.modelo, `${v.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,

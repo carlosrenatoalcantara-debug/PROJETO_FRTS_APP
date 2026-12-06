@@ -26,6 +26,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
     telefone: '',
     cpf_cnpj: '',
     endereco_completo: '',
+    bairro: '',
     cep: '',
     cidade: '',
     estado: '',
@@ -84,6 +85,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
         // CPF mascarado na conta (com "*") não é gravado: o campo fica para o operador.
         cpf_cnpj:         dados.cpfCnpj          || prev.cpf_cnpj,
         endereco_completo:dados.endereco          || prev.endereco_completo,
+        bairro:           dados.bairro            || prev.bairro,
         cep:              dados.cep               || prev.cep,
         cidade:           dados.cidade            || prev.cidade,
         estado:           dados.estado            || prev.estado,
@@ -250,7 +252,13 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
                   onChange={handleChange}
                   name="endereco_completo"
                 />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
+                  <Input
+                    rotulo="Bairro"
+                    value={formData.bairro || ''}
+                    onChange={handleChange}
+                    name="bairro"
+                  />
                   <Input
                     rotulo="CEP"
                     value={formData.cep}
@@ -388,8 +396,9 @@ function CamposCliente({ formData, handleChange }) {
       <p className="text-xs font-bold uppercase tracking-wide text-slate-400 pt-1">Endereço</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="sm:col-span-2">
-          <Input rotulo="Endereço completo" name="endereco_completo" value={f.endereco_completo || ''} onChange={handleChange} placeholder="Rua, número, bairro" />
+          <Input rotulo="Endereço (logradouro e número)" name="endereco_completo" value={f.endereco_completo || ''} onChange={handleChange} placeholder="Rua, número, complemento" />
         </div>
+        <Input rotulo="Bairro" name="bairro" value={f.bairro || ''} onChange={handleChange} placeholder="Ex: Petrópolis" />
         <Input rotulo="Cidade" name="cidade" value={f.cidade || ''} onChange={handleChange} placeholder="Ex: Natal" />
         <Input rotulo="Estado (UF)" name="estado" value={f.estado || ''} onChange={handleChange} placeholder="Ex: RN" />
         <Input rotulo="CEP" name="cep" value={f.cep || ''} onChange={handleChange} placeholder="Ex: 59000-000" />

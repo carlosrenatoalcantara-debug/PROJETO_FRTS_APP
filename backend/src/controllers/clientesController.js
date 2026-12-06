@@ -55,7 +55,7 @@ export const criarCliente = async (req, res) => {
   try {
     const {
       nome, email, telefone, cidade, estado, tipo, cpf_cnpj,
-      endereco_completo, cep,
+      endereco_completo, cep, bairro,
       numero_cliente, codigo_instalacao, distribuidora, classificacao,
       subgrupo, tipo_ligacao, valor_kwh, consumo_kwh,
       carga_instalada_kw, disjuntor_geral_a   // FEATURE-006: disponibilidade elétrica da UC
@@ -74,6 +74,7 @@ export const criarCliente = async (req, res) => {
       tipo: tipo || 'Pessoa Física',
       endereco_completo: endereco_completo || '',
       cep: cep || '',
+      bairro: bairro || '',
       cidade: cidade || '',
       estado: estado || '',
       numero_cliente: numero_cliente || '',

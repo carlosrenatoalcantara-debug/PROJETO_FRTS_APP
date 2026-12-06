@@ -200,11 +200,11 @@ await mongo.stop()
 
 {
   // Equipamentos da geração (composição do projeto).
-  const comp = { modulos: [{ marca: 'Trina Solar', modelo: 'TSM-645', quantidade: 10 }],
+  const comp = { modulos: [{ marca: 'Trina Solar', modelo: 'TSM-645', quantidade: 10, potencia_w: 645 }],
     inversores: [{ marca: 'GOODWE', modelo: 'GW12K-DT', quantidade: 1, potencia_kw: 12, fases: 'trifasico' }] }
   const fe = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' }, composicao: comp })
   ok(fe.blocos.some((b) => b.chave === 'equipamentos'), 'bloco equipamentos nos motivos 1–3')
-  ok(campo(fe, 'modulo_1').partes.map((x) => x.valor).join('|') === 'Trina Solar|TSM-645|10', 'módulo: fabricante, modelo, quantidade copiáveis')
+  ok(campo(fe, 'modulo_1').partes.map((x) => x.valor).join('|') === 'Trina Solar|TSM-645|0,645|10', 'módulo: fabricante, modelo, kWp unitária, quantidade copiáveis')
   ok(campo(fe, 'inversor_conexao').valor === 'Trifásica', 'inversor trifásico')
   // 12 kW tri: 18,23 A + 5 % = 19,14 → 20 A (regra do RT)
   ok(campo(fe, 'protecao_ca_a').valor === '20' && campo(fe, 'protecao_ca_a').acao === 'conferir', 'disjuntor CA sem unifilar: saída + 5 % = 20 A (conferir)')

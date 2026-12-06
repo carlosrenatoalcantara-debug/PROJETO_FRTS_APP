@@ -38,6 +38,12 @@ const clienteSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  // 2026-12-05: bairro da conta de energia (Cosern traz em linha própria).
+  bairro: {
+    type: String,
+    trim: true,
+    default: '',
+  },
   cep: {
     type: String,
     default: '',

@@ -29,6 +29,7 @@ export function extrairDadosDoTexto(textoOriginal) {
     numeroCliente:   extrairNumeroCliente(linhas),
     codigoInstalacao:extrairCodigoInstalacao(linhas),
     endereco:        extrairEnderecoCliente(linhas),
+    bairro:          extrairBairro(linhas),
     cep:             extrairCep(linhas),
     cidade,
     estado,
@@ -172,6 +173,25 @@ function extrairEnderecoCliente(linhas) {
     if (m) return m[1].trim()
   }
   return null
+}
+
+/**
+ * Bairro (2026-12-05): na Cosern o endereço vem em linhas — logradouro, BAIRRO,
+ * "CEP CIDADE UF". O bairro é a linha entre o logradouro e a do CEP. Quando o
+ * bairro vem na mesma linha do logradouro, não há linha própria: null (a folha
+ * de homologação separa ou a Alice digita).
+ */
+function extrairBairro(linhas) {
+  const idx = findLine(linhas, /^ENDERE[ÇC]O\s*:?\s*$/i)
+  if (idx < 0) return null
+  const naoVazias = []
+  for (let i = idx + 1; i < linhas.length && naoVazias.length < 4; i++) if (linhas[i].trim()) naoVazias.push(linhas[i].trim())
+  // [logradouro, (bairro), "CEP CIDADE UF", …]
+  const iCep = naoVazias.findIndex((l) => /^\d{5}-\d{3}\b/.test(l))
+  if (iCep !== 2) return null
+  const b = naoVazias[1]
+  if (b.length < 2 || b.length > 60 || /\d{3,}|:/.test(b)) return null
+  return b.replace(/^BAIRRO\s*:?\s*/i, '').trim() || null
 }
 
 function extrairCep(linhas) {

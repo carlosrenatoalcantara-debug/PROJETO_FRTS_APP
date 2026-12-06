@@ -305,6 +305,7 @@ export async function finalizarComFatura(req, res) {
         numero_cliente: faturaDados.numeroCliente || null,
         codigo_instalacao: faturaDados.codigoInstalacao || null,
         endereco: faturaDados.endereco || null,
+        bairro: faturaDados.bairro || null,
         cep: faturaDados.cep || null,
         cidade: faturaDados.cidade || null,
         estado: faturaDados.estado || null,

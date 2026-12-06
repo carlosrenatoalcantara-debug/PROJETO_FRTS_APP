@@ -92,3 +92,16 @@ describe('CPF mascarado', () => {
     expect(d.cpfCnpjMascarado).toBeNull()
   })
 })
+
+describe('bairro (2026-12-05)', () => {
+  it('linha própria entre o logradouro e a do CEP vira bairro', () => {
+    const t = FATURA_COSERN_NOVA.replace('RUA DOS TESTES 100 BAIRRO FICTICIO\n59000-000', 'RUA DOS TESTES 100 AP-301\nPETROPOLIS\n59000-000')
+    const d = extrairDadosDoTexto(t)
+    expect(d.bairro).toBe('PETROPOLIS')
+    expect(d.endereco).toBe('RUA DOS TESTES 100 AP-301')
+  })
+  it('bairro na mesma linha do logradouro: não inventa', () => {
+    expect(extrairDadosDoTexto(FATURA_COSERN_NOVA).bairro).toBeNull()
+    expect(extrairDadosDoTexto(FATURA_COSERN_LEGADA).bairro).toBeNull()
+  })
+})

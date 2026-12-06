@@ -29,14 +29,24 @@ describe('Menu em abas', () => {
     expect(within(sub).getByText('Proposta').className).toMatch(/bg-slate-900/)
   })
 
-  it('3 · clicar numa aba de vários itens só mostra os sub-itens; não navega', () => {
+  it('3 · clicar numa aba abre a primeira página dela e mostra os sub-itens', () => {
     montar('/fv/projetos/p1/proposta')
     fireEvent.click(screen.getByRole('tab', { name: 'Formalização' }))
     const sub = within(screen.getByTestId('sub-itens'))
     // Ordem do trabalho de quem formaliza: acordo → homologação → liberação.
     expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['Acordo aprovado', 'Homologação', 'Liberação'])
     expect(sub.getByText('Homologação').getAttribute('aria-disabled')).toBe('false')
-    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/proposta')
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/baseline')
+    // Comercial → Orçamento; Projeto → Cadastro; Execução → primeira disponível.
+    fireEvent.click(screen.getByRole('tab', { name: 'Comercial' }))
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/orcamentos')
+    fireEvent.click(screen.getByRole('tab', { name: 'Projeto' }))
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/projeto')
+    fireEvent.click(screen.getByRole('tab', { name: 'Execução' }))
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/unifilar')
+    // Clicar na aba em que já está não troca de página.
+    fireEvent.click(screen.getByRole('tab', { name: 'Execução' }))
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/unifilar')
   })
 
   it('4 · aba de item único abre a página direto', () => {

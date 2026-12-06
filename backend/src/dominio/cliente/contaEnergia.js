@@ -62,6 +62,7 @@ const CAMPOS_TEXTO = [
   ['tipo_ligacao', 'tipoLigacao', 60],
   ['fase', 'fase', 30],
   ['endereco', 'endereco', 300],
+  ['bairro', 'bairro', 100],
   ['cep', 'cep', 20],
   ['cidade', 'cidade', 100],
   ['uf', 'estado', 2],

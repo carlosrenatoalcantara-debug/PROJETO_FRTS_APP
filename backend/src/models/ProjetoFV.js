@@ -14,6 +14,7 @@ import { FREEZE_STATUS } from '@fortesolar/fv-shared/estados/governanca-freeze'
  */
 const localizacaoV3Schema = new mongoose.Schema({
   endereco_completo:    { type: String,  default: null },
+  bairro:               { type: String,  default: null },   // 2026-12-05
   latitude:             { type: Number,  default: null },
   longitude:            { type: Number,  default: null },
   cep:                  { type: String,  default: null },
@@ -1272,6 +1273,7 @@ const projetoFVSchema = new mongoose.Schema({
     numero_cliente: { type: String, default: null },
     codigo_instalacao: { type: String, default: null },
     endereco: { type: String, default: null },
+    bairro: { type: String, default: null },
     cep: { type: String, default: null },
     cidade: { type: String, default: null },
     estado: { type: String, default: null },
