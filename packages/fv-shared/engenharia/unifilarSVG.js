@@ -493,7 +493,7 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
     ? `<text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">Proteção CC integrada ao inversor (DPS e seccionadora)</text>
   <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Uc mínimo do DPS: ${protecoes.dps.ucMin}V (confira na ficha do inversor)</text>${
       protecoes.fusivelString ? `
-  <text x="590" y="${yTab+142}" font-size="8.5" font-weight="bold" fill="#b91c1c">Exige fusível gPV ${protecoes.fusivelString.corrente_a ?? '—'}A/string (${protecoes.fusivelString.strings} em paralelo)</text>` : ''}`
+  <text x="590" y="${yTab+142}" font-size="8.5" fill="${COR.cinza}">${protecoes.fusivelString.strings} strings/MPPT: proteção de string do inversor (confira ficha)</text>` : ''}`
     : `<text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">${protecaoCC === 'string_box' ? 'String box · ' : ''}DPS DC: ${protecoes.dps.modelo}</text>
   <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Nível DPS: ${protecoes.dps.nivel} · Uc_mín: ${protecoes.dps.ucMin}V</text>${
       protecaoCC === 'string_box' ? `

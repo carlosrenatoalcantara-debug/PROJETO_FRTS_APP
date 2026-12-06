@@ -42,7 +42,8 @@ const entrada = { nome: 'P', painel: { marca: 'M', modelo: 'X', potenciaW: 600, 
 const svgBox = gerarUnifilarSVG({ ...entrada, protecaoCC: 'string_box' }, [])
 ok(svgBox.includes('Fus. gPV 25A/str') && svgBox.includes('Fusível gPV 25A por string'), 'string box desenha o fusível')
 const svgInt = gerarUnifilarSVG({ ...entrada, protecaoCC: 'integrada' }, [])
-ok(svgInt.includes('Exige fusível gPV 25A/string (3 em paralelo)'), 'integrada com 3 strings avisa que precisa de fusível')
+ok(svgInt.includes('3 strings/MPPT: proteção de string do inversor (confira ficha)') && !svgInt.includes('STR. BOX'),
+  'integrada (padrão) com 3 strings: sem string box, só a nota de conferir a proteção interna')
 const svgLeg = gerarUnifilarSVG(entrada, [])
 ok(!svgLeg.includes('Fus') && !svgLeg.includes('fusível'), 'desenho legado (sem opção) inalterado')
 
