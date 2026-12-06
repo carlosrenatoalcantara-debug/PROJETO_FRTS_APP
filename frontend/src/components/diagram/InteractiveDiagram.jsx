@@ -208,39 +208,48 @@ export default function InteractiveDiagram({
   // REMOVIDO: useEffect que atualizava callbacks causava loop infinito
   // Os callbacks onUpdate/onDelete são injetados diretamente no init e em handleAdicionarNode
 
+  // Desfazer/Refazer: aplica o snapshot vizinho no desenho e move o ponteiro.
+  // Teclado e botões usam a MESMA função (antes os botões só moviam o ponteiro
+  // e o desenho não mudava).
+  const aplicarDesfazer = useCallback(() => {
+    if (!historioDiagrama.podeDesfazer) return;
+    const anterior = historioDiagrama.historia[historioDiagrama.posicaoAtual - 1];
+    if (anterior) {
+      setNodes(anterior.nodes);
+      setEdges(anterior.edges);
+    }
+    historioDiagrama.desfazer();
+  }, [historioDiagrama, setNodes, setEdges]);
+
+  const aplicarRefazer = useCallback(() => {
+    if (!historioDiagrama.podeRefazer) return;
+    const proximo = historioDiagrama.historia[historioDiagrama.posicaoAtual + 1];
+    if (proximo) {
+      setNodes(proximo.nodes);
+      setEdges(proximo.edges);
+    }
+    historioDiagrama.refazer();
+  }, [historioDiagrama, setNodes, setEdges]);
+
   // Keyboard shortcuts para Undo/Redo
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Ctrl+Z (ou Cmd+Z no Mac) para Desfazer
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
-        if (historioDiagrama.podeDesfazer && historioDiagrama.snapshotAtual) {
-          const prevSnapshot = historioDiagrama.historia[historioDiagrama.posicaoAtual - 1];
-          if (prevSnapshot) {
-            setNodes(prevSnapshot.nodes);
-            setEdges(prevSnapshot.edges);
-          }
-        }
-        historioDiagrama.desfazer();
+        aplicarDesfazer();
       }
 
       // Ctrl+Shift+Z (ou Cmd+Shift+Z no Mac) para Refazer
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') {
         e.preventDefault();
-        if (historioDiagrama.podeRefazer) {
-          const nextSnapshot = historioDiagrama.historia[historioDiagrama.posicaoAtual + 1];
-          if (nextSnapshot) {
-            setNodes(nextSnapshot.nodes);
-            setEdges(nextSnapshot.edges);
-          }
-        }
-        historioDiagrama.refazer();
+        aplicarRefazer();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [historioDiagrama, setNodes, setEdges]);
+  }, [aplicarDesfazer, aplicarRefazer]);
 
   // Quando nó é movido
   const handleNodesChange_ = useCallback(
@@ -248,7 +257,9 @@ export default function InteractiveDiagram({
       onNodesChange(changes);
 
       // Se algum nó foi movido, notificar parent e adicionar ao histórico
-      const moveEvent = changes.find(ch => ch.type === 'position');
+      // Só ao SOLTAR o nó: durante o arraste o React Flow emite uma mudança por
+      // pixel, e cada uma virava um passo do histórico (20 passos = 1 arraste).
+      const moveEvent = changes.find(ch => ch.type === 'position' && ch.dragging === false);
       if (moveEvent && onDiagramChange) {
         historioDiagrama.adicionar(nodes, edges, 'Moveu nó(s)');
         onDiagramChange({ nodes, edges });
@@ -696,7 +707,7 @@ export default function InteractiveDiagram({
                 {usarRealista ? '🎨 Realista' : '📐 Genérico'}
               </button>
               <button
-                onClick={historioDiagrama.desfazer}
+                onClick={aplicarDesfazer}
                 disabled={!historioDiagrama.podeDesfazer}
                 className="btn btn-secondary"
                 title="Desfazer (Ctrl+Z)"
@@ -704,7 +715,7 @@ export default function InteractiveDiagram({
                 ↶ Desfazer
               </button>
               <button
-                onClick={historioDiagrama.refazer}
+                onClick={aplicarRefazer}
                 disabled={!historioDiagrama.podeRefazer}
                 className="btn btn-secondary"
                 title="Refazer (Ctrl+Shift+Z)"

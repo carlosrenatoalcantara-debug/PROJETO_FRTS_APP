@@ -26,7 +26,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     // Verificar que componente foi renderizado
@@ -43,7 +43,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();
@@ -59,7 +59,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();
@@ -75,7 +75,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();
@@ -92,7 +92,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();
@@ -109,7 +109,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();
@@ -126,7 +126,7 @@ describe('Renderização de Componentes Realistas (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();
@@ -138,15 +138,7 @@ describe('Toggle Realista/Genérico (Phase 2)', () => {
 
   it('1.2.1 - Modo realista exibe componentes detalhados', () => {
     const { container } = renderWithReactFlow(
-      <ComponenteRealista
-        node={{
-          id: 'test-1',
-          data: {
-            tipo: 'rede',
-            usarRealista: true
-          }
-        }}
-      />
+      <ComponenteRealista id="test-1" data={{ tipo: 'rede', usarRealista: true }} />
     );
 
     // Componente deve estar presente
@@ -170,7 +162,7 @@ describe('DPS Obrigatório (Phase 2)', () => {
     };
 
     renderWithReactFlow(
-      <ComponenteRealista node={node} />
+      <ComponenteRealista id={node.id} data={node.data} />
     );
 
     expect(screen.getByTestId(`node-${node.id}`)).toBeTruthy();

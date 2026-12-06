@@ -18,6 +18,7 @@ interface UseHistorioDiagrama {
   adicionar: (nodes: Node[], edges: Edge[], description: string) => void
   limpar: () => void
   snapshotAtual: HistoricoSnapshot | null
+  obterSnapshotAtual: () => HistoricoSnapshot | null
 }
 
 const STORAGE_KEY_PREFIX = 'diagrama_historico_'
@@ -31,91 +32,80 @@ const MAX_SNAPSHOTS = 20
  * @returns Interface de controle do histórico
  */
 export function useHistorioDiagrama(projetoId: string): UseHistorioDiagrama {
-  const [historia, setHistoria] = useState<HistoricoSnapshot[]>([])
-  const [posicaoAtual, setPosicaoAtual] = useState(-1)
+  // História e posição num estado SÓ, sempre atualizado por função: antes cada
+  // chamada lia a história da última renderização, e duas ações seguidas (ou um
+  // `desfazer` logo após `adicionar`) perdiam a primeira.
+  const [estado, setEstado] = useState<{ historia: HistoricoSnapshot[]; posicao: number }>(() => {
+    try {
+      const salvo = localStorage.getItem(`${STORAGE_KEY_PREFIX}${projetoId}`)
+      const parsed = salvo ? JSON.parse(salvo) : []
+      return Array.isArray(parsed) ? { historia: parsed, posicao: parsed.length - 1 } : { historia: [], posicao: -1 }
+    } catch (err) {
+      console.error('❌ Erro ao carregar histórico:', err)
+      return { historia: [], posicao: -1 }
+    }
+  })
+  const { historia, posicao: posicaoAtual } = estado
 
-  // Carrega histórico do localStorage ao montar
+  // Troca de projeto: recarrega a história dele.
   useEffect(() => {
-    const storageKey = `${STORAGE_KEY_PREFIX}${projetoId}`
-    const historicoSalvo = localStorage.getItem(storageKey)
-
-    if (historicoSalvo) {
-      try {
-        const parsed = JSON.parse(historicoSalvo)
-        setHistoria(parsed)
-        setPosicaoAtual(parsed.length - 1)
-      } catch (err) {
-        console.error('❌ Erro ao carregar histórico:', err)
-        setHistoria([])
-        setPosicaoAtual(-1)
-      }
+    try {
+      const salvo = localStorage.getItem(`${STORAGE_KEY_PREFIX}${projetoId}`)
+      const parsed = salvo ? JSON.parse(salvo) : []
+      setEstado(Array.isArray(parsed) ? { historia: parsed, posicao: parsed.length - 1 } : { historia: [], posicao: -1 })
+    } catch {
+      setEstado({ historia: [], posicao: -1 })
     }
   }, [projetoId])
 
   // Salva histórico em localStorage sempre que muda
   useEffect(() => {
-    const storageKey = `${STORAGE_KEY_PREFIX}${projetoId}`
-    localStorage.setItem(storageKey, JSON.stringify(historia))
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}${projetoId}`, JSON.stringify(historia))
   }, [historia, projetoId])
 
-  const adicionar = useCallback(
-    (nodes: Node[], edges: Edge[], description: string) => {
-      // Cria deep copy para evitar referências circulares
-      const novoSnapshot: HistoricoSnapshot = {
-        timestamp: Date.now(),
-        nodes: JSON.parse(JSON.stringify(nodes)),
-        edges: JSON.parse(JSON.stringify(edges)),
-        description
-      }
-
-      // Remove "future" se usuário está em meio da história
-      const novaHistoria = historia.slice(0, posicaoAtual + 1)
-      novaHistoria.push(novoSnapshot)
-
-      // Limita a MAX_SNAPSHOTS (remove mais antigo se necessário)
-      if (novaHistoria.length > MAX_SNAPSHOTS) {
-        novaHistoria.shift()
-        setPosicaoAtual(novaHistoria.length - 1)
-      } else {
-        setPosicaoAtual(novaHistoria.length - 1)
-      }
-
-      setHistoria(novaHistoria)
-    },
-    [historia, posicaoAtual]
-  )
+  const adicionar = useCallback((nodes: Node[], edges: Edge[], description: string) => {
+    // Deep copy: o snapshot não pode mudar quando o diagrama mudar.
+    const novoSnapshot: HistoricoSnapshot = {
+      timestamp: Date.now(),
+      nodes: JSON.parse(JSON.stringify(nodes)),
+      edges: JSON.parse(JSON.stringify(edges)),
+      description
+    }
+    setEstado(({ historia: h, posicao }) => {
+      // Descarta o "futuro" se o usuário estava no meio da história; limita a 20.
+      const nova = [...h.slice(0, posicao + 1), novoSnapshot].slice(-MAX_SNAPSHOTS)
+      return { historia: nova, posicao: nova.length - 1 }
+    })
+  }, [])
 
   const desfazer = useCallback(() => {
-    if (posicaoAtual > 0) {
-      setPosicaoAtual(posicaoAtual - 1)
-    }
-  }, [posicaoAtual])
+    setEstado((e) => (e.posicao > 0 ? { ...e, posicao: e.posicao - 1 } : e))
+  }, [])
 
   const refazer = useCallback(() => {
-    if (posicaoAtual < historia.length - 1) {
-      setPosicaoAtual(posicaoAtual + 1)
-    }
-  }, [posicaoAtual, historia])
+    setEstado((e) => (e.posicao < e.historia.length - 1 ? { ...e, posicao: e.posicao + 1 } : e))
+  }, [])
 
   const limpar = useCallback(() => {
-    setHistoria([])
-    setPosicaoAtual(-1)
-    const storageKey = `${STORAGE_KEY_PREFIX}${projetoId}`
-    localStorage.removeItem(storageKey)
+    setEstado({ historia: [], posicao: -1 })
+    localStorage.removeItem(`${STORAGE_KEY_PREFIX}${projetoId}`)
   }, [projetoId])
 
-  // Snapshot atual (ou null se nenhum snapshot)
-  const snapshotAtual = posicaoAtual >= 0 ? historia[posicaoAtual] : null
+  const snapshotAtual = posicaoAtual >= 0 ? historia[posicaoAtual] ?? null : null
+  const obterSnapshotAtual = useCallback(() => snapshotAtual, [snapshotAtual])
 
   return {
     historia,
     posicaoAtual,
+    // Cada snapshot é um ESTADO do diagrama; desfazer volta ao anterior, então
+    // só há o que desfazer a partir do segundo snapshot.
     podeDesfazer: posicaoAtual > 0,
     podeRefazer: posicaoAtual < historia.length - 1,
     desfazer,
     refazer,
     adicionar,
     limpar,
-    snapshotAtual
+    snapshotAtual,
+    obterSnapshotAtual
   }
 }

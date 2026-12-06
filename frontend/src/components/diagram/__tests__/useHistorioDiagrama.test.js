@@ -114,11 +114,18 @@ describe('Undo/Redo System Hook (Phase 4)', () => {
       expect(result.current.podeDesfazer).toBe(false);
     });
 
-    it('podeDesfazer retorna true após adicionar snapshot', () => {
+    it('podeDesfazer retorna true após o segundo snapshot', () => {
+      // Cada snapshot é um estado; desfazer volta ao anterior. Com um só, não
+      // há estado anterior — é o que o editor (InteractiveDiagram) aplica.
       const { result } = renderHook(() => useHistorioDiagrama('test-projeto-7'));
 
       act(() => {
         result.current.adicionar([], [], 'Teste');
+      });
+      expect(result.current.podeDesfazer).toBe(false);
+
+      act(() => {
+        result.current.adicionar([], [], 'Teste 2');
       });
 
       expect(result.current.podeDesfazer).toBe(true);
@@ -159,6 +166,7 @@ describe('Undo/Redo System Hook (Phase 4)', () => {
 
       act(() => {
         result.current.adicionar([], [], 'Teste 1');
+        result.current.adicionar([], [], 'Teste 2');
         result.current.desfazer();
       });
 

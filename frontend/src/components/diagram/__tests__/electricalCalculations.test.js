@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  recalcularDiagrama,
   validarValorCampo,
   validarParametrosNBR5410,
   calcularBitola,
@@ -287,9 +288,19 @@ describe('Cálculos Elétricos (Phase 4)', () => {
     });
 
     it('Bitola aumenta com comprimento', () => {
+      // 32 A a 50 m ainda cabe em 3 % com a bitola da corrente; a 150 m não.
       const bitola_10m = calcularBitola(32, 10);
-      const bitola_50m = calcularBitola(32, 50);
-      expect(bitola_50m).toBeGreaterThan(bitola_10m);
+      const bitola_150m = calcularBitola(32, 150);
+      expect(bitola_150m).toBeGreaterThan(bitola_10m);
+    });
+
+    it('Queda de tensão fica em até 3 % mesmo em trecho longo e em 220 V', () => {
+      const b = calcularBitola(32, 300, 220);
+      expect(calcularQuedaTensao(32, 300, b, 220)).toBeLessThanOrEqual(3);
+    });
+
+    it('faixa de 95 mm² devolve bitola numérica (tabela tinha "bitela")', () => {
+      expect(calcularBitola(150, 5)).toBe(95);
     });
   });
 
@@ -318,4 +329,22 @@ describe('Cálculos Elétricos (Phase 4)', () => {
     });
   });
 
+});
+
+describe('recalcularDiagrama — corrente do carregador pela rede local', () => {
+  const montar = (tensao) => [
+    { id: 'r', data: { tipo: 'rede', tensao, corrente_projeto_a: 10 } },
+    { id: 'd', data: { tipo: 'disjuntor', corrente_a: 16 } },
+    { id: 'c', data: { tipo: 'cabo', bitola_mm2: 2.5, comprimento_m: 20 } },
+    { id: 'k', data: { tipo: 'carregador', potencia_kw: 7 } },
+  ];
+  it('220 V é monofásico: 7 kW → 33,5 A, e o cabo acompanha', () => {
+    const nodes = recalcularDiagrama(montar('220V'), 'k');
+    expect(nodes[0].data.corrente_projeto_a).toBeCloseTo(33.49, 1);
+    expect(nodes[2].data.bitola_mm2).toBeGreaterThanOrEqual(10);
+  });
+  it('380 V é trifásico: 7 kW → 11,2 A', () => {
+    const nodes = recalcularDiagrama(montar('380V'), 'k');
+    expect(nodes[0].data.corrente_projeto_a).toBeCloseTo(11.19, 1);
+  });
 });

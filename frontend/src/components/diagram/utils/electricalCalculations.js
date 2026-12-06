@@ -19,7 +19,7 @@ const TABELA_COBRE = [
   { bitola: 35, capacidade_a: 109 },
   { bitola: 50, capacidade_a: 134 },
   { bitola: 70, capacidade_a: 170 },
-  { bitela: 95, capacidade_a: 207 },
+  { bitola: 95, capacidade_a: 207 },
   { bitola: 120, capacidade_a: 239 },
   { bitola: 150, capacidade_a: 272 },
   { bitola: 185, capacidade_a: 309 },
@@ -55,20 +55,23 @@ export function recalcularDiagrama(nodes, nodeModificadoId) {
   let comprimento_m = cableNode.data.comprimento_m || 10;
 
   // Se potência do carregador mudou, recalcular corrente
+  const tensaoRede = gridNode.data.tensao === '220V' ? 220 : 380;
   if (nodeModificadoId === chargerNode.id && chargerNode.data.potencia_kw) {
-    const tensao = gridNode.data.tensao === '220V' ? 220 : 380;
     const fator_potencia = 0.95;
-    const fator_raiz3 = Math.sqrt(3);
-
-    corrente_projeto_a = chargerNode.data.potencia_kw * 1000 / (tensao * fator_raiz3 * fator_potencia);
+    // Rede local: 220 V é monofásico/bifásico (I = P / V·fp); só 380 V é
+    // trifásico (I = P / √3·V·fp). Antes o √3 valia sempre e um carregador de
+    // 7 kW em 220 V saía com 19,3 A em vez de 33,5 A.
+    const divisor = tensaoRede === 380 ? Math.sqrt(3) * tensaoRede * fator_potencia : tensaoRede * fator_potencia;
+    corrente_projeto_a = chargerNode.data.potencia_kw * 1000 / divisor;
     gridNode.data.corrente_projeto_a = corrente_projeto_a;
     gridNode.data.label = `REDE\n${corrente_projeto_a.toFixed(1)}A`;
   }
 
   // Se comprimento do cabo mudou, recalcular bitola
-  if (nodeModificadoId === cableNode.id) {
+  // A corrente mudou (carregador) ou o comprimento mudou (cabo): o cabo é refeito.
+  if (nodeModificadoId === cableNode.id || nodeModificadoId === chargerNode.id) {
     comprimento_m = cableNode.data.comprimento_m || comprimento_m;
-    const novabitola = calcularBitola(corrente_projeto_a, comprimento_m);
+    const novabitola = calcularBitola(corrente_projeto_a, comprimento_m, tensaoRede);
     bitola_atual = novabitola;
     cableNode.data.bitola_mm2 = novabitola;
     cableNode.data.label = `CABO\n${novabitola}mm²`;
@@ -107,7 +110,7 @@ export function recalcularDiagrama(nodes, nodeModificadoId) {
  * @param {number} comprimento_m - Comprimento do cabo em metros
  * @returns {number} Bitola em mm²
  */
-export function calcularBitola(corrente_a, comprimento_m) {
+export function calcularBitola(corrente_a, comprimento_m, tensao_v = 380) {
   const corrente_seguranca = corrente_a * 1.25;
 
   // Verificar queda de tensão também
@@ -121,16 +124,12 @@ export function calcularBitola(corrente_a, comprimento_m) {
     }
   }
 
-  // Verificar se queda de tensão está OK
-  const queda = calcularQuedaTensao(corrente_a, comprimento_m, bitolaMinima, 380);
-  if (queda > 3) {
-    // Se queda > 3%, aumentar bitola
-    const proximaBitola = TABELA_COBRE.find(
-      item => item.bitola > bitolaMinima
-    );
-    if (proximaBitola) {
-      bitolaMinima = proximaBitola.bitola;
-    }
+  // Queda de tensão ≤ 3 %: sobe a bitola até atender (antes subia só um degrau
+  // e usava 380 V fixo, mesmo em rede de 220 V).
+  while (calcularQuedaTensao(corrente_a, comprimento_m, bitolaMinima, tensao_v) > 3) {
+    const proximaBitola = TABELA_COBRE.find(item => item.bitola > bitolaMinima);
+    if (!proximaBitola) break;
+    bitolaMinima = proximaBitola.bitola;
   }
 
   return bitolaMinima;
@@ -185,6 +184,24 @@ function calcularTempoSeccionamento(tensao_v) {
  * @returns {Object} { valido: boolean, avisos: [], erros: [] }
  */
 export function validarParametrosNBR5410(calculos) {
+  // Aceita os nós do diagrama: tira os parâmetros da REDE e do CABO.
+  if (Array.isArray(calculos)) {
+    const rede = calculos.find(n => n.data?.tipo === 'rede');
+    const cabo = calculos.find(n => n.data?.tipo === 'cabo');
+    const r = validarParametrosNBR5410({
+      corrente_a: rede?.data?.corrente_projeto_a,
+      bitola_mm2: cabo?.data?.bitola_mm2,
+      comprimento_m: cabo?.data?.comprimento_m,
+      tensao_v: rede?.data?.tensao === '220V' ? 220 : 380,
+    });
+    if (!calculos.some(n => n.data?.tipo === 'carregador')) {
+      r.erros.push('Carregador ausente');
+      r.valido = false;
+    }
+    const faixa = validarValorCampo('rede', 'corrente_projeto_a', rede?.data?.corrente_projeto_a);
+    if (rede && !faixa.valido) { r.erros.push(faixa.erro); r.valido = false; }
+    return r;
+  }
   const { corrente_a, bitola_mm2, comprimento_m, tensao_v = 380 } = calculos;
   const avisos = [];
   const erros = [];
@@ -360,8 +377,8 @@ export function validarFluxoEletricoCompleto(nodes) {
 
   const nodeCabo = nodes.find(n => n.data.tipo === 'cabo');
   if (nodeCabo) {
-    const validBitola = validarValorCampo('cable', 'bitola_mm2', nodeCabo.data.bitola_mm2);
-    const validComprimento = validarValorCampo('cable', 'comprimento_m', nodeCabo.data.comprimento_m);
+    const validBitola = validarValorCampo('cabo', 'bitola_mm2', nodeCabo.data.bitola_mm2);
+    const validComprimento = validarValorCampo('cabo', 'comprimento_m', nodeCabo.data.comprimento_m);
 
     if (!validBitola.valido) {
       erros.push('❌ CABO: bitola inválida');

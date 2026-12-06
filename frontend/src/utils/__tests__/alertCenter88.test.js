@@ -222,7 +222,7 @@ describe('S8.8 — agregador, KPIs e filtros', () => {
   // 24) Severidades e origens exportadas
   it('exporta enums', () => {
     expect(SEVERIDADES).toEqual(['info', 'aviso', 'erro', 'critico'])
-    // S9.0 adicionou 'homologacao' como origem
-    expect(ORIGENS).toEqual(['rt', 'catalogo', 'documento', 'projeto', 'fatura', 'homologacao'])
+    // S9.0 adicionou 'homologacao'; depois veio 'garantia' (alertas de garantia).
+    expect(ORIGENS).toEqual(['rt', 'catalogo', 'documento', 'projeto', 'fatura', 'homologacao', 'garantia'])
   })
 })

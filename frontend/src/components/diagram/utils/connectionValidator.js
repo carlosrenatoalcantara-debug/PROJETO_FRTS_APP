@@ -85,12 +85,12 @@ export function obterTipoConexaoEsperado(sourceType, targetType) {
  * Mapa de tipos de nó para rótulos legíveis
  */
 const TIPOS_NODE = {
-  'grid': 'REDE',
-  'breaker': 'DISJUNTOR',
+  'rede': 'REDE',
+  'disjuntor': 'DISJUNTOR',
   'dps': 'DPS',
   'dr': 'DR',
-  'cable': 'CABO',
-  'charger': 'CARREGADOR',
+  'cabo': 'CABO',
+  'carregador': 'CARREGADOR',
   'customizado': 'COMPONENTE CUSTOMIZADO',
   'specs': 'ESPECIFICAÇÕES'
 }
@@ -115,14 +115,14 @@ export function validarFluxoEletrico(nodes, edges) {
   const erros = []
 
   // Verifica se REDE existe
-  const nodeRede = nodes.find(n => n.data.tipo === 'grid')
+  const nodeRede = nodes.find(n => n.data.tipo === 'rede')
   if (!nodeRede) {
     erros.push('❌ REDE (origem) é obrigatória')
     return { valido: false, erros }
   }
 
   // Verifica se CARREGADOR existe
-  const nodeCarregador = nodes.find(n => n.data.tipo === 'charger')
+  const nodeCarregador = nodes.find(n => n.data.tipo === 'carregador')
   if (!nodeCarregador) {
     erros.push('❌ CARREGADOR (destino) é obrigatório')
     return { valido: false, erros }
@@ -147,16 +147,20 @@ export function validarFluxoEletrico(nodes, edges) {
  * Conta número de nós por tipo
  * Útil para verificar duplicatas indesejadas
  * @param {Array} nodes - Array de nós
- * @returns {Object} { grid, breaker, dr, cable, charger, specs }
+ * @returns {Object} { rede, disjuntor, dps, dr, cabo, carregador, specs }
  */
 export function contarNosPorTipo(nodes) {
+  // Os nós do editor usam os tipos em português (reactFlowHelpers); antes esta
+  // contagem procurava 'grid'/'charger' e nunca achava nada.
+  const conta = (t) => nodes.filter(n => n.data?.tipo === t).length
   return {
-    grid: nodes.filter(n => n.data.tipo === 'grid').length,
-    breaker: nodes.filter(n => n.data.tipo === 'breaker').length,
-    dr: nodes.filter(n => n.data.tipo === 'dr').length,
-    cable: nodes.filter(n => n.data.tipo === 'cable').length,
-    charger: nodes.filter(n => n.data.tipo === 'charger').length,
-    specs: nodes.filter(n => n.data.tipo === 'specs').length
+    rede: conta('rede'),
+    disjuntor: conta('disjuntor'),
+    dps: conta('dps'),
+    dr: conta('dr'),
+    cabo: conta('cabo'),
+    carregador: conta('carregador'),
+    specs: conta('specs')
   }
 }
 
@@ -170,15 +174,20 @@ export function validarComponentesUnicos(nodes) {
   const avisos = []
   const contagem = contarNosPorTipo(nodes)
 
-  if (contagem.grid > 1) {
+  if (contagem.rede > 1) {
     avisos.push('⚠️ Mais de uma REDE detectada (use apenas uma)')
   }
-  if (contagem.charger > 1) {
+  if (contagem.carregador > 1) {
     avisos.push('⚠️ Mais de um CARREGADOR detectado (use apenas um por agora)')
   }
   if (contagem.specs > 1) {
     avisos.push('⚠️ Mais de um painel de ESPECIFICAÇÕES detectado')
   }
 
-  return { valido: avisos.length === 0, avisos }
+  const duplicados = ['rede', 'carregador', 'specs'].filter((t) => contagem[t] > 1)
+  return {
+    valido: avisos.length === 0,
+    avisos,
+    erro: duplicados.length ? `Componente único duplicado: ${duplicados.join(', ')}` : null
+  }
 }

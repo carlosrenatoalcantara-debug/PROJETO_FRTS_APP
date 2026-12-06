@@ -103,7 +103,7 @@ export default function ComponenteRealista({ data, selected, id }) {
   };
 
   return (
-    <div className={`componente-realista ${selected ? 'selected' : ''} ${editando ? 'editing' : ''}`}>
+    <div data-testid={`node-${id}`} className={`componente-realista ${selected ? 'selected' : ''} ${editando ? 'editing' : ''}`}>
       {/* P3-EV-UNIFILAR-FINALIZATION-01: Handles FORA do <svg> (Handle é <div> e não
           funciona dentro de SVG → era a causa das edges não renderizarem).
           Fluxo horizontal: entrada à esquerda ('in'), saída à direita ('out');

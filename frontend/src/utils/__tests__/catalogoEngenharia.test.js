@@ -47,8 +47,10 @@ describe('adaptarInversor', () => {
     expect(i._fases).toBe(3)
   })
   it('agrupa em tree tipo→marca→fase', () => {
+    // SUN-8K-SG04LP3 é HÍBRIDO (bateria de baixa tensão): a classificação por
+    // tecnologiaInversor está certa; o teste antigo esperava 'string'.
     const tree = agruparInversores([inversorDeye])
-    expect(tree.string.Deye.trifasico).toHaveLength(1)
+    expect(tree.hibrido.Deye.trifasico).toHaveLength(1)
   })
 })
 
