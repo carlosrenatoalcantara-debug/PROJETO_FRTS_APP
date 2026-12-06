@@ -383,6 +383,13 @@ async function iniciarServidor() {
     app.use('/api/faturas',      CADASTRO, exigirOrganizacao, rotasFaturasInteligente)
     app.use('/api/carregadores-ev', CATALOGO, rotasCarregadoresEV)
     app.use('/api/ai',           IA, rotasAI)
+    // Safira: pesquisa fichas e propõe; grava no catálogo só com aprovação (mesma régua do catálogo).
+    const { default: rotasSafira } = await import('./routes/safira.js')
+    app.use('/api/safira',       CATALOGO, rotasSafira)
+    if (bdConectada) {
+      const { agendarSafira } = await import('./services/safiraAgenda.js')
+      agendarSafira()
+    }
 
     console.log('✅ Parser routes loaded successfully before server start')
   } catch (err) {

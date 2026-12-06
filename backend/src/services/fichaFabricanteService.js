@@ -85,6 +85,8 @@ const MAX_PDFS_WEB = 4          // PDFs baixados por busca (para comparar versõ
 const MAX_EXTRACOES_WEB = 3     // leituras por IA por busca (~1 min cada)
 
 const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+/** Módulo: a potência do cadastro escolhe a coluna certa da ficha da família. */
+const ctxVariante = (eq) => ({ potenciaWp: eq?.tipo === 'modulo' ? (eq?.especificacoes?.potencia_wp ?? null) : null })
 const sha256 = (b) => createHash('sha256').update(b).digest('hex')
 
 /** Fonte da ficha a partir do documento lido. */
@@ -137,7 +139,7 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
     extracoes++
     const variantes = ((await extrair(d.bytes))?.itens ?? []).filter((v) => v && v.modelo)
     if (!variantes.length) continue
-    const escolhida = escolherVariante(variantes, alvo.modelo, variante)
+    const escolhida = escolherVariante(variantes, alvo.modelo, variante, ctxVariante(equipamento))
     if (escolhida) {
       if (!adotada) adotada = { documento: d, variantes, escolhida }
       else outras.push({ fonte: fonteDe(d), especificacoes: escolhida.especificacoes })
@@ -171,7 +173,15 @@ function fichaGuardada(equipamento) {
 export async function buscarFicha({
   equipamento, pdf = null, url = null, variante = null, refazer = false, extrair, baixar = baixarPdf,
   localizar = localizarFichaNaWeb, baixarDoc = (u) => baixarDocumento(u, { aceitarHtml: true }),
+  // Safira: a ficha guardada / link do cadastro já foi lida e não trouxe o campo
+  // que falta — vai direto à busca na web.
+  soWeb = false,
 }) {
+  if (soWeb) {
+    if (!localizar) throw new ErroFicha('SEM_FICHA', 'Busca na web indisponível.')
+    const web = await fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc })
+    return resposta(equipamento, web.documento, web.variantes, web.escolhida, { buscadores: web.buscadores, outras: web.outras })
+  }
   const guardada = fichaGuardada(equipamento)
   if (guardada && !pdf && !url && !refazer) {
     return {
@@ -214,7 +224,7 @@ export async function buscarFicha({
   const extraido = await extrair(documento.bytes)
   const variantes = (extraido?.itens ?? []).filter((v) => v && v.modelo)
   if (!variantes.length) throw new ErroFicha('EXTRACAO_VAZIA', 'Não foi possível ler modelos nesta ficha.')
-  return resposta(equipamento, documento, variantes, escolherVariante(variantes, equipamento?.modelo, variante))
+  return resposta(equipamento, documento, variantes, escolherVariante(variantes, equipamento?.modelo, variante, ctxVariante(equipamento)))
 }
 
 function resposta(equipamento, documento, variantes, escolhida, { buscadores = null, outras = [] } = {}) {

@@ -40,6 +40,11 @@ export class BaseAdapter {
         provider: this.nome,
         variantesRaw: Array.isArray(r.variantes) ? r.variantes : (r._meta?.variantesRaw || []),
         subtipo: r.subtipo ?? r._meta?.subtipo ?? null,
+        // Campos de topo da ficha (módulo: coeficientes de temperatura, NOCT,
+        // mecânica valem para todas as potências da família).
+        cabecalhoRaw: Object.fromEntries(Object.entries(r).filter(([k, v]) =>
+          !['variantes', 'especificacoes', 'especificacao', 'specs', '_meta'].includes(k)
+          && (v === null || ['string', 'number', 'boolean'].includes(typeof v)))),
         ...(r._meta || {}),
       },
     })

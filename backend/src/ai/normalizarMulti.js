@@ -173,12 +173,82 @@ export function unificarTensoes(itens) {
  * @param {Object} raw { fabricante, modelo, tipo, subtipo, variantes:[...] }
  * @returns {Array<{fabricante,modelo,tipo,especificacoes,_meta}>}
  */
+const _primeiro = (o, nomes) => {
+  for (const n of nomes) { const v = o?.[n]; if (v !== null && v !== undefined && v !== '') return v }
+  return null
+}
+
+/** Vocabulário do módulo (prompt Gemini/Claude) → `especificacoes` do catálogo. */
+const MODULO_VARIANTE = {
+  potencia_wp: ['potencia_wp', 'potencia_w', 'potenciaW', 'pmax_w', 'pmax'],
+  voc: ['voc', 'voc_v'],
+  vmp: ['vmp', 'vmpp', 'vmpp_v', 'vmp_v'],
+  isc: ['isc', 'isc_a'],
+  imp: ['imp', 'impp', 'impp_a', 'imp_a'],
+  eficiencia: ['eficiencia', 'eficiencia_pct'],
+}
+const MODULO_FAMILIA = {
+  coef_temp_pmax: ['coef_temp_pmax', 'coef_temp_pmax_pct_c'],
+  coef_temp_voc: ['coef_temp_voc', 'coef_temp_voc_pct_c'],
+  coef_temp_isc: ['coef_temp_isc', 'coef_temp_isc_pct_c'],
+  noct: ['noct', 'noct_c', 'temp_noct'],
+  tensao_max_sistema: ['tensao_max_sistema', 'tensao_max_sistema_v'],
+  fusivel_serie_max: ['fusivel_serie_max', 'fusivel_serie_max_a'],
+  num_celulas: ['num_celulas', 'numero_celulas', 'celulas'],
+  tipo_celula: ['tipo_celula'],
+  peso_kg: ['peso_kg'],
+  dimensoes: ['dimensoes', 'dimensoes_mm'],
+  garantia_produto_anos: ['garantia_produto_anos'],
+  garantia_performance_anos: ['garantia_performance_anos'],
+}
+
+function _mapear(origem, mapa) {
+  const esp = {}
+  for (const [k, nomes] of Object.entries(mapa)) {
+    const v = _primeiro(origem, nomes)
+    if (v !== null) esp[k] = v
+  }
+  return esp
+}
+
+/**
+ * Ficha de módulo → 1 item por potência. O que vem no cabeçalho (coeficientes,
+ * NOCT, mecânica) vale para todas; o que a variante declara vence o cabeçalho.
+ * Com mais de uma potência, o modelo ganha o sufixo "<P>W" para distinguir.
+ */
+export function normalizarModulo(raw = {}) {
+  const fabricante = _limpar(raw.fabricante)
+  const modelo = _limpar(raw.modelo)
+  const cabecalho = { ...(raw.cabecalho || {}) }
+  const familia = { ..._mapear(cabecalho, MODULO_FAMILIA), ..._mapear(cabecalho, MODULO_VARIANTE) }
+  const variantes = (Array.isArray(raw.variantes) ? raw.variantes : []).filter((v) => v && typeof v === 'object')
+  if (!variantes.length) {
+    return [criarSchemaInterno({ fabricante, modelo, tipo: 'modulo', especificacoes: familia, _meta: { multi: false } })]
+  }
+  const vistos = new Set()
+  const itens = []
+  for (const v of variantes) {
+    const especificacoes = { ...familia, ..._mapear(v, MODULO_FAMILIA), ..._mapear(v, MODULO_VARIANTE) }
+    const p = Number(especificacoes.potencia_wp)
+    const proprio = _limpar(v.modelo_variante) || _limpar(v.modelo)
+    const nome = proprio || (variantes.length > 1 && Number.isFinite(p) && p > 0 ? `${modelo ?? ''} ${p}W`.trim() : modelo)
+    if (!nome || vistos.has(nome.toLowerCase())) continue
+    vistos.add(nome.toLowerCase())
+    itens.push(criarSchemaInterno({ fabricante, modelo: nome, tipo: 'modulo', especificacoes, _meta: { multi: variantes.length > 1 } }))
+  }
+  return itens
+}
+
 export function normalizarMulti(raw = {}) {
   const fabricante = _limpar(raw.fabricante)
   const tipo = _limpar(raw.tipo) || 'inversor'
   const variantes = Array.isArray(raw.variantes) ? raw.variantes : []
 
-  // Não-inversor (ex.: módulo): 1 equipamento (variantes = potências, não modelos).
+  // Módulo: a ficha é de FAMÍLIA — uma variante por potência, e os coeficientes
+  // de temperatura/NOCT valem para todas (vêm no cabeçalho). 1 item por potência.
+  if (tipo === 'modulo') return normalizarModulo({ ...raw, fabricante })
+
+  // Outro não-inversor: 1 equipamento (variantes = potências, não modelos).
   if (tipo !== 'inversor') {
     return [criarSchemaInterno({
       fabricante, modelo: _limpar(raw.modelo), tipo,

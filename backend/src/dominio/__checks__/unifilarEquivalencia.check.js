@@ -24,7 +24,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 // Depois de `1ab2693`, `HEAD` já contém o código migrado — comparar contra ele
 // compararia o novo consigo mesmo. `BASE_EQUIVALENCIA` fixa o último estado
 // anterior às sprints FV, que é o que estas verificações precisam.
-const BASE_EQUIVALENCIA = '38fa34f'
+const BASE_EQUIVALENCIA = '3d45129'  // era 38fa34f antes da reescrita do histórico (2026-12-06)
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const RAIZ_PKG = path.resolve(AQUI, '../../../../packages/fv-shared/engenharia')

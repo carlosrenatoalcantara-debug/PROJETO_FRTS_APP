@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { obterFolhaHomologacao, salvarFolhaHomologacao, pedirAoComercialHomologacao } from '../api/agregadosFvApi'
+import BotaoSafira from '../../components/equipamentos/BotaoSafira'
 
 /**
  * FolhaHomologacao — campos na ORDEM do portal da distribuidora, cada um com
@@ -188,6 +189,8 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
       {folha.blocos.map((b) => (
         <section key={b.chave} className="mt-4">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{b.titulo}</h4>
+          {/* Equipamento novo sem toda a ficha: a Safira pesquisa e propõe (marca, modelo e dados). */}
+          {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" ids={b.campos.map((c) => c.equipamento_id)} />}
           {b.chave === 'uc' && folha.padrao_entrada && (
             <p className="mt-1 text-[11px] text-slate-500">
               {folha.padrao_entrada.motivo_sugestao}

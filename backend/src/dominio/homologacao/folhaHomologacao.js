@@ -453,13 +453,16 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
         return c(`modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
           [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
           { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
-            { rotulo: 'kWp unitária', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor) })
+            { rotulo: 'kWp unitária', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
+          // Safira: o botão da folha pesquisa a ficha destes cadastros.
+          equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo' })
       }),
       ...(modulos.length ? [] : [c('modulo_1', 'Módulo', null, 'sistema', true)]),
       ...inversores.map((v, i) => c(`inversor_${i + 1}`, `Inversor ${inversores.length > 1 ? i + 1 : ''}`.trim(),
         [v.marca, v.modelo, `${v.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
         { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
-          { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor) })),
+          { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
+        equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor' })),
       ...(inversores.length ? [] : [c('inversor_1', 'Inversor', null, 'sistema', true)]),
       c('inversor_conexao', 'Tipo de conexão do inversor', rotuloFases[fasesInv] ?? null, 'sistema', true),
       ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),

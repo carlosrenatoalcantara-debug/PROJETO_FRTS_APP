@@ -1,0 +1,71 @@
+/**
+ * /api/safira — robô que pesquisa fichas de módulos e inversores.
+ *
+ * Montado com a mesma proteção do catálogo (CATALOGO): GET para todos os
+ * perfis; POST (rodar, aprovar, rejeitar) para quem pode editar o catálogo.
+ */
+import { Router } from 'express'
+import mongoose from 'mongoose'
+import {
+  iniciarRodada, rodadaEmAndamento, ultimaRodada, listarPropostas,
+  aprovarProposta, rejeitarProposta, ErroSafira,
+} from '../services/safiraService.js'
+import { unificar } from '../services/safiraUnificar.js'
+
+const router = Router()
+const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409 }
+const quem = (req) => req.auth?.email ?? req.auth?.id ?? null
+
+function falha(res, err) {
+  if (err instanceof ErroSafira) return res.status(STATUS[err.codigo] ?? 422).json({ ok: false, codigo: err.codigo, erro: err.message })
+  console.error('[safira] erro:', err?.message)
+  return res.status(500).json({ ok: false, codigo: 'ERRO_INTERNO', erro: 'Falha na Safira. Tente de novo.' })
+}
+
+router.get('/estado', async (_req, res) => {
+  try {
+    const [andamento, ultima] = await Promise.all([rodadaEmAndamento(), ultimaRodada()])
+    res.json({ ok: true, rodando: !!andamento, rodada: andamento ?? ultima ?? null })
+  } catch (err) { falha(res, err) }
+})
+
+router.post('/rodar', async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => mongoose.Types.ObjectId.isValid(x)) : null
+    const r = await iniciarRodada({ gatilho: 'manual', por: quem(req), ids: ids?.length ? ids : null })
+    res.status(r.rodada ? 202 : 200).json({ ok: true, ...r })
+  } catch (err) { falha(res, err) }
+})
+
+router.get('/propostas', async (req, res) => {
+  try {
+    res.json({ ok: true, propostas: await listarPropostas({ status: req.query.status ?? null, limite: req.query.limite }) })
+  } catch (err) { falha(res, err) }
+})
+
+router.post('/propostas/:id/aprovar', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
+    res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req))) })
+  } catch (err) { falha(res, err) }
+})
+
+router.post('/propostas/:id/rejeitar', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
+    res.json(await rejeitarProposta(req.params.id, quem(req)))
+  } catch (err) { falha(res, err) }
+})
+
+/**
+ * Unificar dois cadastros do mesmo equipamento. Sem `confirmar: true` só
+ * simula (o que seria preenchido, conflitos, quantos projetos serão trocados).
+ */
+router.post('/unificar', async (req, res) => {
+  try {
+    const { manter, remover, confirmar } = req.body ?? {}
+    res.json({ ok: true, ...(await unificar({ manterId: manter, removerId: remover, simular: confirmar !== true, por: quem(req) })) })
+  } catch (err) { falha(res, err) }
+})
+
+export default router

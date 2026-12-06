@@ -15,7 +15,7 @@ const SUGESTAO = {
  * (que recusa equipamento em uso). Quem fica deve receber a ficha do
  * fabricante (Editar → Buscar na ficha).
  */
-export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar, versaoLista = 0 }) {
+export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar, aoUnificar, versaoLista = 0 }) {
   const [estado, setEstado] = useState('ocioso') // ocioso | lendo | pronto
   const [grupos, setGrupos] = useState([])
   const [erro, setErro] = useState(null)
@@ -69,7 +69,10 @@ export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar
                         {i.sugestao === 'manter' && (
                           <button type="button" className="text-xs underline text-slate-700" onClick={() => aoEditar?.(i._id)}>editar / ficha</button>
                         )}
-                        {i.sugestao === 'remover' && (
+                        {i.sugestao !== 'manter' && aoUnificar && (
+                          <button type="button" className="text-xs underline text-violet-800" onClick={() => aoUnificar(g.manter, i)}>unificar no que fica</button>
+                        )}
+                        {i.sugestao === 'remover' && !aoUnificar && (
                           <button type="button" className="text-xs underline text-red-700" onClick={() => aoRemover?.(i)}>remover</button>
                         )}
                       </span>

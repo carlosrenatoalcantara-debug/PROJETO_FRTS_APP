@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Sparkles, Check, X, ExternalLink, RefreshCw } from 'lucide-react'
+import Card, { CardBody } from '../components/ui/Card'
+import Button from '../components/ui/Button'
+import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
+
+/**
+ * Safira — pesquisa a ficha técnica de módulos e inversores com dado faltando
+ * e monta a fila de aprovação. Nada entra no catálogo sem o operador aprovar
+ * campo a campo; o valor sempre vem de um PDF (link mostrado na linha).
+ */
+const ROTULO_STATUS = {
+  pendente: 'Aguardando aprovação', escolher_modelo: 'Precisa de ajuste no cadastro',
+  sem_ficha: 'Ficha não encontrada', sem_novidade: 'Ficha só confirma o cadastro',
+  aprovada: 'Aprovada', rejeitada: 'Rejeitada', erro: 'Erro na pesquisa',
+}
+const COR_STATUS = {
+  pendente: 'bg-amber-50 text-amber-800', escolher_modelo: 'bg-orange-50 text-orange-800',
+  sem_ficha: 'bg-slate-100 text-slate-600', sem_novidade: 'bg-slate-100 text-slate-600',
+  aprovada: 'bg-emerald-50 text-emerald-700', rejeitada: 'bg-slate-100 text-slate-500', erro: 'bg-red-50 text-red-700',
+}
+const ORIGEM = {
+  busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
+  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo',
+}
+const ABERTOS = new Set(['pendente', 'escolher_modelo'])
+const mostrar = (v) => (v == null || v === '' ? '—' : Array.isArray(v) ? v.join('/') : String(v))
+const linkEdicao = (p) => `/equipamentos/${p.tipo === 'modulo' ? 'modulos' : 'inversores'}?editar=${p.equipamento_id}`
+const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+
+async function chamar(url, opcoes = {}) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opcoes })
+  const corpo = await res.json().catch(() => null)
+  if (!res.ok || corpo?.ok === false) throw new Error(corpo?.erro || `Erro ${res.status}`)
+  return corpo
+}
+
+function Proposta({ p, aoDecidir }) {
+  const [marcados, setMarcados] = useState(() => new Set(p.campos.filter((c) => c.situacao === 'novo').map((c) => c.key)))
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState(null)
+  const aberta = ABERTOS.has(p.status)
+
+  async function decidir(acao) {
+    setOcupado(true); setErro(null)
+    try {
+      await chamar(`/api/safira/propostas/${p._id}/${acao}`, {
+        method: 'POST', body: JSON.stringify(acao === 'aprovar' ? { campos: [...marcados] } : {}),
+      })
+      aoDecidir()
+    } catch (e) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  const alternar = (k) => setMarcados((m) => { const n = new Set(m); n.has(k) ? n.delete(k) : n.add(k); return n })
+  const faltam = [...(p.lacunas?.obrigatorios ?? []), ...(p.lacunas?.complementares ?? [])]
+
+  return (
+    <Card>
+      <CardBody className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>
+            <div className="text-xs text-slate-500">
+              {p.tipo === 'modulo' ? 'Módulo' : 'Inversor'} · faltava: {faltam.join(', ') || '—'} · pesquisado em {dataHora(p.criada_em)}
+            </div>
+          </div>
+          <span className={`text-xs px-2 py-1 rounded ${COR_STATUS[p.status] ?? ''}`}>{ROTULO_STATUS[p.status] ?? p.status}</span>
+        </div>
+
+        {p.fonte?.url && (
+          <a href={p.fonte.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary-700 hover:underline break-all">
+            <ExternalLink size={12} /> Ficha {ORIGEM[p.fonte.origem] ?? ''}{p.fonte.modelo_ficha ? ` — modelo na ficha: ${p.fonte.modelo_ficha}` : ''}: {p.fonte.url}
+          </a>
+        )}
+        {p.mensagem && <p className="text-sm text-slate-700">{p.mensagem}</p>}
+
+        {p.campos.length > 0 && (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-slate-500">
+              {aberta && p.status === 'pendente' && <th className="w-8" />}
+              <th>Campo</th><th>No cadastro</th><th>Na ficha</th><th>Situação</th>
+            </tr></thead>
+            <tbody>
+              {p.campos.map((c) => (
+                <tr key={c.key} className="border-t border-slate-100">
+                  {aberta && p.status === 'pendente' && (
+                    <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
+                  )}
+                  <td className="py-1">{c.label}</td>
+                  <td>{mostrar(c.atual)}</td>
+                  <td className="font-medium">
+                    {mostrar(c.proposto)}
+                    {c.outra_versao_diz && <div className="text-xs text-amber-700">outra versão da ficha diz {mostrar(c.outra_versao_diz.valor)}</div>}
+                  </td>
+                  <td>{c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {erro && <p className="text-sm text-red-700">{erro}</p>}
+        <div className="flex flex-wrap gap-2">
+          {p.status === 'pendente' && (
+            <Button tamanho="sm" icone={Check} carregando={ocupado} disabled={!marcados.size} onClick={() => decidir('aprovar')}>
+              Aprovar {marcados.size} campo(s)
+            </Button>
+          )}
+          {aberta && <Button tamanho="sm" variante="secundario" icone={X} disabled={ocupado} onClick={() => decidir('rejeitar')}>Rejeitar</Button>}
+          <Link to={linkEdicao(p)} className="text-sm text-primary-700 hover:underline self-center">Abrir o cadastro</Link>
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
+
+/** Rótulos dos campos que aparecem no resumo da unificação. */
+const rotuloCampo = (k) => ({ corrente_ac_saida: 'Corrente CA (A)', potencia_kw: 'Potência (kW)', potencia_wp: 'Potência (Wp)', datasheet_url: 'link da ficha', ficha_fabricante: 'ficha do fabricante' }[k] ?? k)
+
+/** Texto da confirmação: o que fica, o que entra, o que diverge e onde troca. */
+export function textoUnificacao(s) {
+  const refs = Object.entries(s.referencias ?? {}).map(([c, n]) => `${n} ${c === 'ProjetoFV' ? 'projeto(s) FV' : c}`).join(', ')
+  return [
+    `Fica: ${s.manter.fabricante} ${s.manter.modelo}`,
+    `Sai: ${s.remover.fabricante} ${s.remover.modelo}`,
+    s.preenchidos.length ? `Entra no que fica: ${s.preenchidos.map(rotuloCampo).join(', ')}` : 'Nada novo entra no que fica.',
+    s.conflitos.length ? `Valores diferentes (fica o do que fica; confira na ficha): ${s.conflitos.map((c) => `${rotuloCampo(c.key)} ${c.manter} × ${c.remover}`).join('; ')}` : null,
+    refs ? `Troca a referência em: ${refs}${s.projetos?.length ? ` (${s.projetos.join(', ')})` : ''}` : 'Nenhum projeto usa o que sai.',
+    'O cadastro que sai é apagado (uma cópia fica guardada). Confirmar?',
+  ].filter(Boolean).join('\n\n')
+}
+
+/** Duplicatas do catálogo: a Safira aponta e unifica com a sua confirmação. */
+function Duplicatas() {
+  const navigate = useNavigate()
+  const [versao, setVersao] = useState(0)
+  const [aviso, setAviso] = useState(null)
+  async function unificar(manter, i) {
+    setAviso(null)
+    try {
+      const sim = await chamar('/api/safira/unificar', { method: 'POST', body: JSON.stringify({ manter, remover: i._id }) })
+      if (!window.confirm(textoUnificacao(sim))) return
+      const feito = await chamar('/api/safira/unificar', { method: 'POST', body: JSON.stringify({ manter, remover: i._id, confirmar: true }) })
+      setAviso(`${feito.remover.modelo} unificado em ${feito.manter.modelo}.${feito.conflitos.length ? ' Confira na ficha: ' + feito.conflitos.map((c) => `${rotuloCampo(c.key)} ${c.manter} × ${c.remover}`).join('; ') + '.' : ''}`)
+      setVersao((v) => v + 1)
+    } catch (e) { setAviso(e.message) }
+  }
+  const editar = (tipo) => (id) => navigate(`/equipamentos/${tipo === 'modulo' ? 'modulos' : 'inversores'}?editar=${id}`)
+  return (
+    <div className="space-y-3">
+      <h2 className="font-semibold text-slate-800">Integridade do catálogo: cadastros repetidos</h2>
+      <p className="text-sm text-slate-600">
+        O mesmo equipamento cadastrado duas vezes (ou com erro de digitação no modelo) confunde a escolha no projeto e o
+        formulário da concessionária. "Unificar" passa para o cadastro que fica o que lhe falta, troca a referência nos
+        projetos e apaga o repetido — você vê o resumo antes de confirmar.
+      </p>
+      {aviso && <p className="text-sm text-slate-700" role="status">{aviso}</p>}
+      <PainelRepetidos tipo="modulo" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('modulo')} />
+      <PainelRepetidos tipo="inversor" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('inversor')} />
+    </div>
+  )
+}
+
+export default function Safira() {
+  const [estado, setEstado] = useState(null)
+  const [propostas, setPropostas] = useState([])
+  const [erro, setErro] = useState(null)
+  const [disparando, setDisparando] = useState(false)
+  const [verHistorico, setVerHistorico] = useState(false)
+
+  const carregar = useCallback(async () => {
+    try {
+      const [e, p] = await Promise.all([chamar('/api/safira/estado'), chamar('/api/safira/propostas?limite=200')])
+      setEstado(e); setPropostas(p.propostas ?? []); setErro(null)
+    } catch (err) { setErro(err.message) }
+  }, [])
+
+  useEffect(() => { carregar() }, [carregar])
+  // Enquanto pesquisa, atualiza a cada 10 s.
+  useEffect(() => {
+    if (!estado?.rodando) return undefined
+    const t = setInterval(carregar, 10000)
+    return () => clearInterval(t)
+  }, [estado?.rodando, carregar])
+
+  async function rodar() {
+    setDisparando(true); setErro(null)
+    try { await chamar('/api/safira/rodar', { method: 'POST', body: '{}' }); await carregar() } catch (e) { setErro(e.message) } finally { setDisparando(false) }
+  }
+
+  // Só a proposta mais recente de cada equipamento entra na fila.
+  const recentes = useMemo(() => {
+    const vistos = new Set()
+    return propostas.filter((p) => (vistos.has(p.equipamento_id) ? false : vistos.add(p.equipamento_id)))
+  }, [propostas])
+  const abertas = recentes.filter((p) => ABERTOS.has(p.status))
+  const historico = recentes.filter((p) => !ABERTOS.has(p.status))
+  const r = estado?.rodada
+
+  return (
+    <div className="space-y-4 max-w-5xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><Sparkles size={22} /> Safira</h1>
+          <p className="text-sm text-slate-600">
+            Cuida da integridade do catálogo de módulos e inversores: pesquisa a ficha do fabricante (Gemini com Google e Claude
+            com busca na web), lê o PDF e propõe os dados que faltam e a marca e o modelo como o fabricante escreve — o que vai
+            no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Nada muda no catálogo sem a sua aprovação.
+            Roda sozinha toda segunda às 6h e pelo botão Safira no unifilar e na homologação.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variante="secundario" icone={RefreshCw} onClick={carregar}>Atualizar</Button>
+          <Button icone={Sparkles} carregando={disparando || estado?.rodando} onClick={rodar}>
+            {estado?.rodando ? 'Pesquisando…' : 'Pesquisar agora'}
+          </Button>
+        </div>
+      </div>
+
+      {r && (
+        <div className="text-sm text-slate-600">
+          {estado.rodando
+            ? `Pesquisando: ${r.processados ?? 0} de ${r.alvos ?? '?'} equipamento(s). Cada um leva de 1 a 3 minutos.`
+            : `Última pesquisa: ${dataHora(r.terminada_em ?? r.iniciada_em)} (${r.gatilho === 'agendada' ? 'automática' : 'manual'}) — ${r.processados ?? 0} equipamento(s).${r.erro ? ` Erro: ${r.erro}` : ''}`}
+        </div>
+      )}
+      {erro && <p className="text-sm text-red-700">{erro}</p>}
+
+      <h2 className="font-semibold text-slate-800">Para você decidir ({abertas.length})</h2>
+      {abertas.length === 0 && <p className="text-sm text-slate-500">Nenhuma proposta aguardando.</p>}
+      {abertas.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
+
+      <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setVerHistorico((v) => !v)}>
+        {verHistorico ? 'Esconder' : 'Ver'} o histórico ({historico.length})
+      </button>
+      {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
+
+      <Duplicatas />
+    </div>
+  )
+}

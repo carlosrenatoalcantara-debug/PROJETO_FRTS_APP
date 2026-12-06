@@ -34,8 +34,10 @@ const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
  * @param {Array<{modelo:string}>} variantes
  * @param {string} modeloAlvo
  * @param {string} [escolhaDoOperador]  modelo escolhido na tela quando ambíguo
+ * @param {{potenciaWp?: number}} [ctx]  módulo: a ficha é da família e cada
+ *   potência é uma variante — a potência do cadastro desempata entre elas.
  */
-export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador = null) {
+export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador = null, { potenciaWp = null } = {}) {
   const lista = Array.isArray(variantes) ? variantes : []
   if (escolhaDoOperador) {
     return lista.find((v) => _chave(v?.modelo) === _chave(escolhaDoOperador)) ?? null
@@ -48,7 +50,20 @@ export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador =
     const k = _chave(v?.modelo)
     return k && (k.includes(alvo) || alvo.includes(k))
   })
-  return contidas.length === 1 ? contidas[0] : null
+  if (contidas.length === 1) return contidas[0]
+  const p = Number(potenciaWp)
+  if (!(Number.isFinite(p) && p > 0)) return null
+  // Mesma família: o nome da variante sem o número da potência contém o do
+  // cadastro (ex.: "TSM-615NEG21C.20" → "TSMNEG21C20" ⊃ "TSMNEG21C"). Nunca
+  // se escolhe só pela potência: outro produto pode ter a mesma.
+  const semPotencia = (k) => k.replace(String(Math.round(p)), '')
+  const mesmaPotencia = lista.filter((v) => {
+    const k = _chave(v?.modelo)
+    const s = semPotencia(k)
+    return k && (k.includes(alvo) || alvo.includes(k) || s.includes(alvo) || (s.length >= 4 && alvo.includes(s)))
+      && Math.abs(Number(v?.especificacoes?.potencia_wp) - p) <= 0.5
+  })
+  return mesmaPotencia.length === 1 ? mesmaPotencia[0] : null
 }
 
 const PRIVADO_V4 = [

@@ -75,8 +75,12 @@ RETORNE EXATAMENTE ESTE JSON (sem markdown, sem explicação):
   "coef_temp_pmax_pct_c": número negativo (ex: -0.35),
   "coef_temp_voc_pct_c": número negativo,
   "coef_temp_isc_pct_c": número positivo,
+  "noct_c": número (NOCT ou NMOT em °C; null se o documento não trouxer),
+  "tensao_max_sistema_v": número (tensão máxima do sistema, ex.: 1500; null se ausente),
+  "fusivel_serie_max_a": número (corrente máxima do fusível em série; null se ausente),
   "variantes": [
     {
+      "modelo_variante": "código exato da potência se o documento der um por coluna (ex.: TSM-610NEG21C.20), senão null",
       "potencia_w": número,
       "voc_v": número,
       "isc_a": número,

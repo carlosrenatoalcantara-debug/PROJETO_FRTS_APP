@@ -26,6 +26,7 @@ const itensMenu = [
     { rotulo: 'Inversores',  caminho: '/equipamentos/inversores', modulo: 'catalogo' },
     { rotulo: 'Carregadores EV', caminho: '/equipamentos/carregadores-ev', modulo: 'catalogo' },
     { rotulo: 'Baterias',    caminho: '/equipamentos/baterias', modulo: 'catalogo' },
+    { rotulo: 'Safira (fichas)', caminho: '/equipamentos/safira', modulo: 'catalogo' },
     { rotulo: '🧪 Qualidade', caminho: '/admin/catalogo/qualidade', modulo: 'catalogo' },
   ]},
   { rotulo: 'Materiais',     caminho: '/materiais',     icone: Cable, modulo: 'catalogo' },

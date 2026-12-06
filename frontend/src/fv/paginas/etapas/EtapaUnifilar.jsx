@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useUnifilar } from '../../providers/UnifilarProvider'
 import { useContrato } from '../../providers/ContratoProvider'
 import BotaoAcao from '../../componentes/BotaoAcao'
+import BotaoSafira from '../../../components/equipamentos/BotaoSafira'
 
 /** Rótulos legíveis dos campos que o servidor nomeia em `proveniencia`/`lacunas`. */
 const CAMPO = {
@@ -207,6 +208,7 @@ export default function EtapaUnifilar() {
                 className="font-semibold underline">Editar a ficha</a></>}
             </li>
           ))}
+          <li><BotaoSafira className="mt-1" ids={especificacoes.avisos.map((a) => a.equipamento_id)} /></li>
         </ul>
       )}
 
@@ -245,6 +247,7 @@ export default function EtapaUnifilar() {
                     : ' Equipamento fora do catálogo — cadastre-o para completar a ficha.'}
                 </li>
               ))}
+              <li><BotaoSafira ids={impedimento.detalhe.faltando.map((f) => f.equipamento_id)} /></li>
             </ul>
           )}
           {impedimento.detalhe?.campo && (

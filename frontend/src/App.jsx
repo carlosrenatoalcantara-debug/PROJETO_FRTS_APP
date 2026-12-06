@@ -24,6 +24,7 @@ const Modulos = lazy(() => import('./pages/Modulos'))
 const Inversores = lazy(() => import('./pages/Inversores'))
 const CarregadoresEV = lazy(() => import('./pages/CarregadoresEV'))
 const Baterias = lazy(() => import('./pages/Baterias'))
+const Safira = lazy(() => import('./pages/Safira'))
 const Calculadora = lazy(() => import('./pages/Calculadora'))
 import Login               from './pages/Login'
 const AdminCatalogoQualidade = lazy(() => import('./pages/AdminCatalogoQualidade'))
@@ -93,6 +94,7 @@ export default function App() {
         <Route path="equipamentos/inversores"      element={P(Inversores)} />
         <Route path="equipamentos/carregadores-ev" element={P(CarregadoresEV)} />
         <Route path="equipamentos/baterias"        element={P(Baterias)} />
+        <Route path="equipamentos/safira"          element={P(Safira)} />
         <Route path="admin/catalogo/qualidade"     element={P(AdminCatalogoQualidade)} />
         <Route path="kits/recomendar"              element={P(RecomendacaoKits)} />
 

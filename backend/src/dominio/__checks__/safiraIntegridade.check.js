@@ -1,0 +1,115 @@
+/**
+ * safiraIntegridade.check.js — 2026-12-06
+ *
+ * Caso real dos micros Deye: "DEYE" × "Deye", SUN2000 G3-US-220 cadastrado
+ * duas vezes (Iac 9.1 × 10) e cadastros com campo faltando.
+ *   1. marca: grafia mais usada; empate → a que não é toda maiúscula; siglas ficam;
+ *   2. unificar (puro): o que fica só ganha o que falta; conflito é listado, não sobrescrito;
+ *   3. reapontar: ObjectId continua ObjectId, texto continua texto, em qualquer nível;
+ *   4. com banco: simular não muda nada; confirmar troca nos projetos/instalações,
+ *      completa o que fica, guarda cópia do que sai e apaga; marca vira proposta e a
+ *      aprovação grava a grafia certa.
+ *
+ *   node backend/src/dominio/__checks__/safiraIntegridade.check.js
+ */
+import mongoose from 'mongoose'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import { grafiaCanonica, normalizacoesDeMarca, planoUnificacao, reapontarIds, comMarcaCerta } from '../safira/integridade.js'
+import { Equipamento } from '../../models/Equipamento.js'
+import { SafiraProposta } from '../../models/Safira.js'
+import { iniciarRodada, aprovarProposta } from '../../services/safiraService.js'
+import { unificar } from '../../services/safiraUnificar.js'
+
+let falhas = 0
+const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
+const oid = (n) => new mongoose.Types.ObjectId(String(n).padStart(24, '0'))
+
+// ── 1. marca ──
+ok(grafiaCanonica(['DEYE', 'Deye', 'DEYE', 'Deye']) === 'Deye', 'empate: fica a que não é toda maiúscula')
+ok(grafiaCanonica(['DEYE', 'DEYE', 'Deye']) === 'DEYE', 'a mais usada vence')
+ok(grafiaCanonica(['TCL', 'TCL', 'Tcl']) === 'TCL', 'sigla mais usada segue maiúscula')
+const n = normalizacoesDeMarca([
+  { _id: 'a', fabricante: 'Deye' }, { _id: 'b', fabricante: 'DEYE' }, { _id: 'c', fabricante: 'Deye' },
+  { _id: 'd', fabricante: 'Trina Solar' }, { _id: 'e', fabricante: 'Não especificado no documento' },
+])
+ok(n.length === 1 && n[0].canonica === 'Deye' && n[0].trocar.map((t) => t._id).join() === 'b', 'só o DEYE é trocado; placeholder e marca única ficam fora')
+const p0 = { status: 'sem_ficha', campos: [] }
+const p1 = comMarcaCerta(p0, { fabricante: 'DEYE' }, 'Deye')
+ok(p1.status === 'pendente' && p1.campos[0].proposto === 'Deye', 'sem ficha + marca errada → pendente com a marca')
+ok(comMarcaCerta(p0, { fabricante: 'Deye' }, 'Deye') === p0, 'marca já certa: proposta intocada')
+
+// ── 2. plano ──
+const manter = { _id: oid(1), fabricante: 'DEYE', modelo: 'SUN2000 G3-US-220', especificacoes: { potencia_kw: 2, corrente_ac_saida: 9.1, topologia: 'micro' } }
+const remover = { _id: oid(2), fabricante: 'Deye', modelo: 'SUN2000G3-US-220', especificacoes: { potencia_kw: 2, corrente_ac_saida: 10, entradas: 4 }, datasheet_url: 'https://x/ds.pdf' }
+const plano = planoUnificacao(manter, remover)
+ok(plano.especificacoes.entradas === 4 && plano.especificacoes.corrente_ac_saida === 9.1, 'falta → preenche; existente não é sobrescrito')
+ok(plano.conflitos.length === 1 && plano.conflitos[0].key === 'corrente_ac_saida', 'Iac 9.1 × 10 vira conflito para conferir')
+ok(plano.preenchidos.sort().join() === 'datasheet_url,entradas', `preenchidos: ${plano.preenchidos}`)
+
+// ── 3. reapontar ──
+const doc = {
+  _id: oid(99), nome: 'P',
+  equipamentos: { inversor: { id: String(oid(2)), equipamento_id: oid(2) }, paineis: [] },
+  arranjos: [{ inversores: [{ equipamento_id: oid(2) }, { equipamento_id: oid(7) }], configuracao_eletrica: { micros: [{ equipamento_id: oid(2), marca: 'Deye' }] } }],
+  criado_em: new Date('2026-01-01'),
+}
+const rr = reapontarIds(doc, oid(2), oid(1), (s) => new mongoose.Types.ObjectId(s))
+ok(rr.trocas === 4, `4 referências trocadas (${rr.trocas})`)
+ok(rr.doc.equipamentos.inversor.id === String(oid(1)) && rr.doc.arranjos[0].inversores[0].equipamento_id instanceof mongoose.Types.ObjectId,
+  'texto continua texto, ObjectId continua ObjectId')
+ok(String(rr.doc.arranjos[0].inversores[1].equipamento_id) === String(oid(7)) && rr.doc.criado_em instanceof Date, 'o resto fica igual')
+ok(rr.raizesAlteradas.sort().join() === 'arranjos,equipamentos', 'só as raízes alteradas vão para o $set')
+
+// ── 4. banco ──
+const mongo = await MongoMemoryServer.create()
+await mongoose.connect(mongo.getUri())
+try {
+  const { ProjetoFV } = await import('../../models/ProjetoFV.js')
+  const { Instalacao } = await import('../../models/Instalacao.js')
+  const fica = await Equipamento.create({ tipo: 'inversor', fabricante: 'Deye', modelo: 'SUN2000 G3-US-220', especificacoes: { potencia_kw: 2, corrente_ac_saida: 9.1 } })
+  const sai = await Equipamento.create({ tipo: 'inversor', fabricante: 'DEYE', modelo: 'SUN2000G3-US-220', especificacoes: { potencia_kw: 2, corrente_ac_saida: 10, entradas: 4 } })
+  const outra = await Equipamento.create({ tipo: 'inversor', fabricante: 'Deye', modelo: 'SUN1600G3-US-220', especificacoes: { potencia_kw: 1.6, corrente_ac_saida: 7.3 } })
+  const proj = await ProjetoFV.collection.insertOne({
+    nome: 'Cliente Teste', arranjos: [{ inversores: [{ equipamento_id: sai._id, modelo: 'SUN2000G3-US-220' }], configuracao_eletrica: { micros: [{ equipamento_id: sai._id }] } }],
+    equipamentos: { inversor: { id: String(sai._id) } },
+  })
+  const inst = await Instalacao.collection.insertOne({ geradores: [{ inversor_ref: sai._id, mppts: [] }] })
+
+  let recusou = null
+  try { await unificar({ manterId: String(fica._id), removerId: String(outra._id), simular: true }) } catch (e) { recusou = e.codigo }
+  ok(recusou === 'NAO_SAO_O_MESMO', 'SUN1600 × SUN2000 é recusado (outra potência)')
+
+  const sim = await unificar({ manterId: String(fica._id), removerId: String(sai._id) })
+  ok(sim.simulado && sim.referencias.ProjetoFV === 1 && sim.referencias.Instalacao === 1 && sim.projetos[0] === 'Cliente Teste',
+    `simulação conta projetos e instalações (${JSON.stringify(sim.referencias)})`)
+  ok(await Equipamento.exists({ _id: sai._id }), 'simular não apaga nada')
+
+  const feito = await unificar({ manterId: String(fica._id), removerId: String(sai._id), simular: false, por: 'eng@teste' })
+  const p = await ProjetoFV.collection.findOne({ _id: proj.insertedId })
+  ok(String(p.arranjos[0].inversores[0].equipamento_id) === String(fica._id) && String(p.arranjos[0].configuracao_eletrica.micros[0].equipamento_id) === String(fica._id)
+    && p.equipamentos.inversor.id === String(fica._id), 'projeto passa a apontar para o cadastro que fica')
+  const i = await Instalacao.collection.findOne({ _id: inst.insertedId })
+  ok(String(i.geradores[0].inversor_ref) === String(fica._id), 'instalação também')
+  const f = await Equipamento.findById(fica._id).lean()
+  ok(f.especificacoes.entradas === 4 && f.especificacoes.corrente_ac_saida === 9.1 && f.fonte_dados?.entradas?.fonte === 'unificacao',
+    'o que fica ganha "entradas" e mantém o Iac')
+  ok(feito.conflitos[0]?.key === 'corrente_ac_saida', 'conflito de Iac devolvido para conferir')
+  ok(!(await Equipamento.exists({ _id: sai._id })), 'duplicado apagado')
+  const copia = await mongoose.connection.collection('safira_unificacoes').findOne({ manter_id: fica._id })
+  ok(copia?.removido?.modelo === 'SUN2000G3-US-220', 'cópia integral do apagado guardada')
+
+  // marca: cadastro completo escrito "DEYE" vira proposta só de marca
+  const caixa = await Equipamento.create({ tipo: 'inversor', fabricante: 'DEYE', modelo: 'SUN1800G3-US-220', especificacoes: { potencia_kw: 1.8, corrente_ac_saida: 8.2 } })
+  const r = await iniciarRodada({ gatilho: 'manual', ids: [String(caixa._id)] })
+  ok(r.marcas === 1 && r.ignorados[0]?.motivo.startsWith('só a marca'), `botão: marca vai para a fila (${JSON.stringify(r.ignorados)})`)
+  const pm = await SafiraProposta.findOne({ equipamento_id: caixa._id }).lean()
+  ok(pm?.status === 'pendente' && pm.campos[0]?.key === 'fabricante' && pm.campos[0].proposto === 'Deye', 'proposta: DEYE → Deye')
+  await aprovarProposta(pm._id, ['fabricante'], 'eng@teste')
+  ok((await Equipamento.findById(caixa._id).lean()).fabricante === 'Deye', 'aprovada: marca gravada como Deye')
+} finally {
+  await mongoose.disconnect()
+  await mongo.stop()
+}
+
+console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os checks passaram.')
+process.exit(falhas ? 1 : 0)

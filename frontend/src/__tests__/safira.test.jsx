@@ -1,0 +1,108 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import Safira, { textoUnificacao } from '../pages/Safira'
+import BotaoSafira from '../components/equipamentos/BotaoSafira'
+
+/** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
+const PENDENTE = {
+  _id: 'p1', equipamento_id: 'e1', tipo: 'modulo', fabricante: 'Trina Solar', modelo: 'TSM-NEG21C',
+  status: 'pendente', criada_em: '2026-12-06T10:00:00Z', lacunas: { obrigatorios: ['coef_temp_voc'], complementares: ['noct'] },
+  fonte: { origem: 'busca_web', url: 'https://trina.example/neg21c.pdf', modelo_ficha: 'TSM-NEG21C.20 615W' },
+  campos: [
+    { key: 'coef_temp_voc', label: 'Coef. temp. Voc (%/°C)', atual: null, proposto: -0.25, situacao: 'novo' },
+    { key: 'voc', label: 'Voc (V)', atual: 53.0, proposto: 53.2, situacao: 'diverge' },
+  ],
+}
+const GENERICO = {
+  _id: 'p2', equipamento_id: 'e2', tipo: 'modulo', fabricante: 'ZNShine Solar', modelo: 'Módulo-590W',
+  status: 'escolher_modelo', criada_em: '2026-12-06T10:00:00Z', lacunas: { obrigatorios: ['coef_temp_voc'] },
+  mensagem: 'O cadastro chama o equipamento de "Módulo-590W", sem o código da série.', campos: [],
+}
+const SEM_FICHA = { ...GENERICO, _id: 'p3', equipamento_id: 'e3', modelo: 'TECH SPI6000-B2', tipo: 'inversor', status: 'sem_ficha', mensagem: 'não achou' }
+const resp = (corpo, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(corpo) })
+
+function montar() {
+  global.fetch = vi.fn((url, op = {}) => {
+    if (url === '/api/safira/estado') return resp({ ok: true, rodando: false, rodada: { gatilho: 'manual', processados: 3, terminada_em: '2026-12-06T10:05:00Z' } })
+    if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [PENDENTE, GENERICO, SEM_FICHA] })
+    if (url === '/api/safira/propostas/p1/aprovar' && op.method === 'POST') return resp({ ok: true, aplicados: ['coef_temp_voc'] })
+    return resp({ ok: false, erro: 'inesperado' }, 500)
+  })
+  return render(<MemoryRouter><Safira /></MemoryRouter>)
+}
+
+beforeEach(() => { vi.restoreAllMocks() })
+
+describe('Safira', () => {
+  it('mostra a fila: pendente com o link do PDF e o caso que pede ajuste no cadastro', async () => {
+    montar()
+    expect(await screen.findByText('Trina Solar TSM-NEG21C')).toBeTruthy()
+    expect(screen.getByText(/trina\.example\/neg21c\.pdf/)).toBeTruthy()
+    expect(screen.getByText(/sem o código da série/)).toBeTruthy()
+    expect(screen.getByText('Para você decidir (2)')).toBeTruthy()
+    // sem ficha vai para o histórico, escondido por padrão
+    expect(screen.queryByText(/TECH SPI6000-B2/)).toBeNull()
+  })
+
+  it('novo vem marcado e divergente não; aprovar envia só os marcados', async () => {
+    montar()
+    const coef = await screen.findByLabelText('Aprovar Coef. temp. Voc (%/°C)')
+    expect(coef.checked).toBe(true)
+    expect(screen.getByLabelText('Aprovar Voc (V)').checked).toBe(false)
+    fireEvent.click(screen.getByText('Aprovar 1 campo(s)'))
+    await waitFor(() => {
+      const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/p1/aprovar')
+      expect(JSON.parse(chamada[1].body)).toEqual({ campos: ['coef_temp_voc'] })
+    })
+  })
+
+  it('link para abrir o cadastro do equipamento', async () => {
+    montar()
+    const links = await screen.findAllByText('Abrir o cadastro')
+    expect(links[0].getAttribute('href')).toBe('/equipamentos/modulos?editar=e1')
+  })
+
+  it('botão Safira (unifilar/homologação): manda os ids e diz quem vai ser pesquisado e quem não precisa', async () => {
+    global.fetch = vi.fn(() => resp({ ok: true, rodada: { _id: 'r1' },
+      alvos: [{ id: 'e1', rotulo: 'Trina Solar TSM-NEG21C' }], ignorados: [{ id: 'e9', rotulo: 'Deye SUN-5K', motivo: 'cadastro já completo' }] }))
+    render(<MemoryRouter><BotaoSafira ids={['e1', 'e9', null, 'e1']} /></MemoryRouter>)
+    fireEvent.click(screen.getByText('Safira'))
+    expect(await screen.findByText(/pesquisando Trina Solar TSM-NEG21C/)).toBeTruthy()
+    expect(screen.getByText(/Deye SUN-5K: cadastro já completo/)).toBeTruthy()
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ids: ['e1', 'e9'] })
+  })
+
+  it('botão some quando o projeto não tem equipamento do catálogo', () => {
+    const { container } = render(<MemoryRouter><BotaoSafira ids={[null, undefined]} /></MemoryRouter>)
+    expect(container.textContent).toBe('')
+  })
+
+  it('unificar: simula, mostra o resumo e só confirma com o sim', async () => {
+    const SIM = { ok: true, simulado: true, manter: { _id: 'k', fabricante: 'Deye', modelo: 'SUN2000 G3-US-220' },
+      remover: { _id: 'r', fabricante: 'DEYE', modelo: 'SUN2000G3-US-220' }, preenchidos: ['entradas'],
+      conflitos: [{ key: 'corrente_ac_saida', manter: 9.1, remover: 10 }], referencias: { ProjetoFV: 2 }, projetos: ['Cliente A'] }
+    const texto = textoUnificacao(SIM)
+    expect(texto).toMatch(/Corrente CA \(A\) 9\.1 × 10/)
+    expect(texto).toMatch(/2 projeto\(s\) FV \(Cliente A\)/)
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url.startsWith('/api/equipamentos/repetidos')) return resp({ ok: true, grupos: url.includes('inversor') ? [{ relacao: 'duplicado', manter: 'k', itens: [
+        { _id: 'k', fabricante: 'Deye', modelo: 'SUN2000 G3-US-220', completude: 5, em_uso: 0, sugestao: 'manter' },
+        { _id: 'r', fabricante: 'DEYE', modelo: 'SUN2000G3-US-220', completude: 3, em_uso: 2, sugestao: 'trocar_nos_projetos' }] }] : [] })
+      if (url === '/api/safira/unificar') return resp({ ...SIM, simulado: !JSON.parse(op.body).confirmar })
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false })
+      if (url.startsWith('/api/safira/propostas')) return resp({ ok: true, propostas: [] })
+      return resp({ ok: false }, 500)
+    })
+    const conf = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    fireEvent.click(screen.getAllByText('Verificar repetidos')[1])
+    fireEvent.click(await screen.findByText('unificar no que fica'))
+    await waitFor(() => expect(conf).toHaveBeenCalledTimes(1))
+    expect(global.fetch.mock.calls.filter(([u]) => u === '/api/safira/unificar')).toHaveLength(1)
+    fireEvent.click(screen.getByText('unificar no que fica'))
+    expect(await screen.findByText(/unificado em SUN2000 G3-US-220/)).toBeTruthy()
+    const corpos = global.fetch.mock.calls.filter(([u]) => u === '/api/safira/unificar').map(([, o]) => JSON.parse(o.body))
+    expect(corpos.at(-1)).toEqual({ manter: 'k', remover: 'r', confirmar: true })
+  })
+})

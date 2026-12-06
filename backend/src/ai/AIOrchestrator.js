@@ -142,6 +142,7 @@ export class AIOrchestrator {
       tipo: r.dados?.tipo || input?.tipoEsperado || 'inversor',
       subtipo: meta.subtipo ?? null,
       variantes: Array.isArray(meta.variantesRaw) ? meta.variantesRaw : [],
+      cabecalho: meta.cabecalhoRaw ?? {},
     }
     const itens = normalizarMulti(raw).map(it => ({ ...it, qualidade: calcularQualidade(it) }))
     return {
