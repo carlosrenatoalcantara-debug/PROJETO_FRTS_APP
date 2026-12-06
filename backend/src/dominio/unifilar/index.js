@@ -47,6 +47,37 @@ function recusar(impedimento, proveniencia) {
   }
 }
 
+/** Rótulos dos campos de ficha que o motor estrito pode cobrar. */
+const CAMPO_FICHA = {
+  voc: 'Voc', vmpp: 'Vmpp', isc: 'Isc', potencia_w: 'potência (W)', coef_temp_voc: 'coef. de temperatura do Voc',
+  potencia_kw: 'potência (kW)', corrente_ac_saida: 'corrente CA máxima de saída',
+}
+
+/**
+ * Recusa por dado de FICHA faltando (2026-12-06, itens 8 e 9): o motor não
+ * inventa Voc, Isc, potência nem corrente CA. A tela mostra o que falta e o
+ * link para editar o equipamento no catálogo.
+ */
+function impedimentoDadosFaltando(faltando, arranjoId = null) {
+  const partes = faltando.map((f) => `${f.equipamento === 'modulo' ? 'módulo' : 'inversor'}`
+    + `${f.rotulo ? ` ${f.rotulo}` : ''}: ${f.campos.map((c) => CAMPO_FICHA[c] ?? c).join(', ')}`)
+  return {
+    codigo: 'DADOS_EQUIPAMENTO_FALTANDO',
+    motivo: `Faltam dados na ficha do equipamento — ${partes.join('; ')}. `
+      + 'Nenhum valor é suposto: complete a ficha no catálogo e gere de novo.',
+    detalhe: {
+      arranjo_id: arranjoId,
+      faltando: faltando.map((f) => ({
+        ...f,
+        campos_rotulos: f.campos.map((c) => CAMPO_FICHA[c] ?? c),
+        link_edicao: f.equipamento_id
+          ? `/equipamentos/${f.equipamento === 'modulo' ? 'modulos' : 'inversores'}?editar=${f.equipamento_id}`
+          : null,
+      })),
+    },
+  }
+}
+
 /**
  * Gera o unifilar de um ProjetoFV.
  *
@@ -57,8 +88,8 @@ function recusar(impedimento, proveniencia) {
  * @param {string} [opts.nomeCliente]
  * @returns {{ svg, origem, proveniencia, lacunas, modelo, especificacoes }}
  */
-export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = null, moduloCatalogo = null, instalacao = null, catalogo = null, inversoresCatalogo = {} } = {}) {
-  const composicao = composicaoUnifilarDoProjeto(projeto, { nomeCliente, moduloCatalogo, instalacao, catalogo, inversoresCatalogo })
+export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = null, moduloCatalogo = null, modulosCatalogo = {}, instalacao = null, catalogo = null, inversoresCatalogo = {} } = {}) {
+  const composicao = composicaoUnifilarDoProjeto(projeto, { nomeCliente, moduloCatalogo, modulosCatalogo, instalacao, catalogo, inversoresCatalogo })
   const { proveniencia } = composicao
   // Lado CC do string: proteção integrada ao inversor é o padrão; string box é
   // opção do projeto (2026-12-05). Micro não tem proteção CC.
@@ -93,6 +124,10 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     // aqui, no domínio, e não dentro dos motores.
     if (entrada.topologia === 'micro') return gerarUnifilarMicro(entrada, proveniencia)
 
+    if (arranjo.modeloEletrico?.incompleto) {
+      return recusar(impedimentoDadosFaltando(arranjo.modeloEletrico.faltando), proveniencia)
+    }
+
     // BUG-QA-02 · barreira elétrica própria, com o Voc que o motor calculou.
     const voc = avaliarVocContraInversor({
       vocMax: arranjo.modeloEletrico?.resumo?.vocMaxGlobal,
@@ -118,6 +153,10 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     const impedimento = avaliarIntegridadeArranjo(projeto, entrada, canonico)
     if (impedimento) return recusar(impedimento, proveniencia)
 
+    if (entrada.topologia !== 'micro' && arranjo.modeloEletrico?.incompleto) {
+      return recusar(impedimentoDadosFaltando(arranjo.modeloEletrico.faltando, arranjo.id), proveniencia)
+    }
+
     // BUG-QA-02 · a mesma barreira, por arranjo.
     if (entrada.topologia !== 'micro') {
       const voc = avaliarVocContraInversor({
@@ -132,6 +171,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     const r = entrada.topologia === 'micro'
       ? gerarUnifilarMicro(entrada, proveniencia)
       : gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico, protecaoCC)
+    if (r.impedimento) return r
 
     resultados.push({ arranjo, resultado: r })
     blocos.push({
@@ -197,7 +237,9 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
     dimensionamento: entrada.dimensionamento,
     dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao },
     uf: entrada.uf,
+    estrito: true,
   })
+  if (modelo.incompleto) return recusar(impedimentoDadosFaltando(modelo.faltando), proveniencia)
 
   const svg = gerarUnifilarSVG({ ...entrada, modeloEletrico: modelo, protecaoCC }, ativos)
 
@@ -222,6 +264,10 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
       dps: protecaoCC === 'integrada' && modelo.protecoes.dps
         ? { ...modelo.protecoes.dps, modelo: 'Integrado ao inversor' } : modelo.protecoes.dps,
       protecao_cc: protecaoCC,
+      corrente_ac_origem: modelo.corrente_ac_origem,
+      // Avisos sem bloqueio (ex.: NOCT não cadastrado), com o link de edição.
+      avisos: (modelo.avisos ?? []).map((a) => ({ ...a,
+        link_edicao: a.equipamento_id ? `/equipamentos/${a.equipamento === 'modulo' ? 'modulos' : 'inversores'}?editar=${a.equipamento_id}` : null })),
       fases: modelo.sistema.fasesAC,
       tensao_ac_v: modelo.sistema.tensaoAC,
     },

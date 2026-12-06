@@ -338,6 +338,52 @@ export function selecionarCabo(corrente, { tipo = 'ca' } = {}) {
   return TABELA_CABO_NBR5410[TABELA_CABO_NBR5410.length - 1]
 }
 
+// ─── CABO SOLAR CC (NBR 16612 / EN 50618, Anexo A) ──────────────────────────
+//
+// Auditoria 2026-12-06 (item 7): o cabo CC era escolhido na tabela de cabo PVC
+// 70 °C (NBR 5410, A1) com o fator 1,25 aplicado DUAS vezes (1,56 × Isc) e sem
+// correção de temperatura. O cabo da string é cabo solar (NBR 16612: 90 °C em
+// regime, 120 °C de condutor), instalado atrás dos módulos.
+//
+// Capacidade (A) a 60 °C ambiente, condutor 120 °C — dois cabos carregados
+// adjacentes sobre superfície, a condição mais desfavorável da tabela.
+const TABELA_CABO_SOLAR = [
+  { secao: '1.5', imax: 24 }, { secao: '2.5', imax: 33 }, { secao: '4', imax: 44 },
+  { secao: '6', imax: 57 }, { secao: '10', imax: 79 }, { secao: '16', imax: 107 },
+  { secao: '25', imax: 142 }, { secao: '35', imax: 176 },
+]
+// Fator de correção pela temperatura ambiente do cabo (base 60 °C).
+const FATOR_TEMPERATURA_CABO_SOLAR = [
+  { ate: 60, fator: 1.00 }, { ate: 70, fator: 0.91 }, { ate: 80, fator: 0.82 },
+  { ate: 90, fator: 0.71 }, { ate: 100, fator: 0.58 }, { ate: 110, fator: 0.41 },
+]
+/** Seção mínima de cabo CC FV adotada pela empresa (NBR 16690, prática do RT). */
+export const SECAO_MINIMA_CC_MM2 = 4
+
+/**
+ * Cabo solar CC pelo critério de aquecimento:
+ *   Iz × fator(temperatura do cabo) ≥ corrente de projeto
+ * A corrente de projeto JÁ vem com o fator 1,25 (NBR 16690) — aqui não se
+ * multiplica de novo. Temperatura do cabo = temperatura de operação do módulo
+ * na máxima de projeto (o cabo corre atrás do módulo); a faixa da tabela é
+ * arredondada para cima (conservador). Mínimo de 4 mm².
+ *
+ * @returns {{ secao:string, imax:number, iz_corrigida:number, fator:number, temperatura_c:number }|null}
+ */
+export function caboSolarCC(correnteProjetoA, temperaturaCaboC) {
+  const i = Number(correnteProjetoA)
+  const t = Number(temperaturaCaboC)
+  if (!(i > 0) || !Number.isFinite(t)) return null
+  const faixa = FATOR_TEMPERATURA_CABO_SOLAR.find((f) => t <= f.ate)
+  if (!faixa) return null
+  for (const linha of TABELA_CABO_SOLAR) {
+    if (Number(linha.secao) < SECAO_MINIMA_CC_MM2) continue
+    const iz = +(linha.imax * faixa.fator).toFixed(1)
+    if (iz >= i) return { secao: linha.secao, imax: linha.imax, iz_corrigida: iz, fator: faixa.fator, temperatura_c: +t.toFixed(1) }
+  }
+  return null
+}
+
 // ─── FUSÍVEL DE STRING (NBR 16690 §5.3) ──────────────────────────────────────
 
 /** Correntes nominais de fusível gPV comerciais (A). */
@@ -427,6 +473,11 @@ export function montarModeloEletrico({
   dimensionamento = {},
   dadosConsumo    = {},
   uf              = null,
+  // 2026-12-06 (itens 8 e 9): `estrito` = nenhum valor inventado. Faltando dado
+  // do módulo ou do inversor, devolve `{ incompleto: true, lacunas, faltando }`
+  // em vez de desenhar com 49,5 V / 13,9 A / 550 W / 5 kW / P÷(V×0,95). O fluxo
+  // atual (backend) usa estrito; as telas legadas ainda não.
+  estrito         = false,
 }) {
   // ── Temperatura de projeto ──────────────────────────────────────────────────
   const { tmin, tmax } = calcularTemperaturas(uf)
@@ -436,17 +487,50 @@ export function montarModeloEletrico({
   // SeletorPaineis não os inclui no objeto selecionado → busca pelo ID
   const catEletrico = painel?.id ? (DADOS_ELETRICOS_PAINEIS[painel.id] ?? null) : null
 
-  const voc      = catEletrico?.voc      || painel?.voc      || 49.5
-  const vmpp     = catEletrico?.vmpp     || painel?.vmpp     || 41.2
-  const isc      = catEletrico?.isc      || painel?.isc      || 13.9
-  const pmpp     = catEletrico?.potencia_w || painel?.potenciaW || painel?.pmpp || 550
-  const coefAbs  = catEletrico?.coef_temp_voc || painel?.coef_temp_voc || -0.0029
-  const noct     = catEletrico?.temp_noct || painel?.temp_noct || 44
+  const declarado = {
+    voc:   catEletrico?.voc || painel?.voc || null,
+    vmpp:  catEletrico?.vmpp || painel?.vmpp || null,
+    isc:   catEletrico?.isc || painel?.isc || null,
+    potencia_w: catEletrico?.potencia_w || painel?.potenciaW || painel?.pmpp || null,
+    coef_temp_voc: catEletrico?.coef_temp_voc || painel?.coef_temp_voc || null,
+    temp_noct: catEletrico?.temp_noct || painel?.temp_noct || null,
+  }
+  const faltaModulo = ['voc', 'vmpp', 'isc', 'potencia_w', 'coef_temp_voc'].filter((c) => !(Number(declarado[c]) !== 0 && Number.isFinite(Number(declarado[c]))))
+  const correnteAcFicha = Number(inversor?.correnteAcMax) > 0 ? Number(inversor.correnteAcMax) : null
+  const faltaInversor = [
+    ...(Number(inversor?.potenciaKW) > 0 ? [] : ['potencia_kw']),
+    ...(correnteAcFicha === null ? ['corrente_ac_saida'] : []),
+  ]
+  if (estrito && (faltaModulo.length > 0 || faltaInversor.length > 0)) {
+    const faltando = [
+      ...(faltaModulo.length ? [{ equipamento: 'modulo', equipamento_id: painel?.equipamento_id ?? null,
+        rotulo: [painel?.marca, painel?.modelo].filter(Boolean).join(' ') || null, campos: faltaModulo }] : []),
+      ...(faltaInversor.length ? [{ equipamento: 'inversor', equipamento_id: inversor?.equipamento_id ?? null,
+        rotulo: [inversor?.marca, inversor?.modelo].filter(Boolean).join(' ') || null, campos: faltaInversor }] : []),
+    ]
+    return {
+      incompleto: true,
+      lacunas: [...faltaModulo.map((c) => `modulo.${c}`), ...faltaInversor.map((c) => `inversor.${c}`)],
+      faltando,
+    }
+  }
+  // Fora do modo estrito (telas legadas) os valores de referência continuam.
+  const voc      = declarado.voc  || 49.5
+  const vmpp     = declarado.vmpp || 41.2
+  const isc      = declarado.isc  || 13.9
+  const pmpp     = declarado.potencia_w || 550
+  // %/°C (catálogo) ou fração/K (legado) — sempre fração aqui.
+  const coefAbs  = declarado.coef_temp_voc ? coefParaFracao(declarado.coef_temp_voc) : -0.0029
+  // NOCT não está cadastrado em nenhum módulo do catálogo (2026-12-06): usa o
+  // valor de referência e AVISA (link para completar), sem bloquear o desenho.
+  const noct     = declarado.temp_noct || NOCT_PADRAO_C
+  const avisos   = declarado.temp_noct ? [] : [{ equipamento: 'modulo', equipamento_id: painel?.equipamento_id ?? null,
+    campo: 'temp_noct', mensagem: `NOCT do módulo não cadastrado — usado ${NOCT_PADRAO_C} °C de referência.` }]
   // Sem valor declarado é ausência (null), nunca um número suposto.
   const fusivelSerieMax = painel?.fusivel_serie_max ?? catEletrico?.fusivel_serie_max ?? null
 
   // ── Parâmetros do inversor ──────────────────────────────────────────────────
-  const invPotKW = inversor?.potenciaKW  || dimensionamento?.potenciaArredondada || 5
+  const invPotKW = Number(inversor?.potenciaKW) || dimensionamento?.potenciaArredondada || 5
   const invNMPPT = inversor?.nMppts      || 1
   const invTipo  = (inversor?.tipo || 'string').toLowerCase()
 
@@ -500,10 +584,16 @@ export function montarModeloEletrico({
 
   // ── Cabos e proteções ───────────────────────────────────────────────────────
   const iscStrMax = calcularIscMax(isc)
-  // A coluna `disj` da tabela de cabos é de circuito CA: no CC ela não vale
-  // (auditoria 2026-12-06). A proteção de sobrecorrente CC é o fusível de string.
-  const { disj: _disjCA, ...caboDC } = selecionarCabo(iscStrMax, { tipo: 'cc' })
-  const iac       = calcularCorrenteAC(invPotKW, fasesAC, tensaoAC)
+  // Cabo solar CC (item 7): corrente de projeto 1,25 × Isc UMA vez — ou o
+  // fusível da string, se houver —, corrigida pela temperatura do cabo atrás
+  // do módulo (temperatura de operação na máxima de projeto).
+  const fusivelMaior = Math.max(0, ...mpptCalc.map((m) => (m.fusivel.exigido && m.fusivel.corrente_a) || 0))
+  const tempCabo  = +temperaturaCelula(tmax, noct).toFixed(1)
+  const solar     = caboSolarCC(Math.max(iscStrMax, fusivelMaior), tempCabo)
+  const caboDC    = solar ?? (() => { const { disj: _d, ...c } = selecionarCabo(iscStrMax, { tipo: 'cc' }); return c })()
+  // Item 8: corrente CA = a máxima de saída da FICHA do inversor. A fórmula
+  // P ÷ (V × 0,95) só sobrevive fora do modo estrito (telas legadas).
+  const iac       = correnteAcFicha ?? calcularCorrenteAC(invPotKW, fasesAC, tensaoAC)
   // 2026-12-05: disjuntor CA pela regra do responsável técnico, a mesma dos
   // micros — corrente de saída + 5 % → disjuntor padrão → cabo que o suporta
   // (NBR 5410 B1). A coluna `disj` da tabela não olha a corrente: 12 kW tri
@@ -543,5 +633,7 @@ export function montarModeloEletrico({
     fasesLabel,
     disjLabel,
     iac,
+    corrente_ac_origem: correnteAcFicha !== null ? 'ficha' : 'estimada',
+    avisos,
   }
 }

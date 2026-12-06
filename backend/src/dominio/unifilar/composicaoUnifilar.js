@@ -26,6 +26,7 @@
  * INV-58: nada aqui é persistido — é derivação pura de `projeto`.
  */
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
+import { lerModulo } from '@fortesolar/fv-shared/modulos'
 // BUG-QA-02: leitura canônica do envelope do inversor, com os dialetos que o
 // dicionário já declara (`vpv_max` entre eles).
 import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
@@ -88,6 +89,41 @@ function inversorDoArranjo(bruto, canonico) {
  * `null` quando não há vínculo de catálogo ou o campo não existe. Ausência é
  * ausência: o portão trata como NÃO AVALIADO, nunca como teto arbitrado.
  */
+/**
+ * Módulo do arranjo completado pelo CATÁLOGO (2026-12-06, item 9): o que o
+ * projeto gravou vale; o que falta vem da ficha do equipamento. Nada é
+ * suposto — o que nem um nem outro tem fica `null` e o motor estrito recusa.
+ */
+function _painelComCatalogo(painel, bruto, modulosCatalogo) {
+  if (!painel) return painel
+  const id = bruto?.equipamento_id ? String(bruto.equipamento_id) : null
+  const eq = id ? modulosCatalogo?.[id] ?? null : null
+  const cat = eq ? lerModulo(eq) : {}
+  return {
+    ...painel,
+    equipamento_id: id,
+    voc: painel.voc ?? _n(cat.voc),
+    vmpp: painel.vmpp ?? _n(cat.vmpp),
+    isc: painel.isc ?? _n(cat.isc),
+    potenciaW: painel.potenciaW ?? _n(cat.potencia_w),
+    coef_temp_voc: painel.coef_temp_voc ?? _n(cat.coef_temp_voc),
+    temp_noct: painel.temp_noct ?? _n(cat.temp_noct),
+    fusivel_serie_max: painel.fusivel_serie_max ?? _n(eq?.especificacoes?.fusivel_serie_max),
+  }
+}
+
+/** Inversor com a corrente CA MÁXIMA da ficha (item 8) e o id para o link de edição. */
+function _inversorComCatalogo(inversor, bruto, inversoresCatalogo) {
+  if (!inversor) return inversor
+  const id = bruto?.equipamento_id ? String(bruto.equipamento_id) : null
+  const eq = id ? inversoresCatalogo?.[id] ?? null : null
+  // Catálogo primeiro; senão a ficha copiada no próprio item do projeto.
+  const iac = (eq ? _n(valorCampo(eq.especificacoes ?? {}, 'corrente_ac_saida')) : null)
+    ?? _n(bruto?.corrente_ac_saida ?? bruto?.especificacoes?.corrente_ac_saida)
+  return { ...inversor, equipamento_id: id, correnteAcMax: iac !== null && iac > 0 ? iac : null,
+    potenciaKW: inversor.potenciaKW ?? (eq ? _n(valorCampo(eq.especificacoes ?? {}, 'potencia_kw')) : null) }
+}
+
 function _limiteTensaoEntrada(brutoInversor, inversoresCatalogo) {
   const ref = brutoInversor?.equipamento_id
   if (!ref) return null
@@ -152,6 +188,10 @@ function _comCatalogo(micros, inversoresCatalogo) {
 export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
   const { nomeCliente = null, moduloCatalogo = null, instalacao = null, catalogo = null,
     inversoresCatalogo = {} } = opts
+  // Módulos do catálogo por id. Quem só passou `moduloCatalogo` (o do 1º
+  // painel) continua funcionando.
+  const modulosCatalogo = { ...(opts.modulosCatalogo ?? {}) }
+  if (moduloCatalogo?._id && !modulosCatalogo[String(moduloCatalogo._id)]) modulosCatalogo[String(moduloCatalogo._id)] = moduloCatalogo
   const { entrada, proveniencia } = adaptarProjetoParaUnifilar(projeto, { nomeCliente, moduloCatalogo })
 
   const canonico = arranjosCanonicos(projeto, { instalacao, catalogo })
@@ -188,8 +228,8 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
     const unico = {
       id: null, ordem: 0, rotulo: null,
       topologia: entrada.topologia,
-      painel: entrada.painel,
-      inversor: entrada.inversor,
+      painel: _painelComCatalogo(entrada.painel, projeto?.equipamentos?.paineis?.[0], modulosCatalogo),
+      inversor: _inversorComCatalogo(entrada.inversor, projeto?.equipamentos?.inversor, inversoresCatalogo),
       micros: _comCatalogo(entrada.micros, inversoresCatalogo),
       arranjoMPPTs: entrada.arranjoMPPTs,
       dimensionamento: entrada.dimensionamento,
@@ -207,8 +247,8 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
     // Arranjo único: a entrada é a do caminho legado, campo a campo. O desenho
     // de todo projeto que hoje funciona continua byte a byte o mesmo — a
     // composição só muda o que hoje não é representado.
-    const painel = single ? entrada.painel : adaptarPainelDe(brutoPainel)
-    const inversor = single ? entrada.inversor : inversorDoArranjo(brutoInversor, a)
+    const painel = _painelComCatalogo(single ? entrada.painel : adaptarPainelDe(brutoPainel), brutoPainel, modulosCatalogo)
+    const inversor = _inversorComCatalogo(single ? entrada.inversor : inversorDoArranjo(brutoInversor, a), brutoInversor, inversoresCatalogo)
     const micros = _comCatalogo(single ? entrada.micros : microsDoArranjo(bruto), inversoresCatalogo)
     const arranjoMPPTs = single ? entrada.arranjoMPPTs : adaptarMppts({ mppts: a.topologia.mppts })
 
@@ -237,6 +277,7 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
         dimensionamento,
         dadosConsumo: { tipoLigacao: projetoVM.tipo_ligacao, tensao: projetoVM.tensao },
         uf: projetoVM.uf,
+        estrito: true,
       })
       : null
 

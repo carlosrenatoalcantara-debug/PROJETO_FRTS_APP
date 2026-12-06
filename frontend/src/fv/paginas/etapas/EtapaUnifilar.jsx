@@ -197,6 +197,19 @@ export default function EtapaUnifilar() {
         </div>
       )}
 
+      {/* Dados de referência usados sem bloquear (ex.: NOCT ausente). */}
+      {!mostrandoSnapshot && especificacoes?.avisos?.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-1 rounded border border-amber-200 bg-amber-50 p-3">
+          {especificacoes.avisos.map((a, i) => (
+            <li key={i} className="text-xs text-amber-900">
+              ⚠ {a.mensagem}
+              {a.link_edicao && <> <a href={a.link_edicao} target="_blank" rel="noreferrer"
+                className="font-semibold underline">Editar a ficha</a></>}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* ── Diagrama ────────────────────────────────────────────────────────── */}
       {carregando && !svgExibido && (
         <p className="mt-6 text-sm text-slate-500">Gerando diagrama…</p>
@@ -217,6 +230,20 @@ export default function EtapaUnifilar() {
             <ul className="mt-3 flex flex-col gap-1">
               {impedimento.detalhe.diagnosticos.map((d, i) => (
                 <li key={i} className="text-xs text-red-800">⛔ {d}</li>
+              ))}
+            </ul>
+          )}
+          {impedimento.detalhe?.faltando?.length > 0 && (
+            <ul className="mt-3 flex flex-col gap-2">
+              {impedimento.detalhe.faltando.map((f, i) => (
+                <li key={i} className="rounded bg-red-100 p-2 text-xs text-red-900">
+                  <span className="font-semibold">{f.rotulo ?? (f.equipamento === 'modulo' ? 'Módulo' : 'Inversor')}</span>
+                  {' '}— falta: {(f.campos_rotulos ?? f.campos ?? []).join(', ')}.
+                  {f.link_edicao
+                    ? <> <a href={f.link_edicao} target="_blank" rel="noreferrer"
+                        className="font-semibold underline">Editar a ficha</a></>
+                    : ' Equipamento fora do catálogo — cadastre-o para completar a ficha.'}
+                </li>
               ))}
             </ul>
           )}

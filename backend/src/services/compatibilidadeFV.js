@@ -17,6 +17,9 @@
 
 import { lerInversor, paraDimensionamento } from '../equipamentos/inversores/index.js'
 import { lerModulo } from '../equipamentos/modulos/index.js'
+import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
+import { caboSolarCC, fusivelDeString, FATOR_ISC_NBR16690 } from '@fortesolar/fv-shared/engenharia/normativa'
+import { protecaoCoordenada } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 
 // ─── Constantes elétricas e de segurança ─────────────────────────────────────
 const FATOR_TEMPERATURA_VOC = 1.15      // Voc cresce ~15% a -10°C (cidades RN, p.ex. Caicó madrugada)
@@ -121,10 +124,14 @@ export function extrairSpecsInversor(equipamento) {
   // (sem aliases locais). `paraDimensionamento` já aplica os defaults físicos.
   const d = paraDimensionamento(esp, equipamento)
   const c = lerInversor(esp)
+  const iac = Number(valorCampo(esp, 'corrente_ac_saida'))
   return {
+    equipamento_id: equipamento._id ? String(equipamento._id) : null,
     fabricante: equipamento.fabricante || null,
     modelo: equipamento.modelo || null,
     potencia_kw: d.potencia_kw,
+    // Corrente CA MÁXIMA da ficha (2026-12-06) — nunca estimada por P/V.
+    corrente_ac_saida: iac > 0 ? iac : null,
     fases: c.fases ?? 1,
     tensao_nominal_v: d.tensao_nominal_v,
     voc_max_dc: d.voc_max_dc,
@@ -386,14 +393,37 @@ export function sugerirAcessorios({
   const isc_string = configuracao.isc_string || 0
   const voc_string = configuracao.voc_string_corrigido || configuracao.voc_string || 0
 
-  const cabo_cc_mm2 = sugerirBitola(isc_string)
-  const disjuntor_cc_a = sugerirDisjuntor(isc_string)
-  const fusivel_cc_a = sugerirDisjuntor(isc_string)  // pode ser substituído por valores 10/15/20 padrão CC
+  // 2026-12-06 — mesmas regras do motor canônico (NBR 16690 / 16612):
+  //  · cabo solar pela corrente de projeto 1,25·Isc (fator UMA vez), com a
+  //    temperatura de referência de 70 °C (cabo atrás do módulo);
+  //  · não há disjuntor CC: a proteção é a integrada ao inversor;
+  //  · fusível gPV só com 3+ strings em paralelo no MPPT (fusivelDeString).
+  // Antes, cabo e "fusível" saíam da regra do disjuntor CA (×1,25 sobre a
+  // tabela já com margem) — o fator entrava duas vezes.
+  const strings_por_mppt = Math.max(1, Number(configuracao.strings_por_mppt) || 1)
+  const cabo_cc = isc_string > 0
+    ? caboSolarCC(isc_string * FATOR_ISC_NBR16690 * strings_por_mppt, 70) : null
+  const cabo_cc_mm2 = cabo_cc ? Number(cabo_cc.secao) : null
+  const disjuntor_cc_a = null
+  const fusivel = isc_string > 0
+    ? fusivelDeString({ isc: isc_string, stringsParalelo: strings_por_mppt, fusivelSerieMax: configuracao.fusivel_serie_max ?? null })
+    : null
+  const fusivel_cc_a = fusivel?.exigido ? fusivel.corrente_a : null
 
   // ─── CA (lado da rede) ───
-  const corrente_ac = (inversor.potencia_kw * 1000) / (tensao_ac * (inversor.fases === 3 ? Math.sqrt(3) : 1))
-  const cabo_ca_mm2 = sugerirBitola(corrente_ac)
-  const disjuntor_ca_a = sugerirDisjuntor(corrente_ac)
+  // Corrente máxima DA FICHA. Sem ela, nada é estimado: avisa com o link.
+  const corrente_ac = Number(inversor.corrente_ac_saida) > 0 ? Number(inversor.corrente_ac_saida) : null
+  const protAC = corrente_ac !== null
+    ? protecaoCoordenada(corrente_ac, { condutores: inversor.fases === 3 ? 3 : 2 }) : null
+  const cabo_ca_mm2 = protAC?.cabo_mm2 ?? null
+  const disjuntor_ca_a = protAC?.disjuntor_a ?? null
+  if (corrente_ac === null) {
+    alertas.push({
+      nivel: 'erro', codigo: 'FICHA_INVERSOR_INCOMPLETA',
+      mensagem: 'Corrente CA máxima de saída não cadastrada na ficha do inversor — cabo e disjuntor CA não dimensionados.',
+      link_edicao: inversor.equipamento_id ? `/equipamentos/inversores?editar=${inversor.equipamento_id}` : null,
+    })
+  }
 
   // ─── Conectores ───
   const n_conectores_mc4 = (configuracao.n_strings_paralelo || 1) * 2  // par +/- por string
@@ -416,7 +446,7 @@ export function sugerirAcessorios({
     haste_min_m: 2.4,
     qtd_hastes_min: inversor.potencia_kw > 10 ? 3 : 1,
     resistencia_max_ohms: 25,
-    bitola_cabo_terra_mm2: Math.max(6, cabo_ca_mm2 / 2),
+    bitola_cabo_terra_mm2: cabo_ca_mm2 ? Math.max(6, cabo_ca_mm2 / 2) : null,
   }
 
   // ─── Estrutura ───
@@ -427,14 +457,14 @@ export function sugerirAcessorios({
   }
 
   // ─── Alertas operacionais ───
-  if (cabo_cc_mm2 >= 16) {
+  if (cabo_cc_mm2 !== null && cabo_cc_mm2 >= 16) {
     alertas.push({
       nivel: 'aviso',
       codigo: 'BITOLA_GROSSA_CC',
       mensagem: `Bitola CC ${cabo_cc_mm2}mm² é grossa — considere strings menores ou conectar mais inversores menores para reduzir corrente.`,
     })
   }
-  if (corrente_ac > 100) {
+  if (corrente_ac !== null && corrente_ac > 100) {
     alertas.push({
       nivel: 'info',
       codigo: 'CORRENTE_ALTA_CA',
@@ -456,7 +486,8 @@ export function sugerirAcessorios({
       ca: {
         cabo_mm2: cabo_ca_mm2,
         comprimento_estimado_m: comprimento_cabo_ca_m,
-        corrente_calculada_a: round(corrente_ac, 1),
+        corrente_calculada_a: corrente_ac,
+        corrente_origem: corrente_ac !== null ? 'ficha' : null,
         disjuntor_a: disjuntor_ca_a,
         dps: dps_ca,
       },

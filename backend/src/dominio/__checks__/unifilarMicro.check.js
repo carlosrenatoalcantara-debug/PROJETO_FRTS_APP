@@ -290,6 +290,8 @@ secao('6 · Contrato de `especificacoes`: a MESMA forma das duas topologias')
   // Referência: o MESMO gerador, num projeto string completo.
   const projetoString = {
     ...projetoMicro,
+    // Inversor string com a corrente CA máxima da ficha (motor estrito, 06/12).
+    equipamentos: { ...projetoMicro.equipamentos, inversor: { marca: 'X', modelo: 'Y', potencia_kw: 2, corrente_ac_saida: 9.1 } },
     arranjos: [{ tipo: 'principal' }],
     engenharia_eletrica: { arranjo: { num_mppts_usados: 2, mppts: [
       { mppt: 1, strings_paralelo: 1, modulos_por_string: 11, total_modulos: 11 },

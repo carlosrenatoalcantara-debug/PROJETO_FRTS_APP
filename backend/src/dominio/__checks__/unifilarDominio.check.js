@@ -31,8 +31,9 @@ const PROJETO = {
   localizacao: { cidade: 'Natal', estado: 'RN' },
   fatura_extracao: { tipo_ligacao: 'Trifásico', tensao_v: 380, concessionaria: 'Cosern' },
   equipamentos: {
-    paineis: [{ id: 'dah_550', marca: 'DAH', modelo: 'DHN-550', potencia_w: 550, quantidade: 26 }],
-    inversor: { marca: 'Deye', modelo: 'SUN-8K-G03', potencia_kw: 8, tipo: 'string', fases: 3 },
+    paineis: [{ id: 'dah_550', marca: 'DAH', modelo: 'DHN-550', potencia_w: 550, quantidade: 26,
+      voc: 49.6, vmpp: 41.6, isc: 14.0, coef_temp_voc: -0.28 }],
+    inversor: { marca: 'Deye', modelo: 'SUN-8K-G03', potencia_kw: 8, tipo: 'string', fases: 3, corrente_ac_saida: 13.3 },
   },
   dimensionamento: { potencia_kwp: 14.3, num_paineis: 26, num_strings: 3, num_inversores: 1 },
   engenharia_eletrica: {
@@ -156,7 +157,9 @@ function main() {
 
   secao('11 · O motor continua puro — o domínio não o alterou')
   // 2026-12-05: o domínio informa a proteção CC do projeto (padrão 'integrada').
-  const direto = gerarUnifilarSVG({ ...adaptarProjetoParaUnifilar(PROJETO).entrada, protecaoCC: 'integrada' })
+  // 2026-12-06: e completa o inversor com a corrente CA máxima da ficha.
+  const ent = adaptarProjetoParaUnifilar(PROJETO).entrada
+  const direto = gerarUnifilarSVG({ ...ent, inversor: { ...ent.inversor, correnteAcMax: 13.3 }, protecaoCC: 'integrada' })
   ok(direto === cheio.svg, 'gerarUnifilarDoProjeto = adapter + motor, sem etapa oculta')
 
   console.log(falhas === 0

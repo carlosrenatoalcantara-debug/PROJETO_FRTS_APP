@@ -1052,16 +1052,25 @@ export const gerarUnifilarProjeto = async (req, res) => {
     // padrão do carregamento de `ativos` acima: best-effort, nunca derruba o PDF
     // nem o desenho. O caminho STRING não consome este dado.
     let moduloCatalogo = null
+    // 2026-12-06: TODOS os módulos do projeto (um por arranjo), para o caminho
+    // STRING também ler Voc/Vmpp/Isc/coef. da ficha em vez de supor valores.
+    const modulosCatalogo = {}
     try {
       const refModulo = projeto?.equipamentos?.paineis?.[0]?.equipamento_id
-      if (refModulo && mongoose.Types.ObjectId.isValid(refModulo)) {
+      const refsModulos = [
+        refModulo,
+        ...(projeto?.arranjos ?? []).flatMap((a) => (a?.paineis ?? []).map((p) => p?.equipamento_id)),
+      ].filter((r) => r && mongoose.Types.ObjectId.isValid(r))
+      if (refsModulos.length > 0) {
         const { Equipamento } = await import('../models/Equipamento.js')
         // SEM `aplicarEscopo`: o catálogo de equipamentos é GLOBAL — não tem
         // `empresa_id` e nenhum outro caminho do sistema o escopa (ver
         // `equipamentosController`). Escopar aqui faria `aplicarEscopo` lançar
         // `TENANT_AUSENTE` (fail-closed), o `catch` engoliria, e o módulo
         // voltaria `null` em silêncio — foi o que aconteceu na primeira versão.
-        moduloCatalogo = await Equipamento.findById(refModulo).lean()
+        const achados = await Equipamento.find({ _id: { $in: [...new Set(refsModulos.map(String))] } }).lean()
+        for (const e of achados) modulosCatalogo[String(e._id)] = e
+        moduloCatalogo = refModulo ? modulosCatalogo[String(refModulo)] ?? null : null
       }
     } catch (e) {
       console.warn('⚠️ unifilar: módulo do catálogo indisponível —', e.message)
@@ -1097,6 +1106,7 @@ export const gerarUnifilarProjeto = async (req, res) => {
       ativos,
       nomeCliente: projeto.clienteId?.nome ?? null,
       moduloCatalogo,
+      modulosCatalogo,
       inversoresCatalogo,
     })
 

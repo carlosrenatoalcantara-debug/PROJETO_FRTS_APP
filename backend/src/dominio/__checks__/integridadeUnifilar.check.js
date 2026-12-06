@@ -25,7 +25,9 @@ const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c
 const secao = (t) => console.log(`\n══ ${t}`)
 
 // ── Fixtures: os projetos exatos da FV-QA-055 ───────────────────────────────
-const MODULO = { id: 'zn650', marca: 'Znshine', modelo: 'ZXM7-UHLD144-650/M', potencia_w: 650 }
+const MODULO = { id: 'zn650', marca: 'Znshine', modelo: 'ZXM7-UHLD144-650/M', potencia_w: 650,
+  // Ficha completa: o motor estrito (06/12) recusa módulo sem Voc/Vmpp/Isc/coef.
+  voc: 45.3, vmpp: 37.9, isc: 18.26, coef_temp_voc: -0.25 }
 const mod = (q) => ({ ...MODULO, quantidade: q })
 
 const base = (paineis, inversores, ligacao, tensao) => ({
@@ -40,10 +42,10 @@ const mppts = (lista) => ({ arranjo: { mppts: lista.map((m, i) => ({
   total_modulos: m[0] * m[1], entradas: [{ entrada: 1, strings: [{ modulos: m[1] }] }],
 })) } })
 
-const SG5 = { marca: 'Sungrow', modelo: 'SG5.0RS', potencia_kw: 5, tipo: 'string', quantidade: 1 }
-const GW10 = { marca: 'GoodWe', modelo: 'GW10K-ET', potencia_kw: 10, tipo: 'string', quantidade: 1 }
-const SG15 = { marca: 'Sungrow', modelo: 'SG15RT', potencia_kw: 15, tipo: 'string', quantidade: 1 }
-const SG25 = { marca: 'Sungrow', modelo: 'SG25RT', potencia_kw: 25, tipo: 'string', quantidade: 2 }
+const SG5 = { marca: 'Sungrow', modelo: 'SG5.0RS', potencia_kw: 5, tipo: 'string', quantidade: 1, corrente_ac_saida: 22.8 }
+const GW10 = { marca: 'GoodWe', modelo: 'GW10K-ET', potencia_kw: 10, tipo: 'string', quantidade: 1, corrente_ac_saida: 16.5 }
+const SG15 = { marca: 'Sungrow', modelo: 'SG15RT', potencia_kw: 15, tipo: 'string', quantidade: 1, corrente_ac_saida: 25 }
+const SG25 = { marca: 'Sungrow', modelo: 'SG25RT', potencia_kw: 25, tipo: 'string', quantidade: 2, corrente_ac_saida: 40 }
 
 // T01 · mono string 6 kWp — 10 × 650 W, 2 MPPT × 5
 const T01 = { ...base(mod(10), [SG5], 'Monofásico', 220), dimensionamento: { potencia_kwp: 6.02, num_paineis: 10 },
@@ -94,7 +96,7 @@ secao('2 · T03 — a potência coincidir não mascara mais a topologia')
     dimensionamento: entrada.dimensionamento,
     dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao }, uf: entrada.uf,
   })
-  ok(cru.resumo.numStrings === 1 && cru.resumo.vocMaxGlobal > 800,
+  ok(cru.resumo.numStrings === 1 && cru.resumo.vocMaxGlobal > 700,
     `o motor sozinho ainda daria 1 string e Voc ${cru.resumo.vocMaxGlobal} V — e o domínio não o deixa chegar lá`)
 
   const depois = gerarUnifilarDoProjeto(T03_com)

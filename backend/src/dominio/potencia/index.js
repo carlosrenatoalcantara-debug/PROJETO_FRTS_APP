@@ -200,7 +200,9 @@ export function instaladaDoProjeto(projeto, { moduloCatalogo = null } = {}) {
       })
       // O modelo que a composição já montou para o desenho — o mesmo objeto,
       // não um recálculo equivalente.
-      : (a.modeloEletrico ?? montarModeloEletrico({
+      // O desenho é estrito (recusa sem ficha completa do inversor/módulo), mas
+      // a POTÊNCIA só depende da Pmpp, que `topologiaSuficiente` já exigiu.
+      : ((a.modeloEletrico?.incompleto ? null : a.modeloEletrico) ?? montarModeloEletrico({
         painel: entrada.painel, inversor: entrada.inversor,
         arranjoMPPTs: entrada.arranjoMPPTs, dimensionamento: entrada.dimensionamento,
         dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao }, uf: entrada.uf,
