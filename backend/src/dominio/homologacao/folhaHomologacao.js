@@ -201,7 +201,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const fases = fasesDaLigacao(fe.tipo_ligacao)
   const sug = categoriaSugerida({ fases, potenciaCaKw })
   const cat = CATEGORIAS_COSERN.find((x) => x.chave === dados.categoria_padrao) ?? sug.categoria
-  const ramalTipo = dados.ramal_tipo ?? null
+  const ramalTipo = dados.ramal_tipo ?? 'aereo'   // padrão da Forte Solar (05/12)
   const isolacao = dados.ramal_isolacao ?? 'xlpe_hepr_cobre'
   const bitolaTabela = bitolaDaTabela(cat, { ramalTipo, isolacao })
   const tensaoFatura = num(fe.tensao_v) ?? num(String(fe.tipo_ligacao ?? '').match(/(\d{3})\s*V/i)?.[1])
@@ -270,7 +270,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('tipo_conexao', 'Tipo de conexão', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
       c('tensao_atendimento', 'Tensão de atendimento (V)', tensao, tensaoFatura !== null ? 'sistema' : 'derivado', true),
       ed('fator_potencia', 'Fator de potência da carga', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
-      ed('ramal_tipo', 'Tipo de ramal de entrada', { fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
+      ed('ramal_tipo', 'Tipo de ramal de entrada', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
       ed('ramal_isolacao', 'Isolação do ramal de entrada', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
         fmt: (x) => opcao(RAMAL_ISOLACOES, x), obrigatorio: true }),
       ed('ramal_bitola_mm2', 'Bitola do ramal de entrada (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),

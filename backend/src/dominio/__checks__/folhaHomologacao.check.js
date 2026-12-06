@@ -60,7 +60,8 @@ ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade'
 ok(campo(f1, 'fator_potencia').valor === '0,92' && campo(f1, 'fator_potencia').origem === 'padrao', 'fator de potência 0,92 pré-preenchido')
 ok(campo(f1, 'categoria_padrao').valor === 'M2' && campo(f1, 'carga_instalada_kw').valor === '10' && campo(f1, 'disjuntor_entrada_a').valor === '40'
   && campo(f1, 'carga_instalada_kw').origem === 'tabela', 'mono sem potência: M2, carga 10 kW, disjuntor 40 A (máximo da tabela)')
-ok(f1.faltando.some((x) => x.chave === 'ramal_tipo') && !f1.faltando.some((x) => x.chave === 'carga_instalada_kw'), 'tipo de ramal falta; carga já vem')
+ok(campo(f1, 'ramal_tipo').valor === 'Aéreo' && campo(f1, 'ramal_bitola_mm2').valor === '10' && !f1.faltando.some((x) => x.chave === 'carga_instalada_kw'),
+  'ramal aéreo por padrão; M2 → bitola 10 mm² (prática Cosern)')
 
 // Rhanna-like: endereço na localização, subgrupo/classe trocados, "Monofásico 220V".
 const R = montarFolha({ potenciaCaKw: 9.5, dados: { motivo: 'ligacao_nova' }, projeto: {
@@ -84,8 +85,11 @@ ok(separarEndereco('Rua X, 123, Centro').bairro === 'Centro' && separarEndereco(
 ok(categoriaSugerida({ fases: 2 }).categoria === null && categoriaSugerida({ fases: 3, potenciaCaKw: 30 }).categoria.chave === 'T8',
   'bifásico sem categoria; tri 30 kW → T8 (32,9 kW)')
 ok(categoriaSugerida({ fases: 1, potenciaCaKw: 20 }).motivo.includes('passa do padrão'), 'usina maior que o padrão: avisa')
-ok(bitolaDaTabela(CATEGORIAS_COSERN.find((c) => c.chave === 'T10'), { ramalTipo: 'subterraneo' }) === 25
-  && bitolaDaTabela(CATEGORIAS_COSERN.find((c) => c.chave === 'T10'), { ramalTipo: 'aereo', isolacao: 'pvc_cobre' }) === 25, 'bitola pela tabela')
+const cat = (k) => CATEGORIAS_COSERN.find((c) => c.chave === k)
+ok(['M2', 'M3', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'].map((k) => bitolaDaTabela(cat(k))).join() === '10,16,10,10,16,16,25,35,50',
+  'aéreo: M2 10, M3 16, T6/T7 10, T8/T9 16, T10+ tabela')
+ok(bitolaDaTabela(cat('T12'), { isolacao: 'pvc_cobre' }) === 70 && bitolaDaTabela(cat('T10'), { ramalTipo: 'subterraneo' }) === 25,
+  'T12 PVC 70; subterrâneo pela coluna subterrâneo')
 const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'lista_compensacao' },
   beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 40 }] })
 ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%', 'motivo 6: lista de compensação')
