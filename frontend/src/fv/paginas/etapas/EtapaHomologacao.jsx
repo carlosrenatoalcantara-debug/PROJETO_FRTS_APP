@@ -134,7 +134,7 @@ export default function EtapaHomologacao() {
   const concluidos = documentos.filter((d) => d.concluido).length
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Homologação</h2>
 
       <div className={`mt-4 rounded border p-4 text-sm ${

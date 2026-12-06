@@ -10,11 +10,12 @@ import { obterFolhaHomologacao, salvarFolhaHomologacao } from '../api/agregadosF
  * O backend monta a folha (dominio/homologacao/folhaHomologacao.js); a tela
  * não deriva nada.
  */
-const ORIGEM = { sistema: 'do cadastro', derivado: 'calculado', fixo: 'fixo', folha: 'digitado aqui' }
+const ORIGEM = { sistema: 'do cadastro', derivado: 'calculado', fixo: 'fixo', folha: 'digitado aqui', tabela: 'tabela Cosern', padrao: 'padrão' }
 
 /** Campos digitáveis na folha → como editar. `opcoes` = chave da lista na resposta. */
 const EDITAVEIS = {
   modalidade: { tipo: 'opcao', opcoes: 'modalidades' },
+  categoria_padrao: { tipo: 'opcao', opcoes: 'categorias_padrao' },
   ramal_tipo: { tipo: 'opcao', opcoes: 'ramal_tipos' },
   ramal_isolacao: { tipo: 'opcao', opcoes: 'ramal_isolacoes' },
   tarifa_branca: { tipo: 'booleano' }, carga_perturbadora: { tipo: 'booleano' },
@@ -26,38 +27,55 @@ const EDITAVEIS = {
   cnae_codigo: { tipo: 'texto' }, cnae_descricao: { tipo: 'texto' }, email_fatura: { tipo: 'texto' },
 }
 
+/** Valor bruto → texto do campo (número com vírgula). */
+const paraTexto = (v, tipo) => (v === null || v === undefined ? '' : tipo === 'numero' ? String(v).replace('.', ',') : String(v))
+
 function Editor({ campo, def, folha, salvar, desabilitado }) {
   const atual = folha.dados?.[campo.chave]
-  const [valor, setValor] = useState(atual ?? '')
-  useEffect(() => { setValor(atual ?? '') }, [atual])
-  const cls = 'w-full rounded border border-slate-300 px-2 py-1 text-sm disabled:bg-slate-50'
+  // Pré-preenchido (cadastro, tabela, padrão) aparece no próprio campo; editar grava.
+  const efetivo = atual ?? campo.padrao ?? null
+  const [valor, setValor] = useState(paraTexto(efetivo, def.tipo))
+  useEffect(() => { setValor(paraTexto(efetivo, def.tipo)) }, [efetivo, def.tipo])
+  const cls = 'w-full min-w-0 rounded border border-slate-300 px-2 py-1 text-sm disabled:bg-slate-50'
   const rotulo = `Editar ${campo.rotulo}`
 
   if (def.tipo === 'opcao') {
     return (
-      <select aria-label={rotulo} className={cls} disabled={desabilitado} value={atual ?? ''}
+      <select aria-label={rotulo} className={cls} disabled={desabilitado} value={efetivo ?? ''}
         onChange={(e) => salvar(campo.chave, e.target.value || null)}>
-        <option value="">{campo.valor && !atual ? `${campo.valor} (sugerido)` : '— escolher —'}</option>
+        <option value="">— escolher —</option>
         {(folha[def.opcoes] ?? []).map((o) => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
       </select>
     )
   }
   if (def.tipo === 'booleano') {
     return (
-      <input aria-label={rotulo} type="checkbox" disabled={desabilitado} checked={atual === true}
-        onChange={(e) => salvar(campo.chave, e.target.checked)} />
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input aria-label={rotulo} type="checkbox" disabled={desabilitado} checked={efetivo === true}
+          onChange={(e) => salvar(campo.chave, e.target.checked)} />
+        {efetivo === true ? 'Sim' : 'Não'}
+      </label>
     )
   }
   const sair = () => {
     const novo = String(valor).trim()
-    if (novo === String(atual ?? '')) return
+    if (novo === paraTexto(efetivo, def.tipo)) return
     salvar(campo.chave, novo === '' ? null : novo)
   }
   return (
     <input aria-label={rotulo} className={cls} disabled={desabilitado}
       type={def.tipo === 'data' ? 'date' : 'text'} inputMode={def.tipo === 'numero' ? 'decimal' : undefined}
-      placeholder={campo.valor && atual == null ? campo.valor : ''}
       value={valor} onChange={(e) => setValor(e.target.value)} onBlur={sair} />
+  )
+}
+
+function BotaoCopiar({ rotulo, valor, copiado, copiar, id }) {
+  return (
+    <button type="button" aria-label={`Copiar ${rotulo}`} disabled={valor === null || valor === undefined}
+      className="shrink-0 rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+      onClick={() => copiar(id, valor)}>
+      {copiado === id ? 'Copiado' : 'Copiar'}
+    </button>
   )
 }
 
@@ -76,11 +94,11 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
     setSalvando(true)
     try { setFolha(await salvarFolhaHomologacao(projetoId, { [chave]: valor })); setErro(null) } catch (e) { setErro(e.message) } finally { setSalvando(false) }
   }
-  async function copiar(campo) {
+  async function copiar(id, valor) {
     try {
-      await navigator.clipboard.writeText(campo.valor)
-      setCopiado(campo.chave)
-      setTimeout(() => setCopiado((c) => (c === campo.chave ? null : c)), 1500)
+      await navigator.clipboard.writeText(valor)
+      setCopiado(id)
+      setTimeout(() => setCopiado((c) => (c === id ? null : c)), 1500)
     } catch { setErro('Não foi possível copiar: o navegador bloqueou a área de transferência.') }
   }
 
@@ -123,29 +141,46 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
       {folha.blocos.map((b) => (
         <section key={b.chave} className="mt-4">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{b.titulo}</h4>
-          <ul className="mt-1 divide-y divide-slate-100 rounded border border-slate-200">
+          {b.chave === 'uc' && folha.padrao_entrada && (
+            <p className="mt-1 text-[11px] text-slate-500">
+              {folha.padrao_entrada.motivo_sugestao}
+              {folha.padrao_entrada.potencia_disponivel_kw ? ` Padrão ${folha.padrao_entrada.categoria} disponibiliza ${String(folha.padrao_entrada.potencia_disponivel_kw).replace('.', ',')} kW.` : ''}
+              {' '}Carga e disjuntor = máximo da categoria. Fonte: {folha.padrao_entrada.fonte}.
+            </p>
+          )}
+          <ul className="mt-1 grid gap-2 md:grid-cols-2">
             {b.campos.filter((c) => c.chave !== 'motivo').map((c) => {
               const def = EDITAVEIS[c.chave]
               return (
-                <li key={c.chave} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5 text-sm">
-                  <span className="text-slate-600">
-                    {c.rotulo}{c.obrigatorio && <span className="text-red-600"> *</span>}
-                    <span className="block text-[10px] text-slate-400">{ORIGEM[c.origem] ?? c.origem}</span>
-                  </span>
-                  <span className="min-w-0">
-                    {def ? (
-                      <Editor campo={c} def={def} folha={folha} salvar={salvar} desabilitado={!podeEditar || salvando} />
-                    ) : c.valor !== null ? (
-                      <span className="break-words text-slate-900">{c.valor}</span>
-                    ) : (
-                      <span className="text-xs text-red-600">{c.obrigatorio ? 'falta no cadastro' : '—'}</span>
-                    )}
-                  </span>
-                  <button type="button" aria-label={`Copiar ${c.rotulo}`} disabled={c.valor === null}
-                    className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                    onClick={() => copiar(c)}>
-                    {copiado === c.chave ? 'Copiado' : 'Copiar'}
-                  </button>
+                <li key={c.chave} className={`rounded border px-3 py-1.5 text-sm ${c.obrigatorio && c.valor === null ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'} ${c.partes ? 'md:col-span-1' : ''}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && <span className="text-red-600"> *</span>}</span>
+                    <span className="text-[10px] text-slate-400">{ORIGEM[c.origem] ?? c.origem}</span>
+                  </div>
+                  {c.partes ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {c.partes.map((p) => (
+                        <span key={p.rotulo} className="flex items-center gap-1">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-slate-900">{p.valor}</span>
+                          <span className="text-[10px] text-slate-500">{p.rotulo}</span>
+                          <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="min-w-0 flex-1">
+                        {def ? (
+                          <Editor campo={c} def={def} folha={folha} salvar={salvar} desabilitado={!podeEditar || salvando} />
+                        ) : c.valor !== null ? (
+                          <span className="break-words text-slate-900">{c.valor}</span>
+                        ) : (
+                          <span className="text-xs text-red-600">{c.obrigatorio ? 'falta no cadastro' : '—'}</span>
+                        )}
+                      </span>
+                      <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />
+                    </div>
+                  )}
                 </li>
               )
             })}

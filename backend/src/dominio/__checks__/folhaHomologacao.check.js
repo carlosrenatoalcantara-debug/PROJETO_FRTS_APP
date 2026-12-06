@@ -14,7 +14,8 @@ import http from 'node:http'
 import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha } from '../homologacao/folhaHomologacao.js'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco } from '../homologacao/folhaHomologacao.js'
+import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela } from '../homologacao/padraoEntradaCosern.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
@@ -52,13 +53,39 @@ ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,coordenadas,geracao,u
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
 ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento').valor === 'CPF', 'documento só dígitos + tipo')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
-ok(campo(f1, 'lat_graus').valor === '-5' && campo(f1, 'lat_segundos').valor === '42,12', 'coordenadas G/M/S na folha')
+ok(campo(f1, 'latitude').valor === `-5° 47' 42,12"` && campo(f1, 'latitude').partes.map((x) => x.valor).join('|') === '-5|47|42,12',
+  'coordenadas numa linha, com graus/min/seg copiáveis')
 ok(campo(f1, 'tensao_atendimento').valor === '220' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
-const fb = montarFolha({ projeto: { fatura_extracao: { classificacao: 'B1' } }, dados: { motivo: 'ligacao_nova' } })
-ok(campo(fb, 'classe').valor === null && campo(fb, 'subgrupo').valor === 'B1', 'classificacao = B1 vira subgrupo, não classe')
 ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação local', 'B1 = baixa; sem beneficiária = compensação local')
-ok(['carga_instalada_kw', 'fator_potencia', 'ramal_tipo', 'disjuntor_entrada_a', 'uc_logradouro'].every((k) => f1.faltando.some((x) => x.chave === k)),
-  'faltam padrão de entrada e endereço em partes')
+ok(campo(f1, 'fator_potencia').valor === '0,92' && campo(f1, 'fator_potencia').origem === 'padrao', 'fator de potência 0,92 pré-preenchido')
+ok(campo(f1, 'categoria_padrao').valor === 'M2' && campo(f1, 'carga_instalada_kw').valor === '10' && campo(f1, 'disjuntor_entrada_a').valor === '40'
+  && campo(f1, 'carga_instalada_kw').origem === 'tabela', 'mono sem potência: M2, carga 10 kW, disjuntor 40 A (máximo da tabela)')
+ok(f1.faltando.some((x) => x.chave === 'ramal_tipo') && !f1.faltando.some((x) => x.chave === 'carga_instalada_kw'), 'tipo de ramal falta; carga já vem')
+
+// Rhanna-like: endereço na localização, subgrupo/classe trocados, "Monofásico 220V".
+const R = montarFolha({ potenciaCaKw: 9.5, dados: { motivo: 'ligacao_nova' }, projeto: {
+  fatura_extracao: { subgrupo: 'Residencial', classificacao: 'B1', tipo_ligacao: 'Monofásico 220V' },
+  localizacao: { endereco_completo: 'RUA TESTE DAS FLORES 299 AP-301', cep: '59000-000', cidade: 'Natal', latitude: -5.8, longitude: -35.2 },
+} })
+ok(campo(R, 'classe').valor === 'Residencial' && campo(R, 'subgrupo').valor === 'B1', 'subgrupo e classe trocados na extração: corrigidos')
+ok(campo(R, 'uc_logradouro').valor === 'RUA TESTE DAS FLORES' && campo(R, 'uc_numero').valor === '299' && campo(R, 'uc_complemento').valor === 'AP-301',
+  'endereço da localização separado em logradouro/número/complemento')
+ok(campo(R, 'uc_cep').valor === '59000-000' && campo(R, 'uc_cidade').valor === 'Natal', 'CEP e cidade da localização')
+ok(campo(R, 'tensao_atendimento').valor === '220' && campo(R, 'tensao_atendimento').origem === 'sistema' && campo(R, 'tipo_conexao').valor === 'Monofásico',
+  '"Monofásico 220V" → monofásico, 220 V')
+ok(campo(R, 'categoria_padrao').valor === 'M3' && campo(R, 'disjuntor_entrada_a').valor === '63' && campo(R, 'carga_instalada_kw').valor === '15',
+  'usina 9,5 kW não cabe no M2 (8,8 kW): M3, 63 A, 15 kW')
+const ajust = montarFolha({ potenciaCaKw: 9.5, dados: { motivo: 'ligacao_nova', categoria_padrao: 'T7', disjuntor_entrada_a: 50 },
+  projeto: { fatura_extracao: { tipo_ligacao: 'trifasico' } } })
+ok(campo(ajust, 'carga_instalada_kw').valor === '75' && campo(ajust, 'disjuntor_entrada_a').valor === '50' && campo(ajust, 'disjuntor_entrada_a').origem === 'folha',
+  'categoria escolhida dá a carga; disjuntor ajustado pela Alice prevalece')
+ok(separarEndereco('Rua X, 123, Centro').bairro === 'Centro' && separarEndereco('Av. Y, 45 - Bloco B, Lagoa Nova').complemento === 'Bloco B',
+  'endereço com vírgulas: número, complemento, bairro')
+ok(categoriaSugerida({ fases: 2 }).categoria === null && categoriaSugerida({ fases: 3, potenciaCaKw: 30 }).categoria.chave === 'T8',
+  'bifásico sem categoria; tri 30 kW → T8 (32,9 kW)')
+ok(categoriaSugerida({ fases: 1, potenciaCaKw: 20 }).motivo.includes('passa do padrão'), 'usina maior que o padrão: avisa')
+ok(bitolaDaTabela(CATEGORIAS_COSERN.find((c) => c.chave === 'T10'), { ramalTipo: 'subterraneo' }) === 25
+  && bitolaDaTabela(CATEGORIAS_COSERN.find((c) => c.chave === 'T10'), { ramalTipo: 'aereo', isolacao: 'pvc_cobre' }) === 25, 'bitola pela tabela')
 const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'lista_compensacao' },
   beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 40 }] })
 ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%', 'motivo 6: lista de compensação')
