@@ -130,6 +130,10 @@ app.post('/p/:id/contrato/previa', ctl.previaContrato)
 app.post('/p/:id/contrato/rascunho', ctl.rascunhoContrato)
 app.post('/p/:id/contrato/gerar', ctl.gerarContrato)
 app.get('/p/:id/contrato/:docId/pdf', ctl.pdfDoContrato)
+app.post('/p/:id/contrato/:docId/envio', ctl.envioContrato)
+app.post('/p/:id/contrato/:docId/assinatura', ctl.assinaturaContrato)
+app.post('/p/:id/contrato/:docId/desfazer', ctl.desfazerContrato)
+app.put('/p/:id/contrato/:docId/itens', ctl.itensContrato)
 const srv = http.createServer(app)
 await new Promise((r) => srv.listen(0, '127.0.0.1', r))
 const base = `http://127.0.0.1:${srv.address().port}/p`
@@ -174,6 +178,42 @@ ok(r.s === 200 && r.b.subarray(0, 5).toString() === '%PDF-' && r.b.equals(r2.b),
 r = await req('GET', `/${aceita}/contrato`)
 ok(r.b.documentos.map((d) => d.numero).join() === '2,1', 'lista os contratos gerados, mais novo primeiro')
 
+// ── Pacote para assinatura (2026-12-06) ─────────────────────────────────────
+{
+  const [n2, n1] = r.b.documentos
+  ok(n1.situacao === 'substituido' && n1.substituido_por === 2, 'gerar o nº 2 substitui o nº 1 não assinado')
+  ok(n2.situacao === 'gerado' && n2.itens_pacote.length === 2 && !n2.pacote_completo, 'nº 2: gerado, com os itens padrão da concessionária')
+  ok(r.b.canais_envio.length > 0 && r.b.formas_assinatura.length > 0, 'opções de canal e forma vêm do servidor')
+  ok((await req('POST', `/${aceita}/contrato/${n1._id}/envio`, { canal: 'whatsapp' })).b.codigo === 'CONTRATO_SUBSTITUIDO', 'substituído não recebe passos')
+  ok((await req('POST', `/${aceita}/contrato/${n2._id}/envio`, {})).b.codigo === 'CANAL_INVALIDO', 'envio sem canal: 400')
+  ok((await req('POST', `/${aceita}/contrato/${n2._id}/envio`, { canal: 'email', em: '2999-01-01' })).b.codigo === 'DATA_FUTURA', 'envio no futuro: 400')
+  let p = await req('POST', `/${aceita}/contrato/${n2._id}/envio`, { canal: 'whatsapp', destinatario: '84 99999-0000' })
+  ok(p.s === 200 && p.b.documento.situacao === 'enviado' && p.b.documento.envio.registrado_por_nome === 'Alice', 'envio registrado, com autor')
+  ok((await req('POST', `/${aceita}/contrato/${n2._id}/envio`, { canal: 'whatsapp' })).s === 409, 'envio duas vezes: 409')
+  ok((await req('POST', `/${aceita}/contrato/${n2._id}/assinatura`, { forma: 'gov_br', em: '2020-01-01' })).b.codigo === 'DATA_ANTES_DO_ENVIO', 'assinatura antes do envio: 400')
+  p = await req('POST', `/${aceita}/contrato/${n2._id}/assinatura`, { forma: 'gov_br', referencia: 'OneDrive/RHANNA - doc/contrato-assinado.pdf' })
+  ok(p.s === 200 && p.b.documento.situacao === 'assinado' && !p.b.documento.pacote_completo, 'assinado; pacote incompleto sem os itens da concessionária')
+  p = await req('PUT', `/${aceita}/contrato/${n2._id}/itens`, { itens: [
+    { id: 'procuracao', nome: 'Procuração para a concessionária', assinado: true },
+    { id: 'formulario_acesso', nome: 'Formulário de solicitação de acesso', assinado: true },
+    { nome: '   ' },
+  ] })
+  ok(p.s === 200 && p.b.documento.itens_pacote.length === 2 && p.b.documento.pacote_completo, 'itens assinados (vazio descartado): pacote completo')
+  ok(p.b.documento.eventos[0].acao === 'itens' && /Procuração/.test(p.b.documento.eventos[0].detalhe), 'histórico diz o que foi assinado')
+  ok((await req('POST', `/${aceita}/contrato/${n2._id}/desfazer`, {})).b.codigo === 'MOTIVO_OBRIGATORIO', 'desfazer exige motivo')
+  p = await req('POST', `/${aceita}/contrato/${n2._id}/desfazer`, { motivo: 'cliente ainda não assinou' })
+  ok(p.s === 200 && p.b.documento.situacao === 'enviado' && p.b.documento.assinatura === null, 'desfazer: assinado volta a enviado')
+  const acoes = (await DocumentoGerado.findById(n2._id).lean()).eventos.map((e) => e.acao).join()
+  ok(acoes === 'gerado,enviado,assinado,itens,desfeito', `histórico completo, nada apagado (${acoes})`)
+  // Assinado em mãos, sem envio: o envio fica como presencial na mesma data.
+  const n3 = (await req('POST', `/${aceita}/contrato/gerar`, corpo)).b.documento
+  p = await req('POST', `/${aceita}/contrato/${n3._id}/assinatura`, { forma: 'fisica' })
+  ok(p.b.documento.situacao === 'assinado' && p.b.documento.envio.canal === 'presencial', 'assinado em mãos: envio presencial registrado')
+  ok((await DocumentoGerado.findById(n2._id).lean()).situacao === 'substituido', 'nº 3 substituiu o nº 2 que estava enviado')
+  p = await req('POST', `/${aceita}/contrato/${n3._id}/desfazer`, { motivo: 'erro' })
+  ok(p.b.documento.situacao === 'gerado' && p.b.documento.envio === null, 'desfazer assinatura em mãos volta a gerado (sem envio inventado)')
+}
+
 // Template padrão do template valendo quando a geração não manda o manual.
 await TemplateDocumento.updateOne({ _id: tpl._id }, { $set: { valores_padrao: MANUAIS } })
 r = await req('POST', `/${aceita}/contrato/previa`, { template_id: T_ID })
@@ -182,6 +222,7 @@ ok(r.b.pendencias.length === 0, 'valores padrão do template preenchem os manuai
 authAtual = { id: 'u-2', nome: 'Intruso', empresa_id: outro }
 ok((await req('GET', `/${aceita}/contrato`)).s === 404, 'outro tenant: projeto não existe')
 ok((await req('GET', `/${aceita}/contrato/${d1._id}/pdf`)).s === 404, 'outro tenant: PDF não existe')
+ok((await req('POST', `/${aceita}/contrato/${d1._id}/envio`, { canal: 'email' })).s === 404, 'outro tenant: não registra envio')
 
 srv.close()
 await mongoose.disconnect()

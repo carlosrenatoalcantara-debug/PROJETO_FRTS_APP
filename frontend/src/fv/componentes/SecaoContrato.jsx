@@ -4,6 +4,7 @@ import { useProjeto } from '../providers/ProjetoProvider'
 import {
   obterContrato, previaContrato, gerarContrato, rascunhoContratoPdf, pdfDoContrato,
 } from '../api/agregadosFvApi'
+import PacoteAssinatura from './PacoteAssinatura'
 
 /**
  * SecaoContrato — gerar o contrato a partir de um template (2026-12-05).
@@ -204,7 +205,7 @@ export default function SecaoContrato() {
         <ul className="mt-4 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm" aria-label="Contratos gerados">
           {dados.documentos.map((d) => (
             <li key={d._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-              <span className="font-medium text-slate-900">Contrato nº {d.numero}</span>
+              <span className={`font-medium ${d.situacao === 'substituido' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>Contrato nº {d.numero}</span>
               <span className="text-xs text-slate-500">
                 {d.template_nome} v{d.template_versao} · {new Date(d.gerado_em).toLocaleString('pt-BR')}
                 {d.gerado_por_nome ? ` · ${d.gerado_por_nome}` : ''}
@@ -214,6 +215,15 @@ export default function SecaoContrato() {
                 disabled={ocupado === `pdf:${d._id}`} onClick={() => abrirPdf(d)}>
                 Abrir PDF
               </button>
+              {d.situacao !== 'substituido' && (
+                <div className="w-full">
+                  <PacoteAssinatura projetoId={projetoId} doc={d} canais={dados.canais_envio} formas={dados.formas_assinatura}
+                    onAtualizado={(novo) => setDados((x) => ({ ...x, documentos: x.documentos.map((y) => (y._id === novo._id ? novo : y)) }))} />
+                </div>
+              )}
+              {d.situacao === 'substituido' && d.substituido_por && (
+                <span className="w-full text-xs text-slate-400">Substituído pelo contrato nº {d.substituido_por}.</span>
+              )}
             </li>
           ))}
         </ul>

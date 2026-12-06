@@ -13,6 +13,7 @@ vi.mock('../providers/ProjetoProvider', () => ({ useProjeto: () => ({ projetoId:
 const api = vi.hoisted(() => ({
   obterContrato: vi.fn(), previaContrato: vi.fn(), gerarContrato: vi.fn(),
   rascunhoContratoPdf: vi.fn(), pdfDoContrato: vi.fn(),
+  registrarEnvioContrato: vi.fn(), registrarAssinaturaContrato: vi.fn(), desfazerPassoContrato: vi.fn(), salvarItensPacote: vi.fn(),
 }))
 vi.mock('../api/agregadosFvApi', () => api)
 

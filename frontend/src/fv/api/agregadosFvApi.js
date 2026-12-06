@@ -477,6 +477,16 @@ export async function rascunhoContratoPdf(projetoId, corpo) {
   return blobOuErro(r, 'rascunhoContratoPdf')
 }
 /** PDF de um contrato gravado (redesenhado do registro). */
+// 2026-12-06 — pacote para assinatura: envio, assinatura, itens, desfazer.
+export const registrarEnvioContrato = (projetoId, docId, dados) =>
+  enviar(`${base(projetoId)}/contrato/${docId}/envio`, { method: 'POST', body: json(dados) }, 'registrarEnvioContrato')
+export const registrarAssinaturaContrato = (projetoId, docId, dados) =>
+  enviar(`${base(projetoId)}/contrato/${docId}/assinatura`, { method: 'POST', body: json(dados) }, 'registrarAssinaturaContrato')
+export const desfazerPassoContrato = (projetoId, docId, motivo) =>
+  enviar(`${base(projetoId)}/contrato/${docId}/desfazer`, { method: 'POST', body: json({ motivo }) }, 'desfazerPassoContrato')
+export const salvarItensPacote = (projetoId, docId, itens) =>
+  enviar(`${base(projetoId)}/contrato/${docId}/itens`, { method: 'PUT', body: json({ itens }) }, 'salvarItensPacote')
+
 export async function pdfDoContrato(projetoId, docId) {
   return blobOuErro(await apiFetch(`${base(projetoId)}/contrato/${docId}/pdf`, { method: 'GET' }), 'pdfDoContrato')
 }

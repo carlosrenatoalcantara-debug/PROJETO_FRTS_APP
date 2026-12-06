@@ -26,6 +26,27 @@ const documentoSchema = new mongoose.Schema({
   gerado_por: { type: String, default: null },
   gerado_por_nome: { type: String, default: null },
   gerado_em: { type: Date, default: Date.now },
+  // Pacote para assinatura (2026-12-06) — regras em dominio/formalizacao/pacoteAssinatura.js.
+  envio: { type: mongoose.Schema.Types.Mixed, default: null },        // { canal, destinatario, em, ... }
+  assinatura: { type: mongoose.Schema.Types.Mixed, default: null },   // { forma, referencia, em, ... }
+  // Documentos da concessionária no pacote; ausente = lista padrão nunca editada.
+  itens_pacote: {
+    type: [new mongoose.Schema({
+      id: { type: String, required: true },
+      nome: { type: String, required: true },
+      assinado: { type: Boolean, default: false },
+      assinado_em: { type: Date, default: null },
+    }, { _id: false })],
+    default: undefined,
+  },
+  substituido_por: { type: Number, default: null },
+  eventos: {
+    type: [new mongoose.Schema({
+      em: { type: Date, required: true }, por: { type: String, default: null }, nome: { type: String, default: null },
+      acao: { type: String, required: true }, detalhe: { type: String, default: null },
+    }, { _id: false })],
+    default: () => [],
+  },
 }, { collection: 'documentos_gerados' })
 
 documentoSchema.index({ projeto_ref: 1, tipo: 1, numero: 1 }, { unique: true })

@@ -6,6 +6,10 @@
  *   POST /:id/contrato/rascunho        PDF com marca RASCUNHO (não grava; aceita pendências)
  *   POST /:id/contrato/gerar           grava o contrato nº N (recusa com pendências)
  *   GET  /:id/contrato/:docId/pdf      redesenha o PDF do contrato gravado
+ *   POST /:id/contrato/:docId/envio       registra o envio ao cliente (2026-12-06)
+ *   POST /:id/contrato/:docId/assinatura  registra a assinatura
+ *   POST /:id/contrato/:docId/desfazer    desfaz o último passo (com motivo)
+ *   PUT  /:id/contrato/:docId/itens       documentos da concessionária no pacote
  *
  * Só a opção ACEITA com orçamento APROVADO gera contrato — o contrato parte do
  * acordo congelado. Permissão por bloco cobrada antes (services/rbacRotas.js).
@@ -25,6 +29,10 @@ import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 import { CAMPOS, CAMPOS_MANUAIS, camposDoTemplate } from '../dominio/templates/camposTemplate.js'
 import { resolverCampos, montarContrato } from '../dominio/templates/documentoContrato.js'
 import { renderizarContratoPdf } from '../services/contratoPdf.js'
+import {
+  CANAIS_ENVIO, FORMAS_ASSINATURA, ErroPacote, itensDoPacote, pacoteCompleto,
+  registrarEnvio, registrarAssinatura, desfazerPasso, salvarItens,
+} from '../dominio/formalizacao/pacoteAssinatura.js'
 
 const ROTULO_CAMPO = Object.fromEntries(CAMPOS.map((c) => [c.chave, c.rotulo]))
 
@@ -138,6 +146,7 @@ async function autor(req) {
 const tratar = (fn) => async (req, res) => {
   try { await fn(req, res) } catch (err) {
     if (err instanceof ErroContrato) return res.status(err.status).json({ erro: err.message, codigo: err.codigo, ...err.extra })
+    if (err instanceof ErroPacote) return res.status(err.status).json({ erro: err.message, codigo: err.codigo })
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     console.error('❌ Contrato:', err)
     res.status(500).json({ erro: err.message })
@@ -154,6 +163,9 @@ const enviarPdf = (res, buffer, nome) => {
 const resumoDoc = (d) => ({
   _id: d._id, numero: d.numero, template_nome: d.template_nome, template_versao: d.template_versao,
   anexos: d.anexos, hash: d.hash, situacao: d.situacao, gerado_em: d.gerado_em, gerado_por_nome: d.gerado_por_nome,
+  envio: d.envio ?? null, assinatura: d.assinatura ?? null, itens_pacote: itensDoPacote(d),
+  substituido_por: d.substituido_por ?? null, pacote_completo: pacoteCompleto(d),
+  eventos: (d.eventos ?? []).slice(-30).reverse(),
 })
 
 export const obterContrato = tratar(async (req, res) => {
@@ -175,6 +187,8 @@ export const obterContrato = tratar(async (req, res) => {
       anexos: (t.secoes ?? []).filter((s) => s.tipo === 'anexo').map((s) => ({ id: s.id, titulo: s.titulo, bloco: s.bloco, marcado_padrao: s.marcado_padrao !== false })),
     })),
     documentos: documentos.map(resumoDoc),
+    canais_envio: CANAIS_ENVIO,
+    formas_assinatura: FORMAS_ASSINATURA,
   })
 })
 
@@ -211,7 +225,15 @@ export const gerarContrato = tratar(async (req, res) => {
     } catch (e) { if (e?.code !== 11000) throw e }
   }
   if (!doc) throw new ErroContrato(409, 'Outro contrato foi gerado ao mesmo tempo. Tente de novo.', 'CONCORRENCIA')
-  res.status(201).json({ sucesso: true, documento: resumoDoc(doc) })
+  // Um contrato vivo por projeto: o anterior ainda não assinado fica substituído.
+  await DocumentoGerado.updateMany(
+    { projeto_ref: projeto._id, empresa_id: projeto.empresa_id, tipo: 'contrato', numero: { $lt: doc.numero }, situacao: { $in: ['gerado', 'enviado'] } },
+    { $set: { situacao: 'substituido', substituido_por: doc.numero },
+      $push: { eventos: { em: new Date(), por, nome, acao: 'substituido', detalhe: `substituído pelo contrato nº ${doc.numero}` } } },
+  )
+  await DocumentoGerado.updateOne({ _id: doc._id },
+    { $push: { eventos: { em: new Date(), por, nome, acao: 'gerado', detalhe: `${template.nome} v${template.versao}` } } })
+  res.status(201).json({ sucesso: true, documento: resumoDoc(await DocumentoGerado.findById(doc._id).lean()) })
 })
 
 export const pdfDoContrato = tratar(async (req, res) => {
@@ -224,3 +246,32 @@ export const pdfDoContrato = tratar(async (req, res) => {
   })
   enviarPdf(res, pdf, `contrato-${d.numero}.pdf`)
 })
+
+// ─── Pacote para assinatura (2026-12-06) ─────────────────────────────────────
+async function documentoDoReq(req) {
+  const projeto = await projetoDoReq(req)
+  if (!mongoose.isValidObjectId(req.params.docId)) throw new ErroContrato(400, 'ID inválido.', 'ID_INVALIDO')
+  const doc = await DocumentoGerado.findOne({ _id: req.params.docId, projeto_ref: projeto._id, empresa_id: projeto.empresa_id }).lean()
+  if (!doc) throw new ErroContrato(404, 'Contrato não encontrado.', 'NAO_ENCONTRADO')
+  return doc
+}
+
+/**
+ * Aplica um passo com trava pela situação lida: dois cliques (ou duas pessoas)
+ * não registram o mesmo passo duas vezes.
+ */
+async function aplicarPasso(req, res, calcular) {
+  const doc = await documentoDoReq(req)
+  const quem = await autor(req)
+  const r = calcular(doc, req.body ?? {}, { por: quem.por, nome: quem.nome, agora: new Date() })
+  const filtro = { _id: doc._id, situacao: r.de ?? doc.situacao }
+  const atualizado = await DocumentoGerado.findOneAndUpdate(filtro,
+    { $set: r.set, $push: { eventos: { $each: [r.evento], $slice: -200 } } }, { returnDocument: 'after' }).lean()
+  if (!atualizado) throw new ErroContrato(409, 'O contrato mudou enquanto você registrava. Recarregue.', 'CONCORRENCIA')
+  res.json({ sucesso: true, documento: resumoDoc(atualizado) })
+}
+
+export const envioContrato = tratar((req, res) => aplicarPasso(req, res, registrarEnvio))
+export const assinaturaContrato = tratar((req, res) => aplicarPasso(req, res, registrarAssinatura))
+export const desfazerContrato = tratar((req, res) => aplicarPasso(req, res, desfazerPasso))
+export const itensContrato = tratar((req, res) => aplicarPasso(req, res, (doc, body, ctx) => salvarItens(doc, body.itens, ctx)))
