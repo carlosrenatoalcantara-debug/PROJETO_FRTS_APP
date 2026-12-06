@@ -23,7 +23,8 @@ const base = (extra = {}) => ({
     { chave: 'motivo', rotulo: 'Motivo da solicitação', valor: null, origem: 'folha', obrigatorio: true },
     { chave: 'documento', rotulo: 'CPF/CNPJ', valor: '12345678901', origem: 'sistema', obrigatorio: true },
     { chave: 'celular', rotulo: 'Celular do titular', valor: null, origem: 'sistema', obrigatorio: true },
-    { chave: 'uc_numero', rotulo: 'Número', valor: '299', origem: 'sistema', obrigatorio: true, padrao: '299' },
+    { chave: 'uc_numero', rotulo: 'Número', valor: '299', origem: 'sistema', obrigatorio: true, padrao: '299', acao: 'conferir' },
+    { chave: 'uc_bairro', rotulo: 'Bairro', valor: null, origem: 'sistema', obrigatorio: true, acao: 'portal' },
   ] }, { chave: 'coordenadas', titulo: 'Coordenadas', campos: [
     { chave: 'latitude', rotulo: 'Latitude', valor: `-5° 47' 42,12"`, origem: 'derivado', obrigatorio: true,
       partes: [{ rotulo: 'graus', valor: '-5' }, { rotulo: 'min', valor: '47' }, { rotulo: 'seg', valor: '42,12' }] },
@@ -76,6 +77,14 @@ describe('FolhaHomologacao', () => {
     render(<FolhaHomologacao projetoId="p1" />)
     fireEvent.click(await screen.findByLabelText('Copiar Latitude seg'))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('42,12'))
+  })
+
+  it('etiqueta o que preencher, conferir e o que o portal traz', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base())
+    const { container } = render(<FolhaHomologacao projetoId="p1" />)
+    await screen.findByText('Bairro')
+    expect(container.querySelector('[data-acao="portal"]').textContent).toMatch(/vem do portal/)
+    expect(container.querySelector('[data-acao="portal"]').textContent).not.toMatch(/falta no cadastro/)
   })
 
   it('pré-preenchido aparece no campo; grava ao sair só se mudou', async () => {

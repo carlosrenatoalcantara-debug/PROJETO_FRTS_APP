@@ -25,6 +25,14 @@ const EDITAVEIS = {
   uc_cep: { tipo: 'texto' }, uc_logradouro: { tipo: 'texto' }, uc_numero: { tipo: 'texto' },
   uc_bairro: { tipo: 'texto' }, uc_complemento: { tipo: 'texto' },
   cnae_codigo: { tipo: 'texto' }, cnae_descricao: { tipo: 'texto' }, email_fatura: { tipo: 'texto' },
+  uc_codigo: { tipo: 'texto' },
+}
+
+/** O que a Alice faz no campo (o backend decide). */
+const ACAO = {
+  preencher: { texto: 'preencher', card: 'border-amber-300 bg-amber-50/50', tag: 'bg-amber-100 text-amber-800' },
+  conferir: { texto: 'conferir', card: 'border-slate-200 bg-white', tag: 'bg-sky-50 text-sky-700' },
+  portal: { texto: 'portal preenche', card: 'border-slate-100 bg-slate-50 opacity-70', tag: 'bg-slate-200 text-slate-600' },
 }
 
 /** Valor bruto → texto do campo (número com vírgula). */
@@ -122,7 +130,9 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
     <div className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Folha de homologação">
       <h3 className="text-sm font-semibold text-slate-800">Folha de homologação</h3>
       <p className="mt-1 text-xs text-slate-500">
-        Campos na ordem do portal da distribuidora. Clique em Copiar e cole no portal.
+        Mesma ordem e seções do portal. <span className="rounded bg-amber-100 px-1 text-amber-800">preencher</span> = digitar;{' '}
+        <span className="rounded bg-sky-50 px-1 text-sky-700">conferir</span> = veio pronto, só confira;{' '}
+        <span className="rounded bg-slate-200 px-1 text-slate-600">portal preenche</span> = o portal traz pelo código da UC.
       </p>
 
       <label className="mt-3 block text-sm">
@@ -172,17 +182,19 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
             <p className="mt-1 text-[11px] text-slate-500">
               {folha.padrao_entrada.motivo_sugestao}
               {folha.padrao_entrada.potencia_disponivel_kw ? ` Padrão ${folha.padrao_entrada.categoria} disponibiliza ${String(folha.padrao_entrada.potencia_disponivel_kw).replace('.', ',')} kW.` : ''}
-              {' '}Carga e disjuntor = máximo da categoria. Fonte: {folha.padrao_entrada.fonte}.
+              {folha.padrao_entrada.fonte ? ` Carga e disjuntor = máximo da categoria. Fonte: ${folha.padrao_entrada.fonte}.` : ''}
             </p>
           )}
-          <ul className="mt-1 grid gap-2 md:grid-cols-2">
+          <ul className="mt-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {b.campos.filter((c) => c.chave !== 'motivo').map((c) => {
-              const def = EDITAVEIS[c.chave]
+              // O que o portal traz e trava não se edita aqui.
+              const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
+              const a = ACAO[c.acao] ?? ACAO.conferir
               return (
-                <li key={c.chave} className={`rounded border px-3 py-1.5 text-sm ${c.obrigatorio && c.valor === null ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'} ${c.partes ? 'md:col-span-2' : ''}`}>
+                <li key={c.chave} data-acao={c.acao} className={`rounded border px-3 py-1.5 text-sm ${a.card}`}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && <span className="text-red-600"> *</span>}</span>
-                    <span className="text-[10px] text-slate-400">{ORIGEM[c.origem] ?? c.origem}</span>
+                    <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
+                    <span className={`shrink-0 rounded px-1 text-[10px] ${a.tag}`} title={ORIGEM[c.origem] ?? c.origem}>{a.texto}</span>
                   </div>
                   {c.partes ? (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -202,12 +214,18 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                         ) : c.valor !== null ? (
                           <span className="break-words text-slate-900">{c.valor}</span>
                         ) : (
-                          <span className="text-xs text-red-600">{c.obrigatorio ? 'falta no cadastro' : '—'}</span>
+                          <span className={`text-xs ${c.acao === 'portal' ? 'text-slate-500' : 'text-red-600'}`}>
+                            {c.acao === 'portal' ? 'vem do portal' : c.obrigatorio ? 'falta no cadastro' : '—'}
+                          </span>
                         )}
                       </span>
                       <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />
                     </div>
                   )}
+                  {c.chave === 'modalidade' && (folha.modalidades ?? []).find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao))?.ajuda && (
+                    <p className="mt-1 text-[11px] text-slate-500">{folha.modalidades.find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao)).ajuda}</p>
+                  )}
+                  {c.nota && <p className="mt-0.5 text-[11px] text-slate-500">Sugestão: {c.nota}</p>}
                 </li>
               )
             })}
