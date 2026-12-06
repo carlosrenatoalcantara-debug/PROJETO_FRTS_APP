@@ -11,27 +11,32 @@
  * pré-preenchida, e tudo pode ser ajustado.
  *
  * `ramal.embutido` null = fornecimento da distribuidora (sem bitola da tabela).
+ *
+ * `bitola_ramal_mm2` = bitola informada no portal para ramal AÉREO (padrão da
+ * Forte Solar). Vem da última coluna (ramal de distribuição, cobre, F+N+T),
+ * como a Cosern pratica (informado pela Forte Solar em 05/12): M2 10, M3 16,
+ * T6 e T7 10, T8 e T9 16; de T10 em diante, a tabela (25, 35, 50; PVC no T12: 70).
  */
 export const FONTE_TABELA = 'Neoenergia Cosern — Tutorial Ligação Nova 2025, pág. 13 (DIS-NOR-030, Anexo I)'
 
 export const CATEGORIAS_COSERN = Object.freeze([
-  { chave: 'M2', fases: 1, tensao: '220', carga_max_kw: 10, demanda_kva: null, disjuntor_a: 40,
+  { chave: 'M2', bitola_ramal_mm2: 10, fases: 1, tensao: '220', carga_max_kw: 10, demanda_kva: null, disjuntor_a: 40,
     ramal: { embutido: null, subterraneo_xlpe: 6 }, eletroduto: '1 1/4 pol.' },
-  { chave: 'M3', fases: 1, tensao: '220', carga_max_kw: 15, demanda_kva: null, disjuntor_a: 63,
+  { chave: 'M3', bitola_ramal_mm2: 16, fases: 1, tensao: '220', carga_max_kw: 15, demanda_kva: null, disjuntor_a: 63,
     ramal: { embutido: null, subterraneo_xlpe: 16 }, eletroduto: '1 1/4 pol.' },
-  { chave: 'T6', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [0, 21], disjuntor_a: 32,
+  { chave: 'T6', bitola_ramal_mm2: 10, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [0, 21], disjuntor_a: 32,
     ramal: { embutido: null, subterraneo_xlpe: 6 }, eletroduto: '1 1/4 pol.' },
-  { chave: 'T7', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [21.2, 26], disjuntor_a: 40,
+  { chave: 'T7', bitola_ramal_mm2: 10, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [21.2, 26], disjuntor_a: 40,
     ramal: { embutido: null, subterraneo_xlpe: 6 }, eletroduto: '1 1/4 pol.' },
-  { chave: 'T8', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [26.1, 33], disjuntor_a: 50,
+  { chave: 'T8', bitola_ramal_mm2: 16, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [26.1, 33], disjuntor_a: 50,
     ramal: { embutido: null, subterraneo_xlpe: 10 }, eletroduto: '1 1/4 pol.' },
-  { chave: 'T9', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [33.1, 40], disjuntor_a: 63,
+  { chave: 'T9', bitola_ramal_mm2: 16, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [33.1, 40], disjuntor_a: 63,
     ramal: { embutido: null, subterraneo_xlpe: 16 }, eletroduto: '1 1/4 pol.' },
-  { chave: 'T10', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [40.1, 52], disjuntor_a: 80,
+  { chave: 'T10', bitola_ramal_mm2: 25, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [40.1, 52], disjuntor_a: 80,
     ramal: { embutido: { xlpe: 16, pvc: 25 }, subterraneo_xlpe: 25 }, eletroduto: '2 pol.' },
-  { chave: 'T11', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [52.1, 66], disjuntor_a: 100,
+  { chave: 'T11', bitola_ramal_mm2: 35, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [52.1, 66], disjuntor_a: 100,
     ramal: { embutido: { xlpe: 25, pvc: 35 }, subterraneo_xlpe: 35 }, eletroduto: '2 pol.' },
-  { chave: 'T12', fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [66.1, 75], disjuntor_a: 125,
+  { chave: 'T12', bitola_ramal_mm2: 50, fases: 3, tensao: '380/220', carga_max_kw: 75, demanda_kva: [66.1, 75], disjuntor_a: 125,
     ramal: { embutido: { xlpe: 50, pvc: 70 }, subterraneo_xlpe: 50 }, eletroduto: '2 pol.' },
 ])
 
@@ -70,12 +75,10 @@ export function categoriaSugerida({ fases, potenciaCaKw = null }) {
   return { categoria: maior, motivo: `A usina (${p.toLocaleString('pt-BR')} kW) passa do padrão ${maior.chave}: conferir aumento de carga.` }
 }
 
-/** Bitola da tabela para o tipo de ramal e a isolação. `null` = a tabela não dá (fornecimento da distribuidora). */
-export function bitolaDaTabela(cat, { ramalTipo = null, isolacao = 'xlpe_hepr_cobre' } = {}) {
+/** Bitola do ramal: subterrâneo pela coluna subterrâneo; aéreo (padrão) pela prática da Cosern. */
+export function bitolaDaTabela(cat, { ramalTipo = 'aereo', isolacao = 'xlpe_hepr_cobre' } = {}) {
   if (!cat) return null
   if (ramalTipo === 'subterraneo') return isolacao === 'xlpe_hepr_cobre' ? cat.ramal.subterraneo_xlpe : null
-  if (cat.ramal.embutido) return isolacao === 'pvc_cobre' ? cat.ramal.embutido.pvc : cat.ramal.embutido.xlpe
-  // Aéreo/embutido com ramal da distribuidora: a tabela não fixa bitola de entrada;
-  // usa-se a do cobre do ramal (coluna subterrâneo, XLPE) como referência.
-  return isolacao === 'xlpe_hepr_cobre' ? cat.ramal.subterraneo_xlpe : null
+  if (cat.chave === 'T12' && isolacao === 'pvc_cobre') return 70
+  return cat.bitola_ramal_mm2
 }
