@@ -32,6 +32,9 @@ const EDITAVEIS = {
   protecao_ca_a: { tipo: 'numero' }, protecao_cc_a: { tipo: 'numero' },
 }
 
+/** Campos que pedem 2 colunas (texto longo); o resto é dado curto. */
+const LARGOS = new Set(['titular', 'email_titular', 'uc_logradouro', 'cnae_descricao', 'email_fatura'])
+
 /** O que a Alice faz no campo (o backend decide). */
 const ACAO = {
   preencher: { texto: 'preencher', card: 'border-l-amber-400 bg-amber-50/40' },
@@ -48,7 +51,7 @@ function Editor({ campo, def, folha, salvar, desabilitado }) {
   const efetivo = atual ?? campo.padrao ?? null
   const [valor, setValor] = useState(paraTexto(efetivo, def.tipo))
   useEffect(() => { setValor(paraTexto(efetivo, def.tipo)) }, [efetivo, def.tipo])
-  const cls = 'w-full min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-sm disabled:bg-slate-50'
+  const cls = 'w-full min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-[15px] font-medium text-slate-900 disabled:bg-slate-50'
   const rotulo = `Editar ${campo.rotulo}`
 
   if (def.tipo === 'opcao') {
@@ -190,7 +193,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
         <section key={b.chave} className="mt-4">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{b.titulo}</h4>
           {/* Equipamento novo sem toda a ficha: a Safira pesquisa e propõe (marca, modelo e dados). */}
-          {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" ids={b.campos.map((c) => c.equipamento_id)} />}
+          {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" projetoId={projetoId} ids={b.campos.map((c) => c.equipamento_id)} />}
           {b.chave === 'uc' && folha.padrao_entrada && (
             <p className="mt-1 text-[11px] text-slate-500">
               {folha.padrao_entrada.motivo_sugestao}
@@ -198,20 +201,21 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
               {folha.padrao_entrada.fonte ? ` Carga e disjuntor = máximo da categoria. Fonte: ${folha.padrao_entrada.fonte}.` : ''}
             </p>
           )}
-          <ul className="mt-1 grid gap-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">
             {b.campos.filter((c) => c.chave !== 'motivo').map((c) => {
               // O que o portal traz e trava não se edita aqui.
               const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
               const a = ACAO[c.acao] ?? ACAO.conferir
               const comPartes = c.partes && b.chave !== 'coordenadas'
-              // Campos com partes (equipamentos) ou textos longos ocupam a linha toda do quadro.
-              const largo = comPartes || (typeof c.valor === 'string' && c.valor.length > 40)
+              // Equipamentos (partes) usam a linha toda; nome, e-mail, logradouro e texto longo, 2 colunas.
+              const largura = comPartes ? 'col-span-2 sm:col-span-3 lg:col-span-4'
+                : (LARGOS.has(c.chave) || (typeof c.valor === 'string' && c.valor.length > 28)) ? 'col-span-2' : ''
               return (
                 <li key={c.chave} data-acao={c.acao} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
-                  className={`rounded border border-l-4 border-slate-200 px-2 py-1 text-sm ${a.card} ${largo ? 'sm:col-span-2' : ''}`}>
+                  className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura}`}>
                   {comPartes ? (
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-500">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                       {c.partes.map((p) => (
                         <span key={p.rotulo} className="flex items-center gap-0.5">
                           <span className="text-[10px] text-slate-500">{p.rotulo}</span>
@@ -221,23 +225,25 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                       ))}
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2">
-                      <span className="line-clamp-2 max-w-[42%] shrink-0 text-xs leading-tight text-slate-600" title={c.rotulo}>
-                        {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
-                      </span>
-                      <span className="min-w-0 flex-1">
+                    <>
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="truncate text-[10px] uppercase leading-tight tracking-wide text-slate-500" title={c.rotulo}>
+                          {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
+                        </span>
+                        <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />
+                      </div>
+                      <div className="min-w-0">
                         {def ? (
                           <Editor campo={c} def={def} folha={folha} salvar={salvar} desabilitado={!podeEditar || salvando} />
                         ) : c.valor !== null ? (
-                          <span className="block break-words text-slate-900">{c.valor}</span>
+                          <span className="block break-words text-[15px] font-medium leading-snug text-slate-900">{c.valor}</span>
                         ) : (
                           <span className={`text-xs ${c.acao === 'portal' ? 'text-slate-500' : 'text-red-600'}`}>
                             {c.acao === 'portal' ? 'vem do portal' : c.obrigatorio ? 'falta no cadastro' : '—'}
                           </span>
                         )}
-                      </span>
-                      <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />
-                    </div>
+                      </div>
+                    </>
                   )}
                   {c.chave === 'modalidade' && (folha.modalidades ?? []).find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao))?.ajuda && (
                     <p className="mt-1 text-[11px] text-slate-500">{folha.modalidades.find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao)).ajuda}</p>

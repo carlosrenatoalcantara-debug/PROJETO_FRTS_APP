@@ -172,3 +172,26 @@ export function mapaMarcaCerta(equipamentos = []) {
   for (const n of normalizacoesDeMarca(equipamentos)) for (const t of n.trocar) m.set(t._id, { canonica: n.canonica, grafias: n.grafias })
   return m
 }
+
+/**
+ * Equipamentos que um projeto usa: ids de referência (em qualquer nível de
+ * `equipamentos` e `arranjos`) e, para item sem id, fabricante+modelo.
+ * @returns {{ ids: string[], semId: Array<{fabricante, modelo}> }}
+ */
+export function equipamentosDoProjeto(projeto) {
+  const ids = new Set(); const semId = []
+  const andar = (v) => {
+    if (Array.isArray(v)) { v.forEach(andar); return }
+    if (!v || typeof v !== 'object' || typeof v.toHexString === 'function' || v instanceof Date) return
+    let achou = false
+    for (const k of [...CHAVES_REFERENCIA, 'id']) {
+      const x = v[k]
+      const s = x == null ? '' : typeof x.toHexString === 'function' ? x.toHexString() : String(x)
+      if (/^[a-f0-9]{24}$/i.test(s)) { ids.add(s.toLowerCase()); achou = true }
+    }
+    if (!achou && v.modelo && (v.fabricante || v.marca)) semId.push({ fabricante: v.fabricante || v.marca, modelo: v.modelo })
+    for (const x of Object.values(v)) if (x && typeof x === 'object') andar(x)
+  }
+  andar(projeto?.equipamentos); andar(projeto?.arranjos)
+  return { ids: [...ids], semId }
+}

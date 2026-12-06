@@ -22,12 +22,55 @@ const AGUARDANDO = new Set([STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_M
 /** Campos de identidade (fora de `especificacoes`): vão para o formulário da concessionária. */
 export const CAMPOS_IDENTIDADE = Object.freeze({ fabricante: 'Fabricante', modelo: 'Modelo' })
 
-/** O que a Safira tem a fazer neste cadastro (dados faltando e/ou fabricante ausente). */
+const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n !== 0 ? n : null }
+const SEVERAS = new Set(['critico', 'alto'])
+
+/**
+ * Valores PREENCHIDOS que não fecham com a física (auditoria do AE + regras
+ * próprias). Viram motivo para ir à ficha conferir — nunca são trocados sem ela.
+ *   • inversor: potência máxima fora de 0,9–3× a nominal (ex.: 2000 "kW" em
+ *     micro de 2 kW = W gravado como kW); Iac fora de 0,85–1,5× P/V;
+ *   • módulo: Vmp ≥ Voc, Imp ≥ Isc, Vmp×Imp longe da potência, coef. Voc fora de −0,6…0;
+ *   • alertas críticos/altos do motor de qualidade do catálogo (campo apontado).
+ * @returns {Array<{campo: string, motivo: string}>}
+ */
+export function valoresSuspeitos(eq) {
+  const e = eq?.especificacoes || {}
+  const out = []
+  const add = (campo, motivo) => { if (!out.some((x) => x.campo === campo)) out.push({ campo, motivo }) }
+  if (eq?.tipo === 'inversor') {
+    const p = num(e.potencia_kw); const pmax = num(e.potencia_maxima_kw); const iac = num(e.corrente_ac_saida)
+    if (p && pmax && (pmax > p * 3 || pmax < p * 0.9)) add('potencia_maxima_kw', `potência máxima ${pmax} kW não combina com a nominal ${p} kW`)
+    if (p && iac) {
+      const fases = num(e.fases) === 3 ? 3 : 1
+      const v = num(e.tensao_ac) ?? (fases === 3 ? 380 : 220)
+      const esperada = (p * 1000) / (fases === 3 ? Math.sqrt(3) * v : v)
+      const r = iac / esperada
+      if (r < 0.85 || r > 1.5) add('corrente_ac_saida', `corrente CA ${iac} A; ${p} kW em ${v} V dá ~${esperada.toFixed(1)} A`)
+    }
+  }
+  if (eq?.tipo === 'modulo') {
+    const voc = num(e.voc); const vmp = num(e.vmp); const isc = num(e.isc); const imp = num(e.imp); const wp = num(e.potencia_wp)
+    const coef = num(e.coef_temp_voc)
+    if (voc && vmp && vmp >= voc) add('vmp', `Vmp ${vmp} V não pode ser ≥ Voc ${voc} V`)
+    if (isc && imp && imp >= isc) add('imp', `Imp ${imp} A não pode ser ≥ Isc ${isc} A`)
+    if (wp && vmp && imp && Math.abs(vmp * imp / wp - 1) > 0.1) add('potencia_wp', `Vmp × Imp = ${(vmp * imp).toFixed(0)} W, cadastro diz ${wp} Wp`)
+    if (coef !== null && (coef > 0 || coef < -0.6)) add('coef_temp_voc', `coef. Voc ${coef} %/°C fora da faixa (−0,6…0)`)
+  }
+  for (const a of eq?.qualidade?.alertas ?? []) {
+    // Só dado técnico; marca/modelo têm regra própria (camposDeIdentidade, padronização de marca).
+    if (SEVERAS.has(a?.severidade) && a?.campo && !CAMPOS_IDENTIDADE[a.campo]) add(a.campo, a.mensagem || a.descricao || a.codigo || 'alerta do motor de qualidade')
+  }
+  return out
+}
+
+/** O que a Safira tem a fazer neste cadastro (dados faltando, valor suspeito, fabricante ausente). */
 export function pendenciasDoCadastro(eq) {
-  const lacunas = lacunasDoEquipamento(eq.tipo, eq.especificacoes || {})
+  const lacunas = { ...lacunasDoEquipamento(eq.tipo, eq.especificacoes || {}), suspeitos: valoresSuspeitos(eq) }
   return { lacunas, semFabricante: fabricanteAusente(eq.fabricante) }
 }
-const temPendencia = ({ lacunas, semFabricante }) => semFabricante || lacunas.obrigatorios.length > 0 || lacunas.complementares.length > 0
+const temPendencia = ({ lacunas, semFabricante }) => semFabricante || lacunas.obrigatorios.length > 0
+  || lacunas.complementares.length > 0 || (lacunas.suspeitos?.length ?? 0) > 0
 
 /**
  * Pedido explícito (botão no unifilar / homologação): diz por que cada um
@@ -36,7 +79,7 @@ const temPendencia = ({ lacunas, semFabricante }) => semFabricante || lacunas.ob
 export function motivoDeFora(eq, ultima) {
   if (!eq) return 'não está no catálogo'
   if (!TIPOS_SAFIRA.includes(eq.tipo)) return 'tipo de equipamento fora da Safira'
-  if (!temPendencia(pendenciasDoCadastro(eq))) return 'cadastro já completo'
+  if (!temPendencia(pendenciasDoCadastro(eq))) return 'cadastro completo e coerente'
   if (ultima && AGUARDANDO.has(ultima.status)) return 'já tem proposta aguardando aprovação'
   return null
 }
@@ -98,9 +141,12 @@ export function montarProposta(equipamento, lacunas, resultado) {
   }
   const linhas = compararComFicha(equipamento.tipo, equipamento.especificacoes || {}, resultado.especificacoes)
   const outras = resultado.ficha?.versoes_consideradas ?? []
+  const suspeitos = new Map((lacunas?.suspeitos ?? []).map((x) => [x.campo, x.motivo]))
   const campos = linhas.filter((l) => l.situacao !== SITUACAO.CONFERE).map((l) => ({
     key: l.campo.key, label: l.campo.label, atual: l.atual, proposto: l.proposto, situacao: l.situacao,
     outra_versao_diz: outraVersao(outras, l.campo),
+    // Valor do cadastro que a auditoria apontou: a ficha diverge → vem marcado para corrigir.
+    suspeito: suspeitos.get(l.campo.key) ?? null,
   }))
   campos.unshift(...camposDeIdentidade(equipamento, resultado))
   const confere = linhas.length - campos.filter((c) => !CAMPOS_IDENTIDADE[c.key]).length
@@ -110,8 +156,11 @@ export function montarProposta(equipamento, lacunas, resultado) {
     campos, confere,
     especificacoes_ficha: resultado.especificacoes,
     ficha: resultado.ficha ?? null,
-    mensagem: campos.length ? null
-      : `A ficha confere ${confere} campo(s) e não traz ${[...lacunas.obrigatorios, ...lacunas.complementares].join(', ') || 'nada novo'}.`,
+    mensagem: [
+      suspeitos.size ? `Auditoria: ${[...suspeitos.values()].join('; ')}.` : null,
+      campos.length ? null
+        : `A ficha confere ${confere} campo(s) e não traz ${[...lacunas.obrigatorios, ...lacunas.complementares].join(', ') || 'nada novo'}.`,
+    ].filter(Boolean).join(' ') || null,
   }
 }
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useUnifilar } from '../../providers/UnifilarProvider'
 import { useContrato } from '../../providers/ContratoProvider'
 import BotaoAcao from '../../componentes/BotaoAcao'
+import { useParams } from 'react-router-dom'
 import BotaoSafira from '../../../components/equipamentos/BotaoSafira'
 
 /** Rótulos legíveis dos campos que o servidor nomeia em `proveniencia`/`lacunas`. */
@@ -61,6 +62,7 @@ export default function EtapaUnifilar() {
     svg, origem, proveniencia, lacunas, especificacoes, impedimento,
     snapshot, temSnapshot, carregando, erro, gerar,
   } = useUnifilar()
+  const { id: projetoId } = useParams()
   // A liberação da fase é decisão do servidor — nenhum booleano local de
   // "congelado" é construído aqui (FV-UX-004 / FV-UX-011).
   // FV-DOM-031C: o servidor DECLARA a topologia em `especificacoes.topologia`.
@@ -97,6 +99,7 @@ export default function EtapaUnifilar() {
               </select>
             </label>
           )}
+          <BotaoSafira projetoId={projetoId} />
           <BotaoAcao onAcao={gerar}>Regerar</BotaoAcao>
         </div>
       </header>

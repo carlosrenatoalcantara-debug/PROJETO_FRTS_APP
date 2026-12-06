@@ -128,7 +128,7 @@ try {
     }
   }
   const ex = await SafiraExecucao.create({ gatilho: 'manual' })
-  await executarRodada(ex._id, { deps: { buscarFicha: buscarFalso, extrair: async () => ({ itens: [] }) } })
+  await executarRodada(ex._id, { deps: { intervaloMs: 0, buscarFicha: buscarFalso, extrair: async () => ({ itens: [] }) } })
   const fim = await SafiraExecucao.findById(ex._id).lean()
   ok(fim.status === 'concluida' && fim.processados === 3, `rodada concluída com 3 equipamentos (${fim.status}/${fim.processados})`)
   ok([...chamadas].sort().join() === 'TECH SPI6000-B2:cadastro,TSM-NEG21C:cadastro,TSM-NEG21C:web',
@@ -175,7 +175,7 @@ try {
   const semMarca = await Equipamento.create({ tipo: 'inversor', fabricante: 'Não especificado no documento', modelo: 'SUN2000 G3-US-220',
     especificacoes: { potencia_kw: 2, corrente_ac_saida: 9.1 } })
   const ex2 = await SafiraExecucao.create({ gatilho: 'manual' })
-  await executarRodada(ex2._id, { ids: [String(semMarca._id)], deps: {
+  await executarRodada(ex2._id, { ids: [String(semMarca._id)], deps: { intervaloMs: 0,
     buscarFicha: async () => ({ origem: 'busca_web', url: 'https://deye.example/g3.pdf', fabricante_ficha: 'Deye', modelo_ficha: 'SUN2000G3-US-220',
       especificacoes: { potencia_kw: 2, corrente_ac_saida: 9.1 } }),
     extrair: async () => ({ itens: [] }) } })
@@ -190,7 +190,7 @@ try {
   const completo = await Equipamento.create({ tipo: 'modulo', fabricante: 'X', modelo: 'Y', especificacoes: modCompleto })
   const inexistente = String(new mongoose.Types.ObjectId())
   const r2 = await iniciarRodada({ gatilho: 'manual', ids: [String(completo._id), inexistente] })
-  ok(r2.rodada === null && r2.ignorados.find((i) => i.id === String(completo._id))?.motivo === 'cadastro já completo'
+  ok(r2.rodada === null && r2.ignorados.find((i) => i.id === String(completo._id))?.motivo === 'cadastro completo e coerente'
     && r2.ignorados.find((i) => i.id === inexistente)?.motivo === 'não está no catálogo',
     `pedido pelo botão explica quem não precisa (${JSON.stringify(r2.ignorados.map((i) => i.motivo))})`)
 } finally {

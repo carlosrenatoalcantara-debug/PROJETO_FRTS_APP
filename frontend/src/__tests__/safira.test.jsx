@@ -67,7 +67,7 @@ describe('Safira', () => {
     global.fetch = vi.fn(() => resp({ ok: true, rodada: { _id: 'r1' },
       alvos: [{ id: 'e1', rotulo: 'Trina Solar TSM-NEG21C' }], ignorados: [{ id: 'e9', rotulo: 'Deye SUN-5K', motivo: 'cadastro já completo' }] }))
     render(<MemoryRouter><BotaoSafira ids={['e1', 'e9', null, 'e1']} /></MemoryRouter>)
-    fireEvent.click(screen.getByText('Safira'))
+    fireEvent.click(screen.getByText(/Safira/))
     expect(await screen.findByText(/pesquisando Trina Solar TSM-NEG21C/)).toBeTruthy()
     expect(screen.getByText(/Deye SUN-5K: cadastro já completo/)).toBeTruthy()
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ids: ['e1', 'e9'] })
@@ -104,5 +104,26 @@ describe('Safira', () => {
     expect(await screen.findByText(/unificado em SUN2000 G3-US-220/)).toBeTruthy()
     const corpos = global.fetch.mock.calls.filter(([u]) => u === '/api/safira/unificar').map(([, o]) => JSON.parse(o.body))
     expect(corpos.at(-1)).toEqual({ manter: 'k', remover: 'r', confirmar: true })
+  })
+
+  it('botão com projeto aparece sempre e manda o projeto (a Safira acha os equipamentos)', async () => {
+    global.fetch = vi.fn(() => resp({ ok: true, rodada: null, alvos: [], ignorados: [], marcas: 0 }))
+    render(<MemoryRouter><BotaoSafira projetoId="p9" /></MemoryRouter>)
+    fireEvent.click(screen.getByText(/Safira/))
+    expect(await screen.findByText(/ficha em dia/)).toBeTruthy()
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ projeto_id: 'p9', ids: [] })
+  })
+
+  it('valor do cadastro apontado pela auditoria vem marcado para corrigir', async () => {
+    const SUS = { ...PENDENTE, _id: 'p7', equipamento_id: 'e7', campos: [
+      { key: 'potencia_maxima_kw', label: 'Potência máxima', atual: 2000, proposto: 2, situacao: 'diverge', suspeito: 'potência máxima 2000 kW não combina com a nominal 2 kW' }] }
+    global.fetch = vi.fn((url) => {
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false })
+      if (url.startsWith('/api/safira/propostas')) return resp({ ok: true, propostas: [SUS] })
+      return resp({ ok: true, grupos: [] })
+    })
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    expect((await screen.findByLabelText('Aprovar Potência máxima')).checked).toBe(true)
+    expect(screen.getByText(/cadastro incoerente: potência máxima 2000 kW/)).toBeTruthy()
   })
 })

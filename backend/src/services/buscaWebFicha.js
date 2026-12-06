@@ -27,15 +27,27 @@ const pergunta = ({ fabricante, modelo }) => [
 const RE_URL = /https?:\/\/[^\s<>"'`)\]]+/gi
 const limparUrl = (u) => String(u).replace(/[.,;:]+$/, '')
 
+const ESPERA_MAX_MS = 65000
+/** Tempo que o Google pede no 429 (RetryInfo.retryDelay "37s"); sem isso, 30 s. */
+export function esperaPedida(corpo) {
+  const d = (corpo?.error?.details ?? []).find((x) => x?.retryDelay)?.retryDelay
+  const s = Number(String(d ?? '').replace(/s$/, ''))
+  return Number.isFinite(s) && s > 0 ? Math.ceil(s * 1000) + 1000 : 30000
+}
+
+/** Claude sem crédito: não insiste por 30 min (cada chamada só devolveria o mesmo erro). */
+let claudeSemCreditoAte = 0
+
 /** O buscador não respondeu (cota, crédito, rede) — diferente de "procurou e não achou". */
 export class BuscadorIndisponivel extends Error {
   constructor(nome, motivo) { super(`${nome}: ${motivo}`); this.nome = nome; this.motivo = motivo }
 }
 
 /** Gemini + Google Search (REST: a ferramenta google_search não depende da versão do SDK). */
-async function viaGemini(alvo, { fetchFn = fetch } = {}) {
+export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dormir = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const key = getGoogleKey()
   if (!key) return []
+  const esgotados = []
   const corpo = { contents: [{ parts: [{ text: pergunta(alvo) }] }], tools: [{ google_search: {} }] }
   for (const modelo of modelosGemini()) {
     const ctrl = new AbortController()
@@ -50,6 +62,11 @@ async function viaGemini(alvo, { fetchFn = fetch } = {}) {
       if (!res.ok) {
         const msg = `${res.status} ${j?.error?.message ?? ''}`
         if (ehErroDeModelo(msg) || ehErroDeCapacidade(msg)) continue
+        // Cota gratuita (429): cada modelo tem a sua — tenta o próximo; no último, espera o tempo pedido e repete uma vez.
+        if (res.status === 429) {
+          esgotados.push({ modelo, espera: esperaPedida(j) })
+          continue
+        }
         console.warn('[busca-ficha] gemini recusou:', res.status)
         throw new BuscadorIndisponivel('gemini', res.status === 429 ? 'cota esgotada (429)' : `recusou (${res.status})`)
       }
@@ -64,13 +81,20 @@ async function viaGemini(alvo, { fetchFn = fetch } = {}) {
       clearTimeout(t)
     }
   }
-  throw new BuscadorIndisponivel('gemini', 'todos os modelos sem capacidade agora')
+  if (esgotados.length && !jaEsperou) {
+    const espera = Math.min(Math.max(...esgotados.map((x) => x.espera)), ESPERA_MAX_MS)
+    console.warn(`[busca-ficha] gemini: cota gratuita no limite, aguardando ${Math.round(espera / 1000)} s`)
+    await dormir(espera)
+    return viaGemini(alvo, { fetchFn, jaEsperou: true, dormir })
+  }
+  throw new BuscadorIndisponivel('gemini', esgotados.length ? 'cota gratuita esgotada (429)' : 'todos os modelos sem capacidade agora')
 }
 
 /** Claude + web_search (ferramenta do servidor da Anthropic). */
 async function viaClaude(alvo) {
   const key = getAnthropicKey()
   if (!key) return []
+  if (Date.now() < claudeSemCreditoAte) throw new BuscadorIndisponivel('claude', 'sem crédito na conta da Anthropic')
   try {
     const { default: Anthropic } = await import('@anthropic-ai/sdk')
     const client = new Anthropic({ apiKey: key, timeout: TIMEOUT_MS })
@@ -90,7 +114,8 @@ async function viaClaude(alvo) {
   } catch (e) {
     console.warn('[busca-ficha] claude falhou:', e?.message)
     const msg = String(e?.message ?? e)
-    throw new BuscadorIndisponivel('claude', /credit balance/i.test(msg) ? 'sem crédito na conta da Anthropic' : msg.slice(0, 120))
+    if (/credit balance/i.test(msg)) { claudeSemCreditoAte = Date.now() + 30 * 60000; throw new BuscadorIndisponivel('claude', 'sem crédito na conta da Anthropic') }
+    throw new BuscadorIndisponivel('claude', msg.slice(0, 120))
   }
 }
 

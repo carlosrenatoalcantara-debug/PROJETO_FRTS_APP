@@ -41,6 +41,7 @@ const CampoSchema = new mongoose.Schema({
   situacao: String,                       // novo | diverge
   // Outra versão da ficha (outro PDF do mesmo modelo) traz valor diferente.
   outra_versao_diz: { type: mongoose.Schema.Types.Mixed, default: null },
+  suspeito: { type: String, default: null },   // motivo da auditoria (valor do cadastro incoerente)
 }, { _id: false })
 
 const PropostaSchema = new mongoose.Schema({

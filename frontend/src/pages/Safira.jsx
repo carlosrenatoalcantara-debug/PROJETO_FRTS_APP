@@ -37,7 +37,8 @@ async function chamar(url, opcoes = {}) {
 }
 
 function Proposta({ p, aoDecidir }) {
-  const [marcados, setMarcados] = useState(() => new Set(p.campos.filter((c) => c.situacao === 'novo').map((c) => c.key)))
+  // Novo vem marcado; divergente só quando a auditoria já apontou o valor do cadastro como incoerente.
+  const [marcados, setMarcados] = useState(() => new Set(p.campos.filter((c) => c.situacao === 'novo' || c.suspeito).map((c) => c.key)))
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState(null)
   const aberta = ABERTOS.has(p.status)
@@ -92,7 +93,10 @@ function Proposta({ p, aoDecidir }) {
                     {mostrar(c.proposto)}
                     {c.outra_versao_diz && <div className="text-xs text-amber-700">outra versão da ficha diz {mostrar(c.outra_versao_diz.valor)}</div>}
                   </td>
-                  <td>{c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}</td>
+                  <td>
+                    {c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}
+                    {c.suspeito && <div className="text-xs text-red-700">cadastro incoerente: {c.suspeito}</div>}
+                  </td>
                 </tr>
               ))}
             </tbody>

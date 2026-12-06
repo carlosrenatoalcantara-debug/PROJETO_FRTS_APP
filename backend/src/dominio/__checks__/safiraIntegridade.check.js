@@ -91,6 +91,43 @@ ok(cod === 'BUSCA_INDISPONIVEL', `sem nenhum buscador respondendo: BUSCA_INDISPO
 const umOk = await localizarFichaNaWeb({ fabricante: 'SAJ', modelo: 'X' }, { buscadores: [fora[0], ['claude', async () => []]] })
 ok(umOk.indisponiveis.length === 1, 'um respondeu sem achar: continua sendo "não achou"')
 
+// ── 3c. auditoria de valores preenchidos ──
+const { valoresSuspeitos, pendenciasDoCadastro } = await import('../safira/safira.js')
+const { equipamentosDoProjeto } = await import('../safira/integridade.js')
+const deye = { tipo: 'inversor', especificacoes: { potencia_kw: 2, potencia_maxima_kw: 2000, corrente_ac_saida: 9.1 } }
+const sus = valoresSuspeitos(deye)
+ok(sus.map((x) => x.campo).join() === 'potencia_maxima_kw', `Deye: 2000 "kW" em micro de 2 kW é apontado; Iac 9,1 A em 220 V é coerente (${JSON.stringify(sus)})`)
+ok(valoresSuspeitos({ tipo: 'inversor', especificacoes: { potencia_kw: 8, corrente_ac_saida: 3.48 } })[0]?.campo === 'corrente_ac_saida', 'Iac 10× menor que P/V é apontado')
+ok(valoresSuspeitos({ tipo: 'inversor', especificacoes: { potencia_kw: 15, fases: 3, corrente_ac_saida: 22.8 } }).length === 0, 'trifásico 380 V: 15 kW / 22,8 A é coerente')
+ok(valoresSuspeitos({ tipo: 'modulo', especificacoes: { potencia_wp: 610, voc: 49, vmp: 50, isc: 15, imp: 14.6, coef_temp_voc: -0.25 } })[0]?.campo === 'vmp', 'módulo: Vmp ≥ Voc é apontado')
+ok(valoresSuspeitos({ tipo: 'modulo', especificacoes: {}, qualidade: { alertas: [{ severidade: 'critico', campo: 'isc', mensagem: 'Isc fora da faixa' }, { severidade: 'baixo', campo: 'noct' }] } })
+  .map((x) => x.campo).join() === 'isc', 'alerta crítico do motor de qualidade entra; baixo não')
+const completoSuspeito = { tipo: 'inversor', fabricante: 'Deye', modelo: 'SUN2000G3-US-220', especificacoes: { tipo_topologia: 'MICRO', potencia_kw: 2, potencia_maxima_kw: 2000, corrente_ac_saida: 9.1, entradas: 4, tensao_mppt_min: 20, tensao_mppt_max: 60, corrente_max_entrada: 13, potencia_modulo_max_w: 600 } }
+ok(pendenciasDoCadastro(completoSuspeito).lacunas.suspeitos.length === 1, 'cadastro completo com valor incoerente vira alvo')
+
+// botão do projeto: a Safira acha os equipamentos sozinha
+const ep = equipamentosDoProjeto({
+  equipamentos: { inversor: { id: String(oid(5)) }, paineis: [{ fabricante: 'DAH', modelo: 'DHN-72X16 610W' }] },
+  arranjos: [{ inversores: [{ equipamento_id: oid(6) }], configuracao_eletrica: { micros: [{ equipamento_id: oid(6) }] } }],
+})
+ok(ep.ids.sort().join() === [String(oid(5)), String(oid(6))].sort().join() && ep.semId[0]?.modelo === 'DHN-72X16 610W',
+  'projeto: ids de qualquer nível e item sem id pelo modelo')
+
+// Gemini gratuito: 429 → próximo modelo; todos no limite → espera o tempo pedido e repete
+const { viaGemini, esperaPedida } = await import('../../services/buscaWebFicha.js')
+ok(esperaPedida({ error: { details: [{ retryDelay: '37s' }] } }) === 38000, 'espera = retryDelay do Google + 1 s')
+process.env.GEMINI_API_KEY ||= 'x-teste'
+let chamadasG = 0; const esperas = []
+const fetch429 = async () => {
+  chamadasG++
+  const ok200 = esperas.length > 0   // todos os modelos no limite até a espera
+  return { ok: ok200, status: ok200 ? 200 : 429, json: async () => (ok200
+    ? { candidates: [{ content: { parts: [{ text: 'https://saj.example/r5.pdf' }] } }] }
+    : { error: { message: 'quota', details: [{ retryDelay: '2s' }] } }) }
+}
+const urlsG = await viaGemini({ fabricante: 'SAJ', modelo: 'R5' }, { fetchFn: fetch429, dormir: async (ms) => { esperas.push(ms) } })
+ok(urlsG.includes('https://saj.example/r5.pdf') && esperas.length === 1, `429 em todos: espera ${esperas} ms e acha (${chamadasG} chamadas)`)
+
 // ── 4. banco ──
 const mongo = await MongoMemoryServer.create()
 await mongoose.connect(mongo.getUri())

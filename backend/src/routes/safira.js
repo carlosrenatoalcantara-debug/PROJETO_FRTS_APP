@@ -8,7 +8,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import {
   iniciarRodada, rodadaEmAndamento, ultimaRodada, listarPropostas,
-  aprovarProposta, rejeitarProposta, ErroSafira,
+  aprovarProposta, rejeitarProposta, ErroSafira, idsDoProjeto,
 } from '../services/safiraService.js'
 import { unificar } from '../services/safiraUnificar.js'
 
@@ -31,7 +31,13 @@ router.get('/estado', async (_req, res) => {
 
 router.post('/rodar', async (req, res) => {
   try {
-    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => mongoose.Types.ObjectId.isValid(x)) : null
+    let ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => mongoose.Types.ObjectId.isValid(x)) : null
+    // Botão do projeto: a Safira descobre sozinha os equipamentos que ele usa.
+    if (req.body?.projeto_id) {
+      if (!mongoose.Types.ObjectId.isValid(req.body.projeto_id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'Projeto inválido.' })
+      ids = [...new Set([...(ids ?? []), ...(await idsDoProjeto(req.body.projeto_id, req.auth?.empresa_id ?? null))])]
+      if (!ids.length) return res.json({ ok: true, rodada: null, alvos: [], ignorados: [], marcas: 0, aviso: 'O projeto não usa equipamento do catálogo.' })
+    }
     const r = await iniciarRodada({ gatilho: 'manual', por: quem(req), ids: ids?.length ? ids : null })
     res.status(r.rodada ? 202 : 200).json({ ok: true, ...r })
   } catch (err) { falha(res, err) }

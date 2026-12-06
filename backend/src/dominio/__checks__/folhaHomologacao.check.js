@@ -172,7 +172,7 @@ await mongo.stop()
   const f2 = montarFolha({ projeto: { fatura_extracao: { codigo_instalacao: '7000-123.45' } }, dados: { motivo: 'modificacao_contratual_conexao' } })
   ok(campo(f2, 'uc_codigo')?.valor === '700012345', 'motivo 2: código da UC vem da fatura, só dígitos')
   const f1n = montarFolha({ projeto: { fatura_extracao: { codigo_instalacao: '7000' } }, dados: { motivo: 'ligacao_nova' } })
-  ok(!campo(f1n, 'uc_codigo'), 'ligação nova: sem código da UC')
+  ok(campo(f1n, 'uc_codigo') && campo(f1n, 'uc_codigo').obrigatorio === false, 'ligação nova: conta contrato aparece, mas não é obrigatória')
 }
 
 {

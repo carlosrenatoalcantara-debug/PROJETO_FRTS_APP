@@ -12,13 +12,15 @@ import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora,
   CAMPOS_IDENTIDADE, LIMITE_POR_RODADA,
 } from '../dominio/safira/safira.js'
-import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca } from '../dominio/safira/integridade.js'
+import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
+import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
 import { ORIGEM_DOCUMENTO } from '../dominio/equipamento/fichaFabricante.js'
 
 const TRAVA_HORAS = 2
+const INTERVALO_MS = 8000
 /** Nome sem código de série ("Módulo-590W"): nenhuma busca acha a ficha certa. */
 const NOME_GENERICO = /^(m[óo]dulo|painel|placa|inversor)[\s-]*\d+\s*w?p?$/i
 
@@ -44,7 +46,7 @@ export async function rodadaEmAndamento() {
 /** Catálogo (sem os PDFs em base64) + última proposta de cada equipamento. */
 async function carregarSelecao() {
   const equipamentos = await Equipamento.find({ tipo: { $in: ['modulo', 'inversor'] } })
-    .select('tipo fabricante modelo ativo especificacoes').lean()
+    .select('tipo fabricante modelo ativo especificacoes qualidade.alertas').lean()
   const ultimas = await SafiraProposta.aggregate([
     { $sort: { criada_em: -1 } },
     { $group: { _id: '$equipamento_id', status: { $first: '$status' }, criada_em: { $first: '$criada_em' } } },
@@ -117,6 +119,8 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
       await SafiraProposta.create({ ...proposta, execucao_id: execucaoId })
       feitas.push(proposta)
       await SafiraExecucao.updateOne({ _id: execucaoId }, { $inc: { processados: 1 }, $set: { resumo: resumir(feitas) } })
+      // Cota gratuita do Gemini é por minuto: um intervalo entre equipamentos evita o 429.
+      if (deps.intervaloMs !== 0) await new Promise((r) => setTimeout(r, deps.intervaloMs ?? INTERVALO_MS))
     }
     await SafiraExecucao.updateOne({ _id: execucaoId }, {
       $set: { status: STATUS_EXECUCAO.CONCLUIDA, terminada_em: new Date(), resumo: resumir(feitas) },
@@ -147,8 +151,10 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false }, { busc
     const r = await buscar({ equipamento, extrair: ext })
     const proposta = montarProposta(equipamento, lacunas, r)
     const veioDaWeb = r?.origem === ORIGEM_DOCUMENTO.BUSCA_WEB
+    const temNaFicha = (k) => proposta.especificacoes_ficha?.[k] != null
     const resolveu = lacunasCobertas(lacunas, proposta.campos).length > 0
       || (semFabricante && proposta.campos.some((c) => c.key === 'fabricante'))
+      || ((lacunas.suspeitos?.length ?? 0) > 0 && lacunas.suspeitos.every((x) => temNaFicha(x.campo)))
     if (veioDaWeb || resolveu) return proposta
     // o documento que já tínhamos não traz o campo → web
   } catch (e) {
@@ -241,4 +247,23 @@ export async function rejeitarProposta(id, por = null) {
   proposta.decidida_por = por
   await proposta.save()
   return { ok: true }
+}
+
+/**
+ * Ids do catálogo usados num projeto (botão Safira do unifilar e da homologação).
+ * Item do projeto sem id é casado pelo modelo (mesma sequência de letras e números).
+ */
+export async function idsDoProjeto(projetoId, empresaId = null) {
+  const { ProjetoFV } = await import('../models/ProjetoFV.js')
+  const filtro = { _id: projetoId, ...(empresaId ? { empresa_id: empresaId } : {}) }
+  const projeto = await ProjetoFV.findOne(filtro).select('equipamentos arranjos').lean()
+  if (!projeto) throw new ErroSafira('NAO_ENCONTRADA', 'Projeto não encontrado.')
+  const { ids, semId } = equipamentosDoProjeto(projeto)
+  const existentes = new Set((await Equipamento.find({ _id: { $in: ids } }).select('_id').lean()).map((e) => String(e._id)))
+  if (semId.length) {
+    const chaves = new Set(semId.map((x) => chaveModelo(x.modelo)).filter((k) => k.length >= 4))
+    const cat = await Equipamento.find({ tipo: { $in: ['modulo', 'inversor'] } }).select('modelo').lean()
+    for (const e of cat) if (chaves.has(chaveModelo(e.modelo))) existentes.add(String(e._id))
+  }
+  return [...existentes]
 }

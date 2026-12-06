@@ -410,10 +410,12 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     ] },
     identificacao: { titulo: 'Identificação', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
-      ...(motivo !== 'ligacao_nova' ? [ed('uc_codigo', 'Código da unidade consumidora (só números)', {
-        padrao: digitos(fe.codigo_instalacao) || digitos(fe.numero_cliente) || null, obrigatorio: true })] : []),
       { ...ed('documento', 'CPF/CNPJ do titular', { padrao: doc || null, obrigatorio: true }),
         nota: tipoDoc ? `No portal, escolha ${tipoDoc}.` : null },
+      // Conta contrato (padrão novo da concessionária) ou código do cliente (antigo): mesma função.
+      // Ligação nova ainda não tem UC; o campo fica, mas não é obrigatório.
+      ed('uc_codigo', 'Conta contrato / código do cliente (só números)', {
+        padrao: digitos(fe.codigo_instalacao) || digitos(fe.numero_cliente) || null, obrigatorio: motivo !== 'ligacao_nova' }),
     ] },
     titular: { titulo: 'Titular e endereço', campos: [
       c('classe', 'Classe', classe, 'sistema'),
