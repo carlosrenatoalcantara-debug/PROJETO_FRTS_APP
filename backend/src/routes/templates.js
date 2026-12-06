@@ -8,17 +8,17 @@ import {
 import { MODELOS_INICIAIS, MODELOS_SISTEMA, modeloInicial } from '../dominio/templates/modelosIniciais.js'
 
 /**
- * /api/templates â€” modelos de documento da organizaÃ§Ã£o (2026-12-05).
+ * /api/templates — modelos de documento da organização (2026-12-05).
  *
  * GET    /                      lista (sem arquivados; `?arquivados=1` inclui)
  * GET    /catalogo              campos, blocos, tipos, modelos iniciais e do sistema
  * GET    /:id                   um template
  * POST   /                      cria (corpo completo, ou `{ modelo_inicial }`)
- * PUT    /:id                   edita â€” versÃ£o +1, a anterior vai ao histÃ³rico
- * POST   /:id/arquivar          some das listas (nÃ£o apaga)
+ * PUT    /:id                   edita — versão +1, a anterior vai ao histórico
+ * POST   /:id/arquivar          some das listas (não apaga)
  * POST   /:id/restaurar
  *
- * ProteÃ§Ã£o na montagem (server.js): ler = qualquer Ã¡rea; escrever = ConfiguraÃ§Ãµes.
+ * Proteção na montagem (server.js): ler = qualquer área; escrever = Configurações.
  */
 const router = Router()
 
@@ -51,10 +51,10 @@ router.get('/', async (req, res) => {
 })
 
 router.get('/:id', async (req, res) => {
-  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID invÃ¡lido' })
+  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID inválido' })
   try {
     const t = await TemplateDocumento.findOne(doTenant(req, { _id: req.params.id })).lean()
-    if (!t) return res.status(404).json({ erro: 'Template nÃ£o encontrado' })
+    if (!t) return res.status(404).json({ erro: 'Template não encontrado' })
     res.json({ sucesso: true, template: serializar(t) })
   } catch (e) { res.status(500).json({ erro: e.message }) }
 })
@@ -80,12 +80,12 @@ router.post('/', async (req, res) => {
 })
 
 router.put('/:id', async (req, res) => {
-  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID invÃ¡lido' })
+  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID inválido' })
   try {
     const atual = await TemplateDocumento.findOne(doTenant(req, { _id: req.params.id })).lean()
-    if (!atual) return res.status(404).json({ erro: 'Template nÃ£o encontrado' })
+    if (!atual) return res.status(404).json({ erro: 'Template não encontrado' })
     if (atual.arquivado) return res.status(409).json({ erro: 'Template arquivado: restaure antes de editar.', codigo: 'TEMPLATE_ARQUIVADO' })
-    // EdiÃ§Ã£o concorrente: quem salva com versÃ£o velha nÃ£o sobrescreve o outro.
+    // Edição concorrente: quem salva com versão velha não sobrescreve o outro.
     if (req.body?.versao != null && Number(req.body.versao) !== atual.versao) {
       return res.status(409).json({ erro: 'O template foi alterado por outra pessoa. Recarregue antes de salvar.', codigo: 'VERSAO_DESATUALIZADA', versao_atual: atual.versao })
     }
@@ -110,14 +110,14 @@ router.put('/:id', async (req, res) => {
 })
 
 async function marcarArquivado(req, res, arquivado) {
-  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID invÃ¡lido' })
+  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID inválido' })
   try {
     const r = await TemplateDocumento.findOneAndUpdate(
       doTenant(req, { _id: req.params.id }),
       { $set: { arquivado, arquivado_em: arquivado ? new Date() : null, arquivado_por: arquivado ? quem(req) : null } },
       { returnDocument: 'after' },
     )
-    if (!r) return res.status(404).json({ erro: 'Template nÃ£o encontrado' })
+    if (!r) return res.status(404).json({ erro: 'Template não encontrado' })
     res.json({ sucesso: true, template: serializar(r) })
   } catch (e) { res.status(500).json({ erro: e.message }) }
 }

@@ -117,7 +117,8 @@ await Orcamento.collection.insertOne({
   precificacao: { valor_kit_r: 20000, fornecedor: 'TVI' },
 })
 await EmpresaConfig.collection.insertOne({ chave: 'default', ...EMPRESA })
-const tpl = await TemplateDocumento.create({ empresa_id: tenant, ...modeloInicial('contrato_servico_fv'), origem_modelo: 'contrato_servico_fv' })
+const tpl = await TemplateDocumento.create({ empresa_id: String(tenant), // como a rota /api/templates grava (texto)
+   ...modeloInicial('contrato_servico_fv'), origem_modelo: 'contrato_servico_fv' })
 await TemplateDocumento.create({ empresa_id: tenant, ...modeloInicial('contrato_servico_fv'), nome: 'Arquivado', arquivado: true })
 
 let authAtual = { id: 'u-1', nome: 'Alice', empresa_id: tenant }

@@ -32,6 +32,18 @@ class ErroContrato extends Error {
   constructor(status, mensagem, codigo, extra = {}) { super(mensagem); this.status = status; this.codigo = codigo; this.extra = extra }
 }
 
+/**
+ * `TemplateDocumento.empresa_id` é Mixed e a rota de templates grava o tenant
+ * como TEXTO; o projeto guarda ObjectId. No Mongo os dois não são iguais, e a
+ * busca do contrato voltava vazia ("Nenhum template de contrato cadastrado",
+ * 2026-12-06). Casa as duas formas.
+ */
+const daEmpresa = (id) => {
+  if (id === null || id === undefined) return id
+  const texto = String(id)
+  return mongoose.isValidObjectId(texto) ? { $in: [texto, new mongoose.Types.ObjectId(texto)] } : texto
+}
+
 async function projetoDoReq(req) {
   if (mongoose.connection.readyState !== 1) throw new ErroContrato(503, 'MongoDB indisponível.', 'DB_OFFLINE')
   if (!mongoose.isValidObjectId(req.params.id)) throw new ErroContrato(400, 'ID inválido.', 'ID_INVALIDO')
@@ -53,7 +65,7 @@ function exigirLiberado(projeto, orcamento) {
 async function templateDoReq(req, projeto) {
   const id = req.body?.template_id
   if (!mongoose.isValidObjectId(id)) throw new ErroContrato(400, 'Escolha o template do contrato.', 'TEMPLATE_OBRIGATORIO')
-  const t = await TemplateDocumento.findOne({ _id: id, empresa_id: projeto.empresa_id, tipo: 'contrato', arquivado: false }).lean()
+  const t = await TemplateDocumento.findOne({ _id: id, empresa_id: daEmpresa(projeto.empresa_id), tipo: 'contrato', arquivado: false }).lean()
   if (!t) throw new ErroContrato(404, 'Template de contrato não encontrado (ou arquivado).', 'TEMPLATE_NAO_ENCONTRADO')
   return t
 }
@@ -148,7 +160,7 @@ export const obterContrato = tratar(async (req, res) => {
   const projeto = await projetoDoReq(req)
   const orcamento = await orcamentoAprovado(projeto)
   const [templates, documentos] = await Promise.all([
-    TemplateDocumento.find({ empresa_id: projeto.empresa_id, tipo: 'contrato', arquivado: false, modulo: { $in: ['fv', 'geral'] } })
+    TemplateDocumento.find({ empresa_id: daEmpresa(projeto.empresa_id), tipo: 'contrato', arquivado: false, modulo: { $in: ['fv', 'geral'] } })
       .sort({ nome: 1 }).lean(),
     DocumentoGerado.find({ projeto_ref: projeto._id, empresa_id: projeto.empresa_id, tipo: 'contrato' }).sort({ numero: -1 }).lean(),
   ])
