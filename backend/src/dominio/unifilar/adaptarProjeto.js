@@ -273,10 +273,14 @@ export function adaptarProjetoParaUnifilar(projeto, { nomeCliente = null, modulo
     ['fatura_extracao.tipo_ligacao', fatura.tipo_ligacao],
     ['projeto.tipo_ligacao', projeto.tipo_ligacao],
   ])
-  const tensao = primeiro([
+  const tensaoDeclarada = primeiro([
     ['fatura_extracao.tensao_v', fatura.tensao_v],
     ['projeto.tensao', projeto.tensao],
   ])
+  // Rede local (Cosern): mono/bifásico 220 V, trifásico 380 V. Sem tensão na
+  // fatura, o tipo de ligação a determina — e a fonte diz que foi derivada.
+  const tensao = tensaoDeclarada.valor != null || ligacao.valor == null ? tensaoDeclarada
+    : { valor: /tri/i.test(String(ligacao.valor)) ? 380 : 220, fonte: `rede_local(${ligacao.fonte})` }
   const distribuidora = primeiro([
     ['projeto.distribuidora', projeto.distribuidora],
     ['fatura_extracao.concessionaria', fatura.concessionaria],

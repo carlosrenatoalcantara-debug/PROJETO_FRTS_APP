@@ -320,6 +320,11 @@ function gerarUnifilarMicro(entrada, proveniencia) {
       voc_entrada_v: modelo.modelos[0]?.voc_entrada_frio ?? null,
       vmpp_entrada_v: modelo.modelos[0]?.vmpp_entrada_quente ?? null,
       isc_entrada_a: modelo.modelos[0]?.isc_entrada ?? null,
+      // Pior entrada do sistema: é o Voc máx. e a corrente CC que valem aqui.
+      // Não há "Icc total" num micro — cada entrada é um circuito isolado.
+      voc_max_v: modelo.envelope_cc?.voc_entrada_max ?? null,
+      isc_entrada_max_a: modelo.envelope_cc?.isc_entrada_max ?? null,
+      cabo_dc_mm2: modelo.cabos?.dc?.secao ?? null,
       corrente_ac_a: modelo.sistema.iac,
       // MESMA FORMA do caminho string, campo a campo: `cabo_ac_mm2` é a seção
       // (texto) e `dps` é o OBJETO, que a UX lê como `.modelo · .nivel`.

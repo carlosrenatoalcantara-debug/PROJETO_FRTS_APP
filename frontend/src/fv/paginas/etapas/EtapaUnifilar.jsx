@@ -32,6 +32,15 @@ const ESPECIFICACOES = [
   ['tensao_ac_v', 'Tensão AC', 'V'],
 ]
 
+/** Microinversor não tem string nem MPPT; o envelope CC é o da pior ENTRADA. */
+const ESPECIFICACOES_MICRO = ESPECIFICACOES
+  .filter(([c]) => c !== 'num_strings' && c !== 'num_mppts' && c !== 'isc_total_a')
+  .flatMap((e) => e[0] === 'num_paineis'
+    ? [e, ['num_microinversores', 'Microinversores', '']]
+    : e[0] === 'voc_max_v'
+      ? [['voc_max_v', 'Voc máx. (por entrada)', 'V'], ['isc_entrada_max_a', 'Icc por entrada', 'A']]
+      : [e])
+
 /**
  * EtapaUnifilar — FV-UX-016.
  *
@@ -150,7 +159,7 @@ export default function EtapaUnifilar() {
       {/* ── Especificações (números do servidor, sem recálculo) ─────────────── */}
       {!mostrandoSnapshot && especificacoes && (
         <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 sm:grid-cols-4">
-          {ESPECIFICACOES.map(([chave, rotulo, unidade]) => (
+          {(topologiaMicro ? ESPECIFICACOES_MICRO : ESPECIFICACOES).map(([chave, rotulo, unidade]) => (
             <div key={chave} className="bg-white p-3">
               <p className="text-xs text-slate-500">{rotulo}</p>
               <p className="text-sm font-semibold text-slate-900">

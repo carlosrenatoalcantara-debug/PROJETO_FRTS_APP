@@ -220,7 +220,7 @@ export function gerarUnifilarMicroSVG(modelo, ctx = {}) {
   const linhasMem = [
     `Módulo: ${esc(modulo.marca ?? '—')} ${esc(modulo.modelo ?? '')} · ${n(modulo.potenciaW, ' Wp', 0)} · Voc ${n(modulo.voc, ' V')} · Isc ${n(modulo.isc, ' A')}`,
     `Temperaturas de projeto: ${n(temperatura.tmin, ' °C', 0)} / ${n(temperatura.tmax, ' °C', 0)}`,
-    `Por entrada CC: ${n(m0.modulos_por_entrada, ' módulo(s)', 0)} · Voc a frio ${n(m0.voc_entrada_frio, ' V')} · Vmpp a quente ${n(m0.vmpp_entrada_quente, ' V')} · Isc de projeto ${n(m0.isc_entrada, ' A')}`,
+    `Por entrada CC: ${n(m0.modulos_por_entrada, ' módulo(s)', 0)} · Voc a frio ${n(m0.voc_entrada_frio, ' V')} · Vmpp a quente ${n(m0.vmpp_entrada_quente, ' V')} · Isc de projeto ${n(m0.isc_entrada, ' A')}${modelo.cabos?.dc ? ` · cabo CC módulo → micro ${esc(modelo.cabos.dc.secao)} mm² fotovoltaico (mín. 4 mm², NBR 16690)` : ''}`,
     ...modelos.map((m, i) => `Micro ${i + 1}: ${esc([m.marca, m.modelo].filter(Boolean).join(' ') || '—')} · ${n(m.quantidade, ' un.', 0)} × ${n(m.entradas_por_micro, ' entradas', 0)} · distribuição ${(m.distribuicao ?? []).join('/') || '—'}`),
     ...(ramais ?? []).map((r, i) => `Ramal ${i + 1}${r.fase ? ` (${esc(r.fase)})` : ''}: ${r.micros.length} micro(s) · ${amp(r.corrente_a)} · disjuntor ${r.disjuntor_a ?? '—'} A · cabo ${r.cabo_mm2 ?? '—'} mm²`),
     `Circuito geral${comJuncao ? ' (após a junção)' : ''}: ${amp(geral?.corrente_a ?? sistema.iac)} · disjuntor ${disjG ?? '—'} A · cabo ${caboG ?? '—'} mm² — NBR 5410 B1, corrente + 5 % ≤ disjuntor ≤ cabo${dps ? ` · DPS CC: ${esc(dps)}` : ''}`,

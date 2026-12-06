@@ -30,7 +30,7 @@
  */
 import {
   calcularTemperaturas, calcularVocMaxString, calcularVmppMinString,
-  calcularIscMax, calcularCorrenteAC, selecionarDPS, coefParaFracao,
+  calcularIscMax, calcularCorrenteAC, selecionarDPS, selecionarCabo, coefParaFracao,
 } from './engenhariaNormativa.js'
 import { protecaoCoordenada, circuitoDaJuncao, correnteMicroProjeto } from './correnteMicro.js'
 
@@ -519,6 +519,18 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
     ? calcularCorrenteAC(potenciaCA, fasesAC, tensaoAC) : null)
   const geral = protecao.geral ?? (iac === null ? null : { corrente_a: iac, ...protecaoCoordenada(iac) })
 
+  // Cabo CC módulo → micro: a maior Isc de projeto entre as entradas, pela mesma
+  // regra do cabo CC da string (mín. 4 mm², NBR 16690). Sem Isc do módulo, null.
+  const iscsEntrada = modelos.map((m) => m.isc_entrada).filter((v) => v !== null)
+  const iscEntradaMax = iscsEntrada.length ? Math.max(...iscsEntrada) : null
+  const caboDC = iscEntradaMax === null ? null : selecionarCabo(iscEntradaMax, { tipo: 'cc' })
+  const vocsEntrada = modelos.map((m) => m.voc_entrada_frio).filter((v) => v !== null)
+  const vocEntradaMax = vocsEntrada.length ? Math.max(...vocsEntrada) : null
+  const cabos = {
+    ...(caboDC ? { dc: { secao: caboDC.secao, disj: null, imax: caboDC.imax } } : {}),
+    ...(geral?.disjuntor_a == null ? {} : { ca: { secao: String(geral.cabo_mm2), disj: geral.disjuntor_a, imax: null } }),
+  }
+
   return {
     topologia: 'micro',
     temperatura: { tmin, tmax },
@@ -532,8 +544,9 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
       iac,
     },
     // Proteção CA do circuito geral (junção → padrão de entrada) e dos ramais.
-    cabos: geral?.disjuntor_a == null ? null
-      : { ca: { secao: String(geral.cabo_mm2), disj: geral.disjuntor_a, imax: null } },
+    cabos: Object.keys(cabos).length ? cabos : null,
+    // Envelope CC do sistema: a pior entrada (Voc a frio e Isc de projeto).
+    envelope_cc: { voc_entrada_max: vocEntradaMax, isc_entrada_max: iscEntradaMax },
     ramais: protecao.ramais,
     ramais_gravados: protecao.ramais_gravados,
     circuito_geral: geral,

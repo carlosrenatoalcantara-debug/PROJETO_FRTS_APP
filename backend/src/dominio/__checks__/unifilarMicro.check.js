@@ -336,6 +336,46 @@ secao('7 · `_carregarDepsDocumento` — dívida QUITADA')
   ok(/\| B7 \|.*_carregarDepsDocumento/.test(estado), 'consta como bloqueio ativo B7')
 }
 
+// ═══ Cabo CC, Voc máx. e tensão derivada (2026-12-05, caso Rhanna) ═════════
+secao('Cabo CC módulo → micro, envelope CC e tensão pela rede local')
+{
+  // Trina 625 W (Isc 15,9 A), 1 módulo por entrada, 3 × Deye M225G4.
+  const mod = montarModeloMicro({
+    painel: { marca: 'Trina', modelo: 'TSM-NE19R', potenciaW: 625, voc: 49.8, vmpp: 41.9, isc: 15.9, coef_temp_voc: -0.24 },
+    micros: [{ marca: 'Deye', modelo: 'SUN-M225G4', quantidade: 3, entradas_por_micro: 4,
+      modulos_por_entrada: 1, distribuicao: [4, 4, 4], potencia_kw: 2.25, corrente_ac_saida: 10 }],
+    dadosConsumo: { tipoLigacao: 'monofasico', tensao: '220' }, uf: 'RN',
+  })
+  ok(mod.cabos?.dc?.secao === '4', `cabo CC módulo → micro 4 mm² (${mod.cabos?.dc?.secao})`)
+  ok(mod.cabos?.ca?.secao === '6', `cabo CA continua 6 mm² (${mod.cabos?.ca?.secao})`)
+  ok(mod.envelope_cc.voc_entrada_max > 49.8 && mod.envelope_cc.voc_entrada_max < 60, `Voc da pior entrada ${mod.envelope_cc.voc_entrada_max} V`)
+  ok(mod.envelope_cc.isc_entrada_max === 19.88, `Isc de projeto da pior entrada ${mod.envelope_cc.isc_entrada_max} A`)
+  const sem = montarModeloMicro({ painel: { potenciaW: 625 }, micros: [{ quantidade: 1, entradas_por_micro: 4, modulos_por_entrada: 1, distribuicao: [4], potencia_kw: 2 }],
+    dadosConsumo: { tipoLigacao: 'monofasico', tensao: '220' } })
+  ok(!sem.cabos?.dc, 'sem Isc do módulo não há cabo CC inventado')
+
+  const { gerarUnifilarDoProjeto } = await import('../unifilar/index.js')
+  const projeto = {
+    nome: 'R', equipamentos: { paineis: [{ marca: 'Trina', modelo: 'TSM', potencia_w: 625 }],
+      inversor: { marca: 'Hoymiles', modelo: 'HMS-2000-4T', tipo: 'microinversor', potencia_kw: 2 } },
+    dimensionamento: { num_paineis: 8 },
+    fatura_extracao: { tipo_ligacao: 'Monofásico', concessionaria: 'N' },
+    localizacao: { estado: 'RN' },
+    arranjos: [{ principal: true, configuracao_eletrica: { micros: [{ marca: 'Hoymiles', modelo: 'HMS-2000-4T', quantidade: 2,
+      entradas_por_micro: 4, modulos_por_entrada: 1, distribuicao: [4, 4], potencia_kw: 2 }] } }],
+  }
+  const { proveniencia, entrada } = adaptarProjetoParaUnifilar(projeto)
+  ok(entrada.tensao === '220' && /^rede_local/.test(proveniencia.tensao), `sem tensão na fatura, monofásico → 220 V (${proveniencia.tensao})`)
+  ok(!lacunasDaProveniencia(proveniencia).includes('tensao'), 'tensão derivada não é lacuna')
+  const tri = adaptarProjetoParaUnifilar({ ...projeto, fatura_extracao: { tipo_ligacao: 'Trifásico' } })
+  ok(tri.entrada.tensao === '380', 'trifásico → 380 V')
+  const r = gerarUnifilarDoProjeto(projeto, { moduloCatalogo: { especificacoes: { voc: 49.8, vmpp: 41.9, isc: 15.9, coef_temp_voc: -0.24, potencia_w: 625 } } })
+  const e = r.especificacoes ?? {}
+  ok(e.topologia === 'micro', `projeto de teste caiu no caminho micro (${e.topologia})`)
+  ok(e.cabo_dc_mm2 === '4' && e.voc_max_v != null && e.isc_entrada_max_a != null,
+    `especificações do micro trazem cabo DC/Voc/Icc (${e.cabo_dc_mm2} / ${e.voc_max_v} / ${e.isc_entrada_max_a})`)
+}
+
 console.log(falhas === 0
   ? '\nOK — micro desenhado por entradas, string intacto, lacunas por topologia.'
   : `\n${falhas} FALHA(S).`)
