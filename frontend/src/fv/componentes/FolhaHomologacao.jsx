@@ -33,9 +33,9 @@ const EDITAVEIS = {
 
 /** O que a Alice faz no campo (o backend decide). */
 const ACAO = {
-  preencher: { texto: 'preencher', card: 'border-amber-300 bg-amber-50/50', tag: 'bg-amber-100 text-amber-800' },
-  conferir: { texto: 'conferir', card: 'border-slate-200 bg-white', tag: 'bg-sky-50 text-sky-700' },
-  portal: { texto: 'portal preenche', card: 'border-slate-100 bg-slate-50 opacity-70', tag: 'bg-slate-200 text-slate-600' },
+  preencher: { texto: 'preencher', card: 'border-l-amber-400 bg-amber-50/40' },
+  conferir: { texto: 'conferir', card: 'border-l-sky-400 bg-white' },
+  portal: { texto: 'portal preenche', card: 'border-l-slate-300 bg-slate-50 opacity-70' },
 }
 
 /** Valor bruto → texto do campo (número com vírgula). */
@@ -47,7 +47,7 @@ function Editor({ campo, def, folha, salvar, desabilitado }) {
   const efetivo = atual ?? campo.padrao ?? null
   const [valor, setValor] = useState(paraTexto(efetivo, def.tipo))
   useEffect(() => { setValor(paraTexto(efetivo, def.tipo)) }, [efetivo, def.tipo])
-  const cls = 'w-full min-w-0 rounded border border-slate-300 px-2 py-1 text-sm disabled:bg-slate-50'
+  const cls = 'w-full min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-sm disabled:bg-slate-50'
   const rotulo = `Editar ${campo.rotulo}`
 
   if (def.tipo === 'opcao') {
@@ -82,10 +82,16 @@ function Editor({ campo, def, folha, salvar, desabilitado }) {
 
 function BotaoCopiar({ rotulo, valor, copiado, copiar, id }) {
   return (
-    <button type="button" aria-label={`Copiar ${rotulo}`} disabled={valor === null || valor === undefined}
-      className="shrink-0 rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+    <button type="button" aria-label={`Copiar ${rotulo}`} title={copiado === id ? 'Copiado' : `Copiar ${rotulo}`}
+      disabled={valor === null || valor === undefined}
+      className={`shrink-0 rounded p-0.5 hover:bg-slate-200 disabled:opacity-30 ${copiado === id ? 'text-emerald-600' : 'text-slate-500'}`}
       onClick={() => copiar(id, valor)}>
-      {copiado === id ? 'Copiado' : 'Copiar'}
+      {copiado === id ? (
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7" /></svg>
+      ) : (
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" /><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-6A1.5 1.5 0 002 3.5v6A1.5 1.5 0 003.5 11H5" /></svg>
+      )}
+      <span className="sr-only">{copiado === id ? 'Copiado' : 'Copiar'}</span>
     </button>
   )
 }
@@ -133,9 +139,10 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
     <div className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Folha de homologação">
       <h3 className="text-sm font-semibold text-slate-800">Folha de homologação</h3>
       <p className="mt-1 text-xs text-slate-500">
-        Mesma ordem e seções do portal. <span className="rounded bg-amber-100 px-1 text-amber-800">preencher</span> = digitar;{' '}
-        <span className="rounded bg-sky-50 px-1 text-sky-700">conferir</span> = veio pronto, só confira;{' '}
-        <span className="rounded bg-slate-200 px-1 text-slate-600">portal preenche</span> = o portal traz pelo código da UC.
+        Mesma ordem e seções do portal. Faixa à esquerda:{' '}
+        <span className="border-l-4 border-amber-400 pl-1 text-amber-800">preencher</span> = digitar;{' '}
+        <span className="border-l-4 border-sky-400 pl-1 text-sky-700">conferir</span> = veio pronto, só confira;{' '}
+        <span className="border-l-4 border-slate-300 pl-1 text-slate-600">portal preenche</span> = o portal traz pelo código da UC.
       </p>
 
       <label className="mt-3 block text-sm">
@@ -188,34 +195,38 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
               {folha.padrao_entrada.fonte ? ` Carga e disjuntor = máximo da categoria. Fonte: ${folha.padrao_entrada.fonte}.` : ''}
             </p>
           )}
-          <ul className="mt-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-1 grid gap-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {b.campos.filter((c) => c.chave !== 'motivo').map((c) => {
               // O que o portal traz e trava não se edita aqui.
               const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
               const a = ACAO[c.acao] ?? ACAO.conferir
+              const comPartes = c.partes && b.chave !== 'coordenadas'
+              // Campos com partes (equipamentos) ou textos longos ocupam a linha toda do quadro.
+              const largo = comPartes || (typeof c.valor === 'string' && c.valor.length > 40)
               return (
-                <li key={c.chave} data-acao={c.acao} className={`rounded border px-3 py-1.5 text-sm ${a.card}`}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
-                    <span className={`shrink-0 rounded px-1 text-[10px] ${a.tag}`} title={ORIGEM[c.origem] ?? c.origem}>{a.texto}</span>
-                  </div>
-                  {c.partes && b.chave !== 'coordenadas' ? (
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                <li key={c.chave} data-acao={c.acao} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
+                  className={`rounded border border-l-4 border-slate-200 px-2 py-1 text-sm ${a.card} ${largo ? 'sm:col-span-2' : ''}`}>
+                  {comPartes ? (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-xs text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                       {c.partes.map((p) => (
-                        <span key={p.rotulo} className="flex items-center gap-1">
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-slate-900">{p.valor}</span>
+                        <span key={p.rotulo} className="flex items-center gap-0.5">
                           <span className="text-[10px] text-slate-500">{p.rotulo}</span>
+                          <span className="rounded bg-slate-100 px-1.5 font-mono text-slate-900">{p.valor}</span>
                           <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <div className="mt-1 flex items-center gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="max-w-[45%] shrink-0 truncate text-xs text-slate-600" title={c.rotulo}>
+                        {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
+                      </span>
                       <span className="min-w-0 flex-1">
                         {def ? (
                           <Editor campo={c} def={def} folha={folha} salvar={salvar} desabilitado={!podeEditar || salvando} />
                         ) : c.valor !== null ? (
-                          <span className="break-words text-slate-900">{c.valor}</span>
+                          <span className="block break-words text-slate-900">{c.valor}</span>
                         ) : (
                           <span className={`text-xs ${c.acao === 'portal' ? 'text-slate-500' : 'text-red-600'}`}>
                             {c.acao === 'portal' ? 'vem do portal' : c.obrigatorio ? 'falta no cadastro' : '—'}
