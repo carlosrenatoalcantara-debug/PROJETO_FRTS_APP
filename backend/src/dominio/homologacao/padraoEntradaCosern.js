@@ -65,7 +65,7 @@ export function fasesDaLigacao(tipoLigacao) {
 export function categoriaSugerida({ fases, potenciaCaKw = null }) {
   const daFase = CATEGORIAS_COSERN.filter((c) => c.fases === fases)
   if (!daFase.length) {
-    return { categoria: null, motivo: fases === 2 ? 'A tabela da Cosern não tem categoria bifásica: escolha a categoria.' : 'Tipo de ligação desconhecido: escolha a categoria.' }
+    return { categoria: null, motivo: fases === 2 ? 'A Cosern não trabalha com ligação bifásica: confira o tipo de ligação da fatura (monofásica ou trifásica).' : 'Tipo de ligação desconhecido: escolha a categoria.' }
   }
   const p = Number(potenciaCaKw)
   if (!Number.isFinite(p) || p <= 0) return { categoria: daFase[0], motivo: 'Potência da usina desconhecida: menor categoria da fase.' }

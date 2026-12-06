@@ -295,9 +295,19 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k] }))
   const faltando = blocos.flatMap((b) => b.campos.filter((x) => x.obrigatorio && x.valor === null)
     .map((x) => ({ chave: x.chave, rotulo: x.rotulo, bloco: b.titulo })))
+  // Bloqueios: sem eles resolvidos, a homologação não anda.
+  const bloqueios = []
+  if (!tipoDoc) {
+    bloqueios.push({ codigo: 'SEM_DOCUMENTO', campos: ['documento'],
+      texto: 'Falta o CPF/CNPJ do titular. Sem ele não se homologa: peça ao comercial para completar o cadastro do cliente.' })
+  }
+  if (fases === 2) {
+    bloqueios.push({ codigo: 'BIFASICO', campos: ['tipo_conexao'],
+      texto: 'A Cosern não trabalha com ligação bifásica: confira o tipo de ligação da fatura com o comercial.' })
+  }
   const padrao_entrada = {
     categoria: cat?.chave ?? null, sugerida: sug.categoria?.chave ?? null, motivo_sugestao: sug.motivo,
     potencia_disponivel_kw: potenciaDisponivelKw(cat), potencia_usina_kw: num(potenciaCaKw), fonte: FONTE_TABELA,
   }
-  return { motivo, motivo_sugerido: sugerido, blocos, faltando, dados, padrao_entrada }
+  return { motivo, motivo_sugerido: sugerido, blocos, faltando, bloqueios, dados, padrao_entrada }
 }

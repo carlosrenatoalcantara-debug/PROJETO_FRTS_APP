@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { obterFolhaHomologacao, salvarFolhaHomologacao } from '../api/agregadosFvApi'
+import { obterFolhaHomologacao, salvarFolhaHomologacao, pedirAoComercialHomologacao } from '../api/agregadosFvApi'
 
 /**
  * FolhaHomologacao — campos na ORDEM do portal da distribuidora, cada um com
@@ -84,6 +84,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
   const [erro, setErro] = useState(null)
   const [copiado, setCopiado] = useState(null)
   const [salvando, setSalvando] = useState(false)
+  const [observacao, setObservacao] = useState('')
 
   const carregar = useCallback(async () => {
     try { setFolha(await obterFolhaHomologacao(projetoId)); setErro(null) } catch (e) { setErro(e.message) }
@@ -93,6 +94,10 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
   async function salvar(chave, valor) {
     setSalvando(true)
     try { setFolha(await salvarFolhaHomologacao(projetoId, { [chave]: valor })); setErro(null) } catch (e) { setErro(e.message) } finally { setSalvando(false) }
+  }
+  async function pedirAoComercial() {
+    setSalvando(true)
+    try { setFolha(await pedirAoComercialHomologacao(projetoId, observacao || null)); setObservacao(''); setErro(null) } catch (e) { setErro(e.message) } finally { setSalvando(false) }
   }
   async function copiar(id, valor) {
     try {
@@ -131,6 +136,28 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
       <p className="mt-1 text-xs text-slate-500">
         {escolhido ? escolhido.ajuda : `Sugestão do sistema: ${sugerido?.rotulo} — ${sugerido?.ajuda}`}
       </p>
+
+      {folha.bloqueios?.length > 0 && (
+        <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
+          <p className="font-medium">Homologação bloqueada</p>
+          <ul className="mt-1 list-disc pl-5">{folha.bloqueios.map((b) => <li key={b.codigo}>{b.texto}</li>)}</ul>
+          {folha.pedido_comercial && !folha.pedido_comercial.atendido_em ? (
+            <p className="mt-2 text-xs">
+              Pedido ao comercial em {new Date(folha.pedido_comercial.em).toLocaleString('pt-BR')}
+              {folha.pedido_comercial.por ? ` por ${folha.pedido_comercial.por}` : ''} — aguardando. Fica em aberto nos alertas até o dado aparecer.
+            </p>
+          ) : podeEditar && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <input aria-label="Observação ao comercial" className="min-w-[14rem] flex-1 rounded border border-red-200 bg-white px-2 py-1 text-sm"
+                placeholder="Observação (opcional)" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+              <button type="button" disabled={salvando} onClick={pedirAoComercial}
+                className="rounded bg-red-700 px-3 py-1 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50">
+                Pedir ao comercial
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {folha.faltando.length > 0 && (
         <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800" role="status">
