@@ -29,26 +29,59 @@ export const MOTIVOS = Object.freeze([
 ])
 const CHAVES_MOTIVO = MOTIVOS.map((m) => m.chave)
 
-/** Blocos da folha por motivo. Motivos 4–7 confirmados só na 1ª solicitação real. */
+/**
+ * Blocos da folha por motivo, na ORDEM das seções do portal Cosern
+ * (observado em 05/12). Motivos 4–7 confirmados só na 1ª solicitação real.
+ */
+const COMPLETO = ['identificacao', 'titular', 'unidade', 'coordenadas', 'geracao', 'uc', 'compensacao', 'solicitante']
 const BLOCOS_POR_MOTIVO = {
-  ligacao_nova: ['identificacao', 'coordenadas', 'geracao', 'uc', 'solicitante'],
-  modificacao_contratual_conexao: ['identificacao', 'coordenadas', 'geracao', 'uc', 'solicitante'],
-  modificacao_projeto: ['identificacao', 'coordenadas', 'geracao', 'uc', 'solicitante'],
-  desconexao: ['identificacao', 'solicitante'],
-  alteracao_modalidade: ['identificacao', 'uc', 'solicitante'],
-  lista_compensacao: ['identificacao', 'compensacao', 'solicitante'],
-  email_fatura: ['identificacao', 'solicitante'],
+  ligacao_nova: COMPLETO,
+  modificacao_contratual_conexao: COMPLETO,
+  modificacao_projeto: COMPLETO,
+  desconexao: ['identificacao', 'titular', 'solicitante'],
+  alteracao_modalidade: ['identificacao', 'titular', 'unidade', 'uc', 'solicitante'],
+  lista_compensacao: ['identificacao', 'titular', 'unidade', 'compensacao', 'solicitante'],
+  email_fatura: ['identificacao', 'titular', 'solicitante'],
 }
 
+/**
+ * Com UC existente (todo motivo menos ligação nova), o portal busca estes dados
+ * pelo código da UC + CPF/CNPJ e os trava: a Alice só confere.
+ */
+const PORTAL_PREENCHE = new Set(['classe', 'cnae_codigo', 'cnae_descricao', 'titular', 'uc_cep', 'uc_logradouro',
+  'uc_numero', 'uc_bairro', 'uc_cidade', 'uc_complemento', 'subgrupo', 'latitude', 'longitude', 'nivel_tensao'])
+
+// Rótulos como no portal Cosern.
 export const MODALIDADES = Object.freeze([
-  { chave: 'compensacao_local', rotulo: 'Compensação local' },
-  { chave: 'autoconsumo_remoto', rotulo: 'Autoconsumo remoto' },
-  { chave: 'geracao_compartilhada', rotulo: 'Geração compartilhada' },
-  { chave: 'multiplas_ucs', rotulo: 'Múltiplas unidades consumidoras' },
+  { chave: 'compensacao_local', rotulo: 'Compensação Local',
+    ajuda: 'A geração abate só na própria unidade (sem beneficiárias).' },
+  { chave: 'autoconsumo_remoto', rotulo: 'Autoconsumo remoto',
+    ajuda: 'Beneficiárias do MESMO titular (mesmo CPF/CNPJ), na mesma distribuidora.' },
+  { chave: 'geracao_compartilhada', rotulo: 'Geração compartilhada',
+    ajuda: 'Titulares diferentes reunidos em consórcio, cooperativa ou associação.' },
+  { chave: 'multiplas_ucs', rotulo: 'Múltiplas Unidades Consumidoras',
+    ajuda: 'Condomínio (EMUC, Lei 14.300 art. 1º): unidades na mesma propriedade ou contíguas; a energia é rateada entre elas e a área comum é uma UC à parte.' },
 ])
+
+/**
+ * Modalidade pela lista de beneficiárias (regra da Forte Solar, 05/12):
+ * nenhuma → compensação local; todas no CPF/CNPJ do titular → autoconsumo
+ * remoto; marcadas como condomínio → múltiplas UCs; outro titular → geração
+ * compartilhada (só vale com cooperativa/consórcio/associação: conferir).
+ */
+export function modalidadeSugerida({ beneficiarias = [], docTitular = '' }) {
+  const ativas = beneficiarias.filter((b) => b && b.ativa !== false)
+  if (!ativas.length) return { chave: 'compensacao_local', nota: 'Sem beneficiárias.' }
+  if (ativas.some((b) => b.modalidade_gd === 'condominio')) return { chave: 'multiplas_ucs', nota: 'Beneficiárias marcadas como condomínio.' }
+  const docs = ativas.map((b) => digitos(b.cpf_cnpj))
+  if (docTitular && docs.every((d) => d === docTitular)) return { chave: 'autoconsumo_remoto', nota: 'Todas as beneficiárias no CPF/CNPJ do titular.' }
+  if (ativas.some((b) => b.modalidade_gd === 'geracao_compartilhada')) return { chave: 'geracao_compartilhada', nota: 'Beneficiárias marcadas como geração compartilhada.' }
+  if (docs.some((d) => !d) || !docTitular) return { chave: null, nota: 'Beneficiária ou titular sem CPF/CNPJ: não dá para separar autoconsumo remoto de geração compartilhada.' }
+  return { chave: 'geracao_compartilhada', nota: 'Beneficiária de outro CPF/CNPJ: só vale como geração compartilhada (cooperativa, consórcio ou associação). Confira.' }
+}
 export const RAMAL_TIPOS = Object.freeze([{ chave: 'aereo', rotulo: 'Aéreo' }, { chave: 'subterraneo', rotulo: 'Subterrâneo' }])
 export const RAMAL_ISOLACOES = Object.freeze([
-  { chave: 'xlpe_hepr_cobre', rotulo: 'XLPE/HEPR cobre' }, { chave: 'pvc_cobre', rotulo: 'PVC cobre' },
+  { chave: 'xlpe_hepr_cobre', rotulo: 'XLPE/HEPR Cobre' }, { chave: 'pvc_cobre', rotulo: 'PVC Cobre' },
 ])
 
 /**
@@ -142,7 +175,7 @@ export function motivoSugerido(projeto) {
   return 'ligacao_nova'
 }
 
-const rotuloFases = { 1: 'Monofásico', 2: 'Bifásico', 3: 'Trifásico' }
+const rotuloFases = { 1: 'Monofásica', 2: 'Bifásica', 3: 'Trifásica' }   // como no portal
 
 /**
  * Separa um endereço de texto único em partes (sugestão; a Alice ajusta).
@@ -204,10 +237,14 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const cepSistema = txt(fe.cep) ?? txt(loc.cep) ?? txt(cliente?.cep)
   const cidade = txt(fe.cidade) ?? txt(loc.cidade) ?? txt(cliente?.cidade)
 
-  // Padrão de entrada (tabela da Cosern).
+  // Padrão de entrada (tabela da Cosern) — só baixa tensão. Grupo A (média
+  // tensão) tem subestação própria: a tabela não se aplica.
   const fases = fasesDaLigacao(fe.tipo_ligacao)
-  const sug = categoriaSugerida({ fases, potenciaCaKw })
-  const cat = CATEGORIAS_COSERN.find((x) => x.chave === dados.categoria_padrao) ?? sug.categoria
+  const grupoA = /^A/i.test(subgrupo ?? '')
+  const sug = grupoA
+    ? { categoria: null, motivo: 'Grupo A (média tensão): a tabela do padrão de baixa tensão não se aplica. Carga, disjuntor e ramal vêm do projeto da subestação.' }
+    : categoriaSugerida({ fases, potenciaCaKw })
+  const cat = grupoA ? null : (CATEGORIAS_COSERN.find((x) => x.chave === dados.categoria_padrao) ?? sug.categoria)
   const ramalTipo = dados.ramal_tipo ?? 'aereo'   // padrão da Forte Solar (05/12)
   const isolacao = dados.ramal_isolacao ?? 'xlpe_hepr_cobre'
   const bitolaTabela = bitolaDaTabela(cat, { ramalTipo, isolacao })
@@ -218,7 +255,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
 
   const lat = paraGMS(loc.latitude ?? fe.latitude)
   const lon = paraGMS(loc.longitude ?? fe.longitude)
-  const modalidade = dados.modalidade ?? (beneficiarias.length ? null : 'compensacao_local')
+  const modSug = modalidadeSugerida({ beneficiarias, docTitular: doc })
   const opcao = (lista, chave) => lista.find((o) => o.chave === chave)?.rotulo ?? null
   const sim = (b) => (b === true ? 'Sim' : b === false ? 'Não' : null)
 
@@ -246,60 +283,64 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const gmsTexto = (g) => { const x = gmsInt(g); return x ? `${x.graus}° ${x.minutos}' ${x.segundos}"` : null }
 
   const BLOCOS = {
-    identificacao: { titulo: 'Identificação da unidade consumidora', campos: [
+    identificacao: { titulo: 'Identificação', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
-      c('tipo_documento', 'Tipo de documento', tipoDoc, 'sistema', true),
-      c('documento', 'CPF/CNPJ', doc || null, 'sistema', true),
       ...(motivo !== 'ligacao_nova' ? [ed('uc_codigo', 'Código da unidade consumidora (só números)', {
         padrao: digitos(fe.codigo_instalacao) || digitos(fe.numero_cliente) || null, obrigatorio: true })] : []),
+      c('tipo_documento', 'Tipo de documento', tipoDoc, 'sistema', true),
+      c('documento', 'CPF/CNPJ', doc || null, 'sistema', true),
+    ] },
+    titular: { titulo: 'Titular e endereço', campos: [
       c('classe', 'Classe', classe, 'sistema'),
       ...(tipoDoc === 'CNPJ' ? [
         ed('cnae_codigo', 'Código da atividade (CNAE)'),
         ed('cnae_descricao', 'Descrição da atividade'),
       ] : []),
-      c('titular', 'Nome do titular da conta contrato', txt(fe.nome) ?? txt(cliente?.nome), 'sistema', true),
+      c('titular', 'Nome do titular', txt(fe.nome) ?? txt(cliente?.nome), 'sistema', true),
       c('email_titular', 'E-mail do titular', txt(cliente?.email), 'sistema', true),
-      c('celular', 'Celular do titular', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', true),
       ed('uc_cep', 'CEP', { padrao: cepSistema, obrigatorio: true }),
       ed('uc_logradouro', 'Logradouro', { padrao: end.logradouro ?? null, obrigatorio: true }),
       ed('uc_numero', 'Número', { padrao: end.numero ?? null, obrigatorio: true }),
-      ed('uc_complemento', 'Complemento', { padrao: end.complemento ?? null }),
       ed('uc_bairro', 'Bairro', { padrao: end.bairro ?? null, obrigatorio: true }),
       c('uc_cidade', 'Cidade', cidade, 'sistema', true),
-      c('subgrupo', 'Subgrupo tarifário', subgrupo, 'sistema'),
-      ed('modalidade', 'Modalidade', { padrao: dados.modalidade ? null : modalidade, origemPadrao: 'derivado',
-        fmt: (x) => opcao(MODALIDADES, x), obrigatorio: true }),
-      ed('data_implantacao', 'Data da implantação da unidade geradora', { fmt: (x) => x.split('-').reverse().join('/') }),
+      ed('uc_complemento', 'Complemento', { padrao: end.complemento ?? null }),
+      c('celular', 'Celular / telefone', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', true),
+    ] },
+    unidade: { titulo: 'Unidade consumidora', campos: [
+      c('subgrupo', 'Subgrupo', subgrupo, 'sistema'),
+      { ...ed('modalidade', 'Modalidade', { padrao: tem('modalidade') ? null : modSug.chave, origemPadrao: 'derivado',
+        fmt: (x) => opcao(MODALIDADES, x), obrigatorio: true }), nota: modSug.nota },
+      ed('data_implantacao', 'Data de implantação da unidade geradora (opcional)', { fmt: (x) => x.split('-').reverse().join('/') }),
     ] },
     coordenadas: { titulo: 'Coordenadas (SIRGAS2000)', campos: [
       c('latitude', 'Latitude', gmsTexto(lat), 'derivado', true, { partes: gms(lat) }),
       c('longitude', 'Longitude', gmsTexto(lon), 'derivado', true, { partes: gms(lon) }),
     ] },
-    geracao: { titulo: 'Dados de geração', campos: [
+    geracao: { titulo: 'Dados da geração', campos: [
       c('tipo_geracao', 'Tipo de geração', 'Conversor eletrônico/inversor', 'fixo', true),
-      c('tipo_fonte', 'Tipo de fonte', 'Não despachável', 'fixo', true),
+      c('tipo_fonte', 'Despacho', 'Não despachável', 'fixo', true),
       c('fonte', 'Fonte', 'Solar', 'fixo', true),
     ] },
     uc: { titulo: 'Dados da unidade consumidora', campos: [
-      ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
-        origemPadrao: 'tabela', obrigatorio: true }),
+      ...(grupoA ? [] : [ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
+        origemPadrao: 'tabela', obrigatorio: true })]),
       ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: cat?.carga_max_kw ?? null, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
-      c('tipo_conexao', 'Tipo de conexão', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
-      c('tensao_atendimento', 'Tensão de atendimento (V)', tensao, tensaoFatura !== null ? 'sistema' : 'derivado', true),
-      ed('fator_potencia', 'Fator de potência da carga', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
-      ed('ramal_tipo', 'Tipo de ramal de entrada', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
-      ed('ramal_isolacao', 'Isolação do ramal de entrada', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
+      c('tipo_conexao', 'Quantidade de fases', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
+      c('tensao_atendimento', 'Tensão de atendimento', tensao ? `${tensao}V` : null, tensaoFatura !== null ? 'sistema' : 'derivado', true),
+      ed('fator_potencia', 'Fator de potência', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
+      ed('ramal_tipo', 'Ramal', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
+      ed('ramal_isolacao', 'Isolação do ramal', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
         fmt: (x) => opcao(RAMAL_ISOLACOES, x), obrigatorio: true }),
-      ed('ramal_bitola_mm2', 'Bitola do ramal de entrada (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
-      ed('disjuntor_entrada_a', 'Corrente do disjuntor de entrada (A)', { padrao: cat?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
+      ed('ramal_bitola_mm2', 'Bitola do ramal (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
+      ed('disjuntor_entrada_a', 'Corrente do disjuntor (A)', { padrao: cat?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
       ed('tarifa_branca', 'Tarifa branca', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
       ed('carga_perturbadora', 'Carga perturbadora', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
     ] },
     compensacao: { titulo: 'Lista de compensação', campos: beneficiarias.length
       ? beneficiarias.map((b, i) => c(`benef_${i + 1}`, `Unidade ${i + 1}`,
         [b.contaContrato, b.titular, b.tipoRateio === 'percentual' ? `${br(b.valor)}%` : `prioridade ${b.valor}`].filter(Boolean).join(' · '), 'sistema'))
-      : [c('benef_nenhuma', 'Unidades beneficiárias', null, 'sistema', true)] },
+      : [c('benef_nenhuma', 'Unidades beneficiárias', null, 'sistema', motivo === 'lista_compensacao')] },
     solicitante: { titulo: 'Solicitante', campos: [
       c('solicitante_nome', 'Nome do solicitante', txt(ec.razaoSocial) ?? txt(ec.nomeFantasia), 'sistema', true),
       c('solicitante_telefone', 'Telefone do solicitante', txt(ec.telefone) ?? txt(ec.whatsapp), 'sistema', true),
@@ -309,9 +350,15 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     ] },
   }
 
-  const chaves = motivo ? BLOCOS_POR_MOTIVO[motivo] : ['identificacao']
-  const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k] }))
-  const faltando = blocos.flatMap((b) => b.campos.filter((x) => x.obrigatorio && x.valor === null)
+  // Compensação só aparece com beneficiárias (ou no motivo 6).
+  const chaves = (motivo ? BLOCOS_POR_MOTIVO[motivo] : ['identificacao'])
+    .filter((k) => k !== 'compensacao' || beneficiarias.length || motivo === 'lista_compensacao')
+  const ucExiste = motivo && motivo !== 'ligacao_nova'
+  // O que a Alice faz em cada campo: preencher (falta ou é dela), conferir (veio pronto) ou nada (o portal traz).
+  const acao = (x) => (ucExiste && PORTAL_PREENCHE.has(x.chave) ? 'portal'
+    : x.valor === null || x.origem === 'folha' ? 'preencher' : 'conferir')
+  const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k], campos: BLOCOS[k].campos.map((x) => ({ ...x, acao: acao(x) })) }))
+  const faltando = blocos.flatMap((b) => b.campos.filter((x) => x.obrigatorio && x.valor === null && x.acao !== 'portal')
     .map((x) => ({ chave: x.chave, rotulo: x.rotulo, bloco: b.titulo })))
   // Bloqueios: sem eles resolvidos, a homologação não anda.
   const bloqueios = []
@@ -325,7 +372,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   }
   const padrao_entrada = {
     categoria: cat?.chave ?? null, sugerida: sug.categoria?.chave ?? null, motivo_sugestao: sug.motivo,
-    potencia_disponivel_kw: potenciaDisponivelKw(cat), potencia_usina_kw: num(potenciaCaKw), fonte: FONTE_TABELA,
+    potencia_disponivel_kw: potenciaDisponivelKw(cat), potencia_usina_kw: num(potenciaCaKw), fonte: grupoA ? null : FONTE_TABELA, grupo_a: grupoA,
   }
   return { motivo, motivo_sugerido: sugerido, blocos, faltando, bloqueios, dados, padrao_entrada }
 }

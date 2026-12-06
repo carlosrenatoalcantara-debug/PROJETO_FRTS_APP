@@ -14,7 +14,7 @@ import http from 'node:http'
 import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco } from '../homologacao/folhaHomologacao.js'
+import { paraGMS, validarDadosFolha, motivoSugerido, montarFolha, separarEndereco, modalidadeSugerida } from '../homologacao/folhaHomologacao.js'
 import { CATEGORIAS_COSERN, categoriaSugerida, bitolaDaTabela } from '../homologacao/padraoEntradaCosern.js'
 
 let falhas = 0
@@ -49,7 +49,7 @@ const EMP = { empresa_config: { razaoSocial: 'Empresa Teste', telefone: '84 0000
 const sem = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP })
 ok(sem.motivo === null && sem.blocos.length === 1 && sem.faltando.some((f) => f.chave === 'motivo'), 'sem motivo: só identificação, motivo falta')
 const f1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
-ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,coordenadas,geracao,uc,solicitante', 'motivo 2: blocos completos')
+ok(f1.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,coordenadas,geracao,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
 ok(campo(f1, 'documento').valor === '12345678901' && campo(f1, 'tipo_documento').valor === 'CPF', 'documento só dígitos + tipo')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
@@ -57,8 +57,8 @@ ok(campo(f1, 'latitude').valor === `-5° 47' 42"` && campo(f1, 'latitude').parte
   'coordenadas em inteiros (listas do portal), graus/min/seg copiáveis')
 const arred = montarFolha({ projeto: { localizacao: { latitude: -5.99999, longitude: -35.2 } }, dados: { motivo: 'ligacao_nova' } })
 ok(campo(arred, 'latitude').partes.map((x) => x.valor).join('|') === '-6|0|0', '59,96 seg arredonda para -6 0 0 (vai um)')
-ok(campo(f1, 'tensao_atendimento').valor === '220' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
-ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação local', 'B1 = baixa; sem beneficiária = compensação local')
+ok(campo(f1, 'tensao_atendimento').valor === '220V' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
+ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação Local', 'B1 = baixa; sem beneficiária = compensação local')
 ok(campo(f1, 'fator_potencia').valor === '0,92' && campo(f1, 'fator_potencia').origem === 'padrao', 'fator de potência 0,92 pré-preenchido')
 ok(campo(f1, 'categoria_padrao').valor === 'M2' && campo(f1, 'carga_instalada_kw').valor === '10' && campo(f1, 'disjuntor_entrada_a').valor === '40'
   && campo(f1, 'carga_instalada_kw').origem === 'tabela', 'mono sem potência: M2, carga 10 kW, disjuntor 40 A (máximo da tabela)')
@@ -74,7 +74,7 @@ ok(campo(R, 'classe').valor === 'Residencial' && campo(R, 'subgrupo').valor === 
 ok(campo(R, 'uc_logradouro').valor === 'RUA TESTE DAS FLORES' && campo(R, 'uc_numero').valor === '299' && campo(R, 'uc_complemento').valor === 'AP-301',
   'endereço da localização separado em logradouro/número/complemento')
 ok(campo(R, 'uc_cep').valor === '59000-000' && campo(R, 'uc_cidade').valor === 'Natal', 'CEP e cidade da localização')
-ok(campo(R, 'tensao_atendimento').valor === '220' && campo(R, 'tensao_atendimento').origem === 'sistema' && campo(R, 'tipo_conexao').valor === 'Monofásico',
+ok(campo(R, 'tensao_atendimento').valor === '220V' && campo(R, 'tensao_atendimento').origem === 'sistema' && campo(R, 'tipo_conexao').valor === 'Monofásica',
   '"Monofásico 220V" → monofásico, 220 V')
 ok(campo(R, 'categoria_padrao').valor === 'M3' && campo(R, 'disjuntor_entrada_a').valor === '63' && campo(R, 'carga_instalada_kw').valor === '15',
   'usina 9,5 kW não cabe no M2 (8,8 kW): M3, 63 A, 15 kW')
@@ -94,7 +94,7 @@ ok(bitolaDaTabela(cat('T12'), { isolacao: 'pvc_cobre' }) === 70 && bitolaDaTabel
   'T12 PVC 70; subterrâneo pela coluna subterrâneo')
 const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'lista_compensacao' },
   beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 40 }] })
-ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%', 'motivo 6: lista de compensação')
+ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%', 'motivo 6: lista de compensação')
 ok(campo(f6, 'modalidade').valor === null && f6.faltando.some((x) => x.chave === 'modalidade'), 'com beneficiária: modalidade não é inventada')
 const pj = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678000199' } }, dados: { motivo: 'email_fatura' } })
 ok(campo(pj, 'tipo_documento').valor === 'CNPJ' && !!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
@@ -168,6 +168,29 @@ await mongo.stop()
   ok(campo(f2, 'uc_codigo')?.valor === '700012345', 'motivo 2: código da UC vem da fatura, só dígitos')
   const f1n = montarFolha({ projeto: { fatura_extracao: { codigo_instalacao: '7000' } }, dados: { motivo: 'ligacao_nova' } })
   ok(!campo(f1n, 'uc_codigo'), 'ligação nova: sem código da UC')
+}
+
+{
+  // Ação por campo: com UC existente, o portal traz endereço/classe/subgrupo/coordenadas.
+  const m2 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
+  ok(campo(m2, 'uc_logradouro').acao === 'portal' && campo(m2, 'latitude').acao === 'portal' && campo(m2, 'fator_potencia').acao === 'conferir',
+    'motivo 2: endereço/coordenadas = portal preenche; FP = conferir')
+  const m1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' } })
+  ok(campo(m1, 'uc_logradouro').acao !== 'portal', 'ligação nova: endereço não vem do portal')
+  ok(!m2.faltando.some((f) => ['uc_complemento', 'latitude'].includes(f.chave)), 'o que o portal traz não conta como falta')
+  ok(campo(m2, 'data_implantacao').obrigatorio === false, 'data de implantação é opcional')
+  // Modalidade
+  ok(modalidadeSugerida({ beneficiarias: [] }).chave === 'compensacao_local', 'sem beneficiária → compensação local')
+  ok(modalidadeSugerida({ beneficiarias: [{ cpf_cnpj: '123.456.789-01' }], docTitular: '12345678901' }).chave === 'autoconsumo_remoto', 'mesmo CPF → autoconsumo remoto')
+  ok(modalidadeSugerida({ beneficiarias: [{ cpf_cnpj: '999' }], docTitular: '12345678901' }).chave === 'geracao_compartilhada', 'outro CPF → geração compartilhada (conferir)')
+  ok(modalidadeSugerida({ beneficiarias: [{ cpf_cnpj: null }], docTitular: '12345678901' }).chave === null, 'beneficiária sem documento → sem sugestão')
+  ok(modalidadeSugerida({ beneficiarias: [{ modalidade_gd: 'condominio' }] }).chave === 'multiplas_ucs', 'condomínio → múltiplas UCs')
+  // Grupo A: tabela BT não se aplica.
+  const gA = montarFolha({ projeto: { fatura_extracao: { subgrupo: 'A4', tipo_ligacao: 'Trifásico', tensao_v: 13800, cpf_cnpj: '24498359000107' } },
+    dados: { motivo: 'modificacao_contratual_conexao' } })
+  ok(!campo(gA, 'categoria_padrao') && campo(gA, 'disjuntor_entrada_a').valor === null && campo(gA, 'carga_instalada_kw').valor === null
+    && campo(gA, 'nivel_tensao').valor === 'Média tensão' && campo(gA, 'tensao_atendimento').valor === '13800V' && gA.padrao_entrada.grupo_a,
+    'grupo A: sem categoria/disjuntor/carga da tabela BT; média tensão 13800V')
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
