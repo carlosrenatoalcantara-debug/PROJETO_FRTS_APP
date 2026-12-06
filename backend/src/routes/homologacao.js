@@ -25,8 +25,9 @@ import { obterRegras, CONCESSIONARIAS_COM_REGRAS } from '../utils/homologacao/co
 import { Cliente } from '../models/Cliente.js'
 import { EmpresaConfig } from '../models/EmpresaConfig.js'
 import {
-  montarFolha, validarDadosFolha, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES,
+  montarFolha, validarDadosFolha, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES, PROTECAO_TIPOS,
 } from '../dominio/homologacao/folhaHomologacao.js'
+import { composicaoDoProjeto } from '../services/arranjosService.js'
 import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js'
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 
@@ -81,7 +82,8 @@ async function _folha(req) {
     EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean(),
   ])
   const folha = projeto.homologacao?.folha ?? {}
-  const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto) })
+  const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
+    composicao: (() => { try { return composicaoDoProjeto(projeto) } catch { return null } })() })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {
@@ -94,7 +96,7 @@ async function _folha(req) {
     ...montada,
     categorias_padrao: CATEGORIAS_COSERN.map((c) => ({ chave: c.chave,
       rotulo: `${c.chave} — ${c.fases === 1 ? 'monofásico' : 'trifásico'} ${c.tensao} V, disjuntor ${c.disjuntor_a} A, até ${c.carga_max_kw} kW` })),
-    motivos: MOTIVOS, modalidades: MODALIDADES, ramal_tipos: RAMAL_TIPOS, ramal_isolacoes: RAMAL_ISOLACOES,
+    motivos: MOTIVOS, modalidades: MODALIDADES, ramal_tipos: RAMAL_TIPOS, ramal_isolacoes: RAMAL_ISOLACOES, protecao_tipos: PROTECAO_TIPOS,
     atualizado_em: folha.atualizado_em ?? null, atualizado_por: folha.atualizado_por ?? null,
   }
 }
