@@ -71,3 +71,7 @@ backend/.token-validacao
 
 # Lista local de segredos para redação do histórico — nunca versionar
 redact-patterns.txt
+
+# Dados sensíveis — removidos do histórico em 2026-12-06 (CPF de clientes, chaves de API)
+backend/data/api-keys.json
+backend/data/import-files/clientes.json
