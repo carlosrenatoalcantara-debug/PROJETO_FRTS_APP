@@ -76,14 +76,19 @@ export function svgPainel(x, y, id, marca, pmpp) {
   <text x="${x+23}" y="${y+60}" text-anchor="middle" font-size="6" fill="${COR.cinza}">FV${id}</text>`
 }
 
-function svgCombiner(x, y, numStr, vocMax, idcMax, cor, titulo = 'COMB.') {
-  const H = 44 + numStr * 11
+function svgCombiner(x, y, numStr, vocMax, idcMax, cor, titulo = 'COMB.', fusivel = null) {
+  // `fusivel` só chega no modo string box (2026-12-06): uma linha a mais.
+  const H = 44 + numStr * 11 + (fusivel ? 12 : 0)
+  const linhaFusivel = !fusivel ? ''
+    : `
+  <text x="${x}" y="${y-H/2+60}" text-anchor="middle" font-size="6.5" font-weight="bold" fill="${fusivel.exigido ? COR.texto : COR.cinza}">${
+      fusivel.exigido ? (fusivel.corrente_a ? `Fus. gPV ${fusivel.corrente_a}A/str` : 'Fus.: rever arranjo') : 'Sem fusível'}</text>`
   return `
   <rect x="${x-38}" y="${y-H/2}" width="76" height="${H}" fill="#faf5ff" stroke="${cor}" stroke-width="1.5" rx="3"/>
   <text x="${x}" y="${y-H/2+12}" text-anchor="middle" font-size="8" font-weight="bold" fill="${cor}">${titulo}</text>
   <text x="${x}" y="${y-H/2+24}" text-anchor="middle" font-size="7" fill="${COR.texto}">Vdc: ${vocMax}V</text>
   <text x="${x}" y="${y-H/2+36}" text-anchor="middle" font-size="7" fill="${COR.texto}">Idc: ${idcMax}A</text>
-  <text x="${x}" y="${y-H/2+48}" text-anchor="middle" font-size="6.5" fill="${COR.cinza}">DPS Tipo II</text>`
+  <text x="${x}" y="${y-H/2+48}" text-anchor="middle" font-size="6.5" fill="${COR.cinza}">DPS Tipo II</text>${linhaFusivel}`
 }
 
 function svgDjDC(x, y, amp, cor) {
@@ -411,7 +416,9 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
 
     // Combiner / string box (apenas quando numStr > 1)
     if (usaCombi) {
-      svg += svgCombiner(xDCBus, yCentro, numStr, mppt.vocMax, mppt.iscTotalMPPT, cor, protecaoCC === 'string_box' ? 'STR. BOX' : 'COMB.')
+      svg += protecaoCC === 'string_box'
+        ? svgCombiner(xDCBus, yCentro, numStr, mppt.vocMax, mppt.iscTotalMPPT, cor, 'STR. BOX', mppt.fusivel)
+        : svgCombiner(xDCBus, yCentro, numStr, mppt.vocMax, mppt.iscTotalMPPT, cor)
       // Combiner → MPPT input
       svg += svgLinhaCabo(xDCBus + 38, yCentro, xInvLeft, yCentro, cabos.dc.secao, COR.cabo)
     } else {
@@ -484,9 +491,15 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
   <text x="590" y="${yTab+86}" font-size="8.5" fill="${COR.cinza}">Tmin projeto: ${temperatura.tmin}°C (${temperatura.uf}) · Fator: ${(1 + modulos.coefAbs * (temperatura.tmin - 25)).toFixed(3)}</text>
   ${protecaoCC === 'integrada'
     ? `<text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">Proteção CC integrada ao inversor (DPS e seccionadora)</text>
-  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Uc mínimo do DPS: ${protecoes.dps.ucMin}V (confira na ficha do inversor)</text>`
+  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Uc mínimo do DPS: ${protecoes.dps.ucMin}V (confira na ficha do inversor)</text>${
+      protecoes.fusivelString ? `
+  <text x="590" y="${yTab+142}" font-size="8.5" font-weight="bold" fill="#b91c1c">Exige fusível gPV ${protecoes.fusivelString.corrente_a ?? '—'}A/string (${protecoes.fusivelString.strings} em paralelo)</text>` : ''}`
     : `<text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">${protecaoCC === 'string_box' ? 'String box · ' : ''}DPS DC: ${protecoes.dps.modelo}</text>
-  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Nível DPS: ${protecoes.dps.nivel} · Uc_mín: ${protecoes.dps.ucMin}V</text>`}
+  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Nível DPS: ${protecoes.dps.nivel} · Uc_mín: ${protecoes.dps.ucMin}V</text>${
+      protecaoCC === 'string_box' ? `
+  <text x="590" y="${yTab+142}" font-size="8.5" fill="${COR.cinza}">${protecoes.fusivelString
+        ? `Fusível gPV ${protecoes.fusivelString.corrente_a ?? '—'}A por string (≥ ${resumo.vocMaxGlobal}V CC), nos dois polos`
+        : 'Fusível de string dispensado (NBR 16690)'}</text>` : ''}`}
   <text x="590" y="${yTab+128}" font-size="8.5" fill="${COR.cinza}">Corrente por string: ${mpptCalc[0]?.iscMaxStr || '—'}A (Isc × 1.25)</text>
 
   <!-- Col 4: Proteção AC -->

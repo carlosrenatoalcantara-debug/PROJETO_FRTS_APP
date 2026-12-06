@@ -338,6 +338,57 @@ export function selecionarCabo(corrente, { tipo = 'ca' } = {}) {
   return TABELA_CABO_NBR5410[TABELA_CABO_NBR5410.length - 1]
 }
 
+// ─── FUSÍVEL DE STRING (NBR 16690 §5.3) ──────────────────────────────────────
+
+/** Correntes nominais de fusível gPV comerciais (A). */
+export const FUSIVEIS_GPV_A = Object.freeze([10, 12, 15, 16, 20, 25, 30, 32, 35, 40])
+
+/**
+ * Proteção de sobrecorrente por string — auditoria 2026-12-06.
+ *
+ * Com até 2 strings em paralelo a corrente reversa numa string em falta é a de
+ * UMA string: o módulo suporta, sem fusível. Com 3 ou mais, a reversa é
+ * (n − 1) × 1,25 × Isc; se o módulo declara o fusível série máximo e a reversa
+ * cabe nele, também dispensa. Senão: fusível gPV por string (nos dois polos),
+ * 1,5 × Isc ≤ In ≤ 2,4 × Isc e In ≤ fusível série máximo do módulo, com tensão
+ * nominal ≥ Voc máximo da string.
+ *
+ * Substitui o "disjuntor CC" que vinha da coluna `disj` da tabela A1 de cabos —
+ * coluna de circuito CA que não olha a corrente (Isc 16,5 A saía com 20 A,
+ * abaixo de 1,25 × Isc).
+ *
+ * @returns {{ exigido: boolean|null, corrente_a: number|null, faixa_a: {min:number,max:number}|null,
+ *             corrente_reversa_a: number|null, fusivel_serie_max: number|null, motivo: string }}
+ */
+export function fusivelDeString({ isc, stringsParalelo, fusivelSerieMax = null } = {}) {
+  const i = Number(isc)
+  const n = Number(stringsParalelo)
+  const fmax = fusivelSerieMax === null || fusivelSerieMax === undefined || fusivelSerieMax === ''
+    || !(Number(fusivelSerieMax) > 0) ? null : Number(fusivelSerieMax)
+  const base = { corrente_a: null, faixa_a: null, corrente_reversa_a: null, fusivel_serie_max: fmax }
+  if (!(i > 0) || !Number.isInteger(n) || n < 1) {
+    return { ...base, exigido: null, motivo: 'Sem Isc do módulo ou sem o nº de strings não há como avaliar.' }
+  }
+  if (n <= 2) {
+    return { ...base, exigido: false, motivo: `${n} string(s) em paralelo: a corrente reversa não passa da de uma string.` }
+  }
+  const reversa = +((n - 1) * correnteProjeto(i)).toFixed(2)
+  if (fmax !== null && reversa <= fmax) {
+    return { ...base, corrente_reversa_a: reversa, exigido: false,
+      motivo: `Corrente reversa ${reversa} A ≤ fusível série máximo do módulo (${fmax} A).` }
+  }
+  const min = +(1.5 * i).toFixed(2)
+  const max = +Math.min(2.4 * i, fmax ?? Infinity).toFixed(2)
+  const In = FUSIVEIS_GPV_A.find((f) => f >= min && f <= max) ?? null
+  return {
+    ...base, corrente_reversa_a: reversa, faixa_a: { min, max }, exigido: true, corrente_a: In,
+    motivo: In === null
+      ? `Nenhum fusível gPV padrão entre ${min} e ${max} A — reveja o arranjo.`
+      : `${n} strings em paralelo: fusível gPV ${In} A por string (${min}–${max} A)` +
+        (fmax === null ? '; confira o fusível série máximo na ficha do módulo.' : '.'),
+  }
+}
+
 // ─── DPS FOTOVOLTAICO (NBR 5419 + NBR 16800) ─────────────────────────────────
 
 /**
@@ -391,6 +442,8 @@ export function montarModeloEletrico({
   const pmpp     = catEletrico?.potencia_w || painel?.potenciaW || painel?.pmpp || 550
   const coefAbs  = catEletrico?.coef_temp_voc || painel?.coef_temp_voc || -0.0029
   const noct     = catEletrico?.temp_noct || painel?.temp_noct || 44
+  // Sem valor declarado é ausência (null), nunca um número suposto.
+  const fusivelSerieMax = painel?.fusivel_serie_max ?? catEletrico?.fusivel_serie_max ?? null
 
   // ── Parâmetros do inversor ──────────────────────────────────────────────────
   const invPotKW = inversor?.potenciaKW  || dimensionamento?.potenciaArredondada || 5
@@ -435,6 +488,7 @@ export function montarModeloEletrico({
       iscMaxStr:    iscMaxS,
       iscTotalMPPT: iscTotM,
       dps:          selecionarDPS(vocMax),
+      fusivel:      fusivelDeString({ isc, stringsParalelo: m.numStrings, fusivelSerieMax }),
     }
   })
 
@@ -446,7 +500,9 @@ export function montarModeloEletrico({
 
   // ── Cabos e proteções ───────────────────────────────────────────────────────
   const iscStrMax = calcularIscMax(isc)
-  const caboDC    = selecionarCabo(iscStrMax, { tipo: 'cc' })
+  // A coluna `disj` da tabela de cabos é de circuito CA: no CC ela não vale
+  // (auditoria 2026-12-06). A proteção de sobrecorrente CC é o fusível de string.
+  const { disj: _disjCA, ...caboDC } = selecionarCabo(iscStrMax, { tipo: 'cc' })
   const iac       = calcularCorrenteAC(invPotKW, fasesAC, tensaoAC)
   // 2026-12-05: disjuntor CA pela regra do responsável técnico, a mesma dos
   // micros — corrente de saída + 5 % → disjuntor padrão → cabo que o suporta
@@ -478,7 +534,12 @@ export function montarModeloEletrico({
     mppts:    mpptCalc,
     resumo:   { numPaineis: numPaineisTotal, numStrings: numStringsTotal, vocMaxGlobal, iscTotalDC },
     cabos:    { dc: caboDC, ac: caboAC, aterramento: '6' },
-    protecoes:{ djDCamp: caboDC.disj, djACamp: caboAC.disj, dps: dpsGlobal },
+    protecoes:{
+      djACamp: caboAC.disj, dps: dpsGlobal,
+      // Fusível por string do MPPT que mais exige (o maior nº de strings em paralelo).
+      fusivelString: mpptCalc.reduce((a, m) => (m.fusivel.exigido && (!a || m.numStrings > a.strings)
+        ? { ...m.fusivel, strings: m.numStrings } : a), null),
+    },
     fasesLabel,
     disjLabel,
     iac,

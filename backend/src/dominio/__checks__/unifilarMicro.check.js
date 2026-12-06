@@ -210,6 +210,14 @@ secao('4 · Projetos string intactos')
     /^<text x="\$\{xDCBus\}"  y="\$\{HEADER_H - 4\}".*PROTEÇÃO DC<\/text>$/,
     /^svg \+= svgCombiner\(xDCBus, yCentro, numStr, mppt\.vocMax, mppt\.iscTotalMPPT, cor\)$/,
     /^`\}$/,
+    // 2026-12-06 — fusível de string (NBR 16690) só nos modos string box /
+    // integrada; o legado segue medido byte a byte pela equivalência.
+    /fusivel|Fusivel|linhaFusivel|fusível|Fusível|Fus\./,
+    /^: `$/,
+    /^<text x="\$\{x\}" y="\$\{y-H\/2\+48\}".*DPS Tipo II<\/text>/,
+    /^const H = 44 \+ numStr \* 11$/,
+    /^(: )?svgCombiner\(xDCBus, yCentro, numStr, mppt\.vocMax, mppt\.iscTotalMPPT, cor\)$/,
+    /^<text x="590" y="\$\{yTab\+114\}".*<\/text>(`|\$\{)$/,
   ]
   const fora = mudadas.filter((l) => !PERMITIDO.some((re) => re.test(l)))
   ok(fora.length === 0, fora.length === 0

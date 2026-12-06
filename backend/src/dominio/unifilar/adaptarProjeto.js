@@ -191,6 +191,7 @@ export function adaptarPainelDe(p) {
     isc: num(p.isc ?? p.isc_a),
     coef_temp_voc: num(p.coef_temp_voc ?? p.coef_temp_voc_pct_c),
     temp_noct: num(p.temp_noct ?? p.noct_c),
+    fusivel_serie_max: num(p.fusivel_serie_max),
   }
 }
 
