@@ -65,7 +65,8 @@ const mongo = await MongoMemoryServer.create()
 await mongoose.connect(mongo.getUri())
 const tenant = new mongoose.Types.ObjectId()
 const outro = new mongoose.Types.ObjectId()
-let authAtual = { id: 'u-1', nome: 'Alice', empresa_id: tenant }
+const AUTH_DONO = { id: 'u-1', nome: 'Alice', empresa_id: tenant }
+let authAtual = AUTH_DONO
 const app = express()
 app.use(express.json())
 app.use((req, _res, next) => { req.auth = authAtual; next() })
@@ -107,6 +108,16 @@ authAtual = { id: 'u-2', nome: 'Intruso', empresa_id: outro }
 ok((await req('GET', '/')).corpo.templates.length === 0, 'outra organização não lista')
 ok((await req('GET', `/${id}`)).status === 404, 'outra organização não lê')
 ok((await req('POST', `/${id}/arquivar`)).status === 404, 'outra organização não arquiva')
+ok((await req('DELETE', `/${id}`)).status === 404, 'outra organização não apaga')
+authAtual = AUTH_DONO
+
+// Apagar: só template que nunca gerou documento.
+const { DocumentoGerado } = await import('../../models/DocumentoGerado.js')
+await DocumentoGerado.collection.insertOne({ template_ref: new mongoose.Types.ObjectId(id), tipo: 'contrato', numero: 1 })
+const emUso = await req('DELETE', `/${id}`)
+ok(emUso.status === 409 && emUso.corpo.codigo === 'TEMPLATE_EM_USO', 'template que já gerou documento não se apaga (409)')
+await DocumentoGerado.collection.deleteMany({})
+ok((await req('DELETE', `/${id}`)).status === 200 && !(await TemplateDocumento.exists({ _id: id })), 'template nunca usado é apagado')
 
 servidor.close()
 await mongoose.disconnect()

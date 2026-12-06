@@ -28,3 +28,4 @@ export function problemasNoTexto(texto, chavesValidas) {
   if (resto.includes('{{') || resto.includes('}}')) erros.push('"{{" ou "}}" fora do formato {{grupo.campo}}')
   return erros
 }
+export const apagarTemplate = (id) => apiJson(`${B}/${id}`, { method: 'DELETE' })

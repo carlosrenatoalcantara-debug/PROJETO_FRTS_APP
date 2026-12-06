@@ -28,6 +28,7 @@ import { previstoDoOrcamento } from '../dominio/caixa/livroCaixa.js'
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 import { CAMPOS, CAMPOS_MANUAIS, camposDoTemplate } from '../dominio/templates/camposTemplate.js'
 import { resolverCampos, montarContrato } from '../dominio/templates/documentoContrato.js'
+import { valoresPadraoDe } from '../dominio/templates/modelosIniciais.js'
 import { renderizarContratoPdf } from '../services/contratoPdf.js'
 import {
   CANAIS_ENVIO, FORMAS_ASSINATURA, ErroPacote, itensDoPacote, pacoteCompleto,
@@ -81,10 +82,11 @@ async function templateDoReq(req, projeto) {
 /** Valores dos campos manuais: o que veio na geração, senão o padrão do template. */
 function manuaisDe(req, template) {
   const vindos = req.body?.manuais && typeof req.body.manuais === 'object' ? req.body.manuais : {}
+  const padrao = valoresPadraoDe(template)
   const out = {}
   for (const k of CAMPOS_MANUAIS) {
     const v = typeof vindos[k] === 'string' ? vindos[k].trim().slice(0, 1000) : null
-    out[k] = v || template.valores_padrao?.[k] || null
+    out[k] = v || padrao[k] || null
   }
   return out
 }
@@ -181,7 +183,7 @@ export const obterContrato = tratar(async (req, res) => {
     liberado: projeto.proposta_aceite?.aceita === true && !!orcamento,
     motivo: projeto.proposta_aceite?.aceita !== true ? 'OPCAO_NAO_ACEITA' : (!orcamento ? 'SEM_ORCAMENTO_APROVADO' : null),
     templates: templates.map((t) => ({
-      _id: t._id, nome: t.nome, versao: t.versao, valores_padrao: t.valores_padrao ?? {},
+      _id: t._id, nome: t.nome, versao: t.versao, valores_padrao: valoresPadraoDe(t),
       // Só os campos manuais que ESTE template usa, com rótulo — o formulário da geração.
       campos_manuais: camposDoTemplate(t).filter((c) => CAMPOS_MANUAIS.includes(c)).map((c) => ({ chave: c, rotulo: ROTULO_CAMPO[c] ?? c })),
       anexos: (t.secoes ?? []).filter((s) => s.tipo === 'anexo').map((s) => ({ id: s.id, titulo: s.titulo, bloco: s.bloco, marcado_padrao: s.marcado_padrao !== false })),

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePermissao } from '../../hooks/usePermissao'
 import {
   catalogoTemplates, listarTemplates, criarTemplate, salvarTemplate, arquivarTemplate,
-  restaurarTemplate, problemasNoTexto,
+  restaurarTemplate, apagarTemplate, problemasNoTexto,
 } from '../../services/templatesApi'
 
 /**
@@ -12,7 +12,9 @@ import {
  * e, depois, outros tipos. Texto com campos {{grupo.campo}} de um catálogo
  * fixo — o documento é preenchido com os dados do projeto na geração.
  * Modelos do SISTEMA (orçamento FV) aparecem, mas não se editam.
- * Não há "apagar": arquivar tira da lista e preserva documentos já gerados.
+ * Arquivar tira da lista e preserva documentos já gerados; apagar só vale para
+ * template que nunca gerou documento. A confirmação é na própria linha (não usa
+ * window.confirm, que o navegador pode bloquear em silêncio).
  */
 
 const ROTULO_TIPO = { contrato: 'Contrato', orcamento: 'Orçamento' }
@@ -44,6 +46,8 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
 
   const chaves = useMemo(() => new Set(catalogo.campos.map((c) => c.chave)), [catalogo])
   const manuais = catalogo.campos.filter((c) => c.origem === 'manual')
+  // Contrato FV: campo vazio usa o padrão do serviço (projeto, homologação e montagem).
+  const padroes = form.tipo === 'contrato' && form.modulo === 'fv' ? (catalogo.padroes?.contrato_fv ?? {}) : {}
   const grupos = useMemo(() => {
     const g = {}
     for (const c of catalogo.campos) (g[c.grupo] ??= []).push(c)
@@ -154,11 +158,12 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
 
         <div className="rounded border border-slate-200 bg-white p-3">
           <p className="text-sm font-medium text-slate-700">Valores padrão (preenchidos na geração)</p>
-          <p className="mb-2 text-xs text-slate-500">Quem gera o documento pode alterar. Vazio = a geração pede o valor.</p>
+          <p className="mb-2 text-xs text-slate-500">Quem gera o documento pode alterar. Vazio = usa o padrão do serviço (contrato FV) ou a geração pede o valor.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {manuais.map((c) => (
               <label key={c.chave} className="text-xs"><span className="mb-0.5 block text-slate-600">{c.rotulo}</span>
-                <input className={inp} value={form.valores_padrao[c.chave] ?? ''}
+                <textarea rows={3} className={inp} value={form.valores_padrao[c.chave] ?? ''}
+                  placeholder={padroes[c.chave] ? `Padrão: ${padroes[c.chave]}` : 'Vazio = a geração pede o valor'}
                   onChange={(e) => set('valores_padrao', { ...form.valores_padrao, [c.chave]: e.target.value })} /></label>
             ))}
           </div>
@@ -217,6 +222,7 @@ export default function TemplatesConfig() {
   const [editando, setEditando] = useState(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [confirmando, setConfirmando] = useState(null) // { id, acao: 'arquivar' | 'apagar' }
 
   const carregar = useCallback(async () => {
     try {
@@ -250,9 +256,12 @@ export default function TemplatesConfig() {
     else await criarTemplate(corpo)
     setEditando(null); await carregar(); flash('Template salvo.')
   }
-  async function arquivar(t) {
-    if (!window.confirm(`Arquivar "${t.nome}"? Ele some das listas, mas continua recuperável e os documentos já gerados não mudam.`)) return
-    try { await arquivarTemplate(t._id); await carregar(); flash('Template arquivado.') } catch (e) { setErro(e.message) }
+  async function confirmar(t, acao) {
+    setConfirmando(null)
+    try {
+      if (acao === 'arquivar') { await arquivarTemplate(t._id); flash('Template arquivado.') } else { await apagarTemplate(t._id); flash('Template apagado.') }
+      await carregar()
+    } catch (e) { setErro(e.message) }
   }
   async function restaurar(t) {
     try { await restaurarTemplate(t._id); await carregar(); flash('Template restaurado.') } catch (e) { setErro(e.message) }
@@ -299,12 +308,26 @@ export default function TemplatesConfig() {
               <Etiqueta>{ROTULO_TIPO[t.tipo] ?? t.tipo}</Etiqueta>
               <Etiqueta>{ROTULO_MODULO[t.modulo] ?? t.modulo}</Etiqueta>
               {t.arquivado && <Etiqueta cor="amber">arquivado</Etiqueta>}
-              <span className="text-xs text-slate-500">v{t.versao} · {dataCurta(t.updatedAt)}{t.atualizado_por ? ` · ${t.atualizado_por}` : ''}</span>
+              <span className="text-xs text-slate-500">#{String(t._id).slice(-5)} · criado {dataCurta(t.createdAt)} · v{t.versao} · {dataCurta(t.updatedAt)}{t.atualizado_por ? ` · ${t.atualizado_por}` : ''}</span>
               {podeEditar && (
                 <span className="ml-auto flex gap-1 text-sm">
                   {!t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-emerald-700 hover:bg-emerald-50" onClick={() => setEditando(t)}>Editar</button>}
-                  {!t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-slate-600 hover:bg-slate-100" onClick={() => arquivar(t)}>Arquivar</button>}
-                  {t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-emerald-700 hover:bg-emerald-50" onClick={() => restaurar(t)}>Restaurar</button>}
+                  {confirmando?.id === t._id ? (
+                    <>
+                      <span className="self-center text-xs text-slate-600">
+                        {confirmando.acao === 'arquivar' ? 'Arquivar? Some das listas; dá para restaurar.' : 'Apagar de vez? Não dá para desfazer.'}
+                      </span>
+                      <button type="button" className={`rounded px-2 py-0.5 font-medium text-white ${confirmando.acao === 'apagar' ? 'bg-red-600 hover:bg-red-700' : 'bg-slate-700 hover:bg-slate-800'}`}
+                        onClick={() => confirmar(t, confirmando.acao)}>Confirmar</button>
+                      <button type="button" className="rounded px-2 py-0.5 text-slate-600 hover:bg-slate-100" onClick={() => setConfirmando(null)}>Cancelar</button>
+                    </>
+                  ) : (
+                    <>
+                      {!t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-slate-600 hover:bg-slate-100" onClick={() => setConfirmando({ id: t._id, acao: 'arquivar' })}>Arquivar</button>}
+                      {t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-emerald-700 hover:bg-emerald-50" onClick={() => restaurar(t)}>Restaurar</button>}
+                      <button type="button" className="rounded px-2 py-0.5 text-red-700 hover:bg-red-50" onClick={() => setConfirmando({ id: t._id, acao: 'apagar' })}>Apagar</button>
+                    </>
+                  )}
                 </span>
               )}
             </li>

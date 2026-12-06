@@ -147,7 +147,7 @@ export default function SecaoContrato() {
 
           {template.campos_manuais.length > 0 && (
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-slate-700">Preenchidos na geração</legend>
+              <legend className="text-sm font-medium text-slate-700">Padrões do contrato <span className="font-normal text-slate-500">(já preenchidos; ajuste só se este cliente for diferente)</span></legend>
               {template.campos_manuais.map((c) => (
                 <label key={c.chave} className="block text-sm">
                   <span className="text-slate-600">{c.rotulo}</span>

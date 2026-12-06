@@ -17,6 +17,32 @@
  *   • anexos marcáveis na geração: resumo financeiro, projeto, homologação.
  */
 
+/**
+ * Padrões do contrato de serviço FV (projeto, homologação e montagem) — iguais
+ * para todo cliente; a geração já vem preenchida e quem gera pode ajustar.
+ * Textos encaixam nas frases do modelo ("sinal de R$ X {{manual.marco_sinal}}",
+ * "Prazo estimado de execução: {{…}}, contado de {{manual.marco_inicio}}").
+ */
+export const PADROES_CONTRATO_FV = Object.freeze({
+  'manual.escopo_servicos': 'elaboração do projeto elétrico, homologação junto à concessionária e montagem (instalação) da usina fotovoltaica',
+  'manual.cabos_protecoes': 'inclusos (cabos, proteções, estrutura de fixação e infraestrutura conforme o projeto)',
+  'manual.marco_sinal': 'pago no mesmo momento do pagamento dos equipamentos ao fornecedor, qualquer que seja a forma (PIX, transferência, boleto, à vista ou cartão); o saldo é pago na entrega dos equipamentos e na conclusão da instalação',
+  'manual.prazo_execucao': 'início da instalação em até 15 (quinze) dias após a chegada dos equipamentos, com duração conforme as condições encontradas no local; a entrada em operação depende da vistoria e da liberação final da concessionária e não é garantida pela FORTE SOLAR',
+  'manual.marco_inicio': 'entrega dos equipamentos no local da obra',
+  'manual.condicoes_especiais': 'nenhuma',
+})
+
+/**
+ * Valores padrão de um template: os do próprio template (não vazios) por cima
+ * dos padrões do tipo de serviço. Template de outro serviço não herda os de FV.
+ */
+export function valoresPadraoDe(template) {
+  const base = template?.tipo === 'contrato' && (template?.modulo ?? 'fv') === 'fv' ? PADROES_CONTRATO_FV : {}
+  const proprios = Object.fromEntries(Object.entries(template?.valores_padrao ?? {})
+    .filter(([, v]) => typeof v === 'string' && v.trim()))
+  return { ...base, ...proprios }
+}
+
 const CONTRATO_SERVICO_FV = Object.freeze({
   chave: 'contrato_servico_fv',
   tipo: 'contrato',
@@ -28,7 +54,7 @@ const CONTRATO_SERVICO_FV = Object.freeze({
     'MODELO PARA PREENCHIMENTO. Anexar a proposta aprovada e incorporar o diagrama unifilar específico ao exemplar assinado.',
     'MODELO PARA REVISÃO. Antes de usar, conferir dados cadastrais/bancários, escopo e marcos de pagamento de cada proposta. Recomenda-se revisão por advogado, especialmente das cláusulas de garantia, inadimplência, cancelamento e cobrança de visitas.',
   ].join('\n\n'),
-  valores_padrao: {},
+  valores_padrao: { ...PADROES_CONTRATO_FV },
   secoes: [
     { id: 'c01', tipo: 'clausula', titulo: '1. PARTES E CONTRATAÇÃO', texto: [
       'CONTRATADA: {{empresa.razao_social}}, CNPJ {{empresa.cnpj}}, {{empresa.endereco_completo}}, telefone {{empresa.telefone}}, doravante FORTE SOLAR.',

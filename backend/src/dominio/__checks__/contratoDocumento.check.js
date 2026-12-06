@@ -118,7 +118,9 @@ await Orcamento.collection.insertOne({
 })
 await EmpresaConfig.collection.insertOne({ chave: 'default', ...EMPRESA })
 const tpl = await TemplateDocumento.create({ empresa_id: String(tenant), // como a rota /api/templates grava (texto)
-   ...modeloInicial('contrato_servico_fv'), origem_modelo: 'contrato_servico_fv' })
+   ...modeloInicial('contrato_servico_fv'), origem_modelo: 'contrato_servico_fv',
+   // 'geral' + sem valores: sem os padrões do contrato FV, para exercitar as pendências.
+   modulo: 'geral', valores_padrao: {} })
 await TemplateDocumento.create({ empresa_id: tenant, ...modeloInicial('contrato_servico_fv'), nome: 'Arquivado', arquivado: true })
 
 let authAtual = { id: 'u-1', nome: 'Alice', empresa_id: tenant }
@@ -214,7 +216,15 @@ ok(r.b.documentos.map((d) => d.numero).join() === '2,1', 'lista os contratos ger
   ok(p.b.documento.situacao === 'gerado' && p.b.documento.envio === null, 'desfazer assinatura em mãos volta a gerado (sem envio inventado)')
 }
 
-// Template padrão do template valendo quando a geração não manda o manual.
+// Contrato FV sem valores próprios: os padrões do serviço (projeto, homologação, montagem) preenchem.
+await TemplateDocumento.updateOne({ _id: tpl._id }, { $set: { modulo: 'fv', valores_padrao: {} } })
+r = await req('POST', `/${aceita}/contrato/previa`, { template_id: T_ID })
+ok(r.b.pendencias.length === 0, 'contrato FV: padrões do serviço preenchem os manuais')
+r = await req('GET', `/${aceita}/contrato`)
+ok(/15 \(quinze\) dias após a chegada/.test(r.b.templates.find((t) => String(t._id) === T_ID)?.valores_padrao?.['manual.prazo_execucao'] ?? ''),
+  'formulário da geração já vem com o prazo padrão')
+
+// Valor do próprio template vale por cima do padrão.
 await TemplateDocumento.updateOne({ _id: tpl._id }, { $set: { valores_padrao: MANUAIS } })
 r = await req('POST', `/${aceita}/contrato/previa`, { template_id: T_ID })
 ok(r.b.pendencias.length === 0, 'valores padrão do template preenchem os manuais')

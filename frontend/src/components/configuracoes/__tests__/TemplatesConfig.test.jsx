@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 /** Aba Templates das Configurações (2026-12-05). */
 const api = vi.hoisted(() => ({
   catalogoTemplates: vi.fn(), listarTemplates: vi.fn(), criarTemplate: vi.fn(), salvarTemplate: vi.fn(),
-  arquivarTemplate: vi.fn(), restaurarTemplate: vi.fn(),
+  arquivarTemplate: vi.fn(), restaurarTemplate: vi.fn(), apagarTemplate: vi.fn(),
 }))
 const perm = vi.hoisted(() => ({ editar: true }))
 vi.mock('../../../services/templatesApi', async (orig) => ({ ...(await orig()), ...api }))
@@ -92,16 +92,23 @@ describe('Aba Templates', () => {
     expect(await screen.findByText('seção 1: campo desconhecido')).toBeTruthy()
   })
 
-  it('6 · arquivar pede confirmação e não apaga', async () => {
-    const conf = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  it('6 · arquivar e apagar confirmam na própria linha (sem window.confirm)', async () => {
+    const conf = vi.spyOn(window, 'confirm')
     render(<TemplatesConfig />)
     fireEvent.click(await screen.findByText('Arquivar'))
-    expect(conf).toHaveBeenCalled()
     expect(api.arquivarTemplate).not.toHaveBeenCalled()
-    conf.mockReturnValue(true)
+    fireEvent.click(screen.getByText('Cancelar'))
+    expect(screen.queryByText('Confirmar')).toBeNull()
     api.arquivarTemplate.mockResolvedValue({ ...T1, arquivado: true })
     fireEvent.click(screen.getByText('Arquivar'))
+    fireEvent.click(screen.getByText('Confirmar'))
     await waitFor(() => expect(api.arquivarTemplate).toHaveBeenCalledWith('t1'))
+    api.apagarTemplate.mockResolvedValue({ sucesso: true })
+    fireEvent.click(await screen.findByText('Apagar'))
+    expect(screen.getByText(/Não dá para desfazer/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Confirmar'))
+    await waitFor(() => expect(api.apagarTemplate).toHaveBeenCalledWith('t1'))
+    expect(conf).not.toHaveBeenCalled()
     conf.mockRestore()
   })
 

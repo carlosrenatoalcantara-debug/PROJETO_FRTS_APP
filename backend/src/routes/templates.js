@@ -5,7 +5,7 @@ import { tenantDoReq } from '../dominio/tenancy/index.js'
 import {
   CAMPOS, BLOCOS_SISTEMA, TIPOS_TEMPLATE, MODULOS_TEMPLATE, validarTemplate, camposDoTemplate,
 } from '../dominio/templates/camposTemplate.js'
-import { MODELOS_INICIAIS, MODELOS_SISTEMA, modeloInicial } from '../dominio/templates/modelosIniciais.js'
+import { MODELOS_INICIAIS, MODELOS_SISTEMA, PADROES_CONTRATO_FV, modeloInicial } from '../dominio/templates/modelosIniciais.js'
 
 /**
  * /api/templates — modelos de documento da organização (2026-12-05).
@@ -17,6 +17,7 @@ import { MODELOS_INICIAIS, MODELOS_SISTEMA, modeloInicial } from '../dominio/tem
  * PUT    /:id                   edita — versão +1, a anterior vai ao histórico
  * POST   /:id/arquivar          some das listas (não apaga)
  * POST   /:id/restaurar
+ * DELETE /:id                   apaga de vez — só template nunca usado em documento gerado
  *
  * Proteção na montagem (server.js): ler = qualquer área; escrever = Configurações.
  */
@@ -38,6 +39,7 @@ router.get('/catalogo', (_req, res) => {
     sucesso: true, campos: CAMPOS, blocos: BLOCOS_SISTEMA, tipos: TIPOS_TEMPLATE, modulos: MODULOS_TEMPLATE,
     modelos_iniciais: MODELOS_INICIAIS.map(({ chave, tipo, modulo, nome, descricao }) => ({ chave, tipo, modulo, nome, descricao })),
     modelos_sistema: MODELOS_SISTEMA,
+    padroes: { contrato_fv: PADROES_CONTRATO_FV },
   })
 })
 
@@ -123,5 +125,20 @@ async function marcarArquivado(req, res, arquivado) {
 }
 router.post('/:id/arquivar', (req, res) => marcarArquivado(req, res, true))
 router.post('/:id/restaurar', (req, res) => marcarArquivado(req, res, false))
+
+router.delete('/:id', async (req, res) => {
+  if (!idValido(req.params.id)) return res.status(400).json({ erro: 'ID inválido' })
+  try {
+    const t = await TemplateDocumento.findOne(doTenant(req, { _id: req.params.id }), { _id: 1, nome: 1 }).lean()
+    if (!t) return res.status(404).json({ erro: 'Template não encontrado' })
+    const { DocumentoGerado } = await import('../models/DocumentoGerado.js')
+    const usos = await DocumentoGerado.countDocuments({ template_ref: t._id })
+    if (usos) {
+      return res.status(409).json({ erro: `Já gerou ${usos} documento(s); apagar perderia a origem deles. Use Arquivar.`, codigo: 'TEMPLATE_EM_USO' })
+    }
+    await TemplateDocumento.deleteOne({ _id: t._id })
+    res.json({ sucesso: true })
+  } catch (e) { res.status(500).json({ erro: e.message }) }
+})
 
 export default router
