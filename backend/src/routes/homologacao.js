@@ -81,9 +81,17 @@ async function _folha(req) {
     EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean(),
   ])
   const folha = projeto.homologacao?.folha ?? {}
+  const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto) })
+  // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
+  let pedido = folha.pedido_comercial ?? null
+  if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {
+    pedido = { ...pedido, atendido_em: new Date() }
+    await ProjetoFV.updateOne({ _id: projeto._id }, { $set: { 'homologacao.folha.pedido_comercial.atendido_em': pedido.atendido_em } })
+  }
   return {
+    pedido_comercial: pedido,
     sucesso: true,
-    ...montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto) }),
+    ...montada,
     categorias_padrao: CATEGORIAS_COSERN.map((c) => ({ chave: c.chave,
       rotulo: `${c.chave} — ${c.fases === 1 ? 'monofásico' : 'trifásico'} ${c.tensao} V, disjuntor ${c.disjuntor_a} A, até ${c.carga_max_kw} kW` })),
     motivos: MOTIVOS, modalidades: MODALIDADES, ramal_tipos: RAMAL_TIPOS, ramal_isolacoes: RAMAL_ISOLACOES,
@@ -115,10 +123,34 @@ router.put('/folha', async (req, res) => {
     if (!atual) return res.status(404).json({ erro: 'Projeto não encontrado' })
     const dados = { ...(atual.homologacao?.folha?.dados ?? {}) }
     for (const [k, x] of Object.entries(v.dados)) { if (x === null) delete dados[k]; else dados[k] = x }
-    await ProjetoFV.updateOne(filtro, { $set: { 'homologacao.folha': {
-      dados, atualizado_em: new Date(), atualizado_por: req.auth?.nome || req.auth?.email || req.auth?.id || null,
-    } } })
+    await ProjetoFV.updateOne(filtro, { $set: {
+      'homologacao.folha.dados': dados, 'homologacao.folha.atualizado_em': new Date(),
+      'homologacao.folha.atualizado_por': req.auth?.nome || req.auth?.email || req.auth?.id || null,
+    } })
     _auditar(req, 'FOLHA_ATUALIZADA', req.params.projetoId, Object.keys(v.dados).join(','))
+    res.json(await _folha(req))
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+// POST /folha/pedido-comercial — a Alice pede ao comercial o que bloqueia a
+// homologação (CPF/CNPJ, ligação bifásica). Vira alerta até ser atendido.
+router.post('/folha/pedido-comercial', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _folha(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    if (!r.bloqueios.length) return res.status(409).json({ erro: 'Nada bloqueia a homologação.', codigo: 'SEM_BLOQUEIO' })
+    const observacao = typeof req.body?.observacao === 'string' ? req.body.observacao.trim().slice(0, 500) || null : null
+    const pedido = {
+      codigos: r.bloqueios.map((b) => b.codigo), textos: r.bloqueios.map((b) => b.texto), observacao,
+      em: new Date(), por: req.auth?.nome || req.auth?.email || req.auth?.id || null, atendido_em: null,
+    }
+    await ProjetoFV.updateOne(aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.pedido' }),
+      { $set: { 'homologacao.folha.pedido_comercial': pedido } })
+    _auditar(req, 'PEDIDO_COMERCIAL', req.params.projetoId, pedido.codigos.join(','))
     res.json(await _folha(req))
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })

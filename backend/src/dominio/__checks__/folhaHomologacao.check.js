@@ -97,6 +97,16 @@ ok(campo(f6, 'modalidade').valor === null && f6.faltando.some((x) => x.chave ===
 const pj = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678000199' } }, dados: { motivo: 'email_fatura' } })
 ok(campo(pj, 'tipo_documento').valor === 'CNPJ' && !!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
 
+ok(montarFolha({ projeto: {} }).bloqueios.some((b) => b.codigo === 'SEM_DOCUMENTO') && !f1.bloqueios.length, 'sem CPF/CNPJ: bloqueio; com CPF: livre')
+const bi = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678901', tipo_ligacao: 'Bifásico' } }, dados: { motivo: 'ligacao_nova' } })
+ok(bi.bloqueios.some((b) => b.codigo === 'BIFASICO') && campo(bi, 'categoria_padrao').valor === null, 'bifásico: Cosern não trabalha; sem categoria')
+const { detectarAlertasHomologacao } = await import('../../utils/alertcenter/alertDetectors.js')
+const al = detectarAlertasHomologacao([
+  { _id: 'a', nome: 'P1', homologacao: { folha: { pedido_comercial: { em: new Date(), textos: ['Falta o CPF'], atendido_em: null } } } },
+  { _id: 'b', nome: 'P2', homologacao: { folha: { pedido_comercial: { em: new Date(), textos: ['x'], atendido_em: new Date() } } } },
+])
+ok(al.length === 1 && al[0].severidade === 'erro' && /CPF/.test(al[0].descricao), 'alerta só para pedido aberto')
+
 // ── 5. Rotas ────────────────────────────────────────────────────────────────
 const { default: rotas } = await import('../../routes/homologacao.js')
 const { ProjetoFV } = await import('../../models/ProjetoFV.js')
@@ -128,6 +138,18 @@ const doc = await ProjetoFV.findById(pid).lean()
 ok(doc.homologacao.folha.dados.disjuntor_entrada_a === 50 && doc.homologacao.folha.dados.fator_potencia === 0.92
   && !('uc_bairro' in doc.homologacao.folha.dados), 'PUT mescla; vazio remove')
 ok((await req('PUT', { dados: { fator_potencia: 3 } })).s === 400, 'inválido: 400')
+ok((await fetch(base + '/pedido-comercial', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status === 409,
+  'com CPF: nada a pedir (409)')
+await ProjetoFV.updateOne({ _id: pid }, { $unset: { 'fatura_extracao.cpf_cnpj': 1 } })
+let rp = await fetch(base + '/pedido-comercial', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ observacao: 'urgente' }) })
+let bp = await rp.json()
+ok(rp.status === 200 && bp.pedido_comercial.codigos.includes('SEM_DOCUMENTO') && bp.pedido_comercial.por === 'Alice' && !bp.pedido_comercial.atendido_em,
+  'pedido ao comercial registrado')
+ok((await ProjetoFV.findById(pid).lean()).homologacao.folha.dados.disjuntor_entrada_a === 50, 'pedido não apaga a folha')
+await ProjetoFV.updateOne({ _id: pid }, { $set: { 'fatura_extracao.cpf_cnpj': '12345678901' } })
+r = await req('GET')
+ok(!!r.b.pedido_comercial.atendido_em && !!(await ProjetoFV.findById(pid).lean()).homologacao.folha.pedido_comercial.atendido_em,
+  'CPF completado: pedido atendido (alerta some)')
 auth = { id: 'u2', empresa_id: new mongoose.Types.ObjectId() }
 ok((await req('GET')).s === 404 && (await req('PUT', { dados: { uc_numero: '1' } })).s === 404, 'outro tenant: 404')
 

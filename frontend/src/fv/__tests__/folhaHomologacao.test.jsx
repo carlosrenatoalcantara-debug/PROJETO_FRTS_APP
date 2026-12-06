@@ -7,7 +7,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
  *  2. Copiar põe o valor na área de transferência; campo sem valor não copia;
  *  3. campo digitável grava ao sair, só se mudou; vazio = null.
  */
-const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn(), salvarFolhaHomologacao: vi.fn() }))
+const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn(), salvarFolhaHomologacao: vi.fn(), pedirAoComercialHomologacao: vi.fn() }))
 vi.mock('../api/agregadosFvApi', () => api)
 const { default: FolhaHomologacao } = await import('../componentes/FolhaHomologacao')
 
@@ -55,6 +55,20 @@ describe('FolhaHomologacao', () => {
     expect(await screen.findByText('Copiado')).toBeTruthy()
     expect(screen.getByLabelText('Copiar Celular do titular').disabled).toBe(true)
     expect(screen.getByText('falta no cadastro')).toBeTruthy()
+  })
+
+  it('bloqueio: pede ao comercial e mostra o pedido em aberto', async () => {
+    const bloq = [{ codigo: 'SEM_DOCUMENTO', texto: 'Falta o CPF/CNPJ do titular.' }]
+    api.obterFolhaHomologacao.mockResolvedValue(base({ bloqueios: bloq }))
+    api.pedirAoComercialHomologacao.mockResolvedValue(base({ bloqueios: bloq,
+      pedido_comercial: { em: '2026-12-05T12:00:00Z', por: 'Alice', atendido_em: null } }))
+    render(<FolhaHomologacao projetoId="p1" />)
+    expect(await screen.findByText('Homologação bloqueada')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Observação ao comercial'), { target: { value: 'urgente' } })
+    fireEvent.click(screen.getByText('Pedir ao comercial'))
+    await waitFor(() => expect(api.pedirAoComercialHomologacao).toHaveBeenCalledWith('p1', 'urgente'))
+    expect(await screen.findByText(/aguardando/)).toBeTruthy()
+    expect(screen.queryByText('Pedir ao comercial')).toBeNull()
   })
 
   it('coordenadas: graus, minutos e segundos copiáveis na mesma linha', async () => {

@@ -367,6 +367,20 @@ export function detectarAlertasHomologacao(projetos, checklistsPorProjeto = new 
   const alertas = []
   for (const p of projetos || []) {
     if (p.excluido) continue
+    // 2026-12-05 — pedido da homologação ao comercial (CPF/CNPJ, ligação…), aberto até ser atendido.
+    const ped = p.homologacao?.folha?.pedido_comercial
+    if (ped && !ped.atendido_em) {
+      alertas.push({
+        id: _id('homolog_pedido_comercial', p._id, new Date(ped.em).getTime()),
+        origem: 'homologacao', severidade: 'erro',
+        titulo: `Homologação parada: dado do cliente (${p.nome || p._id})`,
+        descricao: [...(ped.textos ?? []), ped.observacao].filter(Boolean).join(' '),
+        data: new Date(ped.em).toString(),
+        acao_recomendada: 'Comercial: completar o cadastro do cliente.',
+        link: `/fv/projetos/${p._id}/homologacao`,
+        contexto: { projeto_id: p._id, pedido_por: ped.por },
+      })
+    }
     const cl = checklistsPorProjeto.get(String(p._id))
     if (!cl) continue
     const { resumo, itens } = cl
