@@ -1023,6 +1023,17 @@ export const gerarUnifilarProjeto = async (req, res) => {
       .lean()
     if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
 
+    // Opção de proteção CC escolhida na tela do unifilar: grava e desenha com ela.
+    const protecaoCcPedida = req.body?.protecao_cc
+    if (protecaoCcPedida !== undefined) {
+      if (!['integrada', 'string_box'].includes(protecaoCcPedida)) {
+        return res.status(400).json({ erro: 'protecao_cc deve ser integrada ou string_box' })
+      }
+      await ProjetoFV.updateOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' }),
+        { $set: { 'unifilar_opcoes.protecao_cc': protecaoCcPedida } })
+      projeto.unifilar_opcoes = { ...(projeto.unifilar_opcoes ?? {}), protecao_cc: protecaoCcPedida }
+    }
+
     // Ativos tornam os símbolos clicáveis (gêmeo digital). São opcionais: sem
     // eles o diagrama sai igual, apenas estático — por isso a falha aqui não
     // derruba a geração.

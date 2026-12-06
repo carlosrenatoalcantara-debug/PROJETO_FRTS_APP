@@ -84,7 +84,20 @@ export default function EtapaUnifilar() {
             Gerado pelo motor canônico a partir dos dados do projeto.
           </p>
         </div>
-        <BotaoAcao onAcao={gerar}>Regerar</BotaoAcao>
+        <div className="flex flex-wrap items-center gap-2">
+          {especificacoes?.protecao_cc && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              Proteção CC
+              <select aria-label="Proteção CC" className="rounded border border-slate-300 px-2 py-1 text-sm"
+                value={especificacoes.protecao_cc} disabled={carregando}
+                onChange={(e) => gerar({ protecao_cc: e.target.value })}>
+                <option value="integrada">Integrada ao inversor</option>
+                <option value="string_box">String box</option>
+              </select>
+            </label>
+          )}
+          <BotaoAcao onAcao={gerar}>Regerar</BotaoAcao>
+        </div>
       </header>
 
       {/* ── Fonte exibida: atual × snapshot ─────────────────────────────────── */}

@@ -241,9 +241,10 @@ export function validarRateioBeneficiarias(projetoId, beneficiarias) {
  * Devolve `{ svg, origem, proveniencia, lacunas, especificacoes }`. O cliente
  * usa esses campos como vieram: não recalcula nem reinterpreta nenhum deles.
  */
-export function gerarUnifilar(projetoId) {
-  // Sem corpo: o projeto vem da URL e o endpoint não recebe parâmetro nenhum.
-  return enviar(`${base(projetoId)}/unifilar/gerar`, { method: 'POST' }, 'gerarUnifilar')
+export function gerarUnifilar(projetoId, opcoes = null) {
+  // Corpo só para trocar a proteção CC (grava a opção no projeto e desenha com ela).
+  const init = opcoes?.protecao_cc ? { method: 'POST', body: json({ protecao_cc: opcoes.protecao_cc }) } : { method: 'POST' }
+  return enviar(`${base(projetoId)}/unifilar/gerar`, init, 'gerarUnifilar')
 }
 
 // ── Financeiro — FV-UX-017 ──────────────────────────────────────────────────

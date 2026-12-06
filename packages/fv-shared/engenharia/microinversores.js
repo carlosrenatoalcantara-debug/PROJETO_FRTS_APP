@@ -30,7 +30,7 @@
  */
 import {
   calcularTemperaturas, calcularVocMaxString, calcularVmppMinString,
-  calcularIscMax, calcularCorrenteAC, selecionarDPS, selecionarCabo, coefParaFracao,
+  calcularIscMax, calcularCorrenteAC, selecionarCabo, coefParaFracao,
 } from './engenhariaNormativa.js'
 import { protecaoCoordenada, circuitoDaJuncao, correnteMicroProjeto } from './correnteMicro.js'
 
@@ -550,8 +550,9 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
     ramais: protecao.ramais,
     ramais_gravados: protecao.ramais_gravados,
     circuito_geral: geral,
-    protecoes: modelos[0]?.voc_entrada_frio == null
-      ? null : { dps_cc: selecionarDPS(modelos[0].voc_entrada_frio) },
+    // Micro não leva DPS no lado CC (regra do RT, 2026-12-05): a entrada é de
+    // um módulo (~50 V) e a proteção fica no lado CA.
+    protecoes: { dps_cc: null },
     lacunas,
   }
 }

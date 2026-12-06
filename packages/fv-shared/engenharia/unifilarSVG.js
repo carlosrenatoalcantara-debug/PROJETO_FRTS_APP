@@ -76,11 +76,11 @@ export function svgPainel(x, y, id, marca, pmpp) {
   <text x="${x+23}" y="${y+60}" text-anchor="middle" font-size="6" fill="${COR.cinza}">FV${id}</text>`
 }
 
-function svgCombiner(x, y, numStr, vocMax, idcMax, cor) {
+function svgCombiner(x, y, numStr, vocMax, idcMax, cor, titulo = 'COMB.') {
   const H = 44 + numStr * 11
   return `
   <rect x="${x-38}" y="${y-H/2}" width="76" height="${H}" fill="#faf5ff" stroke="${cor}" stroke-width="1.5" rx="3"/>
-  <text x="${x}" y="${y-H/2+12}" text-anchor="middle" font-size="8" font-weight="bold" fill="${cor}">COMB.</text>
+  <text x="${x}" y="${y-H/2+12}" text-anchor="middle" font-size="8" font-weight="bold" fill="${cor}">${titulo}</text>
   <text x="${x}" y="${y-H/2+24}" text-anchor="middle" font-size="7" fill="${COR.texto}">Vdc: ${vocMax}V</text>
   <text x="${x}" y="${y-H/2+36}" text-anchor="middle" font-size="7" fill="${COR.texto}">Idc: ${idcMax}A</text>
   <text x="${x}" y="${y-H/2+48}" text-anchor="middle" font-size="6.5" fill="${COR.cinza}">DPS Tipo II</text>`
@@ -211,6 +211,10 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
     arranjoMPPTs   = null,
     uf             = null,
     modeloEletrico = null,
+    // Proteção do lado CC (2026-12-05). 'integrada' = DPS e seccionadora do
+    // próprio inversor, sem caixa; 'string_box' = caixa de strings em todo MPPT.
+    // Ausente = comportamento histórico (caixa só com 2+ strings no MPPT).
+    protecaoCC     = null,
   } = projeto
 
   // P4-GEMEO-DIGITAL-UNIFILAR-ATIVO-01: Digital Twin linkage
@@ -338,7 +342,7 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
 
   <!-- Rótulos de zona -->
   <text x="230"        y="${HEADER_H - 4}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="${COR.cinza}">GERAÇÃO DC</text>
-  <text x="${xDCBus}"  y="${HEADER_H - 4}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="${COR.combiner}">PROTEÇÃO DC</text>
+  <text x="${xDCBus}"  y="${HEADER_H - 4}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="${COR.combiner}">${protecaoCC === 'integrada' ? 'PROTEÇÃO DC NO INVERSOR' : 'PROTEÇÃO DC'}</text>
   <text x="${xInvCX}"  y="${HEADER_H - 4}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="${COR.inversor}">CONVERSÃO</text>
   <text x="${xMedidor}" y="${HEADER_H - 4}" text-anchor="middle" font-size="8.5" font-weight="bold" fill="${COR.rede}">MEDIÇÃO / REDE</text>
 
@@ -356,7 +360,9 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
     const bg       = COR.mpptBg[gi % COR.mpptBg.length]
     const numStr   = mppt.numStrings
     const nMod     = mppt.modPorString
-    const usaCombi = numStr > 1
+    const usaCombi = protecaoCC === 'string_box' ? true
+      : protecaoCC === 'integrada' ? false
+      : numStr > 1
 
     // Painéis: grupo clicável Digital Twin (P4)
     svg += `<g${ativoGAttrs(ativoModulo)}>`
@@ -398,10 +404,14 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
       const yBot = yStrings[yStrings.length - 1]
       svg += `<line x1="${xDCBus - 38}" y1="${yTop}" x2="${xDCBus - 38}" y2="${yBot}" stroke="${COR.stringDC}" stroke-width="2"/>`
     }
+    // Proteção integrada com 2+ strings: o paralelo é na entrada do inversor.
+    if (!usaCombi && yStrings.length > 1) {
+      svg += `<line x1="${xDCBus + 30}" y1="${yStrings[0]}" x2="${xDCBus + 30}" y2="${yStrings[yStrings.length - 1]}" stroke="${COR.stringDC}" stroke-width="2"/>`
+    }
 
     // Combiner / string box (apenas quando numStr > 1)
     if (usaCombi) {
-      svg += svgCombiner(xDCBus, yCentro, numStr, mppt.vocMax, mppt.iscTotalMPPT, cor)
+      svg += svgCombiner(xDCBus, yCentro, numStr, mppt.vocMax, mppt.iscTotalMPPT, cor, protecaoCC === 'string_box' ? 'STR. BOX' : 'COMB.')
       // Combiner → MPPT input
       svg += svgLinhaCabo(xDCBus + 38, yCentro, xInvLeft, yCentro, cabos.dc.secao, COR.cabo)
     } else {
@@ -472,8 +482,11 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
   <text x="590" y="${yTab+58}" font-size="8.5" fill="${COR.cinza}">Cabo DC: ${cabos.dc.secao}mm² tipo fotovoltaico (mín. 4mm²)</text>
   <text x="590" y="${yTab+72}" font-size="8.5" fill="${COR.cinza}">Voc_max string: ${resumo.vocMaxGlobal}V · Icc_max: ${resumo.iscTotalDC}A</text>
   <text x="590" y="${yTab+86}" font-size="8.5" fill="${COR.cinza}">Tmin projeto: ${temperatura.tmin}°C (${temperatura.uf}) · Fator: ${(1 + modulos.coefAbs * (temperatura.tmin - 25)).toFixed(3)}</text>
-  <text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">DPS DC: ${protecoes.dps.modelo}</text>
-  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Nível DPS: ${protecoes.dps.nivel} · Uc_mín: ${protecoes.dps.ucMin}V</text>
+  ${protecaoCC === 'integrada'
+    ? `<text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">Proteção CC integrada ao inversor (DPS e seccionadora)</text>
+  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Uc mínimo do DPS: ${protecoes.dps.ucMin}V (confira na ficha do inversor)</text>`
+    : `<text x="590" y="${yTab+100}" font-size="8.5" fill="${COR.cinza}">${protecaoCC === 'string_box' ? 'String box · ' : ''}DPS DC: ${protecoes.dps.modelo}</text>
+  <text x="590" y="${yTab+114}" font-size="8.5" fill="${COR.cinza}">Nível DPS: ${protecoes.dps.nivel} · Uc_mín: ${protecoes.dps.ucMin}V</text>`}
   <text x="590" y="${yTab+128}" font-size="8.5" fill="${COR.cinza}">Corrente por string: ${mpptCalc[0]?.iscMaxStr || '—'}A (Isc × 1.25)</text>
 
   <!-- Col 4: Proteção AC -->

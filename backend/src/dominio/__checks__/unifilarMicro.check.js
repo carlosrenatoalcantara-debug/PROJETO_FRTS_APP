@@ -198,6 +198,18 @@ secao('4 · Projetos string intactos')
     /^if \(!modelo\?\.sistema/,
     /^throw new Error\('MODELO_ELETRICO_INVALIDO'\)$/,
     /^\}$/,
+    // 2026-12-05 — proteção CC opcional (integrada × string box). Sem a opção o
+    // desenho é o histórico: `unifilarEquivalencia.check.js` mede byte a byte.
+    /protecaoCC|titulo/,
+    /^const usaCombi = numStr > 1$/,
+    /^: numStr > 1$/,
+    /^if \(!usaCombi && yStrings\.length > 1\) \{$/,
+    /^svg \+= `<line x1="\$\{xDCBus \+ 30\}" y1="\$\{yStrings\[0\]\}"/,
+    /^<text x="(\$\{x\}|590)" y="\$\{(y-H\/2\+12|yTab\+1(00|14))\}"/,
+    /^(\? |: )?`?<text x="590" y="\$\{yTab\+1(00|14)\}"/,
+    /^<text x="\$\{xDCBus\}"  y="\$\{HEADER_H - 4\}".*PROTEÇÃO DC<\/text>$/,
+    /^svg \+= svgCombiner\(xDCBus, yCentro, numStr, mppt\.vocMax, mppt\.iscTotalMPPT, cor\)$/,
+    /^`\}$/,
   ]
   const fora = mudadas.filter((l) => !PERMITIDO.some((re) => re.test(l)))
   ok(fora.length === 0, fora.length === 0
@@ -374,6 +386,35 @@ secao('Cabo CC módulo → micro, envelope CC e tensão pela rede local')
   ok(e.topologia === 'micro', `projeto de teste caiu no caminho micro (${e.topologia})`)
   ok(e.cabo_dc_mm2 === '4' && e.voc_max_v != null && e.isc_entrada_max_a != null,
     `especificações do micro trazem cabo DC/Voc/Icc (${e.cabo_dc_mm2} / ${e.voc_max_v} / ${e.isc_entrada_max_a})`)
+}
+
+// ═══ Proteção CC: micro sem DPS; string integrada × string box (2026-12-05) ═
+secao('Proteção CC por topologia')
+{
+  const mod = montarModeloMicro({
+    painel: { potenciaW: 625, voc: 49.8, vmpp: 41.9, isc: 15.9, coef_temp_voc: -0.24 },
+    micros: [{ quantidade: 1, entradas_por_micro: 4, modulos_por_entrada: 1, distribuicao: [4], potencia_kw: 2.25 }],
+    dadosConsumo: { tipoLigacao: 'monofasico', tensao: '220' }, uf: 'RN',
+  })
+  ok(mod.protecoes?.dps_cc === null, 'micro não leva DPS no lado CC')
+  ok(!gerarUnifilarMicroSVG(mod, {}).includes('DPS CC'), 'e o desenho do micro não cita DPS CC')
+
+  const ent = adaptarProjetoParaUnifilar({
+    nome: 'P', equipamentos: { paineis: [{ marca: 'Z', modelo: 'M', potencia_w: 550 }],
+      inversor: { marca: 'X', modelo: 'Y', potencia_kw: 8 } },
+    dimensionamento: { num_paineis: 22 },
+    fatura_extracao: { tipo_ligacao: 'monofasico', tensao_v: 220 }, localizacao: { estado: 'RN' },
+    engenharia_eletrica: { arranjo: { mppts: [{ strings_paralelo: 2, modulos_por_string: 11 }] } },
+  }).entrada
+  const integ = gerarUnifilarSVG({ ...ent, protecaoCC: 'integrada' })
+  const box = gerarUnifilarSVG({ ...ent, protecaoCC: 'string_box' })
+  const leg = gerarUnifilarSVG(ent)
+  ok(!integ.includes('>COMB.<') && !integ.includes('STR. BOX'), 'integrada: 2 strings sem caixa no lado CC')
+  ok(integ.includes('PROTEÇÃO DC NO INVERSOR') && integ.includes('Proteção CC integrada ao inversor'), 'integrada: desenho e memorial dizem onde está a proteção')
+  ok(box.includes('STR. BOX') && box.includes('String box · DPS DC'), 'string box: caixa desenhada e DPS no memorial')
+  const ent1 = { ...ent, arranjoMPPTs: [{ mppt: 1, numStrings: 1, modPorString: 11 }] }
+  ok(gerarUnifilarSVG({ ...ent1, protecaoCC: 'string_box' }).includes('STR. BOX'), 'string box também com 1 string no MPPT')
+  ok(leg.includes('>COMB.<'), 'sem a opção, o desenho histórico (caixa com 2+ strings)')
 }
 
 console.log(falhas === 0

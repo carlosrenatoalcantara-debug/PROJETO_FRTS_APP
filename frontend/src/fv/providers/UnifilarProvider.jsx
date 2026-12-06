@@ -35,12 +35,13 @@ export function UnifilarProvider({ children }) {
   const [ativo, setAtivo] = useState(false)
   const ativar = useCallback(() => setAtivo(true), [])
 
-  const gerar = useCallback(async () => {
+  const gerar = useCallback(async (opcoes) => {
     if (!projetoId) return
     setCarregando(true)
     setErro(null)
     try {
-      setDados(await gerarUnifilar(projetoId))
+      // `opcoes` pode chegar como evento de clique (Regerar): só a proteção CC conta.
+      setDados(await (opcoes?.protecao_cc ? gerarUnifilar(projetoId, { protecao_cc: opcoes.protecao_cc }) : gerarUnifilar(projetoId)))
     } catch (e) {
       // Mensagem e código são do servidor — a UI não os reinterpreta.
       setErro(e.codigo ? `${e.message} (${e.codigo})` : e.message)

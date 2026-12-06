@@ -1243,6 +1243,14 @@ const projetoFVSchema = new mongoose.Schema({
   },
 
   /**
+   * Opções de desenho do unifilar (2026-12-05). `protecao_cc`: null/'integrada'
+   * = DPS e seccionadora do inversor; 'string_box' = caixa de strings no lado CC.
+   */
+  unifilar_opcoes: {
+    protecao_cc: { type: String, enum: ['integrada', 'string_box', null], default: null },
+  },
+
+  /**
    * Governança técnica (S3.5 — additive).
    * Snapshots congelados, versionamento de engenharia, revisões e auditoria.
    * Projetos antigos sem este campo leem null — nada é congelado automaticamente.

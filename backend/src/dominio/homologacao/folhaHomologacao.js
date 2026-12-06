@@ -467,7 +467,8 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
         nota: disjProjeto !== null
           ? `Do unifilar do projeto${num(protecaoCa?.corrente_a) ? `: ${br(protecaoCa.corrente_a)} A + 5 %` : ''}.`
           : disjCa !== null ? 'Saída do inversor + 5 % (sem unifilar do projeto).' : null },
-      ed('protecao_cc_tipo', 'Proteção CC: tipo', { padrao: 'integrada', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
+      ed('protecao_cc_tipo', 'Proteção CC: tipo', { padrao: projeto?.unifilar_opcoes?.protecao_cc === 'string_box' ? 'string_box' : 'integrada',
+        origemPadrao: projeto?.unifilar_opcoes?.protecao_cc ? 'sistema' : 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       ed('protecao_cc_a', 'Proteção CC: corrente (A)', { padrao: correnteCc, origemPadrao: 'sistema', fmt: (x) => br(x, 1), obrigatorio: true }),
     ] },
     uc: { titulo: 'Dados da unidade consumidora', campos: [

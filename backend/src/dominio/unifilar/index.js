@@ -60,6 +60,9 @@ function recusar(impedimento, proveniencia) {
 export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = null, moduloCatalogo = null, instalacao = null, catalogo = null, inversoresCatalogo = {} } = {}) {
   const composicao = composicaoUnifilarDoProjeto(projeto, { nomeCliente, moduloCatalogo, instalacao, catalogo, inversoresCatalogo })
   const { proveniencia } = composicao
+  // Lado CC do string: proteção integrada ao inversor é o padrão; string box é
+  // opção do projeto (2026-12-05). Micro não tem proteção CC.
+  const protecaoCC = projeto?.unifilar_opcoes?.protecao_cc === 'string_box' ? 'string_box' : 'integrada'
 
   // ── Representabilidade — F14-6B ───────────────────────────────────────────
   // Antes de qualquer cálculo: o documento consegue representar ESTE projeto?
@@ -98,7 +101,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     })
     if (voc) return recusar(voc, proveniencia)
 
-    return gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico)
+    return gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC)
   }
 
   // ── MULTI — um diagrama por arranjo, num documento só ─────────────────────
@@ -128,7 +131,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
 
     const r = entrada.topologia === 'micro'
       ? gerarUnifilarMicro(entrada, proveniencia)
-      : gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico)
+      : gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico, protecaoCC)
 
     resultados.push({ arranjo, resultado: r })
     blocos.push({
@@ -186,7 +189,7 @@ function impedimentoDaComposicao(composicao) {
  * motor desenha COM ele em vez de remontar a mesma engenharia. Sem ele, monta
  * aqui — é o caminho de quem chama esta função sem passar pela composição.
  */
-function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null) {
+function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null, protecaoCC = 'integrada') {
   const modelo = modeloPronto ?? montarModeloEletrico({
     painel: entrada.painel,
     inversor: entrada.inversor,
@@ -196,7 +199,7 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null)
     uf: entrada.uf,
   })
 
-  const svg = gerarUnifilarSVG({ ...entrada, modeloEletrico: modelo }, ativos)
+  const svg = gerarUnifilarSVG({ ...entrada, modeloEletrico: modelo, protecaoCC }, ativos)
 
   return {
     svg,
@@ -216,7 +219,9 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null)
       cabo_dc_mm2: modelo.cabos.dc.secao,
       cabo_ac_mm2: modelo.cabos.ac.secao,
       disjuntor_ac_a: modelo.protecoes.djACamp,
-      dps: modelo.protecoes.dps,
+      dps: protecaoCC === 'integrada' && modelo.protecoes.dps
+        ? { ...modelo.protecoes.dps, modelo: 'Integrado ao inversor' } : modelo.protecoes.dps,
+      protecao_cc: protecaoCC,
       fases: modelo.sistema.fasesAC,
       tensao_ac_v: modelo.sistema.tensaoAC,
     },

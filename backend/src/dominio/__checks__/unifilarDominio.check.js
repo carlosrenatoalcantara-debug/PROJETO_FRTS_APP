@@ -155,7 +155,8 @@ function main() {
   ok(trecho.includes('proveniencia'), 'rota devolve proveniência')
 
   secao('11 · O motor continua puro — o domínio não o alterou')
-  const direto = gerarUnifilarSVG(adaptarProjetoParaUnifilar(PROJETO).entrada)
+  // 2026-12-05: o domínio informa a proteção CC do projeto (padrão 'integrada').
+  const direto = gerarUnifilarSVG({ ...adaptarProjetoParaUnifilar(PROJETO).entrada, protecaoCC: 'integrada' })
   ok(direto === cheio.svg, 'gerarUnifilarDoProjeto = adapter + motor, sem etapa oculta')
 
   console.log(falhas === 0
