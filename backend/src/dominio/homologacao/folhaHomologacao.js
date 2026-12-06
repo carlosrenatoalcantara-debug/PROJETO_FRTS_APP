@@ -60,6 +60,8 @@ export const CAMPOS_FOLHA = Object.freeze({
   modalidade: { tipo: 'opcao', opcoes: MODALIDADES.map((m) => m.chave) },
   uc_logradouro: { tipo: 'texto' }, uc_numero: { tipo: 'texto' }, uc_bairro: { tipo: 'texto' },
   uc_complemento: { tipo: 'texto' }, uc_cep: { tipo: 'texto' },
+  // Portal: "Código da unidade" aceita só números (máx. 15).
+  uc_codigo: { tipo: 'digitos', max: 15 },
   cnae_codigo: { tipo: 'texto' }, cnae_descricao: { tipo: 'texto' },
   data_implantacao: { tipo: 'data' },
   carga_instalada_kw: { tipo: 'numero', min: 0.01, max: 100000 },
@@ -85,6 +87,11 @@ export function validarDadosFolha(entrada) {
     if (def.tipo === 'texto') {
       if (typeof v !== 'string') erros.push(`${k}: texto esperado`)
       else dados[k] = v.trim().slice(0, 300) || null
+    } else if (def.tipo === 'digitos') {
+      const d = typeof v === 'string' || typeof v === 'number' ? String(v).replace(/\D/g, '') : ''
+      if (!d) erros.push(`${k}: só números`)
+      else if (d.length > def.max) erros.push(`${k}: no máximo ${def.max} dígitos`)
+      else dados[k] = d
     } else if (def.tipo === 'numero') {
       const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v
       if (typeof n !== 'number' || !Number.isFinite(n)) erros.push(`${k}: número inválido`)
@@ -224,16 +231,27 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       tem(chave) ? 'folha' : (padrao !== null && padrao !== undefined ? origemPadrao : 'folha'), obrigatorio,
       { padrao: padrao ?? null })
   }
-  const gms = (g) => (g ? [
-    { rotulo: 'graus', valor: String(g.graus) }, { rotulo: 'min', valor: String(g.minutos) }, { rotulo: 'seg', valor: br(g.segundos) },
-  ] : null)
-  const gmsTexto = (g) => (g ? `${g.graus}° ${g.minutos}' ${br(g.segundos)}"` : null)
+  // O portal da Cosern só aceita INTEIROS (listas: graus −60…60, min e seg 0…60).
+  const gmsInt = (g) => {
+    if (!g) return null
+    let { graus, minutos } = g
+    let seg = Math.round(g.segundos)
+    if (seg === 60) { seg = 0; minutos += 1 }
+    if (minutos === 60) { minutos = 0; graus += graus < 0 || g.negativo ? -1 : 1 }
+    return { graus, minutos, segundos: seg }
+  }
+  const gms = (g) => { const x = gmsInt(g); return x ? [
+    { rotulo: 'graus', valor: String(x.graus) }, { rotulo: 'min', valor: String(x.minutos) }, { rotulo: 'seg', valor: String(x.segundos) },
+  ] : null }
+  const gmsTexto = (g) => { const x = gmsInt(g); return x ? `${x.graus}° ${x.minutos}' ${x.segundos}"` : null }
 
   const BLOCOS = {
     identificacao: { titulo: 'Identificação da unidade consumidora', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
       c('tipo_documento', 'Tipo de documento', tipoDoc, 'sistema', true),
       c('documento', 'CPF/CNPJ', doc || null, 'sistema', true),
+      ...(motivo !== 'ligacao_nova' ? [ed('uc_codigo', 'Código da unidade consumidora (só números)', {
+        padrao: digitos(fe.codigo_instalacao) || digitos(fe.numero_cliente) || null, obrigatorio: true })] : []),
       c('classe', 'Classe', classe, 'sistema'),
       ...(tipoDoc === 'CNPJ' ? [
         ed('cnae_codigo', 'Código da atividade (CNAE)'),
