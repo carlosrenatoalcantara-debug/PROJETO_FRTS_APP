@@ -113,7 +113,17 @@ function frasesInversores(inversores) {
  *   validacao: {status, texto}, resumo: string
  * }}
  */
-export function arranjoDaOpcao(projeto) {
+/** Sem os arranjos existentes/congelados — se sobrar algum arranjo novo. */
+export function soONovo(projeto) {
+  const lista = Array.isArray(projeto?.arranjos) ? projeto.arranjos : []
+  const novos = lista.filter((a) => !(a?.tipo === 'existente' || a?.somente_leitura === true))
+  return novos.length && novos.length < lista.length ? { ...projeto, arranjos: novos } : projeto
+}
+
+export function arranjoDaOpcao(projetoInteiro) {
+  // Ampliação: proposta e contrato descrevem o que é VENDIDO — o sistema
+  // existente fica de fora (a homologação soma os dois por conta própria).
+  const projeto = soONovo(projetoInteiro)
   const totais = calcularTotaisProjeto(projeto)
   const comp = composicaoDoProjeto(projeto)
   const arranjos = normalizarArranjos(projeto)

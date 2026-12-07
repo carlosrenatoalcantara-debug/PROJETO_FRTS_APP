@@ -27,7 +27,7 @@ import { EmpresaConfig } from '../models/EmpresaConfig.js'
 import {
   montarFolha, validarDadosFolha, formatarDocumento, MOTIVOS, MODALIDADES, RAMAL_TIPOS, RAMAL_ISOLACOES, PROTECAO_TIPOS,
 } from '../dominio/homologacao/folhaHomologacao.js'
-import { composicaoDoProjeto } from '../services/arranjosService.js'
+import { composicaoDoProjeto, composicaoSeparada } from '../services/arranjosService.js'
 import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js'
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 
@@ -67,8 +67,19 @@ async function _auditar(req, acao, projetoId, detalhe = null) {
 // ─── 2026-12-05 · Folha de homologação (Formalização) ────────────────────
 // Campos na ordem do portal, cada um com origem; o que falta aparece.
 // Não passa pelo Gate: homologação corre a partir do aceite (decisão 05/12).
+/** Potência CA da INSTALAÇÃO (existente + novo): é o que a concessionária avalia. */
 function _potenciaCa(projeto) {
-  try { return arranjoDaOpcao(projeto).potencia_ca_kw } catch { return null }
+  try {
+    const t = composicaoSeparada(projeto)
+    if (!t.existente) return arranjoDaOpcao(projeto).potencia_ca_kw
+    let ca = 0
+    for (const i of t.total.inversores) {
+      const kw = Number(i.potencia_kw)
+      if (!Number.isFinite(kw)) return null
+      ca += kw * (Number(i.quantidade) || 1)
+    }
+    return ca > 0 ? Number(ca.toFixed(3)) : null
+  } catch { return null }
 }
 
 async function _folha(req) {
@@ -82,7 +93,10 @@ async function _folha(req) {
     EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean(),
   ])
   const folha = projeto.homologacao?.folha ?? {}
-  const composicao = (() => { try { return composicaoDoProjeto(projeto) } catch { return null } })()
+  const separada = (() => { try { return composicaoSeparada(projeto) } catch { return null } })()
+  // Equipamentos: o NOVO (esta solicitação) e, numa ampliação, o EXISTENTE à parte.
+  const composicao = separada?.novo ?? null
+  const composicaoExistente = separada?.existente ?? null
   // Cadastro dos inversores: corrente CC por MPPT e corrente CA de saída.
   const idsInv = (composicao?.inversores ?? []).map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
   const catalogoInversores = {}
@@ -111,7 +125,7 @@ async function _folha(req) {
     if (Number.isFinite(disj) && disj > 0) protecaoCa = { disjuntor_a: disj, corrente_a: Number(e?.corrente_ac_a) || null }
   } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
-    composicao, catalogoInversores, protecaoCa })
+    composicao, composicaoExistente, catalogoInversores, protecaoCa })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {

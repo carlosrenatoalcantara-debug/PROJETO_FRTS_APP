@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { obterFolhaHomologacao, salvarFolhaHomologacao, pedirAoComercialHomologacao } from '../api/agregadosFvApi'
 import BotaoSafira from '../../components/equipamentos/BotaoSafira'
 
@@ -204,18 +204,32 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
               {folha.padrao_entrada.fonte ? ` Carga e disjuntor = máximo da categoria. Fonte: ${folha.padrao_entrada.fonte}.` : ''}
             </p>
           )}
-          <ul className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">
-            {b.campos.filter((c) => c.chave !== 'motivo').map((c) => {
+          {/* items-start: cada cartão tem a altura do próprio conteúdo — uma nota
+              longa num cartão não estica a linha inteira. */}
+          <ul className="mt-1 grid grid-flow-row-dense grid-cols-2 items-start gap-1 sm:grid-cols-3 lg:grid-cols-4">
+            {b.campos.filter((c) => c.chave !== 'motivo').map((c, idx, lista) => {
               // O que o portal traz e trava não se edita aqui.
               const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
               const a = ACAO[c.acao] ?? ACAO.conferir
               const comPartes = c.partes && b.chave !== 'coordenadas'
               // Equipamentos (partes) usam a linha toda; nome, e-mail, logradouro e texto longo, 2 colunas.
+              // Nota/ajuda (texto corrido) também ganha 2 colunas: em 1 coluna ela
+              // virava 5–6 linhas e deixava os vizinhos com espaço sobrando.
+              const temNota = !!c.nota || c.chave === 'modalidade'
               const largura = comPartes ? 'col-span-2 sm:col-span-3 lg:col-span-4'
-                : (LARGOS.has(c.chave) || (typeof c.valor === 'string' && c.valor.length > 28)) ? 'col-span-2' : ''
+                : (LARGOS.has(c.chave) || temNota || (typeof c.valor === 'string' && c.valor.length > 28)) ? 'col-span-2' : ''
+              const novoGrupo = c.grupo && c.grupo !== lista[idx - 1]?.grupo
               return (
-                <li key={c.chave} data-acao={c.acao} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
-                  className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura}`}>
+                <Fragment key={c.chave}>
+                {novoGrupo && (
+                  <li className={`col-span-2 sm:col-span-3 lg:col-span-4 ${idx > 0 ? 'mt-2' : ''} text-[11px] font-semibold uppercase tracking-wide ${
+                    c.grupo.startsWith('Existente') ? 'text-slate-600' : 'text-orange-700'}`}>
+                    {c.grupo}
+                  </li>
+                )}
+                <li data-acao={c.acao} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
+                  className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
+                    c.grupo?.startsWith('Existente') ? 'bg-slate-50' : ''}`}>
                   {comPartes ? (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                       <span className="text-[10px] uppercase tracking-wide text-slate-500">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
@@ -230,7 +244,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
                   ) : (
                     <>
                       <div className="flex items-start justify-between gap-1">
-                        <span className="truncate text-[10px] uppercase leading-tight tracking-wide text-slate-500" title={c.rotulo}>
+                        <span className="line-clamp-2 text-[10px] uppercase leading-tight tracking-wide text-slate-500" title={c.rotulo}>
                           {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
                         </span>
                         <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />
@@ -251,8 +265,9 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
                   {c.chave === 'modalidade' && (folha.modalidades ?? []).find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao))?.ajuda && (
                     <p className="mt-1 text-[11px] text-slate-500">{folha.modalidades.find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao)).ajuda}</p>
                   )}
-                  {c.nota && <p className="mt-0.5 text-[11px] text-slate-500">Sugestão: {c.nota}</p>}
+                  {c.nota && <p className="mt-0.5 text-[11px] leading-snug text-slate-500">Sugestão: {c.nota}</p>}
                 </li>
+                </Fragment>
               )
             })}
           </ul>

@@ -347,6 +347,23 @@ export function montarArranjosAmpliacao(projetoOrigem) {
  *   topologia: string|null, multi_modelo_modulo: boolean, multi_modelo_inversor: boolean
  * }}
  */
+/**
+ * Composição separada: o que JÁ EXISTE (arranjos existentes/congelados) e o que
+ * é NOVO nesta solicitação. Sem existente, `existente` é null e `novo` é a do projeto.
+ */
+export function composicaoSeparada(projeto) {
+  const lista = Array.isArray(projeto?.arranjos) ? projeto.arranjos : []
+  const ehEx = (a) => a?.tipo === 'existente' || a?.somente_leitura === true
+  const existentes = lista.filter(ehEx)
+  if (!existentes.length) return { existente: null, novo: composicaoDoProjeto(projeto), total: composicaoDoProjeto(projeto) }
+  const semLegado = { ...projeto, equipamentos: { ...(projeto?.equipamentos ?? {}), paineis: [], inversor: {} } }
+  return {
+    existente: composicaoDoProjeto({ ...semLegado, arranjos: existentes }),
+    novo: composicaoDoProjeto({ ...semLegado, arranjos: lista.filter((a) => !ehEx(a)) }),
+    total: composicaoDoProjeto(projeto),
+  }
+}
+
 export function composicaoDoProjeto(projeto) {
   const arranjos = normalizarArranjos(projeto)
 
@@ -380,9 +397,11 @@ export function composicaoDoProjeto(projeto) {
   // (FV-DOM-031). Quando ela existe, é ela que manda sobre a quantidade.
   const micros = arranjos.flatMap((a) => a?.configuracao_eletrica?.micros ?? [])
   if (micros.length > 0) {
+    // SOMA por modelo em todos os arranjos (ampliação: existente + novo). Antes
+    // valia o primeiro achado e a folha mostrava 4 onde havia 6.
     for (const inv of inversores) {
-      const m = micros.find((x) => x.modelo === inv.modelo)
-      if (m && Number.isFinite(Number(m.quantidade))) inv.quantidade = Number(m.quantidade)
+      const doModelo = micros.filter((x) => x.modelo === inv.modelo && Number.isFinite(Number(x.quantidade)))
+      if (doModelo.length) inv.quantidade = doModelo.reduce((t, x) => t + Number(x.quantidade), 0)
     }
   }
 

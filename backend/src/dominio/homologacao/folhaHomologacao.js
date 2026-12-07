@@ -296,13 +296,43 @@ export function separarEndereco(texto) {
   return out
 }
 
+const GRUPO_EXISTENTE = 'Existente (já instalado e homologado)'
+const GRUPO_NOVO = 'Novo (esta solicitação)'
+
+/** Campos de módulos e inversores de uma composição; `grupo` separa existente × novo. */
+function camposEquipamentos(comp, prefixo, grupo) {
+  const modulos = comp?.modulos ?? []
+  const inversores = comp?.inversores ?? []
+  const g = grupo ? { grupo } : {}
+  const campo = (chave, rotulo, valor, extra) => ({ chave, rotulo, valor: valor || null, origem: 'sistema', obrigatorio: true, ...g, ...extra })
+  return [
+    ...modulos.map((m, i) => {
+      // Portal: "potência de geração unitária (kWp)" — 645 W → 0,645.
+      const kwp = num(m.potencia_w) !== null && num(m.potencia_w) > 0 ? br(num(m.potencia_w) / 1000, 3) : null
+      return campo(`${prefixo}modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
+        [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '),
+        { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
+          { rotulo: 'kWp unitária', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
+        // Safira: o botão da folha pesquisa a ficha destes cadastros.
+        equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo' })
+    }),
+    ...(modulos.length ? [] : [campo(`${prefixo}modulo_1`, 'Módulo', null, {})]),
+    ...inversores.map((v, i) => campo(`${prefixo}inversor_${i + 1}`, `Inversor ${inversores.length > 1 ? i + 1 : ''}`.trim(),
+      [v.marca, v.modelo, `${v.quantidade} un.`].filter(Boolean).join(' · '),
+      { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
+        { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
+      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor' })),
+    ...(inversores.length ? [] : [campo(`${prefixo}inversor_1`, 'Inversor', null, {})]),
+  ]
+}
+
 /**
  * @param potenciaCaKw  potência CA da usina (sugere a categoria do padrão)
  * @returns {{ motivo, motivo_sugerido, blocos: [{chave, titulo, campos:[{chave, rotulo, valor, origem, obrigatorio, padrao?, partes?}]}],
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, catalogoInversores = {}, protecaoCa = null } = {}) {
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -449,23 +479,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       c('fonte', 'Fonte', 'Solar', 'fixo', true),
     ] },
     equipamentos: { titulo: 'Equipamentos da geração', campos: [
-      ...modulos.map((m, i) => {
-        // Portal: "potência de geração unitária (kWp)" — 645 W → 0,645.
-        const kwp = num(m.potencia_w) !== null && num(m.potencia_w) > 0 ? br(num(m.potencia_w) / 1000, 3) : null
-        return c(`modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
-          [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
-          { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
-            { rotulo: 'kWp unitária', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
-          // Safira: o botão da folha pesquisa a ficha destes cadastros.
-          equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo' })
-      }),
-      ...(modulos.length ? [] : [c('modulo_1', 'Módulo', null, 'sistema', true)]),
-      ...inversores.map((v, i) => c(`inversor_${i + 1}`, `Inversor ${inversores.length > 1 ? i + 1 : ''}`.trim(),
-        [v.marca, v.modelo, `${v.quantidade} un.`].filter(Boolean).join(' · '), 'sistema', true,
-        { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
-          { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
-        equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor' })),
-      ...(inversores.length ? [] : [c('inversor_1', 'Inversor', null, 'sistema', true)]),
+      // Ampliação/modificação: o que JÁ EXISTE primeiro, depois o NOVO desta solicitação.
+      ...(composicaoExistente ? camposEquipamentos(composicaoExistente, 'existente_', GRUPO_EXISTENTE) : []),
+      ...camposEquipamentos(composicao, '', composicaoExistente ? GRUPO_NOVO : null),
       c('inversor_conexao', 'Tipo de conexão do inversor', rotuloFases[fasesInv] ?? null, 'sistema', true),
       ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       { ...ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: disjProjeto !== null ? 'sistema' : 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),
