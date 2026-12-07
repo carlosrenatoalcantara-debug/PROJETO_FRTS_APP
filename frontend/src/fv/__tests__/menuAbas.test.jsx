@@ -34,7 +34,7 @@ describe('Menu em abas', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Formalização' }))
     const sub = within(screen.getByTestId('sub-itens'))
     // Ordem do trabalho de quem formaliza: acordo → homologação → liberação.
-    expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['Acordo aprovado', 'Homologação', 'Liberação'])
+    expect(sub.getAllByRole('link').map((a) => a.textContent)).toEqual(['Acordo aprovado', 'Homologação'])
     expect(sub.getByText('Homologação').getAttribute('aria-disabled')).toBe('false')
     expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/baseline')
     // Comercial → Orçamento; Projeto → Cadastro; Execução → primeira disponível.

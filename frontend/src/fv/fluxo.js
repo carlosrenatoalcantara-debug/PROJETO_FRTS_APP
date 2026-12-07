@@ -92,7 +92,9 @@ export const ETAPAS_FLUXO = Object.freeze([
   // `agregado: null` deixava o item apagado no menu, embora a página e a API
   // (status, checklist, protocolo, parecer) existam desde FV-UX-034.
   { chave: 'homologacao', rotulo: 'Homologação',      grupo: 'formalizacao', agregado: 'Homologacao', paralela: true },
-  { chave: 'gate',       rotulo: 'Liberação',         grupo: 'formalizacao', agregado: 'Baseline' },
+  // 2026-12-07: Liberação não tinha ação — virou faixa no fim do Acordo aprovado;
+  // `/gate` abre lá.
+  { chave: 'gate',       rotulo: 'Liberação',         grupo: 'formalizacao', agregado: 'Baseline', secaoDe: 'baseline' },
   // 2026-12-02: livro caixa da opção aceita (receitas, despesas, quitação).
   { chave: 'caixa',      rotulo: 'Livro caixa',       grupo: 'caixa',     agregado: 'LancamentoCaixa' },
   { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: null, paralela: true },

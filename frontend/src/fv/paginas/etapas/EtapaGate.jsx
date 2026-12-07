@@ -1,47 +1,38 @@
 import { useContrato } from '../../providers/ContratoProvider'
 
 /**
- * EtapaGate — bifurcação Engenharia ∥ Homologação — FV-API-001.
- *
- * A decisão exibida é a MESMA que o domínio usa para bloquear. Não é mais
- * indicativa: vem de `GET /api/projetos-fv/:id/gate`, que avalia com
- * `BaselineService.avaliarGate` — o servidor continua sendo a autoridade, e
- * agora a tela mostra exatamente o que ele decidiu.
+ * FaixaLiberacao — o que o Gate decidiu, numa linha, no fim do Acordo aprovado.
+ * (Antes era a aba "Liberação", sem ação nenhuma.) A decisão é a MESMA que o
+ * servidor usa para bloquear (`GET /:id/gate`); a tela só mostra.
  */
-export default function EtapaGate() {
-  const { fases, gateAutoritativo, baselineRef, carregando, erro } = useContrato()
+const NOME = { engenharia: 'Engenharia', homologacao: 'Homologação' }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
-  if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-
-  const entradas = Object.entries(fases)
+export default function FaixaLiberacao() {
+  const { fases, gateAutoritativo, carregando } = useContrato()
+  const entradas = Object.entries(fases ?? {})
+  if (carregando || entradas.length === 0) return null
+  const bloqueadas = entradas.filter(([, f]) => !f.liberado)
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Liberação</h2>
-      <p className="mt-1 text-xs text-slate-500">
-        {gateAutoritativo ? 'Decisão do domínio (autoritativa).' : 'Decisão não confirmada pelo servidor.'}
-        {baselineRef ? ` · baseline ${String(baselineRef).slice(-6)}` : ''}
-      </p>
-
-      <ul className="mt-4 space-y-3">
+    <div aria-label="Liberação" className={`mt-6 rounded border px-3 py-2 text-sm ${
+      bloqueadas.length ? 'border-slate-200 bg-white' : 'border-emerald-200 bg-emerald-50'}`}>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Liberado</span>
         {entradas.map(([chave, f]) => (
-          <li key={chave} className={`rounded border p-4 text-sm ${
-            f.liberado ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-            <p className={f.liberado ? 'font-medium text-emerald-800' : 'font-medium text-slate-700'}>
-              {chave === 'engenharia' ? 'Engenharia' : 'Homologação'} — {f.liberado ? 'liberada' : 'bloqueada'}
-            </p>
-            {f.mensagem && <p className="mt-1 text-slate-600">{f.mensagem}</p>}
-            {f.motivo && <p className="mt-1 text-xs text-slate-500">Motivo: <code className="font-mono">{f.motivo}</code></p>}
-          </li>
+          <span key={chave} className={f.liberado ? 'font-medium text-emerald-800' : 'text-slate-500'}>
+            {f.liberado ? '✓' : '✕'} {NOME[chave] ?? chave}
+          </span>
         ))}
-      </ul>
-
-      {entradas.some(([, f]) => !f.liberado) && (
-        <p className="mt-4 text-xs text-slate-500">
-          As duas fases só abrem com Baseline válida — aprove um orçamento para congelá-la.
+        {!gateAutoritativo && <span className="text-xs text-amber-700">(não confirmado pelo servidor)</span>}
+      </p>
+      {bloqueadas.map(([chave, f]) => (
+        <p key={chave} className="mt-0.5 text-xs text-slate-500">
+          {NOME[chave] ?? chave}: {f.mensagem ?? f.motivo ?? 'bloqueada'}
         </p>
+      ))}
+      {bloqueadas.length > 0 && (
+        <p className="mt-0.5 text-xs text-slate-500">Abre com o acordo aprovado (orçamento aceito e congelado).</p>
       )}
-    </section>
+    </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useContrato } from '../../providers/ContratoProvider'
 import SecaoContrato from '../../componentes/SecaoContrato'
+import FaixaLiberacao from './EtapaGate'
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -24,6 +25,7 @@ export default function EtapaBaseline() {
           Ainda não há acordo congelado. Ele nasce da aprovação de um orçamento.
         </p>
         <SecaoContrato />
+        <FaixaLiberacao />
       </section>
     )
   }
@@ -68,6 +70,7 @@ export default function EtapaBaseline() {
       </p>
 
       <SecaoContrato />
+      <FaixaLiberacao />
     </section>
   )
 }
