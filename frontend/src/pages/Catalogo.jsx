@@ -14,6 +14,7 @@ import {
 import { avaliarUtilizavel } from '../utils/utilizavelProjeto'
 import FichaTecnicaModal from '../components/fv/FichaTecnicaModal'
 import { montarFichaTecnica } from '@fortesolar/fv-shared/catalogo/ficha-tecnica-map'
+import { confirmarNaPagina, avisarNaPagina } from '../components/ui/confirmarNaPagina'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
@@ -890,10 +891,11 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
   }
 
   async function onDeletar(id, nome) {
-    if (!confirm(`Deletar "${nome}"?`)) return
+    if (!(await confirmarNaPagina(`Excluir "${nome}"? A exclusão não pode ser desfeita.`, { titulo: 'Excluir equipamento', botao: 'Excluir', perigo: true }))) return
     const res = await fetch(`${API_URL}/api/equipamentos/${id}`, { method: 'DELETE' })
-    if (res.ok) await carregarDados()
-    else alert('Erro ao deletar: ' + res.status)
+    if (res.ok) return carregarDados()
+    const corpo = await res.json().catch(() => null)
+    await avisarNaPagina(corpo?.erro || `Erro ${res.status} ao excluir.`, { titulo: 'Não foi excluído' })
   }
 
   async function onReprocessar(id) {
@@ -927,7 +929,7 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
 
   async function acaoLote(acao) {
     if (idsSelecionados.length === 0) return
-    if (acao === 'excluir' && !confirm(`Excluir ${idsSelecionados.length} equipamento(s)?`)) return
+    if (acao === 'excluir' && !(await confirmarNaPagina(`Excluir ${idsSelecionados.length} equipamento(s)? A exclusão não pode ser desfeita.`, { titulo: 'Excluir em lote', botao: 'Excluir', perigo: true }))) return
     setEmLote(true)
     try {
       const res = await fetch(`${API_URL}/api/admin/catalogo/lote`, {
@@ -936,8 +938,8 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
       })
       const d = await res.json()
       if (d.sucesso) { limparSelecao(); await carregarDados() }
-      else alert('Erro: ' + (d.erro || res.status))
-    } catch (e) { alert('Erro: ' + e.message) } finally { setEmLote(false) }
+      else await avisarNaPagina(d.erro || `Erro ${res.status}.`, { titulo: 'Ação em lote falhou' })
+    } catch (e) { await avisarNaPagina(e.message, { titulo: 'Ação em lote falhou' }) } finally { setEmLote(false) }
   }
 
   async function editarManual(eq) {

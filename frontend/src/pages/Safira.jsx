@@ -4,6 +4,7 @@ import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-reac
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
+import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
 
 /**
  * Safira — pesquisa a ficha técnica de módulos e inversores com dado faltando
@@ -206,7 +207,7 @@ export function textoUnificacao(s) {
     s.preenchidos.length ? `Entra no que fica: ${s.preenchidos.map(rotuloCampo).join(', ')}` : 'Nada novo entra no que fica.',
     s.conflitos.length ? `Valores diferentes (fica o do que fica; confira na ficha): ${s.conflitos.map((c) => `${rotuloCampo(c.key)} ${c.manter} × ${c.remover}`).join('; ')}` : null,
     refs ? `Troca a referência em: ${refs}${s.projetos?.length ? ` (${s.projetos.join(', ')})` : ''}` : 'Nenhum projeto usa o que sai.',
-    'O cadastro que sai é apagado (uma cópia fica guardada). Confirmar?',
+    'O cadastro que sai é apagado (uma cópia fica guardada).',
   ].filter(Boolean).join('\n\n')
 }
 
@@ -219,7 +220,7 @@ function Duplicatas() {
     setAviso(null)
     try {
       const sim = await chamar('/api/safira/unificar', { method: 'POST', body: JSON.stringify({ manter, remover: i._id }) })
-      if (!window.confirm(textoUnificacao(sim))) return
+      if (!(await confirmarNaPagina(textoUnificacao(sim), { titulo: 'Unificar cadastros repetidos', botao: 'Unificar', perigo: true }))) return
       const feito = await chamar('/api/safira/unificar', { method: 'POST', body: JSON.stringify({ manter, remover: i._id, confirmar: true }) })
       setAviso(`${feito.remover.modelo} unificado em ${feito.manter.modelo}.${feito.conflitos.length ? ' Confira na ficha: ' + feito.conflitos.map((c) => `${rotuloCampo(c.key)} ${c.manter} × ${c.remover}`).join('; ') + '.' : ''}`)
       setVersao((v) => v + 1)
