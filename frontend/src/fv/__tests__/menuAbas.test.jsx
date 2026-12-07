@@ -43,10 +43,10 @@ describe('Menu em abas', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Projeto' }))
     expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/projeto')
     fireEvent.click(screen.getByRole('tab', { name: 'Execução' }))
-    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/unifilar')
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/engenharia')
     // Clicar na aba em que já está não troca de página.
     fireEvent.click(screen.getByRole('tab', { name: 'Execução' }))
-    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/unifilar')
+    expect(screen.getByTestId('onde').textContent).toBe('/fv/projetos/p1/engenharia')
   })
 
   it('4 · aba de item único abre a página direto', () => {

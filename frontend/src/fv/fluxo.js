@@ -97,11 +97,13 @@ export const ETAPAS_FLUXO = Object.freeze([
   { chave: 'gate',       rotulo: 'Liberação',         grupo: 'formalizacao', agregado: 'Baseline', secaoDe: 'baseline' },
   // 2026-12-02: livro caixa da opção aceita (receitas, despesas, quitação).
   { chave: 'caixa',      rotulo: 'Livro caixa',       grupo: 'caixa',     agregado: 'LancamentoCaixa' },
-  { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: null, paralela: true },
+  // 2026-12-07: memorial de cálculo e lista de material — derivados do ProjetoFV.
+  { chave: 'engenharia',  rotulo: 'Engenharia',       grupo: 'execucao', agregado: 'ProjetoFV', paralela: true },
   // FV-UX-016: o unifilar é produto da engenharia elétrica. Não tem agregado
   // próprio — é DERIVADO do ProjetoFV pelo motor canônico (INV-58).
   { chave: 'unifilar',    rotulo: 'Unifilar',         grupo: 'execucao', agregado: 'ProjetoFV' },
-  { chave: 'executivo',  rotulo: 'Projeto Executivo', grupo: 'execucao',  agregado: null },
+  // 2026-12-07: emissão = congelamento de unifilar + memorial (Rev 00, 01…).
+  { chave: 'executivo',  rotulo: 'Projeto Executivo', grupo: 'execucao',  agregado: 'CongelamentoTecnico' },
   { chave: 'execucao',   rotulo: 'Execução',          grupo: 'entrega',   agregado: null },
   { chave: 'asbuilt',    rotulo: 'As-Built',          grupo: 'entrega',   agregado: null },
 ])
