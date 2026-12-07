@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom'
 import { useFases } from '../../providers/FasesProvider'
 import MemorialCalculo from '../../componentes/MemorialCalculo'
+import ListaMaterial from '../../componentes/ListaMaterial'
 
 /**
  * EtapaEngenharia — fase paralela — FV-API-001.
@@ -41,6 +42,7 @@ export default function EtapaEngenharia() {
       </p>
 
       <MemorialCalculo projetoId={id} />
+      <ListaMaterial projetoId={id} />
     </section>
   )
 }

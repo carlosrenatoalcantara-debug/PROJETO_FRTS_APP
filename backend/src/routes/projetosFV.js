@@ -13,6 +13,7 @@ import {
   listarDocumentosTecnicos,
   obterDocumentoTecnico,
   emitirProjetoExecutivo,
+  listaMaterialProjeto,
   salvarEtapaProjetoFV,  // S2.7 — persistência incremental por slice do Wizard v2
   congelarProjetoFV,           // S3.5 — governança
   criarRevisaoProjetoFV,
@@ -210,6 +211,7 @@ router.get('/:id/memorial-calculo', gerarMemorialCalculoProjeto)
 router.get('/:id/documentos-tecnicos', listarDocumentosTecnicos)
 router.get('/:id/documentos-tecnicos/:docId', obterDocumentoTecnico)
 router.post('/:id/executivo/emitir', emitirProjetoExecutivo)
+router.get('/:id/lista-material', listaMaterialProjeto)
 router.put('/:id',                 atualizarProjetoFV)
 router.patch('/:id',               atualizarProjetoFV)  // alias para consistência com EV
 router.delete('/:id',              excluirProjetoFV)

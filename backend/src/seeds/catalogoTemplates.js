@@ -18,7 +18,8 @@ export const TEMPLATES_CATEGORIA = [
     atributos: [
       a('bitola_mm2', 'number', { unidade: 'mm²', identidade: true, rotulo: 'Bitola (mm²)' }),
       a('n_condutores', 'int', { identidade: true, rotulo: 'Nº de condutores' }),
-      a('tensao_isolamento_v', 'enum', { identidade: true, enumValores: ['450/750', '0,6/1kV'], rotulo: 'Isolamento' }),
+      // '1,8kV CC' = cabo solar (NBR 16612), o do lado CC do FV — 2026-12-07.
+      a('tensao_isolamento_v', 'enum', { identidade: true, enumValores: ['450/750', '0,6/1kV', '1,8kV CC'], rotulo: 'Isolamento' }),
       a('material_condutor', 'enum', { identidade: true, enumValores: ['cobre', 'aluminio'], rotulo: 'Condutor' }),
     ],
   },

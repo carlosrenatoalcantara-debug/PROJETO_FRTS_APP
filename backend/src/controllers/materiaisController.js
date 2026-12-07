@@ -215,3 +215,19 @@ export async function registrarCompra(req, res) {
     res.status(err.status || 500).json({ codigo: err.codigo, mensagem: 'Erro ao registrar compra', erro: err.message })
   }
 }
+
+// ─── CASAR (matcher) ─────────────────────────────────────────────────────────
+// POST /api/materiais/casar { itens: [{descricao, categoria?, especificacoes?}] }
+// O mesmo matcher da lista de material do FV, aberto ao EV.
+export async function casarMateriais(req, res) {
+  try {
+    const itens = Array.isArray(req.body?.itens) ? req.body.itens.slice(0, 500) : []
+    const { casarItens } = await import('../services/materialMatcherService.js')
+    res.json({ itens: await casarItens(itens.map((i) => ({
+      descricao: String(i?.descricao ?? ''), categoria: i?.categoria ? String(i.categoria).toLowerCase() : null,
+      especificacoes: Array.isArray(i?.especificacoes) ? i.especificacoes : [],
+    })), empresaDoReq(req)) })
+  } catch (err) {
+    res.status(err.status || 500).json({ codigo: err.codigo, mensagem: 'Erro ao casar materiais', erro: err.message })
+  }
+}

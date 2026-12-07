@@ -1200,6 +1200,23 @@ export const obterDocumentoTecnico = async (req, res) => {
   }
 }
 
+/** GET /:id/lista-material — o que o unifilar pede, com o material e o preço do catálogo. */
+export const listaMaterialProjeto = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido' })
+    const projeto = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' })).populate('clienteId', 'nome').lean()
+    if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const { exigirTenant } = await import('../dominio/tenancy/index.js')
+    const empresaId = exigirTenant(req, 'materiais')
+    const { montarListaMaterial } = await import('../services/documentosTecnicosService.js')
+    res.json({ sucesso: true, ...(await montarListaMaterial(projeto, empresaId)) })
+  } catch (err) {
+    if (!err.status) console.error('❌ Erro na lista de material:', err)
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
 export const emitirProjetoExecutivo = async (req, res) => {
   try {
     const { id } = req.params

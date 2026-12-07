@@ -8,6 +8,7 @@
 
 import { Router } from 'express'
 import {
+  casarMateriais,
   listarMateriais,
   buscarMaterial,
   criarMaterial,
@@ -19,6 +20,7 @@ import {
 const router = Router()
 
 router.get('/',            listarMateriais)
+router.post('/casar',      casarMateriais)
 router.get('/:id',         buscarMaterial)
 router.post('/',           criarMaterial)
 router.put('/:id',         atualizarMaterial)

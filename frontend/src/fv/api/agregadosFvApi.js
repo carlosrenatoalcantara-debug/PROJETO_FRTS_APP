@@ -198,6 +198,24 @@ export function obterMemorialCalculo(projetoId) {
   return obterJson(`${base(projetoId)}/memorial-calculo`, 'obterMemorialCalculo')
 }
 
+/**
+ * Lista de material elétrico do unifilar, casada com o Catálogo Mestre
+ * (o mesmo do EV). Item sem material → `material: null` (a tela oferece cadastrar).
+ */
+export function obterListaMaterial(projetoId) {
+  return obterJson(`${base(projetoId)}/lista-material`, 'obterListaMaterial')
+}
+
+/** Cadastra no Catálogo Mestre um item da lista (categoria + especificações do template). */
+export function cadastrarMaterialDaLista(item, preco) {
+  const valor = preco === '' || preco === null || preco === undefined ? undefined : Number(String(preco).replace(',', '.'))
+  return enviar('/api/materiais', { method: 'POST', body: json({
+    descricao: item.descricao, categoria: item.categoria, unidade: item.unidade,
+    especificacoes: item.especificacoes, aliases: [item.descricao],
+    ...(valor !== undefined && Number.isFinite(valor) ? { precoReferencia: { valor } } : {}),
+  }) }, 'cadastrarMaterialDaLista')
+}
+
 /** Unifilar + memorial congelados nos marcos (lista sem o conteúdo pesado). */
 export function listarDocumentosTecnicos(projetoId) {
   return obterJson(`${base(projetoId)}/documentos-tecnicos`, 'listarDocumentosTecnicos')

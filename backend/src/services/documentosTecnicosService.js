@@ -22,6 +22,16 @@ export async function montarDocumentosTecnicos(projeto) {
   return { unifilar, memorial: montarMemorialCalculo({ projeto, unifilar, rt }) }
 }
 
+/** Lista de material elétrico do unifilar, casada com o Catálogo Mestre da empresa. */
+export async function montarListaMaterial(projeto, empresaId) {
+  const { montarListaMaterialFV } = await import('../dominio/materiais/listaMaterialFV.js')
+  const { casarItens } = await import('./materialMatcherService.js')
+  const catalogo = await carregarCatalogoDoUnifilar(projeto)
+  const unifilar = gerarUnifilarDoProjeto(projeto, { nomeCliente: projeto?.clienteId?.nome ?? null, ...catalogo })
+  const { itens, impedimento } = montarListaMaterialFV({ projeto, unifilar })
+  return { impedimento, itens: itens.length ? await casarItens(itens, empresaId) : [] }
+}
+
 /**
  * Congela unifilar + memorial no marco. Lança `{status, codigo}` quando o
  * marco não pode congelar (ex.: Executivo com item não conforme).
