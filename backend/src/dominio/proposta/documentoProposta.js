@@ -16,6 +16,7 @@
  *
  * Lacuna é declarada em `lacunas`, nunca preenchida com número plausível.
  */
+import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
 import { compararOpcoes, produtividadeMensal, DIAS_MES_PADRAO } from '@fortesolar/fv-shared/financeiro/comparativo-energetico'
 import { arranjoDaOpcao } from './arranjoDaOpcao.js'
 import { resolverTextos } from './textosProposta.js'
@@ -102,7 +103,7 @@ export function tarifasDaFatura(fe) {
 const ehPorPosto = (fe) => String(fe?.grupo_tarifario ?? '').toUpperCase() === 'A'
   || /irriga/i.test(`${fe?.subgrupo ?? ''} ${fe?.classificacao ?? ''}`)
 
-function diagnostico(fe, lacunas) {
+function diagnostico(fe, lacunas, { projeto = null, cliente = null } = {}) {
   if (!fe) { lacunas.push('Projeto sem fatura extraída: página de diagnóstico sem dados.'); return null }
   const historico = historicoDaFatura(fe)
   const tarifas = tarifasDaFatura(fe)
@@ -114,7 +115,7 @@ function diagnostico(fe, lacunas) {
   return {
     distribuidora: fe.concessionaria ?? null,
     titular: fe.nome ?? null,
-    unidade: [fe.codigo_instalacao ?? fe.numero_cliente, local].filter(Boolean).join(' · ') || null,
+    unidade: [numeroDaUC({ projeto: projeto ?? { fatura_extracao: fe }, cliente }), local].filter(Boolean).join(' · ') || null,
     endereco: fe.endereco ?? null,
     classe: classe || null,
     total_r: num(fe.valor_total_r),
@@ -172,7 +173,7 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
   const ec = empresa?.empresa_config ?? {}
   const eficienciaPadrao = empresa?.fv_padroes?.eficiencia_padrao ?? null
 
-  const diag = diagnostico(fe, lacunas)
+  const diag = diagnostico(fe, lacunas, { projeto: base, cliente })
   const historico = diag?.historico ?? []
   const local = [fe?.cidade, fe?.estado].filter(Boolean).join('/') || null
   const enderecoConta = [fe?.endereco, local].filter(Boolean).join(', ') || null

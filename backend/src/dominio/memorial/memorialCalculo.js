@@ -17,6 +17,7 @@ import {
   fatorTermico, temperaturaCelula, FATOR_ISC_NBR16690, NOCT_PADRAO_C,
 } from '@fortesolar/fv-shared/engenharia/normativa'
 import { MARGEM_PROTECAO } from '@fortesolar/fv-shared/engenharia/corrente-micro'
+import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
 import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -278,7 +279,7 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
     cliente: txt(projeto?.clienteId?.nome) ?? txt(projeto?.cliente_nome) ?? null,
     projeto: txt(projeto?.nome) ?? null,
     // A conta contrato da folha de homologação (conferida pelo operador) vence a extração.
-    unidade_consumidora: txt(projeto?.homologacao?.folha?.dados?.uc_codigo) ?? txt(fe.codigo_instalacao) ?? txt(fe.numero_cliente) ?? null,
+    unidade_consumidora: numeroDaUC({ projeto }),
     // A cidade da fatura às vezes já traz o estado ("Parnamirim - Rio Grande do Norte").
     local: (() => { const c = txt(loc.cidade) ?? txt(fe.cidade); return c && /\s-\s/.test(c) ? c : [c, uf].filter(Boolean).join(' / ') || null })(),
     tipo: projeto?.tipo_projeto === 'ampliacao' ? 'Ampliação' : 'Sistema novo',

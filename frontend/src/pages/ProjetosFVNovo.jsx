@@ -327,7 +327,7 @@ function WizardInterno() {
               type: 'SET_BENEFICIARIAS',
               payload: [{
                 localId:       `local_${cliente._id}`,
-                contaContrato: cliente.codigo_instalacao || cliente.numero_cliente || '',
+                contaContrato: cliente.numero_cliente || cliente.codigo_instalacao || '',  // nº da UC primeiro (unidadeConsumidora.js)
                 titular:       cliente.nome || '',
                 consumoKwh:    cliente.consumo_kwh || null,
                 tipoRateio:    'percentual',

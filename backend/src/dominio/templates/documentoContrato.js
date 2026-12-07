@@ -13,6 +13,7 @@
  *   • o anexo de resumo financeiro leva SEMPRE o aviso de que a geração não é
  *     garantida. O aviso está no código, não no template: não se remove.
  */
+import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
 import crypto from 'node:crypto'
 import { CAMPOS, camposDoTexto } from './camposTemplate.js'
 import { dataPorExtenso } from '../proposta/documentoProposta.js'
@@ -177,7 +178,7 @@ function conteudoDoBloco(bloco, { valores, financeiro, projeto, cliente }) {
       ['Distribuidora', txt(fe.concessionaria)],
       ['Titular da UC', txt(fe.nome) ?? txt(cliente?.nome)],
       ['CPF/CNPJ do titular', documentoFormatado(fe.cpf_cnpj) ?? documentoFormatado(cliente?.cpf_cnpj)],
-      ['Unidade consumidora', txt(fe.codigo_instalacao) ?? txt(fe.numero_cliente)],
+      ['Unidade consumidora', numeroDaUC({ projeto, cliente })],
       ['Classe / subgrupo', juntar([fe.subgrupo, fe.classificacao], ' · ')],
       ['Ligação / tensão', juntar([fe.tipo_ligacao, num(fe.tensao_v) ? `${fe.tensao_v} V` : null], ' · ')],
       ['Endereço da UC', juntar([fe.endereco, cidadeUf(fe.cidade, fe.estado)])],

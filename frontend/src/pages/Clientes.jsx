@@ -277,7 +277,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
               <h4 className="font-semibold text-slate-900 mt-4">Dados da conta de energia</h4>
               <div className="grid grid-cols-2 gap-2">
                 <Input
-                  rotulo="Número do cliente / UC"
+                  rotulo="Nº da unidade consumidora (antiga conta contrato)"
                   value={formData.numero_cliente}
                   onChange={handleChange}
                   name="numero_cliente"
@@ -407,8 +407,8 @@ function CamposCliente({ formData, handleChange }) {
       <p className="text-xs font-bold uppercase tracking-wide text-slate-400 pt-1">Concessionária</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input rotulo="Distribuidora" name="distribuidora" value={f.distribuidora || ''} onChange={handleChange} placeholder="Ex: Cosern" />
-        <Input rotulo="Nº do cliente (UC)" name="numero_cliente" value={f.numero_cliente || ''} onChange={handleChange} />
-        <Input rotulo="Código de instalação" name="codigo_instalacao" value={f.codigo_instalacao || ''} onChange={handleChange} />
+        <Input rotulo="Nº da unidade consumidora (antiga conta contrato)" name="numero_cliente" value={f.numero_cliente || ''} onChange={handleChange} />
+        <Input rotulo="Código de instalação (legado)" name="codigo_instalacao" value={f.codigo_instalacao || ''} onChange={handleChange} />
         <Input rotulo="Classificação (Classe)" name="classificacao" value={f.classificacao || ''} onChange={handleChange} placeholder="Ex: B1" />
         <Input rotulo="Subgrupo (Grupo)" name="subgrupo" value={f.subgrupo || ''} onChange={handleChange} placeholder="Ex: Residencial" />
         <Input rotulo="Tipo de ligação" name="tipo_ligacao" value={f.tipo_ligacao || ''} onChange={handleChange} placeholder="Ex: Trifásica" />

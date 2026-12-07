@@ -225,6 +225,7 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
 const br = (n, casas = 2) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas })
 const digitos = (s) => String(s ?? '').replace(/\D/g, '')
 
+import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
 import {
   CATEGORIAS_COSERN, FONTE_TABELA, categoriaSugerida, bitolaDaTabela, fasesDaLigacao, potenciaDisponivelKw,
 } from './padraoEntradaCosern.js'
@@ -450,8 +451,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('documento', 'CPF/CNPJ do titular', { padrao: doc || null, obrigatorio: true }),
       // Conta contrato (padrão novo da concessionária) ou código do cliente (antigo): mesma função.
       // Ligação nova ainda não tem UC; o campo fica, mas não é obrigatório.
-      ed('uc_codigo', 'Conta contrato / código do cliente (só números)', {
-        padrao: digitos(fe.codigo_instalacao) || digitos(fe.numero_cliente) || null, obrigatorio: motivo !== 'ligacao_nova' }),
+      // Número da UC (padrão atual) ou conta contrato (antigo): mesma função. Ver unidadeConsumidora.js.
+      ed('uc_codigo', 'Nº da unidade consumidora / conta contrato (só números)', {
+        padrao: digitos(numeroDaUC({ projeto: { fatura_extracao: fe }, cliente })) || null, obrigatorio: motivo !== 'ligacao_nova' }),
     ] },
     titular: { titulo: 'Titular e endereço', campos: [
       c('classe', 'Classe', classe, 'sistema'),
