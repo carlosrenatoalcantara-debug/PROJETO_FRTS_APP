@@ -28,7 +28,7 @@ import {
 // Sprint E — o nível ACIMA do micro (arranjos e fases) mora no motor canônico,
 // como o nível de baixo. Aqui só se monta o payload e se traduz o resultado.
 import {
-  opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto, POLITICAS_ARRANJO, politicasPara,
+  opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto, POLITICAS_ARRANJO, politicasPara, microsExistentesPorFase,
 } from '@fortesolar/fv-shared/engenharia/arranjos-micro'
 // Sprint E2 — corrente é motor separado, com veredito próprio. Não se mistura
 // com a distribuição de módulos: um pode estar completo e o outro não.
@@ -298,8 +298,8 @@ export function planoDoBloco(bloco, fases, politica = null) {
  * os arranjos juntos: dois modelos planejados separadamente empilhavam ambos em
  * L1 e cada um se declarava equilibrado.
  */
-export function planoDaComposicao(config, fases, politica = null) {
-  return planejarComposicaoMicro({ modelos: modelosDoPlano(config), fases, politica })
+export function planoDaComposicao(config, fases, politica = null, cargaExistente = null) {
+  return planejarComposicaoMicro({ modelos: modelosDoPlano(config), fases, politica, cargaExistente })
 }
 
 function modelosDoPlano(config) {
@@ -309,9 +309,9 @@ function modelosDoPlano(config) {
 }
 
 /** Sugestões de arranjos por fase, com a corrente e o cabo mínimo de cada ramal. */
-export function sugestoesDeArranjo(config, fases) {
+export function sugestoesDeArranjo(config, fases, cargaExistente = null) {
   const modelos = modelosDoPlano(config)
-  return opcoesDeArranjo({ modelos, fases }).map((o) => ({
+  return opcoesDeArranjo({ modelos, fases, cargaExistente }).map((o) => ({
     ...o,
     ramais: o.ramais.map((r) => {
       const { micro } = modelos[r.modelo]
@@ -368,7 +368,7 @@ export function entradaDoBloco(bloco, catalogo, modulo, clima) {
   })
 }
 
-export { VEREDITO, STATUS_ENTRADA }
+export { VEREDITO, STATUS_ENTRADA, microsExistentesPorFase }
 
 /**
  * O agrupamento salvo ainda descreve a configuração atual? (§20 da Sprint E.)
@@ -384,8 +384,8 @@ export function obsolescenciaDoBloco(bloco, fases) {
  * modelos, comparar bloco a bloco acusaria divergência onde não há, e deixaria
  * passar a que existe.
  */
-export function obsolescenciaDaComposicao(config, fases, politica = null) {
-  const composicao = planoDaComposicao(config, fases, politica)
+export function obsolescenciaDaComposicao(config, fases, politica = null, cargaExistente = null) {
+  const composicao = planoDaComposicao(config, fases, politica, cargaExistente)
   return (config ?? []).map((b, i) =>
     planoObsoleto(b?.arranjos, composicao.por_modelo[i] ?? planoDoBloco(b, fases, politica)))
 }
@@ -469,13 +469,13 @@ export function avaliar(config, potenciaModuloW, totalModulos) {
  * A distribuição é gravada junto porque é o que o unifilar e o memorial leem —
  * derivada aqui uma vez, não recalculada por cada consumidor.
  */
-export function paraConfigPersistida(config, fases = null, politica = null) {
+export function paraConfigPersistida(config, fases = null, politica = null, cargaExistente = null) {
   /**
    * Sprint E2 — as fases vêm do plano da COMPOSIÇÃO, não do plano de cada bloco.
    * Gravar por bloco reintroduziria o defeito do §6: dois modelos, ambos
    * começando em L1. O que se grava é exatamente o que a tela mostrou.
    */
-  const composicao = planoDaComposicao(config, fases, politica)
+  const composicao = planoDaComposicao(config, fases, politica, cargaExistente)
   return (config ?? []).map((b, i) => {
     const plano = composicao.por_modelo[i] ?? planoDoBloco(b, fases, politica)
     return {
@@ -547,13 +547,13 @@ export function daConfigPersistida(micros, catalogo) {
  * não edita — inclusive a composição da FV-UX-029 (decisão 8) e a topologia
  * string, que continua onde estava.
  */
-export function paraArranjoComMicros(arranjoExistente, config, fases = null, politica = null) {
+export function paraArranjoComMicros(arranjoExistente, config, fases = null, politica = null, cargaExistente = null) {
   return {
     ...(arranjoExistente ?? {}),
     topologia: 'micro',
     configuracao_eletrica: {
       ...(arranjoExistente?.configuracao_eletrica ?? {}),
-      micros: paraConfigPersistida(config, fases, politica),
+      micros: paraConfigPersistida(config, fases, politica, cargaExistente),
     },
   }
 }

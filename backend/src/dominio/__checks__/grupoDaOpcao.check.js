@@ -47,7 +47,12 @@ ok(r1.convertido && r1.grupo && String(d1.proposta_grupo_id) === String(r1.grupo
 ok(d1.opcao_numero === 1 && d1.opcao_rotulo === ROTULO_OPCAO_1 && d1.tipo_projeto === 'opcao', 'vira "Opção 01"')
 const r2 = await garantirGrupo({ projetoId: simples, empresaId: tenant })
 ok(!r2.convertido && String(r2.grupo) === String(r1.grupo), 'idempotente: 2ª chamada devolve o mesmo grupo')
-ok((await garantirGrupo({ projetoId: ampliacao, empresaId: tenant })).motivo === 'AMPLIACAO', 'ampliação não converte')
+{
+  const r = await garantirGrupo({ projetoId: ampliacao, empresaId: tenant })
+  const doc = await ProjetoFV.findById(ampliacao).lean()
+  ok(r.convertido && doc.proposta_grupo_id && doc.opcao_numero === 1, 'ampliação vira Opção 01 (proposta, envio e aceite)')
+  ok(doc.tipo_projeto === 'ampliacao', 'e continua ampliação')
+}
 ok((await garantirGrupo({ projetoId: excluido, empresaId: tenant })).motivo === 'EXCLUIDO', 'excluído não converte')
 ok((await garantirGrupo({ projetoId: simples, empresaId: outro })).motivo === 'NAO_ENCONTRADO', 'outro tenant não converte')
 const [c1, c2] = await Promise.all([

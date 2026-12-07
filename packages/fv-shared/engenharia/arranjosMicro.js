@@ -190,12 +190,41 @@ export function agruparMicrosIguais(quantidade, maxPorArranjo) {
  * @param {number[]} arranjos  micros em cada arranjo
  * @param {number} nFases      1, 2 ou 3
  */
-export function balancearFases(arranjos, nFases) {
+/**
+ * Micros JÁ INSTALADOS em cada fase (sistema existente de uma ampliação):
+ * lidos de `arranjos[].configuracao_eletrica.micros[].arranjos[].fase`.
+ * Só arranjos `existente`/`somente_leitura`. Sem fase gravada, não conta —
+ * não se inventa onde o micro está.
+ * @returns {{ L1?: number, L2?: number, L3?: number }|null}
+ */
+export function microsExistentesPorFase(arranjosDoProjeto) {
+  const carga = {}
+  let algum = false
+  for (const a of arranjosDoProjeto ?? []) {
+    if (!(a?.tipo === 'existente' || a?.somente_leitura === true)) continue
+    for (const m of a?.configuracao_eletrica?.micros ?? []) {
+      for (const r of m?.arranjos ?? []) {
+        if (!FASES_VIVAS.includes(r?.fase)) continue
+        const n = Array.isArray(r.micros) ? r.micros.length : (_int(r.micros) ?? 0)
+        carga[r.fase] = (carga[r.fase] ?? 0) + n
+        algum = true
+      }
+    }
+  }
+  return algum ? carga : null
+}
+
+/** Carga inicial por fase (existente) como vetor alinhado a `fases`. */
+function _cargaInicial(fases, cargaExistente) {
+  return fases.map((f) => _int(cargaExistente?.[f]) ?? 0)
+}
+
+export function balancearFases(arranjos, nFases, cargaExistente = null) {
   const n = _int(nFases)
   if (!Array.isArray(arranjos) || arranjos.length === 0 || n === null || n < 2) return null
 
   const fases = FASES_VIVAS.slice(0, n)
-  const carga = fases.map(() => 0)
+  const carga = _cargaInicial(fases, cargaExistente)
   const atribuicao = arranjos.map((micros) => {
     let alvo = 0
     for (let i = 1; i < carga.length; i += 1) if (carga[i] < carga[alvo]) alvo = i
@@ -203,12 +232,15 @@ export function balancearFases(arranjos, nFases) {
     return fases[alvo]
   })
 
-  return _resumoDasFases(fases, carga, atribuicao, POLITICA_ARRANJOS.id)
+  return _resumoDasFases(fases, carga, atribuicao, POLITICA_ARRANJOS.id, cargaExistente)
 }
 
-function _resumoDasFases(fases, carga, atribuicao, politica) {
+function _resumoDasFases(fases, carga, atribuicao, politica, cargaExistente = null) {
   const porFase = {}
   fases.forEach((f, i) => { porFase[f] = carga[i] })
+  // Com sistema existente, `por_fase` é o TOTAL da instalação (existente + novo);
+  // `existente_por_fase` diz quanto já estava lá.
+  const existente = cargaExistente ? Object.fromEntries(fases.map((f) => [f, _int(cargaExistente[f]) ?? 0])) : null
   const desequilibrio = Math.max(...carga) - Math.min(...carga)
 
   return {
@@ -227,6 +259,7 @@ function _resumoDasFases(fases, carga, atribuicao, politica) {
      * situação comparando números.
      */
     fases_sem_arranjo: fases.filter((f) => porFase[f] === 0),
+    existente_por_fase: existente,
     politica,
   }
 }
@@ -239,10 +272,10 @@ function _resumoDasFases(fases, carga, atribuicao, politica) {
  * @param {number[]} quantidades micros de cada modelo (ausente conta como zero)
  * @returns {number[][]|null} `[modelo][fase]`; `null` sem pelo menos duas fases
  */
-export function repartirMicrosPorFase(quantidades, nFases) {
+export function repartirMicrosPorFase(quantidades, nFases, cargaExistente = null) {
   const n = _int(nFases)
   if (!Array.isArray(quantidades) || n === null || n < 2 || n > FASES_VIVAS.length) return null
-  const carga = Array.from({ length: n }, () => 0)
+  const carga = _cargaInicial(FASES_VIVAS.slice(0, n), cargaExistente)
   return quantidades.map((q) => {
     const doModelo = carga.map(() => 0)
     for (let k = _int(q) ?? 0; k > 0; k -= 1) {
@@ -256,11 +289,12 @@ export function repartirMicrosPorFase(quantidades, nFases) {
 }
 
 /** Resumo de fases quando a fase de cada arranjo já está decidida. */
-function _resumoDeAtribuicao(ramais, nFases, politica) {
+function _resumoDeAtribuicao(ramais, nFases, politica, cargaExistente = null) {
   const fases = FASES_VIVAS.slice(0, nFases)
-  const carga = fases.map((f) => ramais
+  const inicial = _cargaInicial(fases, cargaExistente)
+  const carga = fases.map((f, i) => inicial[i] + ramais
     .filter((r) => r.fase === f).reduce((t, r) => t + r.micros, 0))
-  return _resumoDasFases(fases, carga, ramais.map((r) => r.fase), politica)
+  return _resumoDasFases(fases, carga, ramais.map((r) => r.fase), politica, cargaExistente)
 }
 
 /**
@@ -281,6 +315,7 @@ function _resumoDeAtribuicao(ramais, nFases, politica) {
  */
 export function planejarMicros({
   modulos = null, quantidade = null, micro = {}, fases = null, politica = null, porFase = null,
+  cargaExistente = null,
 } = {}) {
   const lacunas = []
   const avisos = []
@@ -311,15 +346,15 @@ export function planejarMicros({
   let tamanhos = agrupar(nMicro, regra.max_por_cabo_tronco)
   let balanceamento = null
   const divisao = escolhida.id !== POLITICA_EQUILIBRAR.id || tamanhos === null ? null
-    : porFase ?? repartirMicrosPorFase([nMicro], nFases)?.[0] ?? null
+    : porFase ?? repartirMicrosPorFase([nMicro], nFases, cargaExistente)?.[0] ?? null
   if (divisao !== null) {
     const ramais = divisao.flatMap((n, f) =>
       (agruparMicrosIguais(n, regra.max_por_cabo_tronco) ?? [])
         .map((micros) => ({ micros, fase: FASES_VIVAS[f] })))
     tamanhos = ramais.map((r) => r.micros)
-    balanceamento = _resumoDeAtribuicao(ramais, nFases, escolhida.id)
+    balanceamento = _resumoDeAtribuicao(ramais, nFases, escolhida.id, cargaExistente)
   } else if (tamanhos !== null) {
-    balanceamento = balancearFases(tamanhos, nFases)
+    balanceamento = balancearFases(tamanhos, nFases, cargaExistente)
   }
 
   /**
@@ -426,17 +461,17 @@ export function planejarMicros({
  * @param {string|number} [p.fases]
  * @param {string} [p.politica]  id de `POLITICAS_ARRANJO`
  */
-export function planejarComposicaoMicro({ modelos = [], fases = null, politica = null } = {}) {
+export function planejarComposicaoMicro({ modelos = [], fases = null, politica = null, cargaExistente = null } = {}) {
   const nFases = fasesDaInstalacao(fases)
   const escolhida = _politica(politica)
   // Modelo sem regra não forma arranjo, então não ocupa fase.
   const porFase = escolhida.id !== POLITICA_EQUILIBRAR.id ? null : repartirMicrosPorFase(
-    modelos.map((m) => (regraDeArranjoMicro(m?.micro).fonte === null ? 0 : m?.quantidade)), nFases)
+    modelos.map((m) => (regraDeArranjoMicro(m?.micro).fonte === null ? 0 : m?.quantidade)), nFases, cargaExistente)
 
   // 1) Cada modelo forma os SEUS arranjos com a SUA regra e a SUA capacidade.
   const planos = modelos.map((m, i) => planejarMicros({
     modulos: m?.modulos, quantidade: m?.quantidade, micro: m?.micro, fases,
-    politica: escolhida.id, porFase: porFase?.[i] ?? null,
+    politica: escolhida.id, porFase: porFase?.[i] ?? null, cargaExistente,
   }))
 
   // 2) Os arranjos de todos os modelos entram numa fila única para o balanceamento.
@@ -448,8 +483,8 @@ export function planejarComposicaoMicro({ modelos = [], fases = null, politica =
   const balanceamento = fila.length === 0 ? null
     : porFase !== null
       ? _resumoDeAtribuicao(
-        fila.map((f) => ({ micros: f.arranjo.micros.length, fase: f.arranjo.fase })), nFases, escolhida.id)
-      : balancearFases(fila.map((f) => f.arranjo.micros.length), nFases)
+        fila.map((f) => ({ micros: f.arranjo.micros.length, fase: f.arranjo.fase })), nFases, escolhida.id, cargaExistente)
+      : balancearFases(fila.map((f) => f.arranjo.micros.length), nFases, cargaExistente)
 
   // 3) A fase de cada arranjo passa a ser a da fila global.
   if (balanceamento) {
@@ -540,7 +575,7 @@ export function planejarComposicaoMicro({ modelos = [], fases = null, politica =
  *
  * @returns {Array<{politica:Object, limite_declarado:boolean, ramais:Array, fases:Object}>}
  */
-export function opcoesDeArranjo({ modelos = [], fases = null } = {}) {
+export function opcoesDeArranjo({ modelos = [], fases = null, cargaExistente = null } = {}) {
   const nFases = fasesDaInstalacao(fases)
   if (nFases === null) return []
   const comMicros = modelos.filter((m) => _int(m?.quantidade) !== null)
@@ -556,7 +591,7 @@ export function opcoesDeArranjo({ modelos = [], fases = null } = {}) {
       modelos: modelos.map((m) => (regraDeArranjoMicro(m?.micro).fonte !== null ? m : {
         ...m, micro: { ...(m?.micro ?? {}), max_por_cabo_tronco: _int(m?.quantidade) },
       })),
-      fases, politica: politica.id,
+      fases, politica: politica.id, cargaExistente,
     })
     const ramais = plano.por_modelo.flatMap((p, modelo) =>
       (p.arranjos ?? []).map((a) => ({ modelo, fase: a.fase ?? (nFases === 1 ? 'L1' : null), micros: a.micros.length })))
@@ -609,5 +644,5 @@ export function planoObsoleto(persistido, plano) {
 
 export default {
   FASES_VIVAS, POLITICA_ARRANJOS, POLITICA_EQUILIBRAR, POLITICA_RAMAIS_IGUAIS, POLITICAS_ARRANJO, politicasPara, fasesDaInstalacao,
-  agruparMicrosEmArranjos, agruparMicrosIguais, balancearFases, repartirMicrosPorFase, opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto,
+  agruparMicrosEmArranjos, agruparMicrosIguais, balancearFases, repartirMicrosPorFase, microsExistentesPorFase, opcoesDeArranjo, planejarMicros, planejarComposicaoMicro, planoObsoleto,
 }

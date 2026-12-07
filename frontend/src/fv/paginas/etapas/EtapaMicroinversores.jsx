@@ -11,7 +11,7 @@ import {
   avaliar, capacidadeDoBloco, capacidadePorMicro, coerenciaComComposicao, configDaComposicao,
   correnteDoBloco, entradaDoBloco, STATUS_ENTRADA, daConfigPersistida, distribuicaoDoBloco, divergenciasDaComposicao, inteiro,
   microsNecessariosNoBloco, modulosAtribuidos, obsolescenciaDaComposicao,
-  paraArranjoComMicros, planoDaComposicao, politicaDaConfig, procedenciaDaCapacidade, sugestoesDeArranjo, recalcularPelaComposicao,
+  paraArranjoComMicros, planoDaComposicao, microsExistentesPorFase, politicaDaConfig, procedenciaDaCapacidade, sugestoesDeArranjo, recalcularPelaComposicao,
   reidratarDoCatalogo,
   totalDeMicros, VEREDITO,
 } from '../../microinversores'
@@ -129,6 +129,8 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
   const editado = useMemo(() => config && reidratarDoCatalogo(config, catalogoInversores), [config, catalogoInversores])
   const atual = editado ?? persistida ?? inicial
   const politica = politicaEscolhida ?? politicaDaConfig(persistida, fases)
+  // Ampliação: micros do sistema EXISTENTE já ocupam fases — o novo equilibra o TOTAL.
+  const cargaExistente = useMemo(() => microsExistentesPorFase(projeto?.arranjos), [projeto])
   const alterado = config !== null || politicaEscolhida !== null
 
   const veredito = useMemo(
@@ -148,7 +150,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
     setErroSalvar(null)
     try {
       const outros = (projeto?.arranjos ?? []).filter((a) => a !== arranjoPrincipal)
-      const lista = [...outros, paraArranjoComMicros(arranjoPrincipal, atual, fases, politica)]
+      const lista = [...outros, paraArranjoComMicros(arranjoPrincipal, atual, fases, politica, cargaExistente)]
       await acoes.salvarEtapa('arranjos', { lista })
       setConfig(null)
       setPolitica(null)
@@ -162,9 +164,9 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
   // Sprint E2 — um plano para a composição inteira, e a obsolescência medida
   // contra ele. Calculados uma vez por render, não por bloco.
-  const composicao = useMemo(() => planoDaComposicao(atual, fases, politica), [atual, fases, politica])
-  const obsolescencias = useMemo(() => obsolescenciaDaComposicao(atual, fases, politica), [atual, fases, politica])
-  const sugestoes = useMemo(() => sugestoesDeArranjo(atual, fases), [atual, fases])
+  const composicao = useMemo(() => planoDaComposicao(atual, fases, politica, cargaExistente), [atual, fases, politica, cargaExistente])
+  const obsolescencias = useMemo(() => obsolescenciaDaComposicao(atual, fases, politica, cargaExistente), [atual, fases, politica, cargaExistente])
+  const sugestoes = useMemo(() => sugestoesDeArranjo(atual, fases, cargaExistente), [atual, fases, cargaExistente])
   // Todos os modelos: um fase-neutro não pode esconder outro que pede adequação.
   const tipoLigacao = projeto?.fatura_extracao?.tipo_ligacao
   const equipamentos = atual

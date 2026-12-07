@@ -184,6 +184,32 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     })
   }
 
+  // ── INTEGRADO — a instalação inteira num diagrama só (2026-12-06) ─────────
+  // Ampliação/multiarranjo de MICRO com o MESMO módulo: todos os micros, os
+  // ramais por fase e a proteção geral de um quadro só. É o que a
+  // concessionária vê ligado no padrão. Módulos diferentes ou string: não
+  // se inventa o integrado — ficam só os diagramas por arranjo.
+  const integrado = unifilarIntegradoMicro(composicao, proveniencia)
+  if (integrado) {
+    blocos.unshift({
+      titulo: 'Sistema completo — todos os arranjos integrados',
+      subtitulo: [
+        integrado.especificacoes?.num_paineis != null ? `${integrado.especificacoes.num_paineis} módulos` : null,
+        integrado.especificacoes?.num_microinversores != null ? `${integrado.especificacoes.num_microinversores} microinversores` : null,
+        integrado.especificacoes?.disjuntor_ac_a != null ? `disjuntor geral ${integrado.especificacoes.disjuntor_ac_a} A` : null,
+      ].filter(Boolean).join(' · '),
+      svg: integrado.svg,
+    })
+  }
+  const especificacoes = agregarEspecificacoes(resultados)
+  if (integrado) {
+    // A proteção e o cabo CA de conexão SÃO do sistema inteiro: valem os do integrado.
+    especificacoes.corrente_ac_a = integrado.especificacoes.corrente_ac_a ?? especificacoes.corrente_ac_a
+    especificacoes.disjuntor_ac_a = integrado.especificacoes.disjuntor_ac_a ?? null
+    especificacoes.cabo_ac_mm2 = integrado.especificacoes.cabo_ac_mm2 ?? null
+    especificacoes.integrado = integrado.especificacoes
+  }
+
   return {
     svg: comporUnifilarMultiarranjo(blocos),
     origem: 'dados_atuais',
@@ -199,8 +225,25 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
       topologia: arranjo.topologia,
       modelo: resultado.modelo,
     })),
-    especificacoes: agregarEspecificacoes(resultados),
+    especificacoes,
   }
+}
+
+/** Mesmo módulo em todos os arranjos (por catálogo, senão por modelo). */
+function _mesmoModulo(arranjos) {
+  const chave = (a) => String(a.painel?.equipamento_id ?? a.painel?.id ?? a.painel?.modelo ?? '').trim().toUpperCase()
+  const chaves = new Set(arranjos.map(chave))
+  return chaves.size === 1 && !chaves.has('')
+}
+
+export function unifilarIntegradoMicro(composicao, proveniencia) {
+  const arranjos = composicao?.arranjos ?? []
+  if (arranjos.length < 2 || !arranjos.every((a) => a.topologia === 'micro') || !_mesmoModulo(arranjos)) return null
+  const entradas = arranjos.map((a) => entradaDoArranjo(composicao, a))
+  const micros = entradas.flatMap((e) => e.micros ?? [])
+  if (!micros.length) return null
+  const r = gerarUnifilarMicro({ ...entradas[0], micros }, proveniencia)
+  return r?.impedimento || !r?.svg ? null : r
 }
 
 /** Ativos do gêmeo digital que pertencem a ESTE arranjo — nunca os dos outros. */
