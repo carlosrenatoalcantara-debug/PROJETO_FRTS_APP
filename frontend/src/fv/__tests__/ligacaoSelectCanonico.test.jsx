@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 
 /** "Trifásico 380V" lido da fatura precisa aparecer no select do projeto. Dados fictícios. */
 let projetoAtual
+vi.mock('../componentes/MotivoSolicitacao', () => ({ default: () => null }))
 vi.mock('../providers/ProjetoProvider', () => ({
   useProjeto: () => ({ projetoId: 'p1', projeto: projetoAtual, carregando: false, erro: null, recarregar: vi.fn(), acoes: { salvarEtapa: vi.fn() } }),
 }))

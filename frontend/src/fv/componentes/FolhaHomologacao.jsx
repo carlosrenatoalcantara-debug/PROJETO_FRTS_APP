@@ -100,7 +100,7 @@ function BotaoCopiar({ rotulo, valor, copiado, copiar, id }) {
   )
 }
 
-export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
+export default function FolhaHomologacao({ projetoId, podeEditar = true, existente = null }) {
   const [folha, setFolha] = useState(null)
   const [erro, setErro] = useState(null)
   const [copiado, setCopiado] = useState(null)
@@ -149,17 +149,20 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
         <span className="border-l-4 border-slate-300 pl-1 text-slate-600">portal preenche</span> = o portal traz pelo código da UC.
       </p>
 
-      <label className="mt-3 block text-sm">
-        <span className="font-medium text-slate-700">Motivo da solicitação</span>
-        <select aria-label="Motivo da solicitação" className="mt-1 block w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          disabled={!podeEditar || salvando} value={folha.motivo ?? ''} onChange={(e) => salvar('motivo', e.target.value || null)}>
-          <option value="">— escolher —</option>
-          {folha.motivos.map((m) => <option key={m.chave} value={m.chave}>{m.rotulo}</option>)}
-        </select>
-      </label>
-      <p className="mt-1 text-xs text-slate-500">
-        {escolhido ? escolhido.ajuda : `Sugestão do sistema: ${sugerido?.rotulo} — ${sugerido?.ajuda}`}
-      </p>
+      {/* Motivo: escolhido pelo comercial no Projeto › Cadastro; aqui só aparece. */}
+      <div className="mt-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm" aria-label="Motivo da solicitação">
+        <span className="text-[11px] uppercase tracking-wide text-slate-500">Motivo da solicitação</span>
+        <p className={escolhido ? 'text-[15px] font-medium text-slate-900' : 'font-medium text-amber-800'}>
+          {escolhido ? escolhido.rotulo : `Não escolhido — sugestão: ${sugerido?.rotulo ?? '—'}`}
+        </p>
+        <p className="text-xs text-slate-500">
+          {escolhido ? escolhido.ajuda : 'O comercial escolhe no Projeto.'}{' '}
+          <a className="font-medium text-orange-700 underline" href={`/fv/projetos/${projetoId}/projeto`}>
+            {escolhido ? 'Alterar no Projeto' : 'Escolher no Projeto'}
+          </a>
+        </p>
+      </div>
+      {existente}
 
       {folha.bloqueios?.length > 0 && (
         <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">

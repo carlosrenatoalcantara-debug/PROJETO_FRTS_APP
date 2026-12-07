@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { listarCatalogo } from '../../api/agregadosFvApi'
+import SistemaExistente from '../../componentes/SistemaExistente'
 import {
   painelDoCatalogo, inversorDoCatalogo,
   potenciaDoModulo, potenciaDoInversor, rotuloDoEquipamento,
@@ -10,7 +11,7 @@ import {
 import {
   quantidade, totalModulos, totalInversores, potenciaCcKwp, potenciaCaKw,
   lacunasDaComposicao, coerenciaComDimensionamento, multiModelo,
-  paraArranjos, daArranjos, projecaoLegado,
+  paraArranjos, daArranjos, projecaoLegado, arranjoEditavel, outrosArranjos, arranjosExistentes,
 } from '../../composicao'
 import {
   TIPOS_ESTRUTURA, TIPO_OUTRO, daEquipamentos, exigeDescricao,
@@ -182,8 +183,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
     setErroSalvar(null)
     try {
       const arranjos = projeto?.arranjos ?? []
-      const arranjoExistente = arranjos.find((a) => a?.tipo === 'principal') ?? null
-      const outros = arranjos.filter((a) => a?.tipo !== 'principal')
+      const arranjoExistente = arranjoEditavel(arranjos)
+      const outros = outrosArranjos(arranjos)
       let principal = paraArranjos(atual, arranjoExistente)[0]
       // O tipo só é gravado quando o operador o escolheu nesta tela.
       if (tipoRasc !== null) {
@@ -398,6 +399,15 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
 
       {erroCatalogo && (
         <p role="alert" className="mt-4 text-sm text-red-600">Catálogo indisponível: {erroCatalogo}</p>
+      )}
+
+      {/* Ampliação / usina existente: o que já está instalado aparece, travado.
+          Daqui para baixo é só o que está sendo vendido agora. */}
+      {arranjosExistentes(projeto?.arranjos).length > 0 && (
+        <div className="mt-4">
+          <SistemaExistente projeto={projeto} compacto />
+          <p className="mt-1 text-xs text-slate-500">Abaixo, só o equipamento NOVO desta venda.</p>
+        </div>
       )}
 
       {/* FV-COM-001: a topologia vem PRIMEIRO — inversor, módulos e a

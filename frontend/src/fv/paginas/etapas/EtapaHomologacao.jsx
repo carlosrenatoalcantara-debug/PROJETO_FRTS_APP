@@ -11,6 +11,9 @@ import {
 // FV-UX-043 — o parecer é da concessionária; mora nesta fase.
 import ParecerDeAcesso from '../../componentes/ParecerDeAcesso'
 import FolhaHomologacao from '../../componentes/FolhaHomologacao'
+import SistemaExistente from '../../componentes/SistemaExistente'
+import { useProjetoOpcional } from '../../providers/ProjetoProvider'
+import { arranjosExistentes } from '../../composicao'
 
 /**
  * EtapaHomologacao — fase paralela — FV-API-001 / FV-UX-034.
@@ -55,6 +58,7 @@ export default function EtapaHomologacao() {
   const { id } = useParams()
   const { lista, carregando, erro } = useFases()
   const fase = lista.find((f) => f.chave === 'homologacao')
+  const projeto = useProjetoOpcional()?.projeto ?? null
 
   const [estado, setEstado] = useState(null)
   const [documentos, setDocumentos] = useState([])
@@ -156,7 +160,8 @@ export default function EtapaHomologacao() {
         </p>
       )}
 
-      <FolhaHomologacao projetoId={id} />
+      <FolhaHomologacao projetoId={id} existente={arranjosExistentes(projeto?.arranjos).length > 0
+        ? <div className="mt-3"><SistemaExistente projeto={projeto} compacto /></div> : null} />
 
       <div className="mt-6 rounded border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold text-slate-800">Processo na concessionária</h3>

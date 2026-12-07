@@ -146,9 +146,34 @@ export function paraArranjos(composicao, arranjoExistente = null) {
   }]
 }
 
-/** `arranjos[]` → composição editável. Lê o arranjo principal. */
+/**
+ * Sistema EXISTENTE (ampliação, ou usina antiga de outra empresa): já está
+ * instalado — não é vendido nem editado no comercial. Só aparece.
+ */
+export const ehExistente = (a) => a?.tipo === 'existente' || a?.somente_leitura === true
+
+/**
+ * O arranjo que o comercial edita: o principal; numa ampliação, o da ampliação.
+ * NUNCA o existente — antes o `[0]` pegava o congelado e o orçamento cobrava o
+ * equipamento já instalado.
+ */
+export function arranjoEditavel(arranjos) {
+  const l = (arranjos ?? []).filter((a) => a && !ehExistente(a))
+  return l.find((a) => a.tipo === 'principal') ?? l.find((a) => a.tipo === 'ampliacao') ?? l[0] ?? null
+}
+
+/** Todos os arranjos menos o editável — vão junto, intactos, em cada gravação. */
+export function outrosArranjos(arranjos) {
+  const ed = arranjoEditavel(arranjos)
+  return (arranjos ?? []).filter((a) => a !== ed)
+}
+
+/** Arranjos do sistema existente. */
+export const arranjosExistentes = (arranjos) => (arranjos ?? []).filter(ehExistente)
+
+/** `arranjos[]` → composição editável. Lê o arranjo editável (nunca o existente). */
 export function daArranjos(arranjos) {
-  const a = (arranjos ?? []).find((x) => x?.tipo === 'principal') ?? (arranjos ?? [])[0] ?? null
+  const a = arranjoEditavel(arranjos)
   if (!a) return null
   return {
     paineis: (a.paineis ?? []).map((p) => ({ ...p, quantidade: p.quantidade ?? null })),

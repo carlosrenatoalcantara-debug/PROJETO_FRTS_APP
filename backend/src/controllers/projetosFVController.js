@@ -290,6 +290,23 @@ export const criarProjetoFV = async (req, res) => {
 }
 
 /**
+ * Arranjos `somente_leitura` gravados prevalecem sobre o payload: os que vierem
+ * são trocados pela versão gravada (mesmo id); os que faltarem voltam na frente.
+ */
+export function manterCongelados(gravados, novos) {
+  const congelados = (gravados ?? []).filter((a) => a?.somente_leitura === true)
+  if (!congelados.length) return novos
+  const porId = new Map(congelados.map((a) => [String(a.id), a]))
+  const usados = new Set()
+  const lista = (novos ?? []).map((a) => {
+    const g = a?.id != null ? porId.get(String(a.id)) : null
+    if (g) { usados.add(String(a.id)); return g }
+    return a?.somente_leitura === true ? null : a
+  }).filter(Boolean)
+  return [...congelados.filter((a) => !usados.has(String(a.id))), ...lista]
+}
+
+/**
  * A tela do projeto manda o documento inteiro de volta, com o `homologacao` que
  * ela leu ao abrir. Gravar isso por cima apagava o que a Alice digitou depois na
  * folha (CPF, conta contrato…). A folha tem rota própria (PUT /homologacao/folha):
@@ -896,7 +913,12 @@ export const salvarEtapaProjetoFV = async (req, res) => {
         //
         // Corrigir na leitura seria mais fácil e estaria errado: a identidade
         // mudaria a cada GET e nada seria estável.
-        $set.arranjos = garantirIdentidade(Array.isArray(dados.lista) ? dados.lista : [])
+        {
+          // Arranjo CONGELADO (sistema existente de uma ampliação) não muda por aqui:
+          // volta exatamente como está gravado, venha o que vier no payload.
+          const gravado = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' })).select('arranjos').lean()
+          $set.arranjos = garantirIdentidade(manterCongelados(gravado?.arranjos, Array.isArray(dados.lista) ? dados.lista : []))
+        }
         break
       }
 

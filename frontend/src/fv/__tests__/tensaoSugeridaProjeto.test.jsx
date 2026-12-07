@@ -10,6 +10,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
  */
 const salvarEtapa = vi.fn()
 let projetoAtual
+vi.mock('../componentes/MotivoSolicitacao', () => ({ default: () => null }))
 vi.mock('../providers/ProjetoProvider', () => ({
   useProjeto: () => ({
     projetoId: 'p1', projeto: projetoAtual, carregando: false, erro: null,

@@ -1,5 +1,5 @@
 /** Ampliar/duplicar não herdam o estado da venda (E11000 em unica_opcao_aceita_por_proposta). */
-import { semEstadoDeVenda, corpoSemSobrescreverFolha } from '../../controllers/projetosFVController.js'
+import { semEstadoDeVenda, corpoSemSobrescreverFolha, manterCongelados } from '../../controllers/projetosFVController.js'
 
 let falhas = 0
 const ok = (c, m) => { if (!c) { falhas++; console.error('✗', m) } else console.log('✓', m) }
@@ -25,6 +25,14 @@ const corpo = corpoSemSobrescreverFolha({ nome: 'n', homologacao: { status: 'env
 ok(corpo.nome === 'n' && corpo['homologacao.status'] === 'enviado', 'PUT do projeto grava homologação campo a campo')
 ok(!('homologacao' in corpo) && !Object.keys(corpo).some((k) => k.startsWith('homologacao.folha')), 'PUT do projeto nunca regrava a folha')
 ok(corpoSemSobrescreverFolha({ nome: 'x' }).nome === 'x', 'corpo sem homologação passa igual')
+
+const ex = { id: 'e1', tipo: 'existente', somente_leitura: true, paineis: [{ quantidade: 16 }] }
+const am = { id: 'a1', tipo: 'ampliacao', paineis: [] }
+let m = manterCongelados([ex, am], [{ ...am, paineis: [{ quantidade: 4 }] }])
+ok(m.length === 2 && m[0] === ex && m[1].paineis[0].quantidade === 4, 'existente congelado volta se o payload o omite')
+m = manterCongelados([ex, am], [{ ...ex, paineis: [{ quantidade: 99 }] }, am])
+ok(m[0] === ex && m[0].paineis[0].quantidade === 16, 'existente congelado não é alterado pelo payload')
+ok(manterCongelados([am], [{ id: 'x' }])[0].id === 'x', 'sem congelado: payload passa igual')
 
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
 console.log('Todas as verificações passaram.')

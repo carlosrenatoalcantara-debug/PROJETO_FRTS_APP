@@ -38,14 +38,20 @@ beforeEach(() => {
 })
 
 describe('FolhaHomologacao', () => {
-  it('sugere o motivo e grava a escolha', async () => {
+  it('motivo é só leitura: sugere e manda escolher no Projeto', async () => {
     api.obterFolhaHomologacao.mockResolvedValue(base())
-    api.salvarFolhaHomologacao.mockResolvedValue(base({ motivo: 'ligacao_nova', faltando: [] }))
     render(<FolhaHomologacao projetoId="p1" />)
-    expect(await screen.findByText(/Sugestão do sistema: 2\. Modificação Contratual/)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Motivo da solicitação'), { target: { value: 'ligacao_nova' } })
-    await waitFor(() => expect(api.salvarFolhaHomologacao).toHaveBeenCalledWith('p1', { motivo: 'ligacao_nova' }))
-    expect(await screen.findByText('sem ligação')).toBeTruthy()
+    expect(await screen.findByText(/Não escolhido — sugestão: 2\. Modificação Contratual/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Escolher no Projeto' }).getAttribute('href')).toBe('/fv/projetos/p1/projeto')
+    expect(screen.queryByRole('combobox', { name: 'Motivo da solicitação' })).toBeNull()
+  })
+
+  it('motivo escolhido aparece com a ajuda', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base({ motivo: 'ligacao_nova', faltando: [] }))
+    render(<FolhaHomologacao projetoId="p1" />)
+    expect(await screen.findByText('1. Ligação Nova - Conexão - MMGD')).toBeTruthy()
+    expect(screen.getByText(/sem ligação/)).toBeTruthy()
+    expect(api.salvarFolhaHomologacao).not.toHaveBeenCalled()
   })
 
   it('Copiar leva o valor; sem valor não copia', async () => {

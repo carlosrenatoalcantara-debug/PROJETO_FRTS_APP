@@ -45,6 +45,7 @@ const PROJETO = {
 }
 
 let projetoAtual = PROJETO
+vi.mock('../componentes/MotivoSolicitacao', () => ({ default: () => null }))
 vi.mock('../providers/ProjetoProvider', () => ({
   useProjeto: () => ({
     projetoId: 'p1',

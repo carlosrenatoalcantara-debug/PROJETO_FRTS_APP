@@ -13,7 +13,7 @@ import {
 } from '../../topologia'
 import { composicaoEhMicro, composicaoMista } from '../../microinversores'
 import { inversorDoCatalogo } from '../../catalogo'
-import { paraArranjos, daArranjos, projecaoLegado, quantidade } from '../../composicao'
+import { paraArranjos, daArranjos, projecaoLegado, quantidade, arranjoEditavel, outrosArranjos } from '../../composicao'
 // Sprint D0 — configuração elétrica anterior ao inversor. Fonte única do nível
 // preliminar; nunca toca em mppts[]/micros[], que são pós-inversor.
 import {
@@ -156,7 +156,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   const equip = projeto?.equipamentos ?? {}
   const painelSel = equip.paineis?.[0] ?? null
   const inversorSel = equip.inversor ?? null
-  const arranjoPrincipal = (projeto?.arranjos ?? []).find((a) => a?.tipo === 'principal') ?? null
+  const arranjoPrincipal = arranjoEditavel(projeto?.arranjos)
   const modelosNaComposicao = arranjoPrincipal?.paineis?.length ?? 0
   const inversoresNaComposicao = arranjoPrincipal?.inversores?.length ?? 0
   const unidadesDeInversor = (arranjoPrincipal?.inversores ?? [])
@@ -330,7 +330,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
     setSalvandoPrelim(true)
     setErroAcao(null)
     try {
-      const outros = (projeto?.arranjos ?? []).filter((a) => a?.tipo !== 'principal')
+      const outros = outrosArranjos(projeto?.arranjos)
       const atualizado = paraArranjoPreliminar(prelimEditada, arranjoPrincipal)
       await acoes.salvarEtapa('arranjos', { lista: [...outros, atualizado] })
       setPrelim(null)
@@ -441,7 +441,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
         paineis: atualComp.paineis,
         inversores: [{ ...inversorDoCatalogo(eq), quantidade: q }],
       }
-      const outros = (projeto?.arranjos ?? []).filter((a) => a?.tipo !== 'principal')
+      const outros = outrosArranjos(projeto?.arranjos)
       // A consulta é automática e pode ter usado uma configuração preliminar
       // ainda não salva: ela vai junto, senão o inversor ficaria gravado sem o
       // tipo/agrupamento que o aprovou.

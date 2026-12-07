@@ -1,3 +1,4 @@
+import { arranjoEditavel } from './composicao'
 /**
  * topologiaPreliminar.js — configuração elétrica ANTES do inversor — Sprint D0.
  *
@@ -51,8 +52,7 @@ export function inteiroPositivo(v) {
 }
 
 /** O arranjo que a UX nova edita. Um por opção, como na composição. */
-const arranjoPrincipal = (projeto) =>
-  (projeto?.arranjos ?? []).find((a) => a?.tipo === 'principal') ?? null
+const arranjoPrincipal = (projeto) => arranjoEditavel(projeto?.arranjos)
 
 /** Total de módulos da composição. Soma de quantidades, sem estimar nada. */
 export function totalDeModulos(projeto) {

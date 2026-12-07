@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import MotivoSolicitacao from '../../componentes/MotivoSolicitacao'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { resolverTensaoRede, ROTULO_ORIGEM_TENSAO } from '../../../utils/tensaoRede'
 
@@ -325,6 +326,9 @@ export default function EtapaProjeto() {
           )}
         </div>
       </form>
+
+      {/* Motivo da solicitação: o comercial escolhe aqui; a homologação só lê. */}
+      <MotivoSolicitacao projeto={projeto} salvarEtapa={acoes.salvarEtapa} />
     </section>
   )
 }
