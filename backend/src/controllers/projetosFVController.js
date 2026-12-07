@@ -1152,16 +1152,67 @@ export const gerarMemorialCalculoProjeto = async (req, res) => {
       .lean()
     if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
 
-    const { carregarCatalogoDoUnifilar } = await import('../dominio/unifilar/carregarCatalogo.js')
-    const catalogo = await carregarCatalogoDoUnifilar(projeto)
-    const { gerarUnifilarDoProjeto } = await import('../dominio/unifilar/index.js')
-    const unifilar = gerarUnifilarDoProjeto(projeto, { nomeCliente: projeto.clienteId?.nome ?? null, ...catalogo })
-    const { _rtDosDocumentos } = await import('./homologacaoController.js')
-    const rt = await _rtDosDocumentos(projeto).catch(() => null)
-    const { montarMemorialCalculo } = await import('../dominio/memorial/memorialCalculo.js')
-    res.json({ sucesso: true, memorial: montarMemorialCalculo({ projeto, unifilar, rt }) })
+    const { montarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')
+    const { memorial } = await montarDocumentosTecnicos(projeto)
+    res.json({ sucesso: true, memorial })
   } catch (err) {
     console.error('❌ Erro ao montar memorial de cálculo:', err)
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+/**
+ * Documentos técnicos congelados (unifilar + memorial) — 2026-12-07.
+ *
+ *   GET  /:id/documentos-tecnicos            lista (sem o conteúdo pesado)
+ *   GET  /:id/documentos-tecnicos/:docId     um congelamento inteiro
+ *   POST /:id/executivo/emitir               congela no marco "Executivo emitido"
+ *
+ * O marco "homologação enviada" congela sozinho quando o status vira `enviado`.
+ */
+async function _projetoNoEscopo(req) {
+  const { id } = req.params
+  if (!mongoose.Types.ObjectId.isValid(id)) return null
+  return ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' })).select('_id').lean()
+}
+
+export const listarDocumentosTecnicos = async (req, res) => {
+  try {
+    const p = await _projetoNoEscopo(req)
+    if (!p) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const { listarCongelamentos } = await import('../services/documentosTecnicosService.js')
+    res.json({ sucesso: true, documentos: await listarCongelamentos(p._id) })
+  } catch (err) {
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+export const obterDocumentoTecnico = async (req, res) => {
+  try {
+    const p = await _projetoNoEscopo(req)
+    if (!p) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const { obterCongelamento } = await import('../services/documentosTecnicosService.js')
+    const doc = await obterCongelamento(p._id, req.params.docId)
+    if (!doc) return res.status(404).json({ erro: 'Documento não encontrado' })
+    res.json({ sucesso: true, documento: doc })
+  } catch (err) {
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+export const emitirProjetoExecutivo = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido' })
+    const { congelarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')
+    const r = await congelarDocumentosTecnicos(id, {
+      marco: 'executivo_emitido',
+      por: req.auth?.email || req.auth?.id || null,
+      filtroEscopo: aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' }),
+    })
+    res.status(201).json({ sucesso: true, documento: r })
+  } catch (err) {
+    if (!err.status) console.error('❌ Erro ao emitir Projeto Executivo:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
   }
 }

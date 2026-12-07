@@ -639,6 +639,7 @@ export async function atualizarStatusHomologacao(req, res) {
     if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
 
     projeto.homologacao = projeto.homologacao || {}
+    const statusAnterior = projeto.homologacao.status ?? null
     projeto.homologacao.status = status
     if (data_envio)     projeto.homologacao.data_envio = data_envio
     if (data_aprovacao) projeto.homologacao.data_aprovacao = data_aprovacao
@@ -647,9 +648,26 @@ export async function atualizarStatusHomologacao(req, res) {
     projeto.markModified('homologacao')
     await projeto.save()
 
+    // 2026-12-07: ao ENVIAR à concessionária, congela o unifilar e o memorial
+    // de cálculo como foram enviados. Best-effort: falhar aqui não desfaz o envio.
+    let congelamento = null
+    if (status === 'enviado' && statusAnterior !== 'enviado') {
+      try {
+        const { congelarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')
+        congelamento = await congelarDocumentosTecnicos(projetoId, {
+          marco: 'homologacao_enviada', por: req.auth?.email || req.auth?.id || null,
+          filtroEscopo: aplicarEscopo({ _id: projetoId }, req, { contexto: 'homolog.projeto' }),
+        })
+      } catch (e) {
+        console.warn('⚠️ homologação enviada: congelamento técnico falhou —', e.message)
+        congelamento = { erro: e.message }
+      }
+    }
+
     res.json({
       sucesso: true,
       homologacao: projeto.homologacao,
+      congelamento,
       mensagem: `Status atualizado para: ${status}`,
     })
   } catch (err) {

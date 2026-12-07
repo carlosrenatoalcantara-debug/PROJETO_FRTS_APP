@@ -58,11 +58,11 @@ function Tabela({ linhas }) {
   )
 }
 
-export default function MemorialCalculo({ projetoId }) {
-  const [estado, setEstado] = useState({ carregando: true, erro: null, memorial: null })
+export default function MemorialCalculo({ projetoId, congelado = null }) {
+  const [estado, setEstado] = useState({ carregando: !congelado, erro: null, memorial: congelado })
 
   const carregar = useCallback(async () => {
-    if (!projetoId) return
+    if (!projetoId || congelado) return
     setEstado((e) => ({ ...e, carregando: true, erro: null }))
     try {
       const r = await obterMemorialCalculo(projetoId)
@@ -70,7 +70,7 @@ export default function MemorialCalculo({ projetoId }) {
     } catch (e) {
       setEstado({ carregando: false, erro: e.message, memorial: null })
     }
-  }, [projetoId])
+  }, [projetoId, congelado])
   useEffect(() => { carregar() }, [carregar])
 
   const { carregando, erro, memorial: m } = estado
@@ -82,15 +82,19 @@ export default function MemorialCalculo({ projetoId }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-slate-900">Memorial de cálculo</h3>
         <div className="flex gap-2 print:hidden">
-          <button type="button" className="rounded border border-slate-400 px-3 py-1 text-xs font-medium" onClick={carregar} disabled={carregando}>
-            {carregando ? 'Calculando…' : 'Atualizar'}
-          </button>
+          {!congelado && (
+            <button type="button" className="rounded border border-slate-400 px-3 py-1 text-xs font-medium" onClick={carregar} disabled={carregando}>
+              {carregando ? 'Calculando…' : 'Atualizar'}
+            </button>
+          )}
           <button type="button" className="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
             onClick={() => window.print()} disabled={!m || m.situacao === 'impedido'}>Imprimir</button>
         </div>
       </div>
       <p className="mt-1 text-xs text-slate-500">
-        Montado dos dados atuais com o mesmo modelo elétrico do diagrama unifilar — muda quando o projeto muda.
+        {congelado
+          ? 'Versão congelada: é exatamente o que foi entregue naquele marco, mesmo que o projeto tenha mudado depois.'
+          : 'Montado dos dados atuais com o mesmo modelo elétrico do diagrama unifilar — muda quando o projeto muda.'}
       </p>
 
       {erro && <p className="mt-3 text-sm text-red-700" role="alert">{erro}</p>}

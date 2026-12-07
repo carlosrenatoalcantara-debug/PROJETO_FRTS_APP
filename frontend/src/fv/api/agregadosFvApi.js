@@ -198,6 +198,20 @@ export function obterMemorialCalculo(projetoId) {
   return obterJson(`${base(projetoId)}/memorial-calculo`, 'obterMemorialCalculo')
 }
 
+/** Unifilar + memorial congelados nos marcos (lista sem o conteúdo pesado). */
+export function listarDocumentosTecnicos(projetoId) {
+  return obterJson(`${base(projetoId)}/documentos-tecnicos`, 'listarDocumentosTecnicos')
+}
+
+export function obterDocumentoTecnico(projetoId, docId) {
+  return obterJson(`${base(projetoId)}/documentos-tecnicos/${docId}`, 'obterDocumentoTecnico')
+}
+
+/** Emite o Projeto Executivo: congela unifilar + memorial (Rev 00, 01…). */
+export function emitirProjetoExecutivo(projetoId) {
+  return enviar(`${base(projetoId)}/executivo/emitir`, { method: 'POST' }, 'emitirProjetoExecutivo')
+}
+
 /** Estado das fases paralelas Engenharia ∥ Homologação. */
 export function listarFases(projetoId) {
   return obterJson(`${base(projetoId)}/fases`, 'listarFases')
