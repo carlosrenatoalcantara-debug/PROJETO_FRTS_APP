@@ -340,7 +340,7 @@ function camposEquipamentos(comp, prefixo, grupo) {
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null } = {}) {
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null, areaModulosM2 = null } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -490,6 +490,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       // Ampliação/modificação: o que JÁ EXISTE primeiro, depois o NOVO desta solicitação.
       ...(composicaoExistente ? camposEquipamentos(composicaoExistente, 'existente_', GRUPO_EXISTENTE) : []),
       ...camposEquipamentos(composicao, '', composicaoExistente ? GRUPO_NOVO : null),
+      // Memorial descritivo da Cosern pede a área ocupada pelos módulos (07/12).
+      { ...ed('area_modulos_m2', 'Área dos módulos (m²)', { padrao: num(areaModulosM2), origemPadrao: 'derivado', fmt: (x) => br(x, 1), obrigatorio: true }),
+        nota: num(areaModulosM2) !== null ? 'Dimensões da ficha × quantidade.' : 'Sem dimensões no cadastro do módulo: informe.' },
       c('inversor_conexao', 'Tipo de conexão do inversor', rotuloFases[fasesInv] ?? null, 'sistema', true),
       ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       { ...ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: disjProjeto !== null ? 'sistema' : 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),

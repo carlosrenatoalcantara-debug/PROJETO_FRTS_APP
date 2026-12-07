@@ -198,6 +198,11 @@ export function obterMemorialCalculo(projetoId) {
   return obterJson(`${base(projetoId)}/memorial-calculo`, 'obterMemorialCalculo')
 }
 
+/** Memorial descritivo de GD no modelo da Cosern, preenchido com a folha de homologação. */
+export function obterMemorialDescritivo(projetoId) {
+  return obterJson(`${base(projetoId)}/homologacao/memorial-descritivo`, 'obterMemorialDescritivo')
+}
+
 /**
  * Lista de material elétrico do unifilar, casada com o Catálogo Mestre
  * (o mesmo do EV). Item sem material → `material: null` (a tela oferece cadastrar).

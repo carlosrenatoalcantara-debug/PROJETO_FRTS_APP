@@ -83,6 +83,26 @@ function _potenciaCa(projeto) {
   } catch { return null }
 }
 
+/**
+ * Área dos módulos (m²) pelas dimensões do cadastro ("2279x1134x30 mm").
+ * `null` se algum modelo não tiver dimensão: não estima.
+ */
+async function _areaModulos(modulos) {
+  const ids = modulos.map((m) => m.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
+  if (!modulos.length || ids.length !== modulos.length) return null
+  const docs = new Map((await Equipamento.find({ _id: { $in: ids } }, { especificacoes: 1, ficha_fabricante: 1 }).lean()).map((d) => [String(d._id), d]))
+  let total = 0
+  for (const m of modulos) {
+    const d = docs.get(String(m.equipamento_id))
+    const txt = String(d?.especificacoes?.dimensoes ?? d?.ficha_fabricante?.especificacoes?.dimensoes ?? '')
+    const x = txt.match(/(\d{3,4})\s*[x×*]\s*(\d{3,4})/i)
+    const qtd = Number(m.quantidade)
+    if (!x || !Number.isFinite(qtd) || qtd <= 0) return null
+    total += (Number(x[1]) / 1000) * (Number(x[2]) / 1000) * qtd
+  }
+  return Math.round(total * 10) / 10
+}
+
 async function _folha(req) {
   const dados = await _carregarProjeto(req.params.projetoId, req)
   if (!dados) return null
@@ -98,6 +118,7 @@ async function _folha(req) {
   // Equipamentos: o NOVO (esta solicitação) e, numa ampliação, o EXISTENTE à parte.
   const composicao = separada?.novo ?? null
   const composicaoExistente = separada?.existente ?? null
+  const areaModulosM2 = await _areaModulos([...(composicaoExistente?.modulos ?? []), ...(composicao?.modulos ?? [])])
   // Cadastro dos inversores: corrente CC por MPPT e corrente CA de saída.
   const idsInv = (composicao?.inversores ?? []).map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
   const catalogoInversores = {}
@@ -127,7 +148,7 @@ async function _folha(req) {
     if (Number.isFinite(disj) && disj > 0) protecaoCa = { disjuntor_a: disj, corrente_a: Number(e?.corrente_ac_a) || null }
   } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
-    composicao, composicaoExistente, catalogoInversores, protecaoCa })
+    composicao, composicaoExistente, catalogoInversores, protecaoCa, areaModulosM2 })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {
@@ -135,6 +156,8 @@ async function _folha(req) {
     await ProjetoFV.updateOne({ _id: projeto._id }, { $set: { 'homologacao.folha.pedido_comercial.atendido_em': pedido.atendido_em } })
   }
   return {
+    // Contexto interno (memorial descritivo); a rota da folha não o devolve.
+    _ctx: { projeto, composicao, composicaoExistente },
     pedido_comercial: pedido,
     sucesso: true,
     ...montada,
@@ -150,7 +173,29 @@ router.get('/folha', async (req, res) => {
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
     const r = await _folha(req)
     if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
-    res.json(r)
+    const { _ctx, ...folha } = r
+    res.json(folha)
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+// Memorial descritivo de GD no modelo da Cosern, preenchido com a folha (07/12).
+router.get('/memorial-descritivo', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _folha(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const { _ctx, ...folha } = r
+    const { _rtDosDocumentos } = await import('../controllers/homologacaoController.js')
+    const { registroDoRT } = await import('@fortesolar/fv-shared/projeto/responsabilidade-tecnica')
+    const rt = await _rtDosDocumentos(_ctx.projeto).catch(() => null)
+    const { montarMemorialCosern } = await import('../dominio/homologacao/memorialDescritivoCosern.js')
+    const memorial = montarMemorialCosern({ folha, composicao: _ctx.composicao, composicaoExistente: _ctx.composicaoExistente,
+      protocolo: _ctx.projeto?.homologacao?.numero_protocolo ?? null,
+      rt: rt?.nome ? { nome: rt.nome, registro: registroDoRT(rt) || null } : null })
+    res.json({ sucesso: true, memorial })
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })

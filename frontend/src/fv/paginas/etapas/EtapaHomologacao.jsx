@@ -11,6 +11,7 @@ import {
 // FV-UX-043 — o parecer é da concessionária; mora nesta fase.
 import ParecerDeAcesso from '../../componentes/ParecerDeAcesso'
 import FolhaHomologacao from '../../componentes/FolhaHomologacao'
+import MemorialDescritivoCosern from '../../componentes/MemorialDescritivoCosern'
 
 /**
  * EtapaHomologacao — fase paralela — FV-API-001 / FV-UX-034.
@@ -157,6 +158,7 @@ export default function EtapaHomologacao() {
       )}
 
       <FolhaHomologacao projetoId={id} />
+      <MemorialDescritivoCosern projetoId={id} />
 
       <div className="mt-6 rounded border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold text-slate-800">Processo na concessionária</h3>
