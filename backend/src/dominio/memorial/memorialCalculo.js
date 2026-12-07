@@ -254,8 +254,8 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
   const doc = documentoDeResponsabilidade(rt)
-  const uf = txt(m0?.temperatura?.uf) && m0.temperatura.uf !== '—' ? m0.temperatura.uf
-    : txt(projeto?.engenharia_eletrica?.clima_utilizado?.uf) ?? txt(loc.uf) ?? null
+  // A UF que o MOTOR usou (a mesma da tabela de temperaturas).
+  const uf = txt(unifilar?.uf) ?? (txt(m0?.temperatura?.uf) && m0.temperatura.uf !== '—' ? m0.temperatura.uf : null)
   const temp = m0?.temperatura ?? null
   const fases = esp.fases ?? m0?.sistema?.fasesAC ?? null
   const tensao = esp.tensao_ac_v ?? m0?.sistema?.tensaoAC ?? null
@@ -265,8 +265,10 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
   const identificacao = {
     cliente: txt(projeto?.clienteId?.nome) ?? txt(projeto?.cliente_nome) ?? null,
     projeto: txt(projeto?.nome) ?? null,
-    unidade_consumidora: txt(fe.codigo_instalacao) ?? txt(fe.numero_cliente) ?? null,
-    local: [txt(loc.cidade) ?? txt(fe.cidade), uf].filter(Boolean).join(' / ') || null,
+    // A conta contrato da folha de homologação (conferida pelo operador) vence a extração.
+    unidade_consumidora: txt(projeto?.homologacao?.folha?.dados?.uc_codigo) ?? txt(fe.codigo_instalacao) ?? txt(fe.numero_cliente) ?? null,
+    // A cidade da fatura às vezes já traz o estado ("Parnamirim - Rio Grande do Norte").
+    local: (() => { const c = txt(loc.cidade) ?? txt(fe.cidade); return c && /\s-\s/.test(c) ? c : [c, uf].filter(Boolean).join(' / ') || null })(),
     tipo: projeto?.tipo_projeto === 'ampliacao' ? 'Ampliação' : 'Sistema novo',
     topologia: temMicro && !temString ? 'Microinversores' : temString && !temMicro ? 'Inversor string' : (modelos.length ? 'Mista' : null),
     potencia_cc_kwp: esp.potencia_cc_kwp ?? null,

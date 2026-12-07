@@ -214,6 +214,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
 
   return {
     svg: comporUnifilarMultiarranjo(blocos),
+    uf: resultados[0]?.resultado?.uf ?? null,
     origem: 'dados_atuais',
     proveniencia,
     lacunas: [...new Set(resultados.flatMap(({ resultado }) => resultado.lacunas ?? []))],
@@ -295,6 +296,7 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
 
   return {
     svg,
+    uf: entrada.uf ?? null,
     origem: 'dados_atuais',
     proveniencia,
     lacunas: lacunasDaProveniencia(proveniencia),
@@ -406,6 +408,7 @@ function gerarUnifilarMicro(entrada, proveniencia) {
 
   return {
     svg,
+    uf: entrada.uf ?? null,
     origem: 'dados_atuais',
     proveniencia,
     lacunas: [...new Set([...lacunasDaProveniencia(proveniencia), ...(modelo.lacunas ?? [])])],
