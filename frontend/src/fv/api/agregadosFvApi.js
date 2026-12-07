@@ -190,6 +190,14 @@ export function obterGate(projetoId) {
   return obterJson(`${base(projetoId)}/gate`, 'obterGate')
 }
 
+/**
+ * Memorial de cálculo — o MESMO modelo elétrico que o unifilar desenha, passo a
+ * passo. Só leitura: o servidor monta, a tela só mostra.
+ */
+export function obterMemorialCalculo(projetoId) {
+  return obterJson(`${base(projetoId)}/memorial-calculo`, 'obterMemorialCalculo')
+}
+
 /** Estado das fases paralelas Engenharia ∥ Homologação. */
 export function listarFases(projetoId) {
   return obterJson(`${base(projetoId)}/fases`, 'listarFases')

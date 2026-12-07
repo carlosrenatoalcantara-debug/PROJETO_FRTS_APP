@@ -14,7 +14,7 @@ import { documentoDeResponsabilidade } from '@fortesolar/fv-shared/projeto/respo
  * (snapshot) e, sem ele, o de Configurações. `null` quando nenhum existe —
  * os textos ficam neutros (ART/TRT) em vez de supor engenheiro.
  */
-async function _rtDosDocumentos(projDoc) {
+export async function _rtDosDocumentos(projDoc) {
   const snap = projDoc?.governanca?.snapshot_responsavel_tecnico
   if (snap?.nome) return snap
   if (mongoose.connection.readyState !== 1) return null

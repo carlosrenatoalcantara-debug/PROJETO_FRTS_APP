@@ -181,6 +181,9 @@ function _comCatalogo(micros, inversoresCatalogo) {
       ...m,
       corrente_ac_saida: Number.isFinite(corrente) && corrente > 0 ? corrente : (m.corrente_ac_saida ?? null),
       fases: Number.isFinite(fases) && fases > 0 ? fases : (m.fases ?? null),
+      // Envelope de entrada da ficha — só leitura, para o memorial de cálculo.
+      tensao_max_entrada: Number(esp.tensao_max_entrada) > 0 ? Number(esp.tensao_max_entrada) : (m.tensao_max_entrada ?? null),
+      corrente_max_por_mppt: Number(esp.corrente_max_por_mppt) > 0 ? Number(esp.corrente_max_por_mppt) : (m.corrente_max_por_mppt ?? null),
     }
   })
 }

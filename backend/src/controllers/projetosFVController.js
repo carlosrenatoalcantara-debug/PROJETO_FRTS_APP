@@ -1103,59 +1103,10 @@ export const gerarUnifilarProjeto = async (req, res) => {
       console.warn('⚠️ unifilar: ativos indisponíveis —', e.message)
     }
 
-    // FV-DOM-031D: o módulo do catálogo, para que o unifilar de MICROINVERSORES
-    // leia Voc/Vmpp/Isc/coef. térmico pela SSOT em vez de declarar lacuna. Mesmo
-    // padrão do carregamento de `ativos` acima: best-effort, nunca derruba o PDF
-    // nem o desenho. O caminho STRING não consome este dado.
-    let moduloCatalogo = null
-    // 2026-12-06: TODOS os módulos do projeto (um por arranjo), para o caminho
-    // STRING também ler Voc/Vmpp/Isc/coef. da ficha em vez de supor valores.
-    const modulosCatalogo = {}
-    try {
-      const refModulo = projeto?.equipamentos?.paineis?.[0]?.equipamento_id
-      const refsModulos = [
-        refModulo,
-        ...(projeto?.arranjos ?? []).flatMap((a) => (a?.paineis ?? []).map((p) => p?.equipamento_id)),
-      ].filter((r) => r && mongoose.Types.ObjectId.isValid(r))
-      if (refsModulos.length > 0) {
-        const { Equipamento } = await import('../models/Equipamento.js')
-        // SEM `aplicarEscopo`: o catálogo de equipamentos é GLOBAL — não tem
-        // `empresa_id` e nenhum outro caminho do sistema o escopa (ver
-        // `equipamentosController`). Escopar aqui faria `aplicarEscopo` lançar
-        // `TENANT_AUSENTE` (fail-closed), o `catch` engoliria, e o módulo
-        // voltaria `null` em silêncio — foi o que aconteceu na primeira versão.
-        const achados = await Equipamento.find({ _id: { $in: [...new Set(refsModulos.map(String))] } }).lean()
-        for (const e of achados) modulosCatalogo[String(e._id)] = e
-        moduloCatalogo = refModulo ? modulosCatalogo[String(refModulo)] ?? null : null
-      }
-    } catch (e) {
-      console.warn('⚠️ unifilar: módulo do catálogo indisponível —', e.message)
-    }
-
-    /**
-     * BUG-QA-02: o ENVELOPE dos inversores do projeto, para o portão poder
-     * confrontar o Voc calculado com o limite de entrada. Sem isto o desenho
-     * dependia só de `compatibilidade.compativel` persistido, e saía um diagrama
-     * de 1614 V numa entrada de 550 V.
-     *
-     * Mesmo padrão do módulo acima: best-effort e SEM `aplicarEscopo` (catálogo
-     * é global). Catálogo indisponível ⇒ mapa vazio ⇒ NÃO AVALIADO, nunca um
-     * limite inventado.
-     */
-    const inversoresCatalogo = {}
-    try {
-      const refs = [
-        projeto?.equipamentos?.inversor?.equipamento_id,
-        ...(projeto?.arranjos ?? []).flatMap((a) => (a?.inversores ?? []).map((i) => i?.equipamento_id)),
-      ].filter((r) => r && mongoose.Types.ObjectId.isValid(r))
-      if (refs.length > 0) {
-        const { Equipamento } = await import('../models/Equipamento.js')
-        const achados = await Equipamento.find({ _id: { $in: [...new Set(refs.map(String))] } }).lean()
-        for (const e of achados) inversoresCatalogo[String(e._id)] = e
-      }
-    } catch (e) {
-      console.warn('⚠️ unifilar: envelope dos inversores indisponível —', e.message)
-    }
+    // Fichas de módulos e inversores (catálogo global), as MESMAS que o
+    // memorial de cálculo lê. Best-effort: sem elas o motor declara a lacuna.
+    const { carregarCatalogoDoUnifilar } = await import('../dominio/unifilar/carregarCatalogo.js')
+    const { moduloCatalogo, modulosCatalogo, inversoresCatalogo } = await carregarCatalogoDoUnifilar(projeto)
 
     const { gerarUnifilarDoProjeto } = await import('../dominio/unifilar/index.js')
     const resultado = gerarUnifilarDoProjeto(projeto, {
@@ -1181,6 +1132,36 @@ export const gerarUnifilarProjeto = async (req, res) => {
     })
   } catch (err) {
     console.error('❌ Erro ao gerar unifilar:', err)
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+/**
+ * GET /api/projetos-fv/:id/memorial-calculo — 2026-12-07.
+ *
+ * O memorial de cálculo descreve o MESMO modelo elétrico que o unifilar
+ * desenha: mesma função (`gerarUnifilarDoProjeto`), mesmas fichas do catálogo,
+ * mesma opção de proteção CC. Só leitura — não grava nada.
+ */
+export const gerarMemorialCalculoProjeto = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido' })
+    const projeto = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' }))
+      .populate('clienteId', 'nome')
+      .lean()
+    if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
+
+    const { carregarCatalogoDoUnifilar } = await import('../dominio/unifilar/carregarCatalogo.js')
+    const catalogo = await carregarCatalogoDoUnifilar(projeto)
+    const { gerarUnifilarDoProjeto } = await import('../dominio/unifilar/index.js')
+    const unifilar = gerarUnifilarDoProjeto(projeto, { nomeCliente: projeto.clienteId?.nome ?? null, ...catalogo })
+    const { _rtDosDocumentos } = await import('./homologacaoController.js')
+    const rt = await _rtDosDocumentos(projeto).catch(() => null)
+    const { montarMemorialCalculo } = await import('../dominio/memorial/memorialCalculo.js')
+    res.json({ sucesso: true, memorial: montarMemorialCalculo({ projeto, unifilar, rt }) })
+  } catch (err) {
+    console.error('❌ Erro ao montar memorial de cálculo:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
   }
 }

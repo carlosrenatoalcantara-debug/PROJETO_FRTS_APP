@@ -1,4 +1,6 @@
+import { useParams } from 'react-router-dom'
 import { useFases } from '../../providers/FasesProvider'
+import MemorialCalculo from '../../componentes/MemorialCalculo'
 
 /**
  * EtapaEngenharia — fase paralela — FV-API-001.
@@ -8,6 +10,7 @@ import { useFases } from '../../providers/FasesProvider'
  * afirmaria algo que ninguém sabe — a tela diz que não é rastreável.
  */
 export default function EtapaEngenharia() {
+  const { id } = useParams()
   const { lista, carregando, erro } = useFases()
   const fase = lista.find((f) => f.chave === 'engenharia')
 
@@ -16,7 +19,7 @@ export default function EtapaEngenharia() {
   if (!fase) return <p className="p-6 text-sm text-slate-500">Fase não disponível.</p>
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
+    <section className="mx-auto max-w-6xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Engenharia</h2>
 
       <div className={`mt-4 rounded border p-4 text-sm ${
@@ -36,6 +39,8 @@ export default function EtapaEngenharia() {
         Conclusão não rastreável: nenhum agregado registra o encerramento desta
         fase. Previsto para {fase.sprint_responsavel}.
       </p>
+
+      <MemorialCalculo projetoId={id} />
     </section>
   )
 }

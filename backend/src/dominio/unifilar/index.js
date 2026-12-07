@@ -122,7 +122,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
 
     // FV-DOM-031C: microinversor tem desenho e modelo PRÓPRIOS. A bifurcação é
     // aqui, no domínio, e não dentro dos motores.
-    if (entrada.topologia === 'micro') return gerarUnifilarMicro(entrada, proveniencia)
+    if (entrada.topologia === 'micro') return { ...gerarUnifilarMicro(entrada, proveniencia), arranjo_id: arranjo.id ?? null }
 
     if (arranjo.modeloEletrico?.incompleto) {
       return recusar(impedimentoDadosFaltando(arranjo.modeloEletrico.faltando), proveniencia)
@@ -136,7 +136,9 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     })
     if (voc) return recusar(voc, proveniencia)
 
-    return gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC)
+    // O memorial de cálculo confronta o Voc com o MESMO limite que o portão usou.
+    return { ...gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC),
+      arranjo_id: arranjo.id ?? null, limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null }
   }
 
   // ── MULTI — um diagrama por arranjo, num documento só ─────────────────────
@@ -224,7 +226,12 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
       rotulo: arranjo.rotulo,
       topologia: arranjo.topologia,
       modelo: resultado.modelo,
+      limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
+      limites_micro: resultado.limites_micro ?? null,
     })),
+    // Modelo do diagrama integrado (todos os micros num quadro): é dele que
+    // saem a corrente, o disjuntor e o cabo de conexão do sistema inteiro.
+    modelo_integrado: integrado?.modelo ?? null,
     especificacoes,
   }
 }
@@ -403,6 +410,13 @@ function gerarUnifilarMicro(entrada, proveniencia) {
     proveniencia,
     lacunas: [...new Set([...lacunasDaProveniencia(proveniencia), ...(modelo.lacunas ?? [])])],
     modelo,
+    // Limites de entrada de cada micro (ficha), para o memorial confrontar.
+    limites_micro: (entrada.micros ?? []).map((m) => ({
+      modelo: m?.modelo ?? null,
+      tensao_max_entrada_v: Number(m?.tensao_max_entrada) > 0 ? Number(m.tensao_max_entrada) : null,
+      corrente_max_entrada_a: Number(m?.corrente_max_por_mppt) > 0 ? Number(m.corrente_max_por_mppt) : null,
+      corrente_ac_saida_a: Number(m?.corrente_ac_saida) > 0 ? Number(m.corrente_ac_saida) : null,
+    })),
     especificacoes: {
       topologia: 'micro',
       potencia_cc_kwp: modelo.sistema.potenciaCC,
