@@ -33,8 +33,9 @@ anda(path.resolve(RAIZ, 'backend/src'))
 secao('1 · `specs_canonicas` é escrita e relatada, nunca lida pela engenharia')
 // O Core inteiro, não uma lista escolhida a dedo: qualquer módulo de engenharia
 // que passe a LER a projeção reprova aqui.
-const CORE = arquivos.filter((a) => /[\\/](dominio|services)[\\/]/.test(a))
-  .filter((a) => !/catalogoQualidade\.js$|catalogoDatasheetEnriquecimento\.js$|bulkOperationsService\.js$/.test(a))
+// 2026-12-07: rotas e controllers também (a homologação lia a projeção primeiro).
+const CORE = arquivos.filter((a) => /[\\/](dominio|services|routes|controllers)[\\/]/.test(a))
+  .filter((a) => !/catalogoQualidade\.js$|catalogoDatasheetEnriquecimento\.js$|bulkOperationsService\.js$|adminCatalogo\.js$/.test(a))
 const leitores = CORE.filter((a) => /specs_canonicas/.test(semComentarios(readFileSync(a, 'utf8'))))
 ok(leitores.length === 0,
   `nenhum módulo de engenharia lê \`specs_canonicas\`${leitores.length ? ': ' + leitores.map((p) => path.basename(p)).join(', ') : ''}`)

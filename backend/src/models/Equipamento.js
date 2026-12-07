@@ -215,4 +215,28 @@ EquipamentoSchema.pre('save', async function preCalcularQualidade() {
   }
 })
 
+// ─── Update por query (findByIdAndUpdate/updateOne/updateMany) — 2026-12-07 ──
+// Esses caminhos pulam o pre('save'): se mexeram em `especificacoes`, a
+// projeção `specs_canonicas` é refeita aqui, para nunca ficar com valor antigo.
+export function updateTocaEspecificacoes(u) {
+  if (!u || typeof u !== 'object' || Array.isArray(u)) return false
+  const chaves = [...Object.keys(u), ...['$set', '$unset', '$setOnInsert', '$inc'].flatMap((op) => Object.keys(u[op] ?? {}))]
+  return chaves.some((k) => k === 'especificacoes' || k.startsWith('especificacoes.'))
+}
+async function reprojetarAposUpdate() {
+  try {
+    if (!updateTocaEspecificacoes(this.getUpdate())) return
+    const docs = await this.model.find(this.getFilter()).limit(1000).lean()
+    for (const d of docs) {
+      const r = processarEquipamento(d, { tipoEvento: 'reprojecao_automatica' })
+      await this.model.collection.updateOne({ _id: d._id }, { $set: { specs_canonicas: r.specs_canonicas } })
+    }
+  } catch (err) {
+    console.warn('[Equipamento.post(update)] reprojeção falhou:', err.message)
+  }
+}
+EquipamentoSchema.post('findOneAndUpdate', reprojetarAposUpdate)
+EquipamentoSchema.post('updateOne', reprojetarAposUpdate)
+EquipamentoSchema.post('updateMany', reprojetarAposUpdate)
+
 export const Equipamento = mongoose.model('Equipamento', EquipamentoSchema)

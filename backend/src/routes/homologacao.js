@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
 import { aplicarEscopo } from '../dominio/tenancy/index.js'   // Fase 0.5 — M-4
 import mongoose from 'mongoose'
 import {
@@ -104,11 +105,12 @@ async function _folha(req) {
   if (idsInv.length) {
     for (const eq of await Equipamento.find({ _id: { $in: idsInv } }).lean()) {
       inversoresDocs[String(eq._id)] = eq
-      const esp = eq.especificacoes ?? {}; const can = eq.specs_canonicas ?? {}
-      const n = (...v) => { for (const x of v) { const y = Number(x); if (x !== null && x !== undefined && x !== '' && Number.isFinite(y) && y > 0) return y } return null }
+      // Só `especificacoes` (fonte única), pelo mesmo dicionário do unifilar.
+      const esp = eq.especificacoes ?? {}
+      const n = (x) => { const y = Number(x); return x !== null && x !== undefined && x !== '' && Number.isFinite(y) && y > 0 ? y : null }
       catalogoInversores[String(eq._id)] = {
-        corrente_max_por_mppt: n(can.corrente_max_por_mppt, esp.corrente_max_por_mppt, esp.corrente_max_mppt, esp.corrente_max_entrada_dc_a),
-        corrente_ac_saida: n(can.corrente_ac_saida, esp.corrente_ac_saida, esp.corrente_ac_saida_a),
+        corrente_max_por_mppt: n(valorCampo(esp, 'corrente_max_por_mppt')) ?? n(esp.corrente_max_entrada_dc_a),
+        corrente_ac_saida: n(valorCampo(esp, 'corrente_ac_saida')),
       }
     }
   }
