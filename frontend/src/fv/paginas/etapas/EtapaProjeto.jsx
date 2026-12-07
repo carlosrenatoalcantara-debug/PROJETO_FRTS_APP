@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { resolverTensaoRede, ROTULO_ORIGEM_TENSAO } from '../../../utils/tensaoRede'
 
@@ -182,6 +183,14 @@ export default function EtapaProjeto() {
     ['Instalação (topologia)', projeto.instalacao_ref ? 'vinculada' : 'não vinculada'],
   ]
 
+  const cliente = projeto.clienteId && typeof projeto.clienteId === 'object' ? projeto.clienteId : null
+  const dadosCliente = cliente ? [
+    ['CPF / CNPJ', cliente.cpf_cnpj],
+    ['Telefone', cliente.telefone],
+    ['E-mail', cliente.email, true],
+    ['Endereço', cliente.endereco_completo || [cliente.endereco, cliente.bairro, cliente.cidade, cliente.estado, cliente.cep].filter(Boolean).join(', '), true],
+  ] : []
+
   // Projetos importados do SolarMarket têm `distribuidora` na raiz, e o adapter
   // do unifilar dá precedência a ela. Editar a concessionária da fatura nesses
   // projetos não muda o diagrama — a tela avisa em vez de fingir que mudou.
@@ -198,6 +207,29 @@ export default function EtapaProjeto() {
           </div>
         ))}
       </dl>
+
+      {/* Dados cadastrais do CLIENTE (CPF, contato, endereço): moram no cadastro
+          do cliente; aqui só aparecem, com o atalho para editar. */}
+      {cliente && (
+        <div className="mt-6 rounded border border-slate-200 bg-white">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
+            <h3 className="text-sm font-semibold text-slate-900">Dados do cliente</h3>
+            {cliente._id && (
+              <Link to={`/clientes/${cliente._id}`} className="text-xs font-medium text-orange-700 underline">
+                Abrir / editar cadastro do cliente
+              </Link>
+            )}
+          </div>
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 px-4 py-3 text-sm sm:grid-cols-2">
+            {dadosCliente.map(([k, v, largo]) => (
+              <div key={k} className={largo ? 'sm:col-span-2' : ''}>
+                <dt className="text-[11px] uppercase tracking-wide text-slate-500">{k}</dt>
+                <dd className={v ? 'font-medium text-slate-900' : 'text-amber-700'}>{v || 'não informado'}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       <form onSubmit={salvar} className="mt-8 rounded border border-slate-300 bg-white p-4">
         <h3 className="text-sm font-semibold text-slate-900">Dados técnicos</h3>
