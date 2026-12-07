@@ -9,7 +9,9 @@
  * E o que NÃO é o mesmo: SUN1600G3 × SUN1800G3 (outra potência), US-220 × EU-230
  * (outra versão), M200G4 × M2000G4 (número diferente). Por isso a "digitação" só
  * aceita caractere a MAIS/a MENOS, e os números do menor têm de estar todos no
- * maior, na mesma ordem.
+ * maior, na mesma ordem. Também não é digitação quando a ficha do fabricante lista
+ * os dois como variantes (X3-ULT-15K × X3-ULT-15KP) ou quando MPPTs, fases ou
+ * potência informados diferem.
  *
  * Puro. Nada aqui apaga: o AE só SUGERE quem remover.
  */
@@ -46,6 +48,26 @@ function numerosCompativeis(curta, longa) {
   return true
 }
 
+/** A ficha do fabricante de algum dos dois lista os dois modelos como variantes distintas. */
+function variantesDaFicha(a, b) {
+  const ka = chaveModelo(a.modelo); const kb = chaveModelo(b.modelo)
+  return [a, b].some((e) => {
+    const v = (e?.ficha_fabricante?.variantes_no_documento ?? []).map(chaveModelo)
+    return v.includes(ka) && v.includes(kb)
+  })
+}
+
+// Grandeza que define o equipamento: se os dois cadastros informam e diferem,
+// é outro produto (X3-ULT-15K: 2 MPPT × X3-ULT-15KP: 3 MPPT).
+const DEFINIDORES = ['n_mppts', 'fases', 'potencia_kw', 'potencia_wp']
+function especificacaoDiverge(a, b) {
+  const ea = a?.especificacoes ?? {}; const eb = b?.especificacoes ?? {}
+  return DEFINIDORES.some((k) => {
+    const x = Number(ea[k]); const y = Number(eb[k])
+    return Number.isFinite(x) && Number.isFinite(y) && x !== y
+  })
+}
+
 /**
  * Relação entre dois cadastros do MESMO tipo.
  * @returns {null | 'duplicado' | 'provavel_digitacao'}
@@ -58,7 +80,8 @@ export function relacaoEntre(a, b) {
   if (ka.length < 4 || kb.length < 4) return null
   if (ka === kb) return 'duplicado'
   const [curta, longa] = ka.length < kb.length ? [ka, kb] : [kb, ka]
-  if (curta.length >= 8 && soInsercao(curta, longa) && numerosCompativeis(curta, longa)) return 'provavel_digitacao'
+  if (curta.length >= 8 && soInsercao(curta, longa) && numerosCompativeis(curta, longa)
+    && !variantesDaFicha(a, b) && !especificacaoDiverge(a, b)) return 'provavel_digitacao'
   return null
 }
 

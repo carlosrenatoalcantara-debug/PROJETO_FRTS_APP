@@ -81,7 +81,7 @@ export async function listarRepetidos(req, res) {
   try {
     const tipo = typeof req.query?.tipo === 'string' ? req.query.tipo : 'inversor'
     const lista = await Equipamento.find({ tipo })
-      .select('tipo fabricante modelo especificacoes ficha_fabricante.formato createdAt').lean()
+      .select('tipo fabricante modelo especificacoes ficha_fabricante.formato ficha_fabricante.variantes_no_documento createdAt').lean()
     const grupos = agruparRepetidos(lista)
     const ids = grupos.flatMap((g) => g.itens.map((i) => i._id))
     const usos = {}

@@ -18,6 +18,11 @@ ok(relacaoEntre(eq('Deye', 'SUN2000G-US-220'), eq('Deye', 'SUN2000G3-US-220')) =
 // NÃO é o mesmo
 ok(relacaoEntre(eq('Deye', 'SUN1600G3-US-220'), eq('Deye', 'SUN1800G3-US-220')) === null, '1600 × 1800: outra potência')
 ok(relacaoEntre(eq('Deye', 'SUN2000G3-US-220'), eq('Deye', 'SUN2000G3-EU-230')) === null, 'US-220 × EU-230: outra versão')
+// Variante real com letra a mais (caso SolaX, 2026-12-07)
+const fichaUltra = { ficha_fabricante: { variantes_no_documento: ['X3-ULT-15K', 'X3-ULT-15KP', 'X3-ULT-20K', 'X3-ULT-20KP'] } }
+ok(relacaoEntre(eq('SolaX', 'X3-ULT-15K', fichaUltra), eq('SolaX', 'X3-ULT-15KP')) === null, '15K × 15KP: a ficha lista as duas variantes')
+ok(relacaoEntre(eq('SolaX', 'X3-ULT-20KP', { especificacoes: { n_mppts: 3 } }), eq('SolaX', 'X3-ULT-20K', { especificacoes: { n_mppts: 2 } })) === null, '20KP × 20K: nº de MPPTs diferente')
+ok(relacaoEntre(eq('Deye', 'SUN2000G-US-220', { especificacoes: { n_mppts: 4 } }), eq('Deye', 'SUN2000G3-US-220', { especificacoes: { n_mppts: 4, fases: 1 } })) === 'provavel_digitacao', 'G × G3 com mesmos MPPTs segue provável digitação')
 ok(relacaoEntre(eq('Deye', 'SUN-M200G4-EU-Q0'), eq('Deye', 'SUN-M2000G4-EU-Q0')) === null, 'M200 × M2000: número diferente')
 ok(relacaoEntre(eq('Deye', 'SUN2000G3-US-220'), eq('Hoymiles', 'SUN2000G3-US-220')) === null, 'fabricantes diferentes não se juntam')
 ok(relacaoEntre(eq('Deye', 'SUN2000G3'), { ...eq('Deye', 'SUN2000G3'), tipo: 'modulo' }) === null, 'tipos diferentes não se juntam')
