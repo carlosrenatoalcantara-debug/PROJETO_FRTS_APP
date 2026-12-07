@@ -289,11 +289,25 @@ export const criarProjetoFV = async (req, res) => {
   }
 }
 
+/**
+ * A tela do projeto manda o documento inteiro de volta, com o `homologacao` que
+ * ela leu ao abrir. Gravar isso por cima apagava o que a Alice digitou depois na
+ * folha (CPF, conta contrato…). A folha tem rota própria (PUT /homologacao/folha):
+ * aqui `homologacao` vira campos pontuais e a folha nunca é tocada.
+ */
+export function corpoSemSobrescreverFolha(body) {
+  if (!body || typeof body !== 'object' || !body.homologacao || typeof body.homologacao !== 'object') return body
+  const { homologacao, ...resto } = body
+  const pontuais = Object.fromEntries(Object.entries(homologacao)
+    .filter(([k]) => k !== 'folha').map(([k, v]) => [`homologacao.${k}`, v]))
+  return { ...resto, ...pontuais }
+}
+
 export const atualizarProjetoFV = async (req, res) => {
   try {
     let projeto
     if (mongoose.connection.readyState === 1) {
-      projeto = await ProjetoFV.findOneAndUpdate(aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV.atualizar' }), req.body, { new: true }).populate('clienteId')
+      projeto = await ProjetoFV.findOneAndUpdate(aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV.atualizar' }), corpoSemSobrescreverFolha(req.body), { new: true }).populate('clienteId')
     } else {
       // Memory storage fallback
       projeto = memoryStore.updateProjetoFV(req.params.id, req.body)
@@ -393,9 +407,9 @@ export function semEstadoDeVenda(doc) {
     parecer_extracao, documentacao_externa, instalacao_ref, homologacao,
     ...resto
   } = doc
-  const folha = homologacao?.folha && typeof homologacao.folha === 'object'
-    ? (({ motivo, ...f }) => f)(homologacao.folha) : null
-  return { ...resto, homologacao: folha && Object.keys(folha).length ? { folha } : undefined }
+  const { motivo, ...dados } = homologacao?.folha?.dados && typeof homologacao.folha.dados === 'object'
+    ? homologacao.folha.dados : {}
+  return { ...resto, homologacao: Object.keys(dados).length ? { folha: { dados } } : undefined }
 }
 
 /**
