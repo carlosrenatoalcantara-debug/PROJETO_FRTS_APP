@@ -35,6 +35,15 @@ const EDITAVEIS = {
 /** Campos que pedem 2 colunas (texto longo); o resto é dado curto. */
 const LARGOS = new Set(['titular', 'email_titular', 'uc_logradouro', 'cnae_descricao', 'email_fatura'])
 
+/**
+ * Seções CONSECUTIVAS e curtas lado a lado em tela larga (lg, 4 colunas).
+ * Só visual: ordem, títulos e campos de cada seção continuam os do portal.
+ * Par incompleto (o parceiro não veio para este motivo) volta à largura total.
+ */
+const PARES = { identificacao: ['titular', 1], titular: ['identificacao', 3], unidade: ['coordenadas', 2], coordenadas: ['unidade', 2] }
+const SPAN_SECAO = { 1: 'lg:col-span-1', 2: 'lg:col-span-2', 3: 'lg:col-span-3', 4: 'lg:col-span-4' }
+const COLS_GRADE = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' }
+
 /** O que a Alice faz no campo (o backend decide). */
 const ACAO = {
   preencher: { texto: 'preencher', card: 'border-l-amber-400 bg-amber-50/40' },
@@ -100,7 +109,7 @@ function BotaoCopiar({ rotulo, valor, copiado, copiar, id }) {
   )
 }
 
-export default function FolhaHomologacao({ projetoId, podeEditar = true, existente = null }) {
+export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
   const [folha, setFolha] = useState(null)
   const [erro, setErro] = useState(null)
   const [copiado, setCopiado] = useState(null)
@@ -162,7 +171,6 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
           </a>
         </p>
       </div>
-      {existente}
 
       {folha.bloqueios?.length > 0 && (
         <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
@@ -192,8 +200,12 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
         </p>
       )}
 
-      {folha.blocos.map((b) => (
-        <section key={b.chave} className="mt-4">
+      <div className="lg:grid lg:grid-cols-4 lg:gap-x-4">
+      {folha.blocos.map((b) => {
+        const par = PARES[b.chave]
+        const span = par && folha.blocos.some((x) => x.chave === par[0]) ? par[1] : 4
+        return (
+        <section key={b.chave} className={`mt-4 min-w-0 ${SPAN_SECAO[span]}`}>
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{b.titulo}</h4>
           {/* Equipamento novo sem toda a ficha: a Safira pesquisa e propõe (marca, modelo e dados). */}
           {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" projetoId={projetoId} ids={b.campos.map((c) => c.equipamento_id)} />}
@@ -206,7 +218,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
           )}
           {/* items-start: cada cartão tem a altura do próprio conteúdo — uma nota
               longa num cartão não estica a linha inteira. */}
-          <ul className="mt-1 grid grid-flow-row-dense grid-cols-2 items-start gap-1 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className={`mt-1 grid grid-flow-row-dense grid-cols-2 items-start gap-1 sm:grid-cols-3 ${COLS_GRADE[span]}`}>
             {b.campos.filter((c) => c.chave !== 'motivo').map((c, idx, lista) => {
               // O que o portal traz e trava não se edita aqui.
               const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
@@ -216,13 +228,14 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
               // Nota/ajuda (texto corrido) também ganha 2 colunas: em 1 coluna ela
               // virava 5–6 linhas e deixava os vizinhos com espaço sobrando.
               const temNota = !!c.nota || c.chave === 'modalidade'
-              const largura = comPartes ? 'col-span-2 sm:col-span-3 lg:col-span-4'
-                : (LARGOS.has(c.chave) || temNota || (typeof c.valor === 'string' && c.valor.length > 28)) ? 'col-span-2' : ''
+              const largo = LARGOS.has(c.chave) || temNota || (typeof c.valor === 'string' && c.valor.length > 28)
+              const largura = comPartes ? 'col-span-full'
+                : largo ? (span === 1 ? 'col-span-2 lg:col-span-1' : 'col-span-2') : ''
               const novoGrupo = c.grupo && c.grupo !== lista[idx - 1]?.grupo
               return (
                 <Fragment key={c.chave}>
                 {novoGrupo && (
-                  <li className={`col-span-2 sm:col-span-3 lg:col-span-4 ${idx > 0 ? 'mt-2' : ''} text-[11px] font-semibold uppercase tracking-wide ${
+                  <li className={`col-span-full ${idx > 0 ? 'mt-2' : ''} text-[11px] font-semibold uppercase tracking-wide ${
                     c.grupo.startsWith('Existente') ? 'text-slate-600' : 'text-orange-700'}`}>
                     {c.grupo}
                   </li>
@@ -231,12 +244,12 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
                   className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
                     c.grupo?.startsWith('Existente') ? 'bg-slate-50' : ''}`}>
                   {comPartes ? (
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
                       <span className="text-[10px] uppercase tracking-wide text-slate-500">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                       {c.partes.map((p) => (
                         <span key={p.rotulo} className="flex items-center gap-0.5">
                           <span className="text-[10px] text-slate-500">{p.rotulo}</span>
-                          <span className="rounded bg-slate-100 px-1.5 font-mono text-slate-900">{p.valor}</span>
+                          <span className="rounded bg-slate-100 px-1 font-mono text-slate-900">{p.valor}</span>
                           <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
                         </span>
                       ))}
@@ -272,7 +285,9 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true, existen
             })}
           </ul>
         </section>
-      ))}
+        )
+      })}
+      </div>
 
       {!folha.motivo && <p className="mt-3 text-xs text-slate-500">Escolha o motivo para ver os demais blocos.</p>}
       {erro && <p className="mt-3 text-xs text-red-600">{erro}</p>}

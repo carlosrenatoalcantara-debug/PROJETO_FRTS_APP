@@ -51,7 +51,7 @@ ok(sem.motivo === null && sem.blocos.length === 1 && sem.faltando.some((f) => f.
 const f1 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'modificacao_contratual_conexao' } })
 ok(f1.blocos.map((b) => b.chave).join() === 'analise,identificacao,titular,unidade,coordenadas,geracao,equipamentos,uc,solicitante', 'motivo 2: blocos na ordem do portal (sem compensação sem beneficiária)')
 const campo = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
-ok(campo(f1, 'documento').valor === '12345678901' && !campo(f1, 'tipo_documento') && campo(f1, 'documento').nota === 'No portal, escolha CPF.', 'documento só dígitos; sem quadro de tipo')
+ok(campo(f1, 'documento').valor === '12345678901' && !campo(f1, 'tipo_documento') && !campo(f1, 'documento').nota, 'documento só dígitos; sem quadro de tipo nem nota')
 ok(!campo(f1, 'cnae_codigo'), 'CPF: sem CNAE')
 ok(campo(f1, 'latitude').valor === `-5° 47' 42"` && campo(f1, 'latitude').partes.map((x) => x.valor).join('|') === '-5|47|42',
   'coordenadas em inteiros (listas do portal), graus/min/seg copiáveis')
@@ -97,7 +97,7 @@ const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { mot
 ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%' && campo(f6, 'tipo_compensacao').valor === 'Porcentagem', 'motivo 6: lista de compensação')
 ok(campo(f6, 'modalidade').valor === null && f6.faltando.some((x) => x.chave === 'modalidade'), 'com beneficiária: modalidade não é inventada')
 const pj = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678000199' } }, dados: { motivo: 'email_fatura' } })
-ok(campo(pj, 'documento').nota === 'No portal, escolha CNPJ.' && !!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
+ok(!!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
 
 ok(montarFolha({ projeto: {} }).bloqueios.some((b) => b.codigo === 'SEM_DOCUMENTO') && !f1.bloqueios.length, 'sem CPF/CNPJ: bloqueio; com CPF: livre')
 const bi = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678901', tipo_ligacao: 'Bifásico' } }, dados: { motivo: 'ligacao_nova' } })

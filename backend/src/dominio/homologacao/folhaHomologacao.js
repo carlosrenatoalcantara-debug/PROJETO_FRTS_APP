@@ -303,7 +303,14 @@ const GRUPO_NOVO = 'Novo (esta solicitação)'
 function camposEquipamentos(comp, prefixo, grupo) {
   const modulos = comp?.modulos ?? []
   const inversores = comp?.inversores ?? []
-  const g = grupo ? { grupo } : {}
+  // Totais no título do grupo: o operador compara existente × novo sem outra caixa.
+  const nMod = modulos.reduce((t, m) => t + (num(m.quantidade) ?? 0), 0)
+  const kwp = modulos.reduce((t, m) => t + (num(m.quantidade) ?? 0) * (num(m.potencia_w) ?? 0), 0) / 1000
+  const nInv = inversores.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)
+  const kw = inversores.reduce((t, v) => t + (num(v.quantidade) ?? 0) * (num(v.potencia_kw) ?? 0), 0)
+  const totais = [nMod ? `${nMod} módulos` : null, kwp ? `${br(kwp)} kWp` : null,
+    nInv ? `${nInv} inversor(es)` : null, kw ? `${br(kw)} kW` : null].filter(Boolean).join(' · ')
+  const g = grupo ? { grupo: totais ? `${grupo} — ${totais}` : grupo } : {}
   const campo = (chave, rotulo, valor, extra) => ({ chave, rotulo, valor: valor || null, origem: 'sistema', obrigatorio: true, ...g, ...extra })
   return [
     ...modulos.map((m, i) => {
@@ -440,8 +447,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     ] },
     identificacao: { titulo: 'Identificação', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
-      { ...ed('documento', 'CPF/CNPJ do titular', { padrao: doc || null, obrigatorio: true }),
-        nota: tipoDoc ? `No portal, escolha ${tipoDoc}.` : null },
+      ed('documento', 'CPF/CNPJ do titular', { padrao: doc || null, obrigatorio: true }),
       // Conta contrato (padrão novo da concessionária) ou código do cliente (antigo): mesma função.
       // Ligação nova ainda não tem UC; o campo fica, mas não é obrigatório.
       ed('uc_codigo', 'Conta contrato / código do cliente (só números)', {
