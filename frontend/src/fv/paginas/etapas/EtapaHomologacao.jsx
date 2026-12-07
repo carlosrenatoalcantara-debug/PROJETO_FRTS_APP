@@ -164,26 +164,36 @@ export default function EtapaHomologacao() {
           <p className="mt-2 text-xs text-slate-500">Carregando…</p>
         ) : (
           <>
-            <p className="mt-2 text-sm text-slate-700">
-              Estado atual:{' '}
-              {atual
-                ? <strong>{ESTADOS.find(([v]) => v === atual)?.[1] ?? atual}</strong>
-                : <span className="text-slate-500">nunca registrado</span>}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {ESTADOS.map(([valor, rotulo]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  onClick={() => mudarEstado(valor)}
-                  disabled={!fase.liberada || valor === atual}
-                  className="rounded border border-slate-300 px-3 py-1.5 text-xs text-slate-700
-                    hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
-                >
-                  {rotulo}
-                </button>
-              ))}
-            </div>
+            {/* Linha de etapas: verde = já passou, laranja = atual, cinza = falta.
+                Clicar numa bolinha registra aquele estado. */}
+            <ol className="mt-4 flex items-start" aria-label="Etapas na concessionária">
+              {ESTADOS.map(([valor, rotulo], i) => {
+                const idxAtual = ESTADOS.findIndex(([v]) => v === atual)
+                const situacao = idxAtual < 0 || i > idxAtual ? 'falta' : i === idxAtual ? 'atual' : 'feito'
+                const cor = { feito: 'bg-emerald-500 border-emerald-500 text-white',
+                  atual: 'bg-orange-500 border-orange-500 text-white ring-4 ring-orange-100',
+                  falta: 'bg-white border-slate-300 text-slate-400' }[situacao]
+                return (
+                  <li key={valor} className="relative flex flex-1 flex-col items-center">
+                    {i > 0 && (
+                      <span aria-hidden className={`absolute right-1/2 top-3.5 h-0.5 w-full ${
+                        situacao === 'falta' ? 'bg-slate-200' : 'bg-emerald-400'}`} />
+                    )}
+                    <button type="button" onClick={() => mudarEstado(valor)}
+                      disabled={!fase.liberada || valor === atual}
+                      aria-current={situacao === 'atual' ? 'step' : undefined}
+                      title={fase.liberada && valor !== atual ? `Marcar como ${rotulo}` : rotulo}
+                      className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-bold
+                        disabled:cursor-default ${cor} ${fase.liberada && valor !== atual ? 'hover:scale-110' : ''}`}>
+                      {situacao === 'feito' ? '✓' : i + 1}
+                    </button>
+                    <span className={`mt-1.5 text-center text-xs ${situacao === 'atual' ? 'font-semibold text-orange-700'
+                      : situacao === 'feito' ? 'text-emerald-700' : 'text-slate-500'}`}>{rotulo}</span>
+                  </li>
+                )
+              })}
+            </ol>
+            {!atual && <p className="mt-3 text-xs text-slate-500">Nenhuma etapa registrada ainda.</p>}
             {!fase.liberada && (
               <p className="mt-2 text-xs text-slate-500">
                 O Gate bloqueia o avanço. A consulta acima continua disponível.

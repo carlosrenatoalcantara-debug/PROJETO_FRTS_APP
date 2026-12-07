@@ -6,6 +6,7 @@ import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 import Input from '../components/ui/Input'
 import FormNovoProjeto from '../fv/componentes/FormNovoProjeto'
+import { ampliarProjeto } from '../services/projetosFvLifecycleApi'
 import { listarContas, lerDadosDaConta, anexarConta, excluirConta, baixarConta, baixarDadosConta, TIPOS_CONTA, MIMETYPES_CONTA } from '../services/contasClienteApi'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway. Não usar VITE_API_URL */
@@ -15,6 +16,8 @@ export default function ClienteGerenciamento() {
   const navigate = useNavigate()
   const [cliente, setCliente] = useState(null)
   const [projetosFV, setProjetosFV] = useState([])
+  const [ampliando, setAmpliando] = useState(null)   // id do projeto sendo ampliado
+  const [erroAmpliar, setErroAmpliar] = useState(null)
   const [projetosEV, setProjetosEV] = useState([])
   const [contas, setContas] = useState([])
   const [carregando, setCarregando] = useState(true)
@@ -372,6 +375,7 @@ export default function ClienteGerenciamento() {
                       <th className="text-left px-4 py-2">Nome</th>
                       <th className="text-left px-4 py-2">Data</th>
                       <th className="text-left px-4 py-2">Status</th>
+                      <th className="px-4 py-2" />
                     </tr>
                   </thead>
                   <tbody>
@@ -389,10 +393,28 @@ export default function ClienteGerenciamento() {
                         <td className="px-4 py-2">
                           <Badge cor="verde">{p.status || 'rascunho'}</Badge>
                         </td>
+                        <td className="px-4 py-2 text-right whitespace-nowrap">
+                          <button type="button" className="mr-2 text-xs font-medium text-slate-700 underline"
+                            onClick={(e) => { e.stopPropagation(); navigate(`/fv/projetos/${p._id}`) }}>Ver / editar</button>
+                          {/* Ampliação: projeto NOVO "Ampliação - …" com o sistema atual como existente
+                              (congelado); o original fica intacto para consulta. */}
+                          <button type="button" disabled={ampliando === p._id}
+                            className="rounded border border-orange-300 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 hover:bg-orange-100 disabled:opacity-50"
+                            onClick={async (e) => {
+                              e.stopPropagation(); setErroAmpliar(null); setAmpliando(p._id)
+                              try {
+                                const r = await ampliarProjeto(p._id)
+                                if (r.item?._id) navigate(`/fv/projetos/${r.item._id}`)
+                              } catch (err) { setErroAmpliar(`Não foi possível ampliar: ${err.message}`) } finally { setAmpliando(null) }
+                            }}>
+                            {ampliando === p._id ? 'Criando…' : 'Ampliar'}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                {erroAmpliar && <p className="mt-2 text-sm text-red-700" role="alert">{erroAmpliar}</p>}
               </div>
             )}
           </CardBody>

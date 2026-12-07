@@ -61,6 +61,24 @@ async function projetoDoReq(req) {
   return projeto
 }
 
+/**
+ * Envio da proposta (o link mandado ao cliente) — é o nº da proposta no contrato.
+ * O envio grava em `governanca.comercial.compartilhamentos` (EnvioPropostaService);
+ * ler `projeto.compartilhamentos` (raiz) deixava o nº sempre vazio.
+ * Ordem: o envio que o cliente aceitou → o último canônico → o último link de qualquer origem.
+ */
+export function envioDaProposta(projeto) {
+  const todos = [
+    ...(projeto?.governanca?.comercial?.compartilhamentos ?? []),
+    ...(projeto?.compartilhamentos ?? []),
+  ].filter((c) => c?.share_id)
+  const aceito = projeto?.proposta_aceite?.share_id
+  return todos.find((c) => aceito && c.share_id === aceito)
+    ?? todos.filter((c) => c.origem === 'canonico').at(-1)
+    ?? todos.at(-1)
+    ?? null
+}
+
 async function orcamentoAprovado(projeto) {
   return Orcamento.findOne({ projeto_ref: projeto._id, empresa_id: projeto.empresa_id, estado: 'APROVADO' })
     .sort({ aprovado_em: -1 }).lean()
@@ -118,8 +136,7 @@ async function montar(req) {
     orcamento, quantidadeModulos: mods > 0 ? mods : null,
     tipoEstrutura: projeto.equipamentos?.estrutura?.tipo ?? null, politica: empresa?.fv_padroes?.comercial ?? {},
   })
-  const compart = (projeto.compartilhamentos ?? []).filter((c) => c.origem === 'canonico')
-  const envio = compart.find((c) => c.share_id && c.share_id === projeto.proposta_aceite?.share_id) ?? compart.at(-1) ?? null
+  const envio = envioDaProposta(projeto)
 
   let financeiro = null
   const anexoFin = (template.secoes ?? []).find((s) => s.bloco === 'resumo_financeiro' && anexos.includes(s.id))

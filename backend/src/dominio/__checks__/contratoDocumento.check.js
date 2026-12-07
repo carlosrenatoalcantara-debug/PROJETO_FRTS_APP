@@ -103,13 +103,18 @@ const cli = new mongoose.Types.ObjectId()
 const cot = new mongoose.Types.ObjectId()
 await Cliente.collection.insertOne({ _id: cli, empresa_id: tenant, ...CLIENTE })
 await ProjetoFV.collection.insertMany([
-  { _id: aceita, empresa_id: tenant, clienteId: String(cli), proposta_aceite: { aceita: true }, ...PROJETO },
+  // Como em produção: o envio grava o link em governanca.comercial.compartilhamentos e o orçamento não tem nº.
+  { _id: aceita, empresa_id: tenant, clienteId: String(cli), proposta_aceite: { aceita: true, share_id: 'ENVIO-mfx1' }, ...PROJETO,
+    governanca: { comercial: { compartilhamentos: [
+      { share_id: 'ENVIO-antigo', origem: 'canonico', criado_em: new Date('2026-11-20T12:00:00Z') },
+      { share_id: 'ENVIO-mfx1', origem: 'canonico', criado_em: new Date('2026-12-02T12:00:00Z') },
+    ] } } },
   { _id: irma, empresa_id: tenant, proposta_aceite: { aceita: false } },
   { _id: semOrc, empresa_id: tenant, proposta_aceite: { aceita: true } },
 ])
 await Cotacao.collection.insertOne({ _id: cot, composicao: [{ papel: 'modulo', quantidade: 16 }] })
 await Orcamento.collection.insertOne({
-  projeto_ref: aceita, empresa_id: tenant, estado: 'APROVADO', cotacao_ref: cot, aprovado_em: new Date(), numero: 'ORC-7',
+  projeto_ref: aceita, empresa_id: tenant, estado: 'APROVADO', cotacao_ref: cot, aprovado_em: new Date(), numero: null,
   itens: [
     { descricao: 'Kit', tipo: 'material', quantidade: 1, valor_unitario_r: 20000 },
     { descricao: 'Serviço', tipo: 'servico', quantidade: 1, valor_unitario_r: 11680 },
@@ -159,6 +164,13 @@ r = await req('POST', `/${aceita}/contrato/previa`, { template_id: T_ID })
 ok(r.s === 200 && r.b.pendencias.some((p) => p.campo === 'manual.prazo_execucao') && !r.b.pendencias.some((p) => p.campo === 'cliente.nome'),
   'prévia: lista só o que falta (manuais), cliente vem do cadastro')
 ok(r.b.anexos.join() === 'anx_projeto', 'anexos padrão = marcados no template')
+ok(!r.b.pendencias.some((p) => p.campo === 'proposta.numero'), 'nº da proposta vem do envio (governanca.comercial), sem pendência')
+ok(ctl.envioDaProposta({ proposta_aceite: { share_id: 'B' }, governanca: { comercial: { compartilhamentos: [{ share_id: 'A', origem: 'canonico' }, { share_id: 'B', origem: 'canonico' }, { share_id: 'C', origem: 'canonico' }] } } }).share_id === 'B',
+  'nº da proposta = o envio que o cliente aceitou')
+const { numeroDoOrcamento } = await import('../templates/documentoContrato.js')
+ok(numeroDoOrcamento({ _id: '64b7f00000000000001a2b3c', aprovado_em: new Date('2026-12-06T12:00:00Z') }) === 'ORC-2026-1A2B3C' && numeroDoOrcamento(null) === null,
+  'sem envio e sem nº: ORC-<ano>-<id>, estável')
+ok(ctl.envioDaProposta({ governanca: { comercial: { compartilhamentos: [{ share_id: 'SHARE-x' }] } } }).share_id === 'SHARE-x', 'link legado também serve de nº')
 ok((await req('POST', `/${aceita}/contrato/gerar`, { template_id: T_ID })).s === 422, 'gerar com pendência: 422')
 
 r = await req('POST', `/${aceita}/contrato/rascunho`, { template_id: T_ID })

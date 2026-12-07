@@ -111,7 +111,7 @@ export function resolverCampos({
       ? parcelas.map((p) => `${moeda(p.valor_r)} (${txt(p.descricao) ?? 'parcela'})`).join('; ')
       : null,
     // Proposta: o link enviado; sem envio por link, o orçamento aprovado.
-    'proposta.numero': txt(envio?.share_id) ?? txt(orcamento?.numero),
+    'proposta.numero': txt(envio?.share_id) ?? txt(orcamento?.numero) ?? numeroDoOrcamento(orcamento),
     'proposta.data': dataCurta(envio?.criado_em) ?? dataCurta(orcamento?.emitido_em ?? orcamento?.aprovado_em),
     // Contrato sai no aceite, antes da engenharia: sem unifilar, diz isso (cláusula 4).
     'unifilar.identificacao': projeto?.unifilar?.gerado_em
@@ -208,6 +208,17 @@ const CAMPOS_DO_BLOCO = {
   projeto: ['kit.modulos', 'kit.inversores', 'kit.potencia_cc_kwp'],
   homologacao: [],
   resumo_financeiro: [],
+}
+
+/**
+ * Nº estável do orçamento aprovado quando não houve envio por link nem nº
+ * gravado: ORC-<ano>-<6 últimos do id>. Sempre o mesmo para o mesmo orçamento.
+ */
+export function numeroDoOrcamento(orcamento) {
+  if (!orcamento?._id) return null
+  const d = new Date(orcamento.aprovado_em ?? orcamento.emitido_em ?? orcamento.createdAt ?? Date.now())
+  const ano = Number.isFinite(d.getTime()) ? d.getFullYear() : new Date().getFullYear()
+  return `ORC-${ano}-${String(orcamento._id).slice(-6).toUpperCase()}`
 }
 
 /**
