@@ -49,7 +49,17 @@ const ehExistente = (a) => a?.tipo === 'existente'
 
 // ─── Lado CC — string ────────────────────────────────────────────────────────
 
-function secaoString(m, { limite = null, protecaoCC = 'integrada' } = {}) {
+/** Critério do Vmpp no calor contra o mínimo da janela MPPT da ficha. */
+function criterioJanela(vmpp, janela, dono) {
+  const min = num(janela?.min); const max = num(janela?.max)
+  if (min === null) return { criterio: `Janela MPPT do ${dono} não cadastrada`, conforme: null }
+  return {
+    criterio: `≥ ${br(min, 0)} V (mínimo da janela MPPT${max !== null ? ` ${br(min, 0)}–${br(max, 0)} V` : ''})`,
+    conforme: num(vmpp) === null ? null : vmpp >= min,
+  }
+}
+
+function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada' } = {}) {
   const linhas = []
   const t = m.temperatura ?? {}
   const md = m.modulos ?? {}
@@ -76,7 +86,7 @@ function secaoString(m, { limite = null, protecaoCC = 'integrada' } = {}) {
       formula: 'Tcél = Tmáx + (NOCT − 20) × 1000/800 ;  Vmpp,mín = n × Vmpp × [1 + α × (Tcél − 25)]',
       calculo: `Tcél = ${br(t.tmax, 0)} + (${br(noct, 0)} − 20) × 1,25 = ${br(tCel, 1)} °C ;  ${n} × ${br(md.vmpp)} × ${br(fQuente, 4)}`,
       valor: br(mp.vmppMin, 1), unidade: 'V',
-      criterio: 'Dentro da janela MPPT do inversor (conferir na ficha)',
+      ...criterioJanela(mp.vmppMin, janela, 'inversor'),
     }))
     linhas.push(linha(`${rot}: corrente de projeto`, {
       formula: `Ib = ${br(FATOR_ISC_NBR16690)} × Isc × strings`,
@@ -165,7 +175,8 @@ function secaoMicroCC(m, limitesMicro = []) {
     linhas.push(linha(`${rot}: Vmpp da entrada (calor)`, {
       formula: 'Vmpp,entrada = n × Vmpp × [1 + α × (Tcél − 25)]',
       calculo: `Tmáx = ${br(t.tmax, 0)} °C`,
-      valor: br(mm.vmpp_entrada_quente, 1), unidade: 'V', criterio: 'Dentro da faixa MPPT do micro (conferir na ficha)',
+      valor: br(mm.vmpp_entrada_quente, 1), unidade: 'V',
+      ...criterioJanela(mm.vmpp_entrada_quente, { min: lim.tensao_mppt_min_v, max: lim.tensao_mppt_max_v }, 'micro'),
     }))
     linhas.push(linha(`${rot}: corrente da entrada`, {
       formula: `Ib = ${br(FATOR_ISC_NBR16690)} × Isc`,
@@ -220,6 +231,7 @@ function modelosDoUnifilar(unifilar) {
     topologia: unifilar.modelo.topologia === 'micro' ? 'micro' : 'string',
     modelo: unifilar.modelo,
     limite_tensao_entrada: unifilar.limite_tensao_entrada ?? null,
+    janela_mppt: unifilar.janela_mppt ?? null,
     limites_micro: unifilar.limites_micro ?? null,
   }]
 }
@@ -309,7 +321,7 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
       // Com diagrama integrado, a proteção CA é a do quadro único (seção própria).
       if (!integrado) secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoMicroCA(x.modelo) })
     } else {
-      secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC`, subtitulo, linhas: secaoString(x.modelo, { limite: x.limite_tensao_entrada, protecaoCC }) })
+      secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC`, subtitulo, linhas: secaoString(x.modelo, { limite: x.limite_tensao_entrada, janela: x.janela_mppt, protecaoCC }) })
       secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoStringCA(x.modelo) })
     }
   }

@@ -133,6 +133,16 @@ function _limiteTensaoEntrada(brutoInversor, inversoresCatalogo) {
   return v !== null && v > 0 ? v : null
 }
 
+/** Janela MPPT da ficha do inversor `{min, max}` (V); `null` sem cadastro. */
+function _janelaMppt(brutoInversor, inversoresCatalogo) {
+  const eq = brutoInversor?.equipamento_id ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)] : null
+  if (!eq) return null
+  const esp = eq.especificacoes ?? {}
+  const pos = (k) => { const v = _n(valorCampo(esp, k)); return v !== null && v > 0 ? v : null }
+  const min = pos('tensao_mppt_min'); const max = pos('tensao_mppt_max')
+  return min === null && max === null ? null : { min, max }
+}
+
 /**
  * Topologia de DESENHO do arranjo: `micro` ou `string`.
  *
@@ -183,6 +193,8 @@ function _comCatalogo(micros, inversoresCatalogo) {
       fases: Number.isFinite(fases) && fases > 0 ? fases : (m.fases ?? null),
       // Envelope de entrada da ficha — só leitura, para o memorial de cálculo.
       tensao_max_entrada: Number(esp.tensao_max_entrada) > 0 ? Number(esp.tensao_max_entrada) : (m.tensao_max_entrada ?? null),
+      tensao_mppt_min: Number(esp.tensao_mppt_min) > 0 ? Number(esp.tensao_mppt_min) : (m.tensao_mppt_min ?? null),
+      tensao_mppt_max: Number(esp.tensao_mppt_max) > 0 ? Number(esp.tensao_mppt_max) : (m.tensao_mppt_max ?? null),
       corrente_max_por_mppt: Number(esp.corrente_max_por_mppt) > 0 ? Number(esp.corrente_max_por_mppt) : (m.corrente_max_por_mppt ?? null),
     }
   })
@@ -298,6 +310,8 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
       // BUG-QA-02 · limite de entrada do inversor DESTE arranjo, lido do SSOT.
       // `null` quando o catálogo não declara — e aí o portão não avalia.
       limiteTensaoEntrada: _limiteTensaoEntrada(brutoInversor, inversoresCatalogo),
+      // Janela MPPT da ficha — só leitura, para o memorial conferir o Vmpp.
+      janelaMppt: _janelaMppt(brutoInversor, inversoresCatalogo),
     }
   })
 

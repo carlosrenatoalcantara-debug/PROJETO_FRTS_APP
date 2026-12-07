@@ -30,7 +30,8 @@ const projString = {
   fatura_extracao: { tipo_ligacao: 'Monofásico', tensao_v: 220 },
   localizacao: { estado: 'RN', uf: 'RN' },
 }
-const uS = gerarUnifilarDoProjeto(projString)
+const INV = { _id: 'i1', tipo: 'inversor', especificacoes: { tensao_max_entrada: 600, tensao_mppt_min: 120, tensao_mppt_max: 550, corrente_ac_saida: 22.8 } }
+const uS = gerarUnifilarDoProjeto(projString, { inversoresCatalogo: { i1: INV } })
 ok(typeof uS.svg === 'string', 'fixture string desenha')
 const mS = montarMemorialCalculo({ projeto: projString, unifilar: uS, rt: RT })
 ok(mS.situacao !== 'impedido', `memorial string montado (${mS.situacao})`)
@@ -43,11 +44,19 @@ ok(dj?.conforme === true, 'disjuntor ≥ corrente × 1,05')
 const cabo = linhas(mS).find((l) => l.rotulo === 'Cabo CA')
 ok(cabo && cabo.valor === String(uS.especificacoes.cabo_ac_mm2).replace('.', ','), `cabo CA = do unifilar (${cabo?.valor} mm²)`)
 ok(mS.identificacao.responsavel_tecnico?.documento === 'TRT', 'RT técnico → TRT')
+const vmpp = linhas(mS).find((l) => /Vmpp mínimo/.test(l.rotulo))
+ok(vmpp?.conforme === true && /120–550/.test(vmpp.criterio), `Vmpp no calor ≥ mínimo da janela MPPT (${vmpp?.valor} V; ${vmpp?.criterio})`)
+ok(linhas(mS).find((l) => /Voc máximo/.test(l.rotulo))?.conforme === true, 'Voc frio ≤ máx. de entrada (600 V)')
+const uJ = gerarUnifilarDoProjeto(projString, { inversoresCatalogo: { i1: { ...INV, especificacoes: { ...INV.especificacoes, tensao_mppt_min: 400 } } } })
+const mJ = montarMemorialCalculo({ projeto: projString, unifilar: uJ })
+ok(mJ.situacao === 'nao_conforme' && mJ.conclusao.nao_conformes.some((r) => /Vmpp mínimo/.test(r)), 'Vmpp abaixo da janela → NÃO CONFORME')
+const mSemJ = montarMemorialCalculo({ projeto: projString, unifilar: uS && gerarUnifilarDoProjeto(projString) })
+ok(linhas(mSemJ).find((l) => /Vmpp mínimo/.test(l.rotulo))?.conforme === null, 'sem ficha da janela: não conferido, sem inventar')
 ok(mS.premissas.some((p) => /mínima/.test(p.rotulo) && p.valor !== '—'), 'premissa de temperatura mínima preenchida')
 
 // ── 2 · Ampliação de micros (existente + novo, mesmo módulo) ─────────────────
 const MOD = { _id: 'm1', tipo: 'modulo', especificacoes: { voc: 45.3, vmpp: 37.9, isc: 18.26, coef_temp_voc: -0.25, potencia_w: 620 } }
-const MICRO = { _id: 'u1', tipo: 'inversor', especificacoes: { corrente_ac_saida: 10.23, fases: 1, tensao_max_entrada: 60, corrente_max_por_mppt: 20 } }
+const MICRO = { _id: 'u1', tipo: 'inversor', especificacoes: { corrente_ac_saida: 10.23, fases: 1, tensao_max_entrada: 60, tensao_mppt_min: 16, tensao_mppt_max: 60, corrente_max_por_mppt: 20 } }
 const arranjoMicro = (id, tipo, qtd, ramais) => ({
   id, tipo, rotulo: tipo === 'existente' ? 'Sistema existente' : 'Ampliação',
   ...(tipo === 'existente' ? { somente_leitura: true } : {}),
@@ -80,6 +89,7 @@ ok(fases.find((f) => f.fase === 'L3')?.novo_a > 0 && fases.find((f) => f.fase ==
 ok(fases.find((f) => f.fase === 'L1')?.existente_a > 0 && fases.find((f) => f.fase === 'L1')?.novo_a === 0, 'L1 só com o existente')
 const vEnt = linhas(mA).find((l) => /Voc da entrada/.test(l.rotulo))
 ok(vEnt?.conforme === true, `Voc da entrada ≤ máx. do micro (${vEnt?.valor} V)`)
+ok(linhas(mA).find((l) => /Vmpp da entrada/.test(l.rotulo))?.conforme === true, 'micro: Vmpp da entrada ≥ mínimo MPPT do micro')
 ok(mA.identificacao.responsavel_tecnico === null, 'sem RT: não inventa responsável')
 ok(mA.secoes.find((s) => s.id === 'ex-cc')?.subtitulo?.startsWith('Existente'), 'arranjo existente rotulado')
 

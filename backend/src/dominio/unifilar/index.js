@@ -138,7 +138,8 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
 
     // O memorial de cálculo confronta o Voc com o MESMO limite que o portão usou.
     return { ...gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC),
-      arranjo_id: arranjo.id ?? null, limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null }
+      arranjo_id: arranjo.id ?? null, limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
+      janela_mppt: arranjo.janelaMppt ?? null }
   }
 
   // ── MULTI — um diagrama por arranjo, num documento só ─────────────────────
@@ -228,6 +229,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
       topologia: arranjo.topologia,
       modelo: resultado.modelo,
       limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
+      janela_mppt: arranjo.janelaMppt ?? null,
       limites_micro: resultado.limites_micro ?? null,
     })),
     // Modelo do diagrama integrado (todos os micros num quadro): é dele que
@@ -417,6 +419,8 @@ function gerarUnifilarMicro(entrada, proveniencia) {
     limites_micro: (entrada.micros ?? []).map((m) => ({
       modelo: m?.modelo ?? null,
       tensao_max_entrada_v: Number(m?.tensao_max_entrada) > 0 ? Number(m.tensao_max_entrada) : null,
+      tensao_mppt_min_v: Number(m?.tensao_mppt_min) > 0 ? Number(m.tensao_mppt_min) : null,
+      tensao_mppt_max_v: Number(m?.tensao_mppt_max) > 0 ? Number(m.tensao_mppt_max) : null,
       corrente_max_entrada_a: Number(m?.corrente_max_por_mppt) > 0 ? Number(m.corrente_max_por_mppt) : null,
       corrente_ac_saida_a: Number(m?.corrente_ac_saida) > 0 ? Number(m.corrente_ac_saida) : null,
     })),
