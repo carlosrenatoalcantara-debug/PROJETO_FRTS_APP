@@ -379,6 +379,26 @@ export const excluirProjetoFV = async (req, res) => {
 }
 
 /**
+ * Estado da VENDA e do PROCESSO de um projeto — não passa para cópia nem ampliação.
+ * Herdar `proposta_aceite` + `proposta_grupo_id` batia no índice único
+ * `unica_opcao_aceita_por_proposta` (E11000) e fazia o projeto novo nascer
+ * "aceito", com contrato, homologação e caixa do original.
+ * Da homologação fica só a folha (dados do titular/UC), sem o motivo.
+ */
+export function semEstadoDeVenda(doc) {
+  const {
+    proposta_grupo_id, opcao_numero, opcao_rotulo, proposta_aceite, proposta_aceite_historico,
+    trilhas_execucao, trilhas_historico, caixa_quitacoes, compartilhamentos,
+    orcamento, proposta, proposta_sm, workflow, unifilar, unifilar_opcoes, engenharia_eletrica,
+    parecer_extracao, documentacao_externa, instalacao_ref, homologacao,
+    ...resto
+  } = doc
+  const folha = homologacao?.folha && typeof homologacao.folha === 'object'
+    ? (({ motivo, ...f }) => f)(homologacao.folha) : null
+  return { ...resto, homologacao: folha && Object.keys(folha).length ? { folha } : undefined }
+}
+
+/**
  * S8.4 — DUPLICAR. Copia cliente/consumo/localização/equipamentos/layout/dimensionamento.
  * Reseta: _id, freeze, assinaturas, auditoria, documentos congelados. Status: RASCUNHO.
  */
@@ -397,7 +417,7 @@ export const duplicarProjetoFV = async (req, res) => {
       excluido, excluido_em, excluido_por,
       arquivado_em, arquivado_por, motivo_arquivamento,
       ...resto
-    } = orig
+    } = semEstadoDeVenda(orig)
 
     const copia = {
       ...resto,
@@ -441,7 +461,7 @@ export const ampliarProjetoFV = async (req, res) => {
       equipamentos,                  // arranjo único legado vira arranjo 'existente' congelado
       arranjos: _arranjosOrig,       // reconstruídos por montarArranjosAmpliacao
       ...heranca                     // fatura, consumo, concessionária, localização → herdados
-    } = orig
+    } = semEstadoDeVenda(orig)
 
     const arranjos = montarArranjosAmpliacao(orig)
     const nomeBase = (heranca.nome || 'Projeto').replace(/\s*\(cópia\)\s*$/i, '')
