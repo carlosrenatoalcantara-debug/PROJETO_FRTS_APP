@@ -27,7 +27,7 @@ export default function ListaMaterialCongelada({ lista, mostrarPreco = true }) {
               <tr><td colSpan={4} className="pt-3 text-xs font-semibold text-slate-700">{g}</td></tr>
               {itens.filter((i) => i.grupo === g).map((i, k) => (
                 <tr key={k} className="border-t border-slate-200 align-top">
-                  <td className="py-1.5 pr-3"><div className="font-medium">{i.descricao}</div>{i.nota && <div className="text-xs italic text-slate-500">{i.nota}</div>}</td>
+                  <td className="py-1.5 pr-3"><div className="font-medium">{i.descricao}{i.kit && <span className="ml-1 rounded bg-sky-100 px-1.5 text-[11px] font-normal text-sky-800">vem no kit</span>}</div>{i.nota && <div className="text-xs italic text-slate-500">{i.nota}</div>}</td>
                   <td className="py-1.5 pr-3 text-xs text-slate-600">{(i.origens ?? []).join('; ')}</td>
                   <td className="whitespace-nowrap py-1.5 pr-3 text-right">{i.quantidade !== null && i.quantidade !== undefined ? `${i.quantidade} ${i.unidade}` : 'conforme obra'}</td>
                   {mostrarPreco && <td className="whitespace-nowrap py-1.5 text-right">{moeda(i.preco)}</td>}

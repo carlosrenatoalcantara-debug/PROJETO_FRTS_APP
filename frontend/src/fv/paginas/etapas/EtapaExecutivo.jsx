@@ -24,7 +24,7 @@ export function linhasDaLista(lista) {
   return {
     impedimento: lista.impedimento ?? null,
     itens: (lista.itens ?? []).map((i) => ({
-      grupo: i.grupo, descricao: i.material?.descricao ?? i.descricao, unidade: i.unidade,
+      grupo: i.grupo, descricao: i.material?.descricao ?? i.descricao, unidade: i.unidade, kit: i.kit === true,
       quantidade: i.quantidade ?? null, nota: i.nota ?? null, origens: i.origens ?? [], preco: i.material?.preco ?? null,
     })),
   }

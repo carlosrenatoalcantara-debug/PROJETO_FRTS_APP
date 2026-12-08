@@ -65,7 +65,7 @@ export default function ListaObraCampo({ token, inicial, precosRef = [] }) {
         {visiveis.map(({ l, k }) => (
           <li key={l.id ?? `n${k}`} className="py-2" aria-label={`Item ${l.descricao || 'novo'}`}>
             {l.origem === 'projeto'
-              ? <p className="text-sm font-medium text-slate-900">{l.descricao}{l.nota && <span className="block text-xs font-normal italic text-slate-500">{l.nota}</span>}</p>
+              ? <p className="text-sm font-medium text-slate-900">{l.descricao}{l.kit && <span className="ml-1 rounded bg-sky-100 px-1.5 text-[11px] font-normal text-sky-800">vem no kit</span>}{l.nota && <span className="block text-xs font-normal italic text-slate-500">{l.nota}</span>}</p>
               : <input className={`${inp} w-full`} placeholder="O que foi usado (ex.: Curva 3/4&quot;)" value={l.descricao} disabled={fechada}
                   onChange={(e) => muda(k, 'descricao', e.target.value)} aria-label="Descrição do item" />}
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">

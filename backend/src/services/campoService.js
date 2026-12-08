@@ -114,7 +114,7 @@ export function listaParaCampo(lista, mostrarPreco) {
   return {
     impedimento: lista.impedimento ?? null,
     itens: (lista.itens ?? []).map((i) => ({
-      grupo: i.grupo, descricao: i.material?.descricao ?? i.descricao, unidade: i.unidade,
+      grupo: i.grupo, descricao: i.material?.descricao ?? i.descricao, unidade: i.unidade, kit: i.kit === true,
       quantidade: i.quantidade ?? null, nota: i.nota ?? null, origens: i.origens ?? [],
       ...(mostrarPreco ? { preco: i.material?.preco ?? null } : {}),
     })),

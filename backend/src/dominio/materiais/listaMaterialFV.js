@@ -37,8 +37,12 @@ function cabo({ bitola, isolamento, grupo, origem, nota = null, cor = null, cond
   const b = num(bitola)
   if (b === null) return null
   const n = num(condutores)
+  // Cabo solar (CC) vem no kit fotovoltaico: não se compra; o instalador
+  // ajusta na lista da obra se sobrar ou faltar (controle do kit).
+  const kit = isolamento === ISOLAMENTO.SOLAR
   return {
-    grupo, origem, nota,
+    grupo, origem, kit,
+    nota: kit ? ['Vem no kit fotovoltaico (não comprar).', nota].filter(Boolean).join(' ') : nota,
     descricao: `Cabo ${br(b)}mm² ${isolamento === ISOLAMENTO.SOLAR ? 'solar ' : ''}${isolamento}${cor ? ` ${cor}` : ''}`,
     categoria: 'cabos', unidade: 'm', quantidade: n === null ? null : n * PADRAO_OBRA.metros_por_condutor,
     especificacoes: [
@@ -53,7 +57,7 @@ function cabo({ bitola, isolamento, grupo, origem, nota = null, cor = null, cond
 /** Dispositivo de proteção: o template `protecao_eletrica` identifica pelo texto `tipo`. */
 function protecao(tipo, { grupo, origem, quantidade = null, nota = null }) {
   return {
-    grupo, origem, nota, descricao: tipo, categoria: 'protecao_eletrica', unidade: 'un', quantidade,
+    grupo, origem, nota, kit: false, descricao: tipo, categoria: 'protecao_eletrica', unidade: 'un', quantidade,
     especificacoes: [{ chave: 'tipo', valor: tipo, unidade: null }],
   }
 }
@@ -66,7 +70,7 @@ const notaCabo = (n, quais) => `${PADRAO_OBRA.metros_por_condutor} m por conduto
 
 /** Item genérico do catálogo identificado por `tipo`. */
 const item = (categoria, tipo, { grupo, origem = 'Instalação', quantidade, unidade = 'un', nota = null }) =>
-  ({ grupo, origem, nota, descricao: tipo, categoria, unidade, quantidade, especificacoes: [{ chave: 'tipo', valor: tipo, unidade: null }] })
+  ({ grupo, origem, nota, kit: false, descricao: tipo, categoria, unidade, quantidade, especificacoes: [{ chave: 'tipo', valor: tipo, unidade: null }] })
 
 const disjuntor = (In, fases, opts) => (num(In) === null ? null : protecao(`Disjuntor ${polos(fases)} ${num(In)} A`, opts))
 
@@ -87,7 +91,7 @@ function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada', obr
       nota: 'Nos dois polos de cada string.' }))
   }
   if (protecaoCC === 'string_box') {
-    out.push({ grupo: 'CC', origem, nota: 'Escolhida no unifilar (proteção CC fora do inversor).', descricao: 'String box',
+    out.push({ grupo: 'CC', origem, kit: false, nota: 'Escolhida no unifilar (proteção CC fora do inversor).', descricao: 'String box',
       categoria: 'quadros_barramentos', unidade: 'un', quantidade: null, especificacoes: [{ chave: 'tipo', valor: 'String box', unidade: null }] })
     const dps = m.protecoes?.dps
     if (dps?.modelo) out.push(protecao(`DPS CC ${dps.modelo.replace(/^DPS DC\s*/i, '')} ${dps.nivel}`.trim(), { grupo: 'CC', origem, nota: `Uc ≥ ${dps.ucMin} V` }))

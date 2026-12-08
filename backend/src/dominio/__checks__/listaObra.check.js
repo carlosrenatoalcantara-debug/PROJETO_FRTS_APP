@@ -26,9 +26,10 @@ const exec = { itens: [
   { grupo: 'CA', descricao: 'Cabo 6 mm² preto', unidade: 'm', quantidade: 25 },
   { grupo: 'CA', descricao: 'Cabo 6 mm² azul', unidade: 'm', quantidade: 25 },
   { grupo: 'CA', descricao: 'Eletroduto 3/4"', unidade: 'barra', quantidade: 4 },
-  { grupo: 'CC', descricao: 'Cabo solar', unidade: 'm', quantidade: null },
+  { grupo: 'CC', descricao: 'Cabo solar', unidade: 'm', quantidade: null, kit: true },
 ] }
 const ini = listaObraInicial(exec, 2)
+ok(ini.itens[3].kit === true && ini.itens[0].kit === false, 'kit passa para a lista da obra (instalador controla sobra/falta)')
 ok(ini.itens.length === 4 && ini.itens[0].qtd_real === 25 && ini.itens[0].qtd_projeto === 25 && ini.revisao === 2 && !ini.fechada, 'inicial: real = previsto, revisão do Executivo')
 
 const { itens, mudancas } = aplicarEdicao(ini, [

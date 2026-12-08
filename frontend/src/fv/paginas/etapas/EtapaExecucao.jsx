@@ -210,7 +210,7 @@ function ListaObra({ projetoId, lista, onMudou }) {
           const difere = i.origem === 'adicionado' || (i.qtd_real ?? null) !== (i.qtd_projeto ?? null)
           return (
             <tr key={i.id} className={`border-t border-slate-200 ${difere ? 'bg-amber-50' : ''}`}>
-              <td className="py-1 pr-3">{i.descricao}{i.origem === 'adicionado' && <span className="ml-1 text-xs text-amber-800">(acrescentado)</span>}</td>
+              <td className="py-1 pr-3">{i.descricao}{i.origem === 'adicionado' && <span className="ml-1 text-xs text-amber-800">(acrescentado)</span>}{i.kit && <span className="ml-1 text-xs text-sky-800">(kit)</span>}</td>
               <td className="whitespace-nowrap py-1 pr-3 text-right">{i.origem === 'adicionado' ? '—' : qtd(i.qtd_projeto, i.unidade)}</td>
               <td className="whitespace-nowrap py-1 pr-3 text-right font-medium">{qtd(i.qtd_real, i.unidade)}</td>
               <td className="whitespace-nowrap py-1 text-right">{brl(i.valor_unitario)}</td>

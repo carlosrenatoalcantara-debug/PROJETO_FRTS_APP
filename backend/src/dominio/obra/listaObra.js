@@ -41,6 +41,7 @@ export function listaObraInicial(listaCampo, revisao = null) {
     qtd_real: i.quantidade ?? null,
     valor_unitario: null,
     nota: i.nota ?? null,
+    kit: i.kit === true,
   }))
   return { revisao, itens, fechada: null, atualizado_em: null, atualizado_por: null, historico: [] }
 }
