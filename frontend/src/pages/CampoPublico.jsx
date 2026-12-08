@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import MemorialCalculo from '../fv/componentes/MemorialCalculo'
 import { Documento as MemorialDescritivo } from '../fv/componentes/MemorialDescritivoCosern'
+import EquipamentosCampo from '../components/campo/EquipamentosCampo'
 
 /**
  * Pacote do instalador — 2026-12-07. Rota pública /campo/:token (sem login).
@@ -61,6 +62,10 @@ export default function CampoPublico() {
         {p.unifilar_svg
           ? <div className="overflow-auto bg-white" aria-label="Unifilar" dangerouslySetInnerHTML={{ __html: p.unifilar_svg }} />
           : <p className="text-sm text-amber-800">O unifilar não pôde ser desenhado nesta revisão.</p>}
+      </Secao>
+
+      <Secao titulo="Inversores e micros — registrar números" aberta>
+        <EquipamentosCampo token={token} />
       </Secao>
 
       <Secao titulo="Lista de material">

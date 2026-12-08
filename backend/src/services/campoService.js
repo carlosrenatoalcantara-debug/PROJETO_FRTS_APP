@@ -120,12 +120,118 @@ export function listaParaCampo(lista, mostrarPreco) {
   }
 }
 
-/** Pacote do link (rota pública). Conta o acesso. */
-export async function pacotePorToken(token) {
+/** Envio vigente do token (ou erro 404/410 que a tela mostra). */
+async function envioVigente(token) {
   const envio = await EnvioCampo.findOne({ token_hash: hashToken(token) }).lean()
   if (!envio) throw new ErroCampo(404, 'LINK_INVALIDO', 'Link inválido.')
   if (envio.revogado_em) throw new ErroCampo(410, 'LINK_REVOGADO', 'Este link foi cancelado. Peça um novo à Forte Solar.')
   if (new Date(envio.expira_em) < new Date()) throw new ErroCampo(410, 'LINK_VENCIDO', 'Este link venceu. Peça um novo à Forte Solar.')
+  return envio
+}
+
+// ─── Unifilar de campo: números de série, datalogger e senha (2026-12-07) ──────
+// O instalador toca no inversor/micro e lê o código de barras. Só os NÚMEROS são
+// gravados (nenhuma foto sai do aparelho). A senha vai cifrada e nunca volta.
+const CONVERSORES = ['inversor', 'microinversor']
+const PREFIXO = { inversor: 'INV', microinversor: 'MIC' }
+const normSerie = (v) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '')
+const limpo = (v, max = 80) => { const t = String(v ?? '').trim(); return t ? t.slice(0, max) : null }
+
+/** Vista do ativo para o instalador: sem senha (só se está definida). */
+function vistaCampo(a, codigo) {
+  return {
+    _id: String(a._id), codigo, tipo: a.tipo, fabricante: a.fabricante ?? null, modelo: a.modelo ?? null,
+    arranjo_id: a.arranjo_id ?? null, status: a.status, numero_serie: a.numero_serie ?? null,
+    logger_id: a.monitoramento?.logger_id ?? null, senha_definida: !!a.monitoramento?.senha,
+    registrado_em: a.data_comissionamento ?? null,
+  }
+}
+
+/** Numeração estável (INV-01, MIC-01…) na ordem de arranjo e criação. */
+function numerar(ativos) {
+  const cont = {}
+  return [...ativos].sort((x, y) => String(x.arranjo_id ?? '').localeCompare(String(y.arranjo_id ?? ''))
+    || String(x.chave_origem ?? '').localeCompare(String(y.chave_origem ?? ''), 'pt-BR', { numeric: true }))
+    .map((a) => { cont[a.tipo] = (cont[a.tipo] ?? 0) + 1; return vistaCampo(a, `${PREFIXO[a.tipo]}-${String(cont[a.tipo]).padStart(2, '0')}`) })
+}
+
+/**
+ * Inversores e micros da obra do link. Gera os ativos do projeto na 1ª vez
+ * (idempotente: mesma chave de origem não duplica).
+ */
+export async function equipamentosCampo(token) {
+  const envio = await envioVigente(token)
+  const { AtivoEquipamento } = await import('../models/AtivoEquipamento.js')
+  const filtro = { projeto_id: envio.projeto_id, empresa_id: envio.empresa_id ?? null, tipo: { $in: CONVERSORES } }
+  let ativos = await AtivoEquipamento.find(filtro).lean()
+  if (!ativos.length) {
+    const projeto = await ProjetoFV.findById(envio.projeto_id).lean()
+    if (!projeto) throw new ErroCampo(404, 'LINK_INVALIDO', 'O projeto deste link não existe mais.')
+    const { gerarAtivosProjeto } = await import('./ativoService.js')
+    await gerarAtivosProjeto(projeto, { usuario: `campo:${envio.instalador?.nome ?? 'instalador'}` })
+    ativos = await AtivoEquipamento.find(filtro).lean()
+  }
+  return { equipamentos: numerar(ativos.filter((a) => !['substituido', 'desativado'].includes(a.status))) }
+}
+
+/**
+ * Grava o que o instalador leu num inversor/micro.
+ * Número de série já usado em OUTRO equipamento → recusa e diz onde está
+ * (dois aparelhos com o mesmo número estragam garantia e monitoramento).
+ * @param {{numero_serie?, logger_id?, senha?}} dados  campo ausente = não mexe; '' = apaga
+ */
+export async function registrarEquipamentoCampo(token, ativoId, dados = {}) {
+  const envio = await envioVigente(token)
+  if (!mongoose.Types.ObjectId.isValid(ativoId)) throw new ErroCampo(400, 'ID_INVALIDO', 'Equipamento inválido.')
+  const { AtivoEquipamento } = await import('../models/AtivoEquipamento.js')
+  const { criptografar } = await import('./ativoSeguranca.js')
+  const ativo = await AtivoEquipamento.findOne({ _id: ativoId, projeto_id: envio.projeto_id, empresa_id: envio.empresa_id ?? null, tipo: { $in: CONVERSORES } })
+  if (!ativo) throw new ErroCampo(404, 'EQUIPAMENTO_NAO_ENCONTRADO', 'Este equipamento não é desta obra.')
+
+  const alteracoes = []
+  if ('numero_serie' in dados) {
+    const serie = dados.numero_serie === '' ? null : limpo(normSerie(dados.numero_serie), 60)
+    if (serie) {
+      const outro = await AtivoEquipamento.findOne({ _id: { $ne: ativo._id }, empresa_id: envio.empresa_id ?? null, numero_serie: serie })
+        .select('projeto_id modelo').lean()
+      if (outro) {
+        const mesma = String(outro.projeto_id) === String(envio.projeto_id)
+        throw new ErroCampo(409, 'SERIE_DUPLICADA', mesma
+          ? `O número ${serie} já foi lido em outro equipamento desta obra (${outro.modelo ?? ''}). Confira qual é qual.`
+          : `O número ${serie} já está cadastrado em outra obra. Confira a etiqueta; se estiver certo, avise a engenharia.`)
+      }
+    }
+    if ((ativo.numero_serie ?? null) !== serie) { alteracoes.push({ campo: 'numero_serie', de: ativo.numero_serie ?? null, para: serie }); ativo.numero_serie = serie }
+  }
+  ativo.monitoramento = ativo.monitoramento ?? {}
+  if ('logger_id' in dados) {
+    const logger = dados.logger_id === '' ? null : limpo(normSerie(dados.logger_id), 60)
+    if ((ativo.monitoramento.logger_id ?? null) !== logger) { alteracoes.push({ campo: 'logger_id', de: ativo.monitoramento.logger_id ?? null, para: logger }); ativo.monitoramento.logger_id = logger }
+  }
+  if ('senha' in dados) {
+    const senha = dados.senha === '' ? null : limpo(dados.senha, 120)
+    alteracoes.push({ campo: 'senha_datalogger', de: ativo.monitoramento.senha ? '••••••' : null, para: senha ? '••••••' : null })
+    ativo.monitoramento.senha = senha ? criptografar(senha, ativo._id) : null
+  }
+  if (!alteracoes.length) return { equipamento: vistaCampo(ativo.toObject(), dados.codigo ?? null), sem_mudanca: true }
+
+  const por = `campo:${envio.instalador?.nome ?? 'instalador'}`
+  ativo.monitoramento.atualizado_em = new Date()
+  ativo.monitoramento.atualizado_por = por
+  ativo.markModified('monitoramento')
+  ativo.data_comissionamento = new Date()
+  ativo.comissionado_por = por
+  const de = ativo.status
+  if (de === 'planejado') ativo.status = 'instalado'
+  ativo.historico.push({ tipo: 'comissionamento', usuario: por, descricao: `Lido em campo (envio Rev ${String(envio.revisao).padStart(2, '0')})`,
+    status_de: de, status_para: ativo.status, alteracoes })
+  await ativo.save()
+  return { equipamento: vistaCampo(ativo.toObject(), dados.codigo ?? null) }
+}
+
+/** Pacote do link (rota pública). Conta o acesso. */
+export async function pacotePorToken(token) {
+  const envio = await envioVigente(token)
 
   const [rev, projeto] = await Promise.all([
     CongelamentoTecnico.findById(envio.congelamento_id).lean(),

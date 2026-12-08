@@ -27,6 +27,29 @@ router.get('/campo/:token', async (req, res) => {
   }
 })
 
+// Unifilar de campo: inversores/micros da obra e o registro do que o instalador leu
+// (número de série, datalogger, senha cifrada). Só números — nenhuma foto chega aqui.
+const falhaCampo = (res, err, msg) => {
+  if (!err?.status) console.error('[campo] equipamentos:', err?.message)
+  res.status(err?.status || 500).json({ codigo: err?.codigo ?? 'ERRO_INTERNO', erro: err?.status ? err.message : msg })
+}
+router.get('/campo/:token/equipamentos', async (req, res) => {
+  try {
+    const { equipamentosCampo } = await import('../services/campoService.js')
+    res.set('Cache-Control', 'no-store')
+    res.json({ sucesso: true, ...(await equipamentosCampo(String(req.params.token ?? '').slice(0, 200))) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao carregar os equipamentos.') }
+})
+router.post('/campo/:token/equipamentos/:ativoId', async (req, res) => {
+  try {
+    const { registrarEquipamentoCampo } = await import('../services/campoService.js')
+    const b = req.body ?? {}
+    const dados = {}
+    for (const k of ['numero_serie', 'logger_id', 'senha', 'codigo']) if (typeof b[k] === 'string') dados[k] = b[k]
+    res.json({ sucesso: true, ...(await registrarEquipamentoCampo(String(req.params.token ?? '').slice(0, 200), req.params.ativoId, dados)) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao gravar. Tente de novo.') }
+})
+
 /**
  * FV-UX-035 — proposta do fluxo canônico: um link por GRUPO, com todas as
  * opções, e o aceite do cliente na própria página. Rota IRMÃ da de cima, não
