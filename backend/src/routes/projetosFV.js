@@ -3,6 +3,7 @@ import {
   listarProjetosFV,
   buscarProjetoFV,
   criarProjetoFV,
+  listarEnderecosDoCliente,
   atualizarProjetoFV,
   excluirProjetoFV,
   listarProjetosFVPorCliente,
@@ -215,6 +216,7 @@ router.post('/:id/orcamentos/:orcamentoId/cancelar',  cancelarOrcamento)
 
 // ── CRUD existente (preservado) ─────────────────────────────────────────────
 router.get('/',                    listarProjetosFV)
+router.get('/enderecos',           listarEnderecosDoCliente)
 router.get('/:id',                 buscarProjetoFV)
 router.get('/:id/totais',          totaisProjetoFV)
 router.get('/:id/telhado',         obterTelhado)

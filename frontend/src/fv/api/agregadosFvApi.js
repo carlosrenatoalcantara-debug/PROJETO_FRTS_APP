@@ -77,6 +77,11 @@ export function criarProjeto(dados) {
   return enviar('/api/projetos-fv', { method: 'POST', body: json(dados) }, 'criarProjeto')
 }
 
+/** Endereços/UCs já usados pelo cliente em projetos anteriores (um por UC). */
+export function listarEnderecosDoCliente(clienteId) {
+  return obterJson(`/api/projetos-fv/enderecos?clienteId=${encodeURIComponent(clienteId)}`, 'listarEnderecosDoCliente')
+}
+
 /**
  * Catálogo canônico de equipamentos — FV-UX-019.
  *

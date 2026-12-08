@@ -7,8 +7,7 @@ import {
 } from '@fortesolar/fv-shared/estados'
 import { Equipamento } from '../models/Equipamento.js'
 import { Cliente } from '../models/Cliente.js'
-import { faturaDoCliente } from '../dominio/projeto/faturaDoCliente.js'
-import { localizacaoDoCliente } from '../dominio/projeto/localizacaoDoCliente.js'
+import { enderecoDoNovoProjeto, enderecosDoCliente, enderecoJaUsado } from '../dominio/projeto/enderecoDoNovoProjeto.js'
 import { Tecnico } from '../models/Tecnico.js'
 import mongoose from 'mongoose'
 import { memoryStore } from '../config/memoryStorage.js'
@@ -199,6 +198,23 @@ export const totaisProjetoFV = async (req, res) => {
   }
 }
 
+/**
+ * GET /api/projetos-fv/enderecos?clienteId= — endereços/UCs já usados pelos
+ * projetos do cliente (para "mesmo endereço" ao criar um projeto). 2026-12-08.
+ */
+export const listarEnderecosDoCliente = async (req, res) => {
+  try {
+    const clienteId = String(req.query?.clienteId ?? '')
+    if (!mongoose.Types.ObjectId.isValid(clienteId)) return res.status(400).json({ erro: 'Cliente inválido.' })
+    const projetos = await ProjetoFV.find(aplicarEscopo({ clienteId, excluido: { $ne: true } }, req, { contexto: 'projetoFV.enderecos' }))
+      .sort({ updatedAt: -1, _id: -1 }).select('nome fatura_extracao localizacao').lean()
+    res.json({ enderecos: enderecosDoCliente(projetos) })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(err.status || 500).json({ erro: err.message })
+  }
+}
+
 export const criarProjetoFV = async (req, res) => {
   try {
     const {
@@ -226,16 +242,41 @@ export const criarProjetoFV = async (req, res) => {
         return res.status(400).json({ erro: 'ClienteId inválido' })
       }
 
-      // O cadastro do cliente já é fato: o projeto nasce com ele, sem redigitação.
+      // Endereço/UC da instalação (2026-12-08, regra do usuário):
+      //   1º projeto do cliente → endereço/UC do cadastro ('cliente');
+      //   projeto novo depois   → endereço/UC NOVOS ('conta');
+      //   mesmo endereço/UC     → é ampliação do original (POST /:id/ampliar).
+      // Sem `endereco_de` (chamadores antigos) segue o cadastro do cliente.
       // Cliente de outro tenant não é lido (aplicarEscopo) e não bloqueia a criação.
       let fatura = {}
       let localizacao = {}
-      try {
-        const cli = await Cliente.findOne(aplicarEscopo({ _id: clienteId }, req, { contexto: 'projetoFV.criar.cliente' })).lean()
-        fatura = faturaDoCliente(cli)
-        localizacao = localizacaoDoCliente(cli)
-      } catch (e) {
-        console.warn('[projetoFV.criar] dados do cliente não copiados:', e.message)
+      const escolha = req.body?.endereco_de ?? null
+      if (escolha?.origem) {
+        const anteriores = await ProjetoFV.find(aplicarEscopo({ clienteId, excluido: { $ne: true } }, req, { contexto: 'projetoFV.criar.enderecos' }))
+          .sort({ updatedAt: -1, _id: -1 }).select('nome fatura_extracao localizacao').lean()
+        const existentes = enderecosDoCliente(anteriores)
+        try {
+          const cli = escolha.origem === 'cliente'
+            ? await Cliente.findOne(aplicarEscopo({ _id: clienteId }, req, { contexto: 'projetoFV.criar.cliente' })).lean()
+            : null
+          ;({ fatura, localizacao } = enderecoDoNovoProjeto({ origem: escolha.origem, cliente: cli, conta: escolha.conta ?? null }))
+        } catch (e) {
+          return res.status(e.status || 400).json({ erro: e.message, codigo: e.codigo })
+        }
+        if (escolha.origem === 'cliente' && existentes.length) {
+          return res.status(409).json({ erro: 'Este cliente já tem projeto. Projeto novo precisa da conta de energia do novo endereço; no mesmo endereço, faça a ampliação.', codigo: 'INFORME_NOVO_ENDERECO' })
+        }
+        const usado = enderecoJaUsado({ fatura, localizacao }, existentes)
+        if (usado) {
+          return res.status(409).json({ erro: `Esta UC/endereço já é do projeto "${usado.projeto_nome ?? usado.projeto_id}". No mesmo endereço é ampliação desse projeto.`, codigo: 'ENDERECO_JA_TEM_PROJETO', projeto_id: usado.projeto_id })
+        }
+      } else {
+        try {
+          const cli = await Cliente.findOne(aplicarEscopo({ _id: clienteId }, req, { contexto: 'projetoFV.criar.cliente' })).lean()
+          ;({ fatura, localizacao } = enderecoDoNovoProjeto({ origem: 'cliente', cliente: cli }))
+        } catch (e) {
+          console.warn('[projetoFV.criar] dados do cliente não copiados:', e.message)
+        }
       }
 
       const novo = new ProjetoFV(carimbarTenant({
@@ -499,7 +540,7 @@ export const ampliarProjetoFV = async (req, res) => {
 
     const ampliacao = {
       ...heranca,
-      nome: `Ampliação - ${nomeBase}`,
+      nome: (typeof req.body?.nome === 'string' && req.body.nome.trim()) || `Ampliação - ${nomeBase}`,
       tipo_projeto: 'ampliacao',
       projeto_origem_id: _id,
       status: 'rascunho',

@@ -61,7 +61,7 @@ describe('Ficha do cliente → novo projeto FV no fluxo canônico', () => {
     fireEvent.change(screen.getByPlaceholderText(/Residencial/), { target: { value: 'Residencial teste' } })
     fireEvent.click(screen.getByText('Criar projeto'))
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/fv/projetos/novo-fv-1'))
-    expect(criarProjetoMock).toHaveBeenCalledWith({ clienteId: 'cli-1', nome: 'Residencial teste' })
+    expect(criarProjetoMock).toHaveBeenCalledWith({ clienteId: 'cli-1', nome: 'Residencial teste', endereco_de: { origem: 'cliente' } })
   })
 
   it('cancelar fecha o formulário sem criar', async () => {
