@@ -125,7 +125,7 @@ export const ROTULOS_BASE = {
   // única/matricial), recuperando "Quantidade de Entradas CC: 6" → total_entradas_cc.
   // Conceito: nº de entradas CC físicas. O extrator de TEXTO (CAMPOS) mantém a
   // lógica rica (composto/reverso/sanidade); aqui só expõe o rótulo ao posicional.
-  total_entradas_cc: ['Quantidade\\s+de\\s+Entradas\\s+CC', 'N[úu]mero\\s+de\\s+Entradas\\s+(?:CC|DC)', 'Number\\s+of\\s+(?:DC\\s+)?[Ii]nputs?'],
+  total_entradas_cc: ['Quantidade\\s+de\\s+Entradas\\s+CC', 'Max\\.?\\s*input\\s+strings?\\s+number', 'Max\\.?\\s*number\\s+of\\s+input\\s+strings(?!\\s+per)', 'N[úu]mero\\s+de\\s+Entradas\\s+(?:CC|DC)', 'Number\\s+of\\s+(?:DC\\s+)?[Ii]nputs?'],
   // P1-MICRO-EXTRACT-01: módulos suportados (micro) — fallback p/ contagem de entradas
   _modulos: ['Quantidade\\s+de\\s+M[óo]dulos', 'Number\\s+of\\s+modules', 'N[úu]mero\\s+de\\s+m[óo]dulos'],
   tensao_max_entrada: ['Max[^\\n]{0,14}(?:DC|PV)\\s+Input\\s+Voltage', 'Max[^\\n]{0,14}(?:DC|PV)\\s+Voltage', 'Max\\.?\\s+Input\\s+Voltage', 'Maximum\\s+(?:DC|PV)\\s+Voltage', 'Tens[ãa]o\\s+m[áa]x[^\\n]{0,18}(?:CC|DC)', 'Tens[ãa]o\\s+(?:de\\s+)?entrada\\s+m[áa]xima', 'M[áa]x\\.?\\s+tens[ãa]o\\s+de\\s+entrada\\s+(?:FV|PV)', 'Tens[ãa]o\\s+M[áa]xima\\s+de\\s+Entrada', 'Max\\.?\\s+Tens[ãa]o\\s+de\\s+Entrada\\s+CC'],
@@ -243,6 +243,23 @@ const CAMPOS = [
 ]
 
 /**
+ * "Number of MPPTs / strings per MPPT  2/1" → { n_mppts: 2, strings_por_mppt: 1 }.
+ * Exige, na MESMA linha, um rótulo de MPPT, uma barra, um rótulo de string/
+ * entrada e o par "x / y" (sem terceiro valor — "32/32/32" é corrente, não par).
+ * Retorna null se não achar ou se o par for fisicamente implausível.
+ */
+export function parMpptStrings(texto) {
+  for (const l of String(texto ?? '').split(/\r?\n/)) {
+    const m = l.match(/MPP[^\n/]{0,40}\/[^\n]{0,60}?(?:string|entrada|input|sa[íi]da)[^\n\d]{0,40}?(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[/\d.,])/i)
+    if (!m) continue
+    const a = parseInt(m[1], 10)
+    const b = parseInt(m[2], 10)
+    if (a >= 1 && a <= 24 && b >= 1 && b <= 12) return { n_mppts: a, strings_por_mppt: b }
+  }
+  return null
+}
+
+/**
  * Extrai especificações técnicas do texto OCR (sem IA).
  * @param {string} texto  texto OCR completo
  * @param {string} [modelo] nome do modelo (para derivar potência do nome)
@@ -255,6 +272,14 @@ export function extrairSpecsTecnicas(texto, modelo = null) {
       const v = fn(texto)
       if (v !== null && v !== undefined && v !== '') esp[chave] = v
     } catch { /* campo ignorado */ }
+  }
+  // Rótulo COMBINADO "Nº de MPPT / strings por MPPT  4/2": os rótulos isolados
+  // casam no mesmo trecho e os dois campos pegavam o 1º número (strings = 4).
+  const par = parMpptStrings(texto)
+  if (par) {
+    esp.n_mppts = par.n_mppts
+    esp.strings_por_mppt = par.strings_por_mppt
+    if (esp.total_entradas_cc == null || esp.total_entradas_cc < par.n_mppts) esp.total_entradas_cc = par.n_mppts * par.strings_por_mppt
   }
   // Potência: prioriza o NOME do modelo (per-modelo em datasheets multi-modelo)
   const pModelo = potenciaDoModelo(modelo)
