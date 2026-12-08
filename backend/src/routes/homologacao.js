@@ -212,6 +212,16 @@ router.get('/memorial-descritivo', async (req, res) => {
 })
 
 // PUT { dados: { campo: valor|null } } — mescla com o que já está gravado.
+/**
+ * Garante `homologacao.folha` como objeto antes de gravar dentro dele por
+ * dot-notation. Projeto novo nasce com `folha: null` (default do schema), e o
+ * Mongo recusa "Cannot create field ... in element {folha: null}".
+ */
+async function garantirFolha(filtro) {
+  await ProjetoFV.updateOne({ ...filtro, homologacao: null }, { $set: { homologacao: { folha: {} } } })
+  await ProjetoFV.updateOne({ ...filtro, 'homologacao.folha': null }, { $set: { 'homologacao.folha': {} } })
+}
+
 router.put('/folha', async (req, res) => {
   try {
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
@@ -223,10 +233,14 @@ router.put('/folha', async (req, res) => {
     if (!atual) return res.status(404).json({ erro: 'Projeto não encontrado' })
     const dados = { ...(atual.homologacao?.folha?.dados ?? {}) }
     for (const [k, x] of Object.entries(v.dados)) { if (x === null) delete dados[k]; else dados[k] = x }
-    await ProjetoFV.updateOne(filtro, { $set: {
-      'homologacao.folha.dados': dados, 'homologacao.folha.atualizado_em': new Date(),
-      'homologacao.folha.atualizado_por': req.auth?.nome || req.auth?.email || req.auth?.id || null,
-    } })
+    // Projeto novo nasce com `homologacao: { folha: null }` (ou sem homologacao):
+    // dot-notation dentro de null dá "Cannot create field ... in element {folha: null}".
+    // Grava o subdocumento inteiro, sobre o que já existe.
+    const folhaAtual = atual.homologacao?.folha && typeof atual.homologacao.folha === 'object' ? atual.homologacao.folha : {}
+    const folha = { ...folhaAtual, dados, atualizado_em: new Date(),
+      atualizado_por: req.auth?.nome || req.auth?.email || req.auth?.id || null }
+    const temHomologacao = atual.homologacao && typeof atual.homologacao === 'object'
+    await ProjetoFV.updateOne(filtro, { $set: temHomologacao ? { 'homologacao.folha': folha } : { homologacao: { folha } } })
     // CPF/CNPJ digitado aqui completa o cadastro do cliente (só se estiver vazio).
     if (v.dados.documento) {
       const proj = await ProjetoFV.findOne(filtro, { clienteId: 1 }).lean()
@@ -257,8 +271,9 @@ router.post('/folha/pedido-comercial', async (req, res) => {
       codigos: r.bloqueios.map((b) => b.codigo), textos: r.bloqueios.map((b) => b.texto), observacao,
       em: new Date(), por: req.auth?.nome || req.auth?.email || req.auth?.id || null, atendido_em: null,
     }
-    await ProjetoFV.updateOne(aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.pedido' }),
-      { $set: { 'homologacao.folha.pedido_comercial': pedido } })
+    const filtroPedido = aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.pedido' })
+    await garantirFolha(filtroPedido)
+    await ProjetoFV.updateOne(filtroPedido, { $set: { 'homologacao.folha.pedido_comercial': pedido } })
     _auditar(req, 'PEDIDO_COMERCIAL', req.params.projetoId, pedido.codigos.join(','))
     res.json(await _folha(req))
   } catch (err) {

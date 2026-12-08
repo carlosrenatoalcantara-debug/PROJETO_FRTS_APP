@@ -55,14 +55,14 @@ const CAMPOS = [
   { chave: 'endereco_completo', etapa: 'localizacao', rotulo: 'Endereço da instalação (rua e número)', tipo: 'texto', grupo: 'local', largo: true },
   { chave: 'cep', etapa: 'localizacao', rotulo: 'CEP', tipo: 'texto', grupo: 'local' },
   { chave: 'cidade', etapa: 'localizacao', rotulo: 'Cidade', tipo: 'texto', grupo: 'local' },
+  { chave: 'estado', etapa: 'localizacao', rotulo: 'UF', tipo: 'opcoes', opcoes: UFS,
+    ajuda: 'Decide Tmin/Tmax de projeto — entra no dimensionamento elétrico das strings.' },
   { chave: 'consumo_mensal_kwh', etapa: 'fatura', rotulo: 'Consumo (kWh/mês)', tipo: 'numero' },
   { chave: 'valor_kwh', etapa: 'fatura', rotulo: 'Tarifa da fatura (R$/kWh)', tipo: 'numero',
     ajuda: 'Tarifa lida na fatura. A tarifa usada no cálculo financeiro é a premissa da Cotação.' },
   { chave: 'tipo_ligacao', etapa: 'fatura', rotulo: 'Tipo de ligação', tipo: 'opcoes', opcoes: LIGACOES },
   { chave: 'tensao_v', etapa: 'fatura', rotulo: 'Tensão (V)', tipo: 'numero' },
   { chave: 'concessionaria', etapa: 'fatura', rotulo: 'Concessionária', tipo: 'texto' },
-  { chave: 'estado', etapa: 'localizacao', rotulo: 'UF', tipo: 'opcoes', opcoes: UFS,
-    ajuda: 'Decide Tmin/Tmax de projeto — entra no dimensionamento elétrico das strings.' },
 ]
 
 /** Documento → texto do input. `null`/ausente vira '', e `0` continua "0". */
@@ -184,21 +184,20 @@ export default function EtapaProjeto() {
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
   if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
 
-  const local = projeto.local_resolvido ?? {}
+  // Cliente e Cidade/UF não se repetem aqui: o nome está em "Dados do
+  // cliente" e o local da instalação nos campos editáveis logo abaixo.
   const identificacao = [
     ['Nome', projeto.nome],
-    ['Cliente', projeto.clienteId?.nome ?? '—'],
-    ['Cidade / UF', [local.cidade, local.estado].filter(Boolean).join(' / ') || '—'],
     ['Tipo', projeto.tipo_projeto ?? '—'],
     ['Instalação (topologia)', projeto.instalacao_ref ? 'vinculada' : 'não vinculada'],
   ]
 
   const cliente = projeto.clienteId && typeof projeto.clienteId === 'object' ? projeto.clienteId : null
   const dadosCliente = cliente ? [
+    ['Nome', cliente.nome, true],
     ['CPF / CNPJ', cliente.cpf_cnpj],
     ['Telefone', cliente.telefone],
     ['E-mail', cliente.email, true],
-    ['Endereço', cliente.endereco_completo || [cliente.endereco, cliente.bairro, cliente.cidade, cliente.estado, cliente.cep].filter(Boolean).join(', '), true],
   ] : []
 
   // Projetos importados do SolarMarket têm `distribuidora` na raiz, e o adapter
@@ -208,20 +207,11 @@ export default function EtapaProjeto() {
 
   return (
     <section className="mx-auto max-w-2xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Projeto</h2>
-      <dl className="mt-4 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
-        {identificacao.map(([k, v]) => (
-          <div key={k} className="flex gap-2 px-4 py-2">
-            <dt className="w-48 shrink-0 text-slate-500">{k}</dt>
-            <dd className="text-slate-900">{v || '—'}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {/* Dados cadastrais do CLIENTE (CPF, contato, endereço): moram no cadastro
-          do cliente; aqui só aparecem, com o atalho para editar. */}
+      {/* Dados PESSOAIS do cliente (nome, CPF/CNPJ, contato). O endereço de
+          cadastro não aparece: o endereço e a UC que valem são os da
+          instalação, no projeto abaixo — evita confusão (2026-12-08). */}
       {cliente && (
-        <div className="mt-6 rounded border border-slate-200 bg-white">
+        <div className="rounded border border-slate-200 bg-white">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
             <h3 className="text-sm font-semibold text-slate-900">Dados do cliente</h3>
             {cliente._id && (
@@ -241,8 +231,18 @@ export default function EtapaProjeto() {
         </div>
       )}
 
-      <form onSubmit={salvar} className="mt-8 rounded border border-slate-300 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-900">Dados técnicos</h3>
+      <div className="mt-6 rounded border border-slate-300 bg-white">
+        <h2 className="border-b border-slate-200 px-4 py-2 text-sm font-semibold text-slate-900">Projeto</h2>
+        <dl className="divide-y divide-slate-200 text-sm">
+          {identificacao.map(([k, v]) => (
+            <div key={k} className="flex gap-2 px-4 py-2">
+              <dt className="w-48 shrink-0 text-slate-500">{k}</dt>
+              <dd className="text-slate-900">{v || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      <form onSubmit={salvar} className="border-t border-slate-200 p-4">
+        <h3 className="text-sm font-semibold text-slate-900">Local da instalação e dados técnicos</h3>
         <p className="mt-1 text-xs text-slate-500">
           Campo em branco significa não informado — nenhum valor é assumido.
           UC e endereço são os da instalação deste projeto (podem diferir do cadastro do cliente).
@@ -336,6 +336,7 @@ export default function EtapaProjeto() {
           )}
         </div>
       </form>
+      </div>
 
       {/* Motivo da solicitação: o comercial escolhe aqui; a homologação só lê. */}
       <MotivoSolicitacao projeto={projeto} salvarEtapa={acoes.salvarEtapa} />
