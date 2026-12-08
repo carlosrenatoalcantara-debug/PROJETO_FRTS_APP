@@ -1,0 +1,81 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
+/** Entrega (2026-12-08): obra, comissionamento e As-Built numa página. */
+const api = vi.hoisted(() => ({
+  obterEntrega: vi.fn(), salvarExecucaoObra: vi.fn(), comissionarAtivoObra: vi.fn(), emitirAsBuilt: vi.fn(), obterDocumentoTecnico: vi.fn(),
+}))
+vi.mock('../api/agregadosFvApi', () => api)
+import EtapaExecucao from '../paginas/etapas/EtapaExecucao'
+
+const estado = (over = {}) => ({
+  execucao: null, executivo: { revisao: 1, emitido_em: '2026-12-07' }, envios: 1,
+  conversores: [
+    { _id: 'a1', codigo: 'INV-01', tipo: 'inversor', fabricante: 'Fictícia', modelo: 'INV-5K', numero_serie: 'SN1', logger_id: 'LG1', senha_definida: true, status: 'instalado', medicao: null },
+    { _id: 'a2', codigo: 'MIC-01', tipo: 'microinversor', fabricante: 'Fictícia', modelo: 'MIC-2000', numero_serie: null, logger_id: null, senha_definida: false, status: 'planejado', medicao: null },
+  ],
+  modulos: [{ fabricante: 'Fictícia', modelo: 'MOD-600', quantidade: 10 }],
+  resumo: { conversores: 2, com_serie: 1, comissionados: 0 },
+  pendencias_asbuilt: ['Sem número de série: MIC-01.', 'Sem comissionamento: INV-01, MIC-01.'],
+  asbuilts: [],
+  ...over,
+})
+const montar = (foco) => render(
+  <MemoryRouter initialEntries={['/fv/projetos/p1/execucao']}>
+    <Routes><Route path="/fv/projetos/:id/execucao" element={<EtapaExecucao foco={foco} />} /></Routes>
+  </MemoryRouter>,
+)
+
+beforeEach(() => { for (const f of Object.values(api)) f.mockReset() })
+
+describe('Entrega', () => {
+  it('mostra a revisão do Executivo, o resumo e o que falta para o As-Built', async () => {
+    api.obterEntrega.mockResolvedValue(estado())
+    montar()
+    expect(await screen.findByText(/1 de 2 com número de série/)).toBeTruthy()
+    expect(screen.getByText('Rev 01')).toBeTruthy()
+    expect(screen.getByLabelText('Falta para o As-Built').textContent).toMatch(/MIC-01/)
+    expect(screen.getByText(/Emitir As-Built/).closest('button').disabled).toBe(true)
+    expect(screen.getByText('registre a série antes')).toBeTruthy()
+  })
+
+  it('comissiona com a medição e recarrega', async () => {
+    api.obterEntrega.mockResolvedValue(estado())
+    api.comissionarAtivoObra.mockResolvedValue({ status: 'operacional' })
+    montar()
+    fireEvent.click(await screen.findByText('comissionar'))
+    fireEvent.change(screen.getByLabelText('Voc (V)'), { target: { value: '412' } })
+    fireEvent.change(screen.getByLabelText('Iac (A)'), { target: { value: '21,5' } })
+    fireEvent.click(screen.getByText('Gravar comissionamento'))
+    await waitFor(() => expect(api.comissionarAtivoObra).toHaveBeenCalledWith('p1', 'a1', { voc: '412', iac: '21,5', observacao: '' }))
+    await waitFor(() => expect(api.obterEntrega).toHaveBeenCalledTimes(2))
+  })
+
+  it('salva as datas da obra', async () => {
+    api.obterEntrega.mockResolvedValue(estado())
+    api.salvarExecucaoObra.mockResolvedValue({})
+    montar()
+    fireEvent.change(await screen.findByLabelText('Início da obra'), { target: { value: '2026-12-01' } })
+    fireEvent.click(screen.getByText('Salvar'))
+    await waitFor(() => expect(api.salvarExecucaoObra).toHaveBeenCalledWith('p1', { inicio_em: '2026-12-01', conclusao_em: '', observacoes: '' }))
+    expect(await screen.findByText('Salvo.')).toBeTruthy()
+  })
+
+  it('tudo pronto: emite o As-Built', async () => {
+    const pronto = estado({ pendencias_asbuilt: [], resumo: { conversores: 2, com_serie: 2, comissionados: 2 } })
+    api.obterEntrega.mockResolvedValue(pronto)
+    api.emitirAsBuilt.mockResolvedValue({ documento: { _id: 'd1', revisao: 0 } })
+    montar('asbuilt')
+    const botao = (await screen.findByText('Emitir As-Built (Rev 00)')).closest('button')
+    expect(botao.disabled).toBe(false)
+    fireEvent.click(botao)
+    await waitFor(() => expect(api.emitirAsBuilt).toHaveBeenCalledWith('p1'))
+  })
+
+  it('erro do servidor aparece', async () => {
+    api.obterEntrega.mockRejectedValue(new Error('Projeto não encontrado'))
+    montar()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/não encontrado/)
+  })
+})

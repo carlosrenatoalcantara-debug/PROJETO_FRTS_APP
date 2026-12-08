@@ -34,6 +34,14 @@ export const registrarCompra  = (id, compra) =>
 export const listarAtivos = () =>
   _f('/api/materiais?status=ativo&limit=200').then((d) => d.itens || [])
 
+/** Casamento do Catálogo Mestre (o mesmo do FV): itens [{descricao, categoria?, especificacoes?}]. */
+export const casarMateriais = (itens) =>
+  _f('/api/materiais/casar', { method: 'POST', body: JSON.stringify({ itens }) }).then((d) => d.itens || [])
+
+/** A descrição de uma linha vira apelido do material escolhido (o próximo casamento acerta). */
+export const adicionarAliasMaterial = (id, alias) =>
+  _f(`/api/materiais/${id}/aliases`, { method: 'POST', body: JSON.stringify({ alias }) })
+
 // Templates de Categoria (form dinâmico)
 export const listarTemplates = () => _f('/api/categorias-material').then((d) => d.itens || [])
 export const buscarTemplate  = (chave) => _f(`/api/categorias-material/${chave}`)

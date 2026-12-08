@@ -18,6 +18,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Trash2, Wrench, Package, DollarSign, AlertTriangle } from 'lucide-react'
 import { calcularOrcamento, subtotalItem } from '../../utils/calcularOrcamento'
 import MaterialAutocomplete, { materialParaLinha } from './MaterialAutocomplete'
+import { adicionarAliasMaterial } from '../../services/materiaisApi'
 import ModalNovoMaterial from './ModalNovoMaterial'
 import { normalizarPolitica, margemDaPolitica } from '../../utils/politicaComercial'
 
@@ -193,7 +194,14 @@ function TabelaMateriais({ itens, catalogo, onSet, onDel, onAdd, onCadastrarNovo
                   <MaterialAutocomplete
                     catalogo={catalogo}
                     value={it}
-                    onSelecionar={(mat) => onSet(i, mat)}
+                    onSelecionar={(linha) => {
+                      // Linha do motor sem casamento: a descrição dela vira apelido do material
+                      // escolhido — o próximo orçamento casa sozinho (2026-12-08).
+                      if (it.descricao && !it.material_id && linha.material_id && linha.descricao !== it.descricao) {
+                        adicionarAliasMaterial(linha.material_id, it.descricao).catch(() => {})
+                      }
+                      onSet(i, linha)
+                    }}
                     onCadastrarNovo={(desc) => onCadastrarNovo(i, desc)}
                   />
                 </td>

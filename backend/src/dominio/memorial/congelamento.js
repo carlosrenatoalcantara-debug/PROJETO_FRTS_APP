@@ -13,12 +13,14 @@ import { calcularHash } from '../baseline/congelarOrcamento.js'
 export const MARCOS = Object.freeze({
   homologacao_enviada: 'Homologação enviada à concessionária',
   executivo_emitido: 'Projeto Executivo emitido',
+  as_built: 'As-Built (o que foi instalado)',
 })
 
 /** `null` quando pode; senão `{ codigo, motivo }`. */
 export function impedimentoDoMarco(marco, memorial) {
   if (!MARCOS[marco]) return { codigo: 'MARCO_INVALIDO', motivo: `Marco desconhecido: ${marco}` }
-  if (marco !== 'executivo_emitido') return null
+  // As-Built segue a mesma régua do Executivo: só registra obra com memorial conforme.
+  if (marco !== 'executivo_emitido' && marco !== 'as_built') return null
   if (!memorial || memorial.situacao === 'impedido') {
     return { codigo: 'MEMORIAL_IMPEDIDO', motivo: memorial?.impedimento?.motivo ?? 'O memorial de cálculo não pôde ser montado.' }
   }
@@ -30,12 +32,14 @@ export function impedimentoDoMarco(marco, memorial) {
 }
 
 /** Conteúdo congelado + hash de integridade (SVG e memorial juntos). */
-export function montarCongelamento({ marco, revisao, unifilar, memorial, por = null, em = new Date() }) {
+export function montarCongelamento({ marco, revisao, unifilar, memorial, por = null, em = new Date(), extras = {} }) {
   const conteudo = {
     marco, revisao,
     unifilar_svg: unifilar?.svg ?? null,
     especificacoes: unifilar?.especificacoes ?? null,
     memorial: memorial ?? null,
+    // lista de material (Executivo) e ativos instalados (As-Built) entram no hash
+    ...extras,
   }
   return {
     ...conteudo,

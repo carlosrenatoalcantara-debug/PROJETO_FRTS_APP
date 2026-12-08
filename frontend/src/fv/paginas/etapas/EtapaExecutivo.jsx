@@ -14,6 +14,7 @@ import EnvioCampo from '../../componentes/EnvioCampo'
 const MARCO = {
   executivo_emitido: 'Projeto Executivo',
   homologacao_enviada: 'Enviado à concessionária',
+  as_built: 'As-Built',
 }
 const SITUACAO = { completo: 'Completo', com_lacunas: 'Com lacunas de cadastro', nao_conforme: 'Não conforme', impedido: 'Impedido' }
 const rev = (n) => `Rev ${String(n).padStart(2, '0')}`

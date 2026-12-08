@@ -104,8 +104,9 @@ export const ETAPAS_FLUXO = Object.freeze([
   { chave: 'unifilar',    rotulo: 'Unifilar',         grupo: 'execucao', agregado: 'ProjetoFV' },
   // 2026-12-07: emissão = congelamento de unifilar + memorial (Rev 00, 01…).
   { chave: 'executivo',  rotulo: 'Projeto Executivo', grupo: 'execucao',  agregado: 'CongelamentoTecnico' },
-  { chave: 'execucao',   rotulo: 'Execução',          grupo: 'entrega',   agregado: null },
-  { chave: 'asbuilt',    rotulo: 'As-Built',          grupo: 'entrega',   agregado: null },
+  // 2026-12-08: obra, comissionamento e As-Built numa página só (Entrega); `/asbuilt` abre na seção.
+  { chave: 'execucao',   rotulo: 'Obra e As-Built',   grupo: 'entrega',   agregado: 'AtivoEquipamento' },
+  { chave: 'asbuilt',    rotulo: 'As-Built',          grupo: 'entrega',   agregado: 'CongelamentoTecnico', secaoDe: 'execucao' },
 ])
 
 /** Macro-etapas, para a navegação não exibir 11 itens soltos. */

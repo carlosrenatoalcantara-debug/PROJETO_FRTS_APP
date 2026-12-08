@@ -9,7 +9,6 @@ import EtapaHomologacao from './paginas/etapas/EtapaHomologacao'
 import EtapaUnifilar from './paginas/etapas/EtapaUnifilar'
 import EtapaExecutivo from './paginas/etapas/EtapaExecutivo'
 import EtapaExecucao from './paginas/etapas/EtapaExecucao'
-import EtapaAsBuilt from './paginas/etapas/EtapaAsBuilt'
 
 /**
  * rotas.jsx — rotas da nova UX FV — FV-UX-010.
@@ -51,7 +50,8 @@ export const rotasFv = (
     <Route path="unifilar"    element={<EtapaUnifilar />} />
     <Route path="executivo"   element={<EtapaExecutivo />} />
     <Route path="execucao"    element={<EtapaExecucao />} />
-    <Route path="asbuilt"     element={<EtapaAsBuilt />} />
+    {/* 2026-12-08: As-Built é seção da página Entrega. */}
+    <Route path="asbuilt"     element={<EtapaExecucao foco="asbuilt" />} />
     </Route>
   </>
 )

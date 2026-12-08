@@ -259,6 +259,20 @@ export function emitirProjetoExecutivo(projetoId) {
   return enviar(`${base(projetoId)}/executivo/emitir`, { method: 'POST' }, 'emitirProjetoExecutivo')
 }
 
+/** Entrega (2026-12-08): execução da obra, comissionamento e As-Built. */
+export function obterEntrega(projetoId) {
+  return obterJson(`${base(projetoId)}/entrega`, 'obterEntrega')
+}
+export function salvarExecucaoObra(projetoId, corpo) {
+  return enviar(`${base(projetoId)}/entrega/execucao`, { method: 'PUT', body: json(corpo) }, 'salvarExecucaoObra')
+}
+export function comissionarAtivoObra(projetoId, ativoId, corpo) {
+  return enviar(`${base(projetoId)}/entrega/ativos/${ativoId}/comissionar`, { method: 'POST', body: json(corpo) }, 'comissionarAtivoObra')
+}
+export function emitirAsBuilt(projetoId) {
+  return enviar(`${base(projetoId)}/asbuilt/emitir`, { method: 'POST' }, 'emitirAsBuilt')
+}
+
 /** Estado das fases paralelas Engenharia ∥ Homologação. */
 export function listarFases(projetoId) {
   return obterJson(`${base(projetoId)}/fases`, 'listarFases')

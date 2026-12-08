@@ -1375,6 +1375,16 @@ const projetoFVSchema = new mongoose.Schema({
     validacao: { type: mongoose.Schema.Types.Mixed, default: null },
   },
 
+  // ── Execução da obra (2026-12-08) ────────────────────────────────────────────
+  // Datas que só a obra conhece; o resto (o que foi instalado) mora nos ativos.
+  execucao: {
+    inicio_em:      { type: Date,   default: null },
+    conclusao_em:   { type: Date,   default: null },
+    observacoes:    { type: String, default: null },
+    atualizado_em:  { type: Date,   default: null },
+    atualizado_por: { type: String, default: null },
+  },
+
   // ── Importação SolarMarket ───────────────────────────────────────────────────
   // Campos escritos pelo pipeline de migração SM via raw driver.
   // Declarados aqui para que o Mongoose strict mode não os stripe nas leituras.

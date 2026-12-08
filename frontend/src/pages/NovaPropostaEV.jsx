@@ -35,7 +35,8 @@ import { renderSVG } from '@diagram-engine'
 import { salvarDiagramaLocal } from '../components/diagram/utils/diagramPersistence'
 import { tecnicosApi } from '../services/gestaoApi'
 import { apenasAtivos } from '../utils/gestaoUtils'
-import { listarAtivos as listarMateriaisAtivos } from '../services/materiaisApi'
+import { listarAtivos as listarMateriaisAtivos, casarMateriais } from '../services/materiaisApi'
+import { itensParaCasar, aplicarCasamento } from '../utils/casarMateriaisEV'
 
 const API_URL = '' /* URL relativa — Vercel proxy → Railway */
 
@@ -302,47 +303,19 @@ export default function NovaPropostaEV() {
 
   // ── CÁLCULO AUTOMÁTICO ───────────────────────────────────────────────────
   // Dispara sempre que os carregadores selecionados ou o comprimento mudam.
-  // ── Enriquecimento de preços via Catálogo Mestre ─────────────────────────
-  // Mapeamento de categoria BOM → categoria(s) do catálogo
-  const CAT_BOM_PARA_CATALOGO = {
-    Cabos: ['cabos'],
-    Proteções: ['protecao_eletrica', 'quadros_barramentos'],
-    Equipamentos: ['quadros_barramentos'],
-    Infraestrutura: ['conexoes_infraestrutura', 'fixacao'],
-    Conexões: ['conexoes_infraestrutura'],
-    Diversos: ['fixacao'],
-  }
-
-  function encontrarNoCatalogo(bomItem, catalogo) {
-    const cats = CAT_BOM_PARA_CATALOGO[bomItem.categoria] || []
-    const candidatos = cats.length ? catalogo.filter(m => cats.includes(m.categoria)) : catalogo
-
-    // Extrai "Xmm²" do descricao para match por bitola (cabos e terminais)
-    const bitolaMatch = bomItem.descricao.match(/(\d+(?:[.,]\d+)?)mm²/)
-    const bitolaStr = bitolaMatch ? bitolaMatch[1].replace(',', '.') : null
-
-    if (bitolaStr) {
-      // Primeiro tenta match por bitola exata
-      const porBitola = candidatos.find(c => c.descricao.includes(`${bitolaStr}mm²`))
-      if (porBitola) return porBitola
-    }
-
-    // Nome do item: tudo antes do primeiro " (" (remove especificação); normaliza espaços em volta de "+"
-    const nomeItem = bomItem.descricao.split(' (')[0].toLowerCase().trim().replace(/\s*\+\s*/g, '+')
-    return candidatos.find(c => {
-      const cd = c.descricao.toLowerCase().replace(/\s*\+\s*/g, '+')
-      return cd.includes(nomeItem) || nomeItem.includes(cd)
-    }) || null
-  }
-
-  function enriquecerComCatalogo(materiais, catalogo) {
-    if (!catalogo.length) return materiais
-    return materiais.map(m => {
-      const encontrado = encontrarNoCatalogo(m, catalogo)
-      if (!encontrado) return { ...m, nao_cadastrado: true }
-      const preco = encontrado.precoReferencia?.valor ?? 0
-      return { ...m, preco_unitario: preco, material_id: encontrado._id, nao_cadastrado: !preco }
-    })
+  // ── Preços do Catálogo Mestre ────────────────────────────────────────────
+  // 2026-12-08: o casamento é o do servidor (o mesmo do FV) — ver casarMateriaisEV.js.
+  // `casamentoRef` descarta respostas velhas (o BOM mudou enquanto o servidor respondia).
+  const casamentoRef = useRef(0)
+  function casarComCatalogo(materiais) {
+    const vez = ++casamentoRef.current
+    if (!materiais.length) return
+    casarMateriais(itensParaCasar(materiais))
+      .then((resp) => {
+        if (vez !== casamentoRef.current) return
+        setOrcamento(prev => ({ ...prev, materiais: aplicarCasamento(materiais, resp) }))
+      })
+      .catch((e) => console.warn('[EV] casamento de materiais falhou:', e.message))
   }
 
   // Reseta o BOM editável para refletir os novos parâmetros elétricos.
@@ -394,7 +367,7 @@ export default function NovaPropostaEV() {
     } catch (err) {
       console.error('[EV] Erro no cálculo automático:', err)
     }
-  }, [carregadores, dados.comprimento_cabo_m, dados.limitacao_operacao, incluirMobBox, catalogoItems])
+  }, [carregadores, dados.comprimento_cabo_m, dados.limitacao_operacao, incluirMobBox])
 
   // BUG-021.2: o BOM é DERIVADO da especificação executiva (nunca mais do Motor direto).
   // Qualquer edição de componente/condutor regenera a lista de materiais na hora — é o
@@ -410,8 +383,10 @@ export default function NovaPropostaEV() {
       incluir_mob_box: incluirMobBox,
       especificacao,
     })
-    setOrcamento(prev => ({ ...prev, materiais: enriquecerComCatalogo(bomParaMateriais(bom), catalogoItems) }))
-  }, [especificacao, incluirMobBox, carregadores, catalogoItems]) // eslint-disable-line
+    const materiais = bomParaMateriais(bom).map((m) => ({ ...m, nao_cadastrado: true, material_id: null }))
+    setOrcamento(prev => ({ ...prev, materiais }))
+    casarComCatalogo(materiais)
+  }, [especificacao, incluirMobBox, carregadores]) // eslint-disable-line
 
   // ── Gerar unifilar ao entrar na etapa 4 ────────────────────────────────
   const etapaRef = useRef(etapa)

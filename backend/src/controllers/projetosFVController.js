@@ -3334,3 +3334,35 @@ export const revelarSenhaCampo = (req, res) => _campo(req, res, async (svc, p) =
   res.set('Cache-Control', 'no-store')
   return r
 })
+
+// ─── Entrega: Execução da obra e As-Built (2026-12-08) ──────────────────────
+async function _entrega(req, res, fn, status = 200) {
+  try {
+    const p = await _projetoNoEscopo(req)
+    if (!p) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const svc = await import('../services/entregaService.js')
+    res.status(status).json({ sucesso: true, ...(await fn(svc, p)) })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    if (!err?.status) console.error('❌ Erro na entrega:', err)
+    res.status(err?.status || 500).json({ codigo: err?.codigo ?? null, erro: err.message })
+  }
+}
+const _emp = (req) => req.auth?.empresa_id ?? null
+
+export const obterEntrega = (req, res) => _entrega(req, res, (svc, p) => svc.estadoEntrega({ projetoId: p._id, empresaId: _emp(req) }))
+export const salvarExecucaoObra = (req, res) => _entrega(req, res, (svc, p) =>
+  svc.salvarExecucao({ projetoId: p._id, empresaId: _emp(req), dados: req.body ?? {}, por: _quem(req) }))
+export const comissionarAtivoObra = (req, res) => _entrega(req, res, async (svc, p) => {
+  const r = await svc.comissionarAtivo({ projetoId: p._id, empresaId: _emp(req), ativoId: req.params.ativoId, dados: req.body ?? {}, por: _quem(req) })
+  await auditarCiclo(req, 'entrega.comissionamento', p._id, `ativo:${req.params.ativoId}`)
+  return r
+})
+export const emitirAsBuilt = (req, res) => _entrega(req, res, async (_svc, p) => {
+  const { congelarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')
+  const documento = await congelarDocumentosTecnicos(p._id, {
+    marco: 'as_built', por: _quem(req), filtroEscopo: aplicarEscopo({ _id: p._id }, req, { contexto: 'projetoFV' }),
+  })
+  await auditarCiclo(req, 'entrega.asbuilt_emitido', p._id, `rev:${documento.revisao}`)
+  return { documento }
+}, 201)

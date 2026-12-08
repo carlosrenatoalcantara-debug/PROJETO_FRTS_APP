@@ -231,3 +231,24 @@ export async function casarMateriais(req, res) {
     res.status(err.status || 500).json({ codigo: err.codigo, mensagem: 'Erro ao casar materiais', erro: err.message })
   }
 }
+
+// ─── APRENDER APELIDO ────────────────────────────────────────────────────────
+// POST /api/materiais/:id/aliases { alias }
+// O orçamento EV escolheu este material para uma linha que o casamento não
+// achou: a descrição da linha vira apelido e o próximo casamento acerta sozinho.
+// $addToSet: não duplica e não depende da lista que a tela tinha.
+export async function adicionarAliasMaterial(req, res) {
+  try {
+    const alias = String(req.body?.alias ?? '').trim().slice(0, 300)
+    if (!alias) return res.status(400).json({ mensagem: 'Informe o apelido' })
+    const material = await Material.findOneAndUpdate(
+      { _id: req.params.id, empresa_id: empresaDoReq(req) },
+      { $addToSet: { aliases: alias } },
+      { returnDocument: 'after' },
+    ).select('descricao aliases').lean()
+    if (!material) return res.status(404).json({ mensagem: 'Material não encontrado' })
+    res.json({ _id: material._id, aliases: material.aliases })
+  } catch (err) {
+    res.status(err.status || 500).json({ codigo: err.codigo, mensagem: 'Erro ao gravar apelido', erro: err.message })
+  }
+}

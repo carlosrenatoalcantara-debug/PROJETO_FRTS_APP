@@ -148,7 +148,7 @@ function vistaCampo(a, codigo) {
 }
 
 /** Numeração estável (INV-01, MIC-01…) na ordem de arranjo e criação. */
-function numerar(ativos) {
+export function numerar(ativos) {
   const cont = {}
   return [...ativos].sort((x, y) => String(x.arranjo_id ?? '').localeCompare(String(y.arranjo_id ?? ''))
     || String(x.chave_origem ?? '').localeCompare(String(y.chave_origem ?? ''), 'pt-BR', { numeric: true }))
@@ -280,7 +280,8 @@ export async function pacotePorToken(token) {
     import('../routes/homologacao.js'), import('./documentosTecnicosService.js')])
   const [memorialDescritivo, lista] = await Promise.all([
     memorialDescritivoDoProjeto(reqSintetico).catch(() => null),
-    montarListaMaterial(projeto, envio.empresa_id).catch(() => null),
+    // Revisão emitida desde 08/12 guarda a lista: o instalador vê a da revisão, não a de hoje.
+    rev.lista_material ?? montarListaMaterial(projeto, envio.empresa_id).catch(() => null),
   ])
 
   await EnvioCampo.updateOne({ _id: envio._id }, { $inc: { acessos: 1 }, $set: { ultimo_acesso_em: new Date() } })

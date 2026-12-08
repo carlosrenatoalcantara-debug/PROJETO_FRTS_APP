@@ -25,7 +25,7 @@ ok(impedimentoDoMarco('executivo_emitido', { situacao: 'com_lacunas' }) === null
 ok(impedimentoDoMarco('executivo_emitido', naoConf)?.codigo === 'MEMORIAL_NAO_CONFORME', 'não conforme impede o Executivo')
 ok(impedimentoDoMarco('executivo_emitido', impedido)?.codigo === 'MEMORIAL_IMPEDIDO', 'memorial impedido impede o Executivo')
 ok(impedimentoDoMarco('qualquer', completo)?.codigo === 'MARCO_INVALIDO', 'marco desconhecido recusado')
-ok(Object.keys(MARCOS).length === 2, 'dois marcos')
+ok(Object.keys(MARCOS).join() === 'homologacao_enviada,executivo_emitido,as_built', 'três marcos (As-Built desde 08/12)')
 
 const em = new Date('2026-12-07T12:00:00Z')
 const a = montarCongelamento({ marco: 'executivo_emitido', revisao: 0, unifilar: { svg: '<svg/>', especificacoes: { x: 1 } }, memorial: completo, em })

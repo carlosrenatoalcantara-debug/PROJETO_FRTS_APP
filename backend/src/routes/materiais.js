@@ -9,6 +9,7 @@
 import { Router } from 'express'
 import {
   casarMateriais,
+  adicionarAliasMaterial,
   listarMateriais,
   buscarMaterial,
   criarMaterial,
@@ -27,5 +28,6 @@ router.put('/:id',         atualizarMaterial)
 router.patch('/:id',       atualizarMaterial)
 router.patch('/:id/status', alterarStatusMaterial)
 router.post('/:id/compras', registrarCompra)
+router.post('/:id/aliases', adicionarAliasMaterial)
 
 export default router

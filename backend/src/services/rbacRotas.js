@@ -65,6 +65,8 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
     // 2026-12-07: documentos técnicos, Executivo e envio para campo. Ver: qualquer
     // área do projeto; emitir, enviar e revogar: Engenharia.
     case 'executivo': case 'documentos-tecnicos': case 'memorial-calculo': case 'lista-material': case 'campo':
+    // 2026-12-08: Entrega (execução da obra, comissionamento, As-Built) — mesma régua.
+    case 'entrega': case 'asbuilt':
       if (acao === 'visualizar') return { chaves: VISTA_DO_PROJETO, modo: 'qualquer', acao }
       return um('fv.engenharia', 'editar')
     case 'caixa': {
