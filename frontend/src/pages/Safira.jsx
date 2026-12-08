@@ -287,7 +287,7 @@ export default function Safira() {
             Cuida da integridade do catálogo de módulos e inversores: pesquisa a ficha do fabricante (Gemini com Google e Claude
             com busca na web), lê o PDF e propõe os dados que faltam e a marca e o modelo como o fabricante escreve — o que vai
             no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Nada muda no catálogo sem a sua aprovação.
-            Roda sozinha toda segunda às 6h e pelo botão Safira no unifilar e na homologação.
+            Roda sozinha todo dia às 6h, 12h e 18h enquanto houver lacuna, e pelo botão Safira no unifilar e na homologação.
           </p>
         </div>
         <div className="flex gap-2">

@@ -1,5 +1,7 @@
 /**
- * Rodada semanal da Safira: segunda-feira, 6h (horário de Natal).
+ * Rodadas da Safira: todo dia às 6h, 12h e 18h (horário de Natal), até não
+ * sobrar lacuna (sem alvo, a rodada não abre). Era semanal: 15 por semana
+ * levaria meses; a cota da busca é diária, então 3 rodadas/dia a aproveitam.
  * Desliga com SAFIRA_AGENDA=desligada. A trava da rodada impede duas ao mesmo
  * tempo; a regra de 30 dias impede pesquisar de novo o que já foi pesquisado.
  */
@@ -14,20 +16,20 @@ export async function encerrarRodadasOrfas() {
   return r.modifiedCount ?? 0
 }
 
-export const AGENDA_SAFIRA = '0 6 * * 1'
+export const AGENDA_SAFIRA = '0 6,12,18 * * *'
 
 export function agendarSafira({ agenda = AGENDA_SAFIRA, env = process.env } = {}) {
   if (String(env.SAFIRA_AGENDA ?? '').toLowerCase() === 'desligada') {
-    console.log('ℹ️  Safira: rodada semanal desligada (SAFIRA_AGENDA=desligada)')
+    console.log('ℹ️  Safira: rodadas automáticas desligadas (SAFIRA_AGENDA=desligada)')
     return null
   }
   encerrarRodadasOrfas().then((n) => n && console.log(`ℹ️  Safira: ${n} rodada(s) interrompida(s) pelo reinício encerrada(s)`))
     .catch((e) => console.warn('Safira: não encerrou rodadas órfãs:', e?.message))
   const tarefa = cron.schedule(agenda, () => {
-    iniciarRodada({ gatilho: 'agendada', por: 'agenda semanal' })
-      .then((r) => console.log(r.rodada ? `⏰ [Safira] rodada semanal: ${r.alvos.length} equipamento(s)` : '⏰ [Safira] nada a pesquisar nesta semana'))
-      .catch((e) => console.warn('⏰ [Safira] rodada semanal não iniciou:', e?.message))
+    iniciarRodada({ gatilho: 'agendada', por: 'agenda' })
+      .then((r) => console.log(r.rodada ? `⏰ [Safira] rodada agendada: ${r.alvos.length} equipamento(s)` : '⏰ [Safira] nenhuma lacuna a pesquisar agora'))
+      .catch((e) => console.warn('⏰ [Safira] rodada agendada não iniciou:', e?.message))
   }, { timezone: 'America/Fortaleza' })
-  console.log('✅ Safira: rodada semanal agendada (segunda, 6h)')
+  console.log('✅ Safira: rodadas agendadas (todo dia 6h, 12h e 18h)')
   return tarefa
 }
