@@ -244,6 +244,12 @@ export default function EtapaExecucao({ foco = null }) {
               ? <>Obra pelo Projeto Executivo <strong>{rev(estado.executivo.revisao)}</strong> ({dia(estado.executivo.emitido_em)}) · {estado.envios ? `${estado.envios} envio(s) para campo` : 'ainda não enviado para campo'} · <Link className="text-sky-700 underline" to="../executivo">abrir o Executivo</Link></>
               : <>O Projeto Executivo ainda não foi emitido. <Link className="text-sky-700 underline" to="../executivo">Emitir</Link></>}
           </p>
+          {estado.liberacao_obra && !estado.liberacao_obra.liberado && (
+            <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" aria-label="Obra travada">
+              <strong>Obra travada.</strong> {estado.liberacao_obra.mensagem ?? 'Compra e obra exigem o contrato assinado.'}{' '}
+              <Link className="text-sky-700 underline" to="../baseline">Abrir o Acordo aprovado</Link>
+            </p>
+          )}
           <Secao id="obra" titulo="Obra">
             <Obra projetoId={id} execucao={estado.execucao} onSalvo={carregar} />
           </Secao>

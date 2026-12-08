@@ -26,6 +26,14 @@ import { verificarIntegridade } from '../baseline/congelarOrcamento.js'
 /** Fases que o gate protege. */
 export const FASES_BIFURCACAO = Object.freeze(['engenharia', 'homologacao'])
 
+/**
+ * Liberação (2026-12-08): compra e obra só depois do CONTRATO ASSINADO.
+ * Engenharia e homologação abrem no acordo aprovado (Baseline); a obra exige,
+ * além disso, o contrato mais recente do projeto com situação "assinado".
+ */
+export const FASE_OBRA = 'obra'
+export const FASES_GATE = Object.freeze([...FASES_BIFURCACAO, FASE_OBRA])
+
 /** Motivos de bloqueio — vocabulário estável para o cliente da API. */
 export const MOTIVOS_GATE = Object.freeze({
   SEM_BASELINE:        'SEM_BASELINE',
@@ -34,6 +42,8 @@ export const MOTIVOS_GATE = Object.freeze({
   // FV-DOM-032 — opções concorrentes da mesma proposta.
   PROPOSTA_SEM_ACEITE: 'PROPOSTA_SEM_ACEITE',
   OPCAO_NAO_ESCOLHIDA: 'OPCAO_NAO_ESCOLHIDA',
+  SEM_CONTRATO:          'SEM_CONTRATO',
+  CONTRATO_NAO_ASSINADO: 'CONTRATO_NAO_ASSINADO',
 })
 
 export class ErroGate extends Error {
@@ -53,12 +63,12 @@ export class ErroGate extends Error {
  * @param {object|null} args.baseline  Baseline do projeto (plano ou documento), ou null
  * @returns {{ liberado: boolean, motivo?: string, mensagem?: string }}
  */
-export function avaliarGate({ fase, baseline, opcao = null }) {
-  if (!FASES_BIFURCACAO.includes(fase)) {
+export function avaliarGate({ fase, baseline, opcao = null, contrato = null }) {
+  if (!FASES_GATE.includes(fase)) {
     return {
       liberado: false,
       motivo: MOTIVOS_GATE.FASE_DESCONHECIDA,
-      mensagem: `Fase "${fase}" não é protegida pelo gate. Esperado: ${FASES_BIFURCACAO.join(' | ')}.`,
+      mensagem: `Fase "${fase}" não é protegida pelo gate. Esperado: ${FASES_GATE.join(' | ')}.`,
     }
   }
 
@@ -112,6 +122,24 @@ export function avaliarGate({ fase, baseline, opcao = null }) {
     }
   }
 
+  if (fase === FASE_OBRA) {
+    // `contrato` = o mais recente não substituído (quem chama escolhe).
+    if (!contrato) {
+      return {
+        liberado: false,
+        motivo: MOTIVOS_GATE.SEM_CONTRATO,
+        mensagem: 'Compra e obra exigem o contrato assinado. Gere o contrato no Acordo aprovado.',
+      }
+    }
+    if (contrato.situacao !== 'assinado') {
+      return {
+        liberado: false,
+        motivo: MOTIVOS_GATE.CONTRATO_NAO_ASSINADO,
+        mensagem: `Compra e obra exigem o contrato assinado. Contrato nº ${contrato.numero ?? '?'} está "${contrato.situacao ?? 'gerado'}" — registre a assinatura no pacote.`,
+      }
+    }
+  }
+
   return { liberado: true }
 }
 
@@ -119,8 +147,8 @@ export function avaliarGate({ fase, baseline, opcao = null }) {
  * Mesma decisão de `avaliarGate`, em forma imperativa: lança `ErroGate` quando
  * bloqueado. É o ponto que serviços e controllers devem chamar.
  */
-export function exigirBaseline({ fase, baseline, opcao = null }) {
-  const r = avaliarGate({ fase, baseline, opcao })
+export function exigirBaseline({ fase, baseline, opcao = null, contrato = null }) {
+  const r = avaliarGate({ fase, baseline, opcao, contrato })
   if (!r.liberado) throw new ErroGate(r.motivo, r.mensagem)
   return true
 }

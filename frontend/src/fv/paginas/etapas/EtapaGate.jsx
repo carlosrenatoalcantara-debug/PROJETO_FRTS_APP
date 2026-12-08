@@ -5,7 +5,7 @@ import { useContrato } from '../../providers/ContratoProvider'
  * (Antes era a aba "Liberação", sem ação nenhuma.) A decisão é a MESMA que o
  * servidor usa para bloquear (`GET /:id/gate`); a tela só mostra.
  */
-const NOME = { engenharia: 'Engenharia', homologacao: 'Homologação' }
+const NOME = { engenharia: 'Engenharia', homologacao: 'Homologação', obra: 'Compra e obra' }
 
 export default function FaixaLiberacao() {
   const { fases, gateAutoritativo, carregando } = useContrato()
@@ -30,7 +30,7 @@ export default function FaixaLiberacao() {
           {NOME[chave] ?? chave}: {f.mensagem ?? f.motivo ?? 'bloqueada'}
         </p>
       ))}
-      {bloqueadas.length > 0 && (
+      {bloqueadas.some(([chave]) => chave !== 'obra') && (
         <p className="mt-0.5 text-xs text-slate-500">Abre com o acordo aprovado (orçamento aceito e congelado).</p>
       )}
     </div>

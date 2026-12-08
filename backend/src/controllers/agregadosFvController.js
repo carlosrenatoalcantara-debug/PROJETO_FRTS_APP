@@ -26,7 +26,7 @@ import { CotacaoService } from '../services/CotacaoService.js'
 import { NecessidadeDoGrupoService } from '../services/NecessidadeDoGrupoService.js'
 import { OrcamentoService } from '../services/OrcamentoService.js'
 import { BaselineService } from '../services/BaselineService.js'
-import { FASES_BIFURCACAO } from '../dominio/gate/index.js'
+import { FASES_BIFURCACAO, FASES_GATE } from '../dominio/gate/index.js'
 import { garantirGrupo } from '../services/grupoDaOpcao.js'
 
 /** Resolve o projeto dentro do escopo do tenant. `null` = 404. */
@@ -213,7 +213,7 @@ export const obterGate = async (req, res) => {
     if (erro) return res.status(erro.status).json(erro.corpo)
 
     const fases = {}
-    for (const fase of FASES_BIFURCACAO) {
+    for (const fase of FASES_GATE) {
       const r = await BaselineService.avaliarGate(fase, filtro)
       fases[fase] = { liberado: r.liberado, motivo: r.motivo ?? null, mensagem: r.mensagem ?? null }
     }

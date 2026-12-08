@@ -3317,13 +3317,30 @@ async function _campo(req, res, fn) {
 }
 const _quem = (req) => req.auth?.email ?? req.auth?.id ?? null
 
+/**
+ * Liberação (2026-12-08): compra e obra só com o contrato assinado. Mesma
+ * decisão do Gate (`GET /:id/gate`, fase obra); lança ErroGate (409).
+ */
+async function _exigirObra(req, p) {
+  const { BaselineService } = await import('../services/BaselineService.js')
+  await BaselineService.exigirGate('obra', { projeto_ref: p._id, empresa_id: tenantDoReq(req) })
+}
+async function _liberacaoObra(req, p) {
+  const { BaselineService } = await import('../services/BaselineService.js')
+  const r = await BaselineService.avaliarGate('obra', { projeto_ref: p._id, empresa_id: tenantDoReq(req) })
+  return { liberado: r.liberado, motivo: r.motivo ?? null, mensagem: r.mensagem ?? null }
+}
+
 export const listarInstaladoresCampo = (req, res) => _campo(req, res, async (svc) =>
   ({ instaladores: await svc.listarInstaladores(req.auth?.empresa_id ?? null) }))
 export const listarEnviosCampo = (req, res) => _campo(req, res, async (svc, p) =>
   ({ envios: await svc.listarEnvios(p._id) }))
-export const criarEnvioCampo = (req, res) => _campo(req, res, (svc, p) => svc.criarEnvio({
-  projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, instaladorId: req.body?.instalador_id,
-  mostrarPreco: req.body?.mostrar_preco === true, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) }))
+export const criarEnvioCampo = (req, res) => _campo(req, res, async (svc, p) => {
+  await _exigirObra(req, p)
+  return svc.criarEnvio({
+    projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, instaladorId: req.body?.instalador_id,
+    mostrarPreco: req.body?.mostrar_preco === true, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) })
+})
 export const revogarEnvioCampo = (req, res) => _campo(req, res, async (svc, p) =>
   ({ envio: await svc.revogarEnvio({ projetoId: p._id, envioId: req.params.envioId, por: _quem(req) }) }))
 export const listarAtivosCampo = (req, res) => _campo(req, res, (svc, p) =>
@@ -3350,15 +3367,22 @@ async function _entrega(req, res, fn, status = 200) {
 }
 const _emp = (req) => req.auth?.empresa_id ?? null
 
-export const obterEntrega = (req, res) => _entrega(req, res, (svc, p) => svc.estadoEntrega({ projetoId: p._id, empresaId: _emp(req) }))
-export const salvarExecucaoObra = (req, res) => _entrega(req, res, (svc, p) =>
-  svc.salvarExecucao({ projetoId: p._id, empresaId: _emp(req), dados: req.body ?? {}, por: _quem(req) }))
+export const obterEntrega = (req, res) => _entrega(req, res, async (svc, p) => ({
+  ...(await svc.estadoEntrega({ projetoId: p._id, empresaId: _emp(req) })),
+  liberacao_obra: await _liberacaoObra(req, p),
+}))
+export const salvarExecucaoObra = (req, res) => _entrega(req, res, async (svc, p) => {
+  await _exigirObra(req, p)
+  return svc.salvarExecucao({ projetoId: p._id, empresaId: _emp(req), dados: req.body ?? {}, por: _quem(req) })
+})
 export const comissionarAtivoObra = (req, res) => _entrega(req, res, async (svc, p) => {
+  await _exigirObra(req, p)
   const r = await svc.comissionarAtivo({ projetoId: p._id, empresaId: _emp(req), ativoId: req.params.ativoId, dados: req.body ?? {}, por: _quem(req) })
   await auditarCiclo(req, 'entrega.comissionamento', p._id, `ativo:${req.params.ativoId}`)
   return r
 })
 export const emitirAsBuilt = (req, res) => _entrega(req, res, async (_svc, p) => {
+  await _exigirObra(req, p)
   const { congelarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')
   const documento = await congelarDocumentosTecnicos(p._id, {
     marco: 'as_built', por: _quem(req), filtroEscopo: aplicarEscopo({ _id: p._id }, req, { contexto: 'projetoFV' }),

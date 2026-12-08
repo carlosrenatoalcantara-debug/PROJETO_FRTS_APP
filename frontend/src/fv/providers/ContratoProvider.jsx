@@ -75,3 +75,8 @@ export function useContrato() {
   if (!ctx) throw new Error('useContrato precisa estar dentro de ContratoProvider')
   return ctx
 }
+
+/** Igual a useContrato, mas devolve null fora do provider (componentes reusados em testes/telas soltas). */
+export function useContratoOpcional() {
+  return useContext(Ctx)
+}

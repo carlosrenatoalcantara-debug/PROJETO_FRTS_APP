@@ -5,6 +5,7 @@ import {
   obterContrato, previaContrato, gerarContrato, rascunhoContratoPdf, pdfDoContrato,
 } from '../api/agregadosFvApi'
 import PacoteAssinatura from './PacoteAssinatura'
+import { useContratoOpcional } from '../providers/ContratoProvider'
 
 /**
  * SecaoContrato — gerar o contrato a partir de um template (2026-12-05).
@@ -34,6 +35,7 @@ async function abrirBlob(blob, nome) {
 
 export default function SecaoContrato() {
   const { projetoId } = useProjeto()
+  const contratoCtx = useContratoOpcional()
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState(null)
   const [templateId, setTemplateId] = useState('')
@@ -218,7 +220,10 @@ export default function SecaoContrato() {
               {d.situacao !== 'substituido' && (
                 <div className="w-full">
                   <PacoteAssinatura projetoId={projetoId} doc={d} canais={dados.canais_envio} formas={dados.formas_assinatura}
-                    onAtualizado={(novo) => setDados((x) => ({ ...x, documentos: x.documentos.map((y) => (y._id === novo._id ? novo : y)) }))} />
+                    onAtualizado={(novo) => {
+                      setDados((x) => ({ ...x, documentos: x.documentos.map((y) => (y._id === novo._id ? novo : y)) }))
+                      contratoCtx?.recarregar() // assinatura muda a Liberação (compra e obra)
+                    }} />
                 </div>
               )}
               {d.situacao === 'substituido' && d.substituido_por && (

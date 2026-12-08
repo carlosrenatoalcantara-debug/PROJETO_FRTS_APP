@@ -13,8 +13,21 @@
  */
 
 import { BaselineRepository } from '../repositories/BaselineRepository.js'
-import { avaliarGate, exigirBaseline, verificarIntegridade, estadoDaOpcao, FASES_BIFURCACAO, MOTIVOS_GATE, ErroGate } from '../dominio/gate/index.js'
+import { avaliarGate, exigirBaseline, verificarIntegridade, estadoDaOpcao, FASES_BIFURCACAO, FASES_GATE, FASE_OBRA, MOTIVOS_GATE, ErroGate } from '../dominio/gate/index.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
+import { DocumentoGerado } from '../models/DocumentoGerado.js'
+
+/** Contrato vigente (mais recente não substituído) — só a fase obra precisa. */
+async function _contratoDoProjeto(filtroProjeto) {
+  const idProjeto = filtroProjeto?.projeto_ref ?? filtroProjeto?._id
+  if (!idProjeto) return null
+  // projeto_ref já vem do projeto no escopo da empresa; o empresa_id do
+  // documento é o do projeto (tipo pode diferir do tenant da requisição).
+  try {
+    return await DocumentoGerado.findOne({ projeto_ref: idProjeto, tipo: 'contrato', situacao: { $ne: 'substituido' } })
+      .sort({ numero: -1 }).select('numero situacao assinatura.em').lean()
+  } catch { return null }
+}
 
 /**
  * FV-DOM-032 — estado da OPÇÃO, para o gate.
@@ -71,7 +84,8 @@ export const BaselineService = {
   async avaliarGate(fase, filtroProjeto) {
     const baseline = await BaselineRepository.acharPorProjeto(filtroProjeto)
     const opcao = await _opcaoDoProjeto(filtroProjeto)
-    return { ...avaliarGate({ fase, baseline, opcao }), baseline: baseline || null, opcao }
+    const contrato = fase === FASE_OBRA ? await _contratoDoProjeto(filtroProjeto) : null
+    return { ...avaliarGate({ fase, baseline, opcao, contrato }), baseline: baseline || null, opcao }
   },
 
   /**
@@ -83,7 +97,8 @@ export const BaselineService = {
   async exigirGate(fase, filtroProjeto) {
     const baseline = await BaselineRepository.acharPorProjeto(filtroProjeto)
     const opcao = await _opcaoDoProjeto(filtroProjeto)
-    exigirBaseline({ fase, baseline, opcao })
+    const contrato = fase === FASE_OBRA ? await _contratoDoProjeto(filtroProjeto) : null
+    exigirBaseline({ fase, baseline, opcao, contrato })
     return baseline
   },
 
@@ -91,5 +106,5 @@ export const BaselineService = {
   verificarIntegridade,
 }
 
-export { FASES_BIFURCACAO, MOTIVOS_GATE, ErroGate }
+export { FASES_BIFURCACAO, FASES_GATE, FASE_OBRA, MOTIVOS_GATE, ErroGate }
 export default BaselineService
