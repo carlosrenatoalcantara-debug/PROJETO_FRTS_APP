@@ -239,6 +239,26 @@ export function obterDocumentoTecnico(projetoId, docId) {
 export function listarInstaladoresCampo(projetoId) {
   return obterJson(`${base(projetoId)}/campo/instaladores`, 'listarInstaladoresCampo')
 }
+// ─── Cotação de material com fornecedores (2026-12-08) ───
+export function listarFornecedores() {
+  return obterJson('/api/projetos-fv/fornecedores', 'listarFornecedores')
+}
+export function salvarFornecedor(dados, id = null) {
+  return enviar(`/api/projetos-fv/fornecedores${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json(dados) }, 'salvarFornecedor')
+}
+export function desativarFornecedor(id) {
+  return enviar(`/api/projetos-fv/fornecedores/${id}`, { method: 'DELETE' }, 'desativarFornecedor')
+}
+export function listarCotacoesMaterial(projetoId) {
+  return obterJson(`${base(projetoId)}/cotacoes-material`, 'listarCotacoesMaterial')
+}
+export function pedirCotacoesMaterial(projetoId, corpo) {
+  return enviar(`${base(projetoId)}/cotacoes-material`, { method: 'POST', body: json(corpo) }, 'pedirCotacoesMaterial')
+}
+export function revogarCotacaoMaterial(projetoId, cotacaoId) {
+  return enviar(`${base(projetoId)}/cotacoes-material/${cotacaoId}/revogar`, { method: 'POST' }, 'revogarCotacaoMaterial')
+}
+
 export function listarEnviosCampo(projetoId) {
   return obterJson(`${base(projetoId)}/campo/envios`, 'listarEnviosCampo')
 }

@@ -64,6 +64,21 @@ router.post('/campo/:token/lista/fechar', async (req, res) => {
   } catch (err) { falhaCampo(res, err, 'Falha ao fechar a lista. Tente de novo.') }
 })
 
+// Cotação de material: o fornecedor preenche os preços (sem login) — 2026-12-08.
+router.get('/cotacao/:token', async (req, res) => {
+  try {
+    const { cotacaoPorToken } = await import('../services/cotacaoMaterialService.js')
+    res.set('Cache-Control', 'no-store')
+    res.json({ sucesso: true, cotacao: await cotacaoPorToken(req.params.token) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao abrir a cotação.') }
+})
+router.put('/cotacao/:token', async (req, res) => {
+  try {
+    const { responderCotacao } = await import('../services/cotacaoMaterialService.js')
+    res.json({ sucesso: true, cotacao: await responderCotacao(req.params.token, req.body ?? {}) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao gravar a cotação. Tente de novo.') }
+})
+
 /**
  * FV-UX-035 — proposta do fluxo canônico: um link por GRUPO, com todas as
  * opções, e o aceite do cliente na própria página. Rota IRMÃ da de cima, não

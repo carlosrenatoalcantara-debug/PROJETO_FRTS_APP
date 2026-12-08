@@ -40,7 +40,8 @@ import {
   registrarCanalDaProposta,    // 2026-12-01 — canal do envio (WhatsApp, e-mail, impresso…)
   registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
   obterParecerFV,
-  listarInstaladoresCampo, listarEnviosCampo, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, reabrirListaObra,
+  listarInstaladoresCampo, listarEnviosCampo,
+  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, reabrirListaObra,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -147,6 +148,9 @@ router.get('/:id/campo/instaladores',              listarInstaladoresCampo)
 router.get('/:id/campo/envios',                    listarEnviosCampo)
 router.post('/:id/campo/envios',                   criarEnvioCampo)
 router.post('/:id/campo/envios/:envioId/revogar',  revogarEnvioCampo)
+router.get('/:id/cotacoes-material',                       listarCotacoesMaterial)
+router.post('/:id/cotacoes-material',                      pedirCotacoesMaterial)
+router.post('/:id/cotacoes-material/:cotacaoId/revogar',   revogarCotacaoMaterial)
 router.get('/:id/campo/ativos',                     listarAtivosCampo)
 // POST de propósito: exige Engenharia (editar) no RBAC; cada exibição vai ao histórico.
 router.post('/:id/campo/ativos/:ativoId/senha',     revelarSenhaCampo)
@@ -217,6 +221,11 @@ router.post('/:id/orcamentos/:orcamentoId/cancelar',  cancelarOrcamento)
 // ── CRUD existente (preservado) ─────────────────────────────────────────────
 router.get('/',                    listarProjetosFV)
 router.get('/enderecos',           listarEnderecosDoCliente)
+// Fornecedores de material (cotação da lista do Executivo) — 2026-12-08.
+router.get('/fornecedores',          listarFornecedores)
+router.post('/fornecedores',         salvarFornecedor)
+router.put('/fornecedores/:fid',     salvarFornecedor)
+router.delete('/fornecedores/:fid',  desativarFornecedor)
 router.get('/:id',                 buscarProjetoFV)
 router.get('/:id/totais',          totaisProjetoFV)
 router.get('/:id/telhado',         obterTelhado)

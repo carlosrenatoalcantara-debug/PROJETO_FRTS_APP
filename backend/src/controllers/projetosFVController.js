@@ -3394,6 +3394,36 @@ export const revelarSenhaCampo = (req, res) => _campo(req, res, async (svc, p) =
   return r
 })
 
+// ─── Cotação de material com fornecedores (2026-12-08) ──────────────────────
+async function _cotacao(req, res, fn, comProjeto = true) {
+  try {
+    const p = comProjeto ? await _projetoNoEscopo(req) : null
+    if (comProjeto && !p) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const svc = await import('../services/cotacaoMaterialService.js')
+    res.json({ sucesso: true, ...(await fn(svc, p)) })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    if (!err?.status) console.error('❌ Erro na cotação de material:', err)
+    res.status(err?.status || 500).json({ codigo: err?.codigo ?? null, erro: err.message })
+  }
+}
+export const listarFornecedores = (req, res) => _cotacao(req, res, async (svc) =>
+  ({ fornecedores: await svc.listarFornecedores(req.auth?.empresa_id ?? null, { incluirInativos: req.query?.inativos === '1' }) }), false)
+export const salvarFornecedor = (req, res) => _cotacao(req, res, async (svc) =>
+  ({ fornecedor: await svc.salvarFornecedor({ empresaId: req.auth?.empresa_id ?? null, id: req.params.fid ?? null, dados: req.body ?? {} }) }), false)
+export const desativarFornecedor = (req, res) => _cotacao(req, res, async (svc) =>
+  ({ fornecedor: await svc.desativarFornecedor({ empresaId: req.auth?.empresa_id ?? null, id: req.params.fid }) }), false)
+export const listarCotacoesMaterial = (req, res) => _cotacao(req, res, (svc, p) =>
+  svc.cotacoesDoProjeto({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null }))
+export const pedirCotacoesMaterial = (req, res) => _cotacao(req, res, async (svc, p) => {
+  const r = await svc.pedirCotacoes({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null,
+    fornecedorIds: req.body?.fornecedor_ids, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) })
+  auditarCiclo(req, 'COTACAO_MATERIAL_PEDIDA', p._id, `fornecedores=${r.pedidos.length}`)
+  return r
+})
+export const revogarCotacaoMaterial = (req, res) => _cotacao(req, res, async (svc, p) =>
+  ({ cotacao: await svc.revogarCotacao({ projetoId: p._id, cotacaoId: req.params.cotacaoId }) }))
+
 // ─── Entrega: Execução da obra e As-Built (2026-12-08) ──────────────────────
 async function _entrega(req, res, fn, status = 200) {
   try {

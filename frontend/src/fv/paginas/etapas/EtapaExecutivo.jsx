@@ -4,6 +4,7 @@ import { emitirProjetoExecutivo, listarDocumentosTecnicos, obterDocumentoTecnico
 import MemorialCalculo from '../../componentes/MemorialCalculo'
 import EnvioCampo from '../../componentes/EnvioCampo'
 import ListaMaterialCongelada from '../../componentes/ListaMaterialCongelada'
+import CotacaoFornecedores from '../../componentes/CotacaoFornecedores'
 
 /**
  * Projeto Executivo — 2026-12-07.
@@ -151,6 +152,7 @@ export default function EtapaExecutivo() {
         <Documento projetoId={id} doc={docs.find((d) => d._id === aberto)} onFechar={() => setAberto(null)} />
       )}
       {docs !== null && <EnvioCampo projetoId={id} temExecutivo={emitidos.length > 0} />}
+      {emitidos.length > 0 && <CotacaoFornecedores projetoId={id} />}
     </section>
   )
 }
