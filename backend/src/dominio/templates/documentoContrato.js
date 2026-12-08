@@ -62,8 +62,13 @@ export function resolverCampos({
   const enderecoCliente = txt(cliente?.endereco_completo)
     ?? juntar([cliente?.endereco, cidadeUf(cliente?.cidade, cliente?.estado), cliente?.cep ? `CEP ${cliente.cep}` : null])
     ?? juntar([fe.endereco, cidadeUf(fe.cidade, fe.estado), fe.cep ? `CEP ${fe.cep}` : null])
-  const enderecoObra = txt(loc.endereco_completo) ?? txt(projeto?.endereco_completo)
-    ?? juntar([fe.endereco, cidadeUf(fe.cidade, fe.estado)])
+  // Obra = endereço do PROJETO (cada projeto = 1 UC + 1 endereço). Cidade/UF e
+  // CEP entram quando o endereço gravado ainda não os traz.
+  const ruaObra = txt(loc.endereco_completo) ?? txt(projeto?.endereco_completo)
+  const contem = (v) => v && ruaObra && ruaObra.toLowerCase().includes(String(v).toLowerCase())
+  const enderecoObra = ruaObra
+    ? juntar([ruaObra, contem(loc.cidade) ? null : cidadeUf(loc.cidade, loc.estado), loc.cep && !contem(loc.cep) ? `CEP ${loc.cep}` : null])
+    : juntar([fe.endereco, cidadeUf(fe.cidade, fe.estado)])
 
   // Kit — mesma leitura da proposta (documentoProposta.js).
   const paineis = (projeto?.arranjos ?? []).flatMap((a) => a?.paineis ?? [])
@@ -181,7 +186,7 @@ function conteudoDoBloco(bloco, { valores, financeiro, projeto, cliente }) {
       ['Unidade consumidora', numeroDaUC({ projeto, cliente })],
       ['Classe / subgrupo', juntar([fe.subgrupo, fe.classificacao], ' · ')],
       ['Ligação / tensão', juntar([fe.tipo_ligacao, num(fe.tensao_v) ? `${fe.tensao_v} V` : null], ' · ')],
-      ['Endereço da UC', juntar([fe.endereco, cidadeUf(fe.cidade, fe.estado)])],
+      ['Endereço da UC', valores['obra.endereco_completo']],
       ['Coordenadas', lat !== null && lon !== null ? `${dec(lat, 6)}, ${dec(lon, 6)}` : null],
       ['Potência CC / CA', juntar([valores['kit.potencia_cc_kwp'], valores['kit.potencia_ca_kw']], ' / ')],
       ['Módulos', valores['kit.modulos']], ['Inversores', valores['kit.inversores']],

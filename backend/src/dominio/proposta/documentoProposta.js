@@ -175,8 +175,11 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
 
   const diag = diagnostico(fe, lacunas, { projeto: base, cliente })
   const historico = diag?.historico ?? []
-  const local = [fe?.cidade, fe?.estado].filter(Boolean).join('/') || null
-  const enderecoConta = [fe?.endereco, local].filter(Boolean).join(', ') || null
+  // Endereço da instalação = o do projeto (localizacao); a fatura só cobre
+  // projetos antigos sem endereço próprio (2026-12-08).
+  const lc = base?.localizacao ?? {}
+  const local = [lc.cidade ?? fe?.cidade, lc.estado ?? fe?.estado].filter(Boolean).join('/') || null
+  const enderecoConta = [lc.endereco_completo ?? fe?.endereco, local].filter(Boolean).join(', ') || null
 
   const paginas = opcoes.map(({ projeto, orcamento }, i) => {
     const n = num(projeto?.opcao_numero) ?? i + 1

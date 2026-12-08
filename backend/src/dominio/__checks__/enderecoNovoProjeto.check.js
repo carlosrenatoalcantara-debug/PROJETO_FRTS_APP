@@ -56,5 +56,14 @@ ok(/req\.body\?\.nome/.test(ctrl.slice(ctrl.indexOf('export const ampliarProjeto
 const rotas = readFileSync(path.join(RAIZ, 'backend/src/routes/projetosFV.js'), 'utf8')
 ok(rotas.indexOf("'/enderecos'") > -1 && rotas.indexOf("'/enderecos'") < rotas.indexOf("router.get('/:id'"), 'rota /enderecos antes de /:id')
 
+// Documentos leem o endereço DO PROJETO (cliente com várias usinas)
+const memorial = readFileSync(path.join(RAIZ, 'backend/src/utils/gerarMemorialDescritivo.js'), 'utf8')
+ok(/Endereço da instalação/.test(memorial) && /numeroDaUC\(\{ projeto, cliente \}\)/.test(memorial) && !/ou\(cliente\?\.cep\)/.test(memorial), 'unifilar: endereço, CEP e UC da instalação vêm do projeto')
+const prop = readFileSync(path.join(RAIZ, 'backend/src/dominio/proposta/documentoProposta.js'), 'utf8')
+ok(/lc\.endereco_completo \?\? fe\?\.endereco/.test(prop), 'proposta: endereço da instalação do projeto antes da fatura')
+const ctt = readFileSync(path.join(RAIZ, 'backend/src/dominio/templates/documentoContrato.js'), 'utf8')
+ok(/\['Endereço da UC', valores\['obra\.endereco_completo'\]\]/.test(ctt), 'contrato: endereço da UC = endereço da obra (projeto)')
+ok(/'numero_cliente',\s+\/\/ UC da instalação/.test(ctrl), 'tela Projeto pode corrigir a UC (etapa fatura)')
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\nOK')
 process.exit(falhas ? 1 : 0)

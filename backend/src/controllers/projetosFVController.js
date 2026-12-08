@@ -899,6 +899,7 @@ export const salvarEtapaProjetoFV = async (req, res) => {
         // (não permite sobrescrever dados_brutos ou arquivo_original_nome via esta rota)
         const CAMPOS_FATURA_PERMITIDOS = [
           'confirmado_pelo_usuario', 'concessionaria', 'grupo_tarifario',
+          'numero_cliente',  // UC da instalação (2026-12-08: cada projeto = 1 UC)
           'classificacao', 'tipo_ligacao', 'tensao_v', 'consumo_mensal_kwh', 'media_anual_kwh',
           'historico_12meses', 'valor_total_r', 'valor_kwh', 'irradiancia_local',
         ]

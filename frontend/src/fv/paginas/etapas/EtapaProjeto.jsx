@@ -49,6 +49,12 @@ const UFS = [
  * `tipo: 'numero'` só descreve o input — nenhuma conversão de unidade acontece.
  */
 const CAMPOS = [
+  // Local da instalação — de CADA projeto (2026-12-08): o cliente pode ter
+  // várias usinas, cada uma com sua UC e seu endereço.
+  { chave: 'numero_cliente', etapa: 'fatura', rotulo: 'UC (nº da unidade consumidora)', tipo: 'texto', grupo: 'local' },
+  { chave: 'endereco_completo', etapa: 'localizacao', rotulo: 'Endereço da instalação (rua e número)', tipo: 'texto', grupo: 'local', largo: true },
+  { chave: 'cep', etapa: 'localizacao', rotulo: 'CEP', tipo: 'texto', grupo: 'local' },
+  { chave: 'cidade', etapa: 'localizacao', rotulo: 'Cidade', tipo: 'texto', grupo: 'local' },
   { chave: 'consumo_mensal_kwh', etapa: 'fatura', rotulo: 'Consumo (kWh/mês)', tipo: 'numero' },
   { chave: 'valor_kwh', etapa: 'fatura', rotulo: 'Tarifa da fatura (R$/kWh)', tipo: 'numero',
     ajuda: 'Tarifa lida na fatura. A tarifa usada no cálculo financeiro é a premissa da Cotação.' },
@@ -87,6 +93,10 @@ function persistidos(projeto) {
     tensao_v: texto(fatura.tensao_v),
     concessionaria: texto(fatura.concessionaria),
     estado: texto(projeto?.localizacao?.estado),
+    numero_cliente: texto(fatura.numero_cliente),
+    endereco_completo: texto(projeto?.localizacao?.endereco_completo),
+    cep: texto(projeto?.localizacao?.cep),
+    cidade: texto(projeto?.localizacao?.cidade),
   }
 }
 
@@ -152,14 +162,13 @@ export default function EtapaProjeto() {
         await acoes.salvarEtapa('fatura', dadosFatura)
       }
 
-      const ufAlterada = alterados.some((c) => c.etapa === 'localizacao')
-      if (ufAlterada) {
+      const locAlterados = alterados.filter((c) => c.etapa === 'localizacao')
+      if (locAlterados.length > 0) {
         // `localizacao` é substituída inteira pelo servidor — vai sobre a cópia
         // do que ele devolveu, não sobre um objeto montado do zero.
-        await acoes.salvarEtapa('localizacao', {
-          ...(projeto?.localizacao ?? {}),
-          estado: paraEnvio({ tipo: 'texto' }, valores.estado),
-        })
+        const dadosLoc = { ...(projeto?.localizacao ?? {}) }
+        for (const c of locAlterados) dadosLoc[c.chave] = paraEnvio(c, valores[c.chave])
+        await acoes.salvarEtapa('localizacao', dadosLoc)
       }
 
       setRascunho(null)
@@ -236,11 +245,12 @@ export default function EtapaProjeto() {
         <h3 className="text-sm font-semibold text-slate-900">Dados técnicos</h3>
         <p className="mt-1 text-xs text-slate-500">
           Campo em branco significa não informado — nenhum valor é assumido.
+          UC e endereço são os da instalação deste projeto (podem diferir do cadastro do cliente).
         </p>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {CAMPOS.map((campo) => (
-            <label key={campo.chave} className="text-sm">
+            <label key={campo.chave} className={`text-sm ${campo.largo ? 'sm:col-span-2' : ''}`}>
               <span className="text-slate-600">{campo.rotulo}</span>
               {campo.tipo === 'opcoes' ? (
                 <select

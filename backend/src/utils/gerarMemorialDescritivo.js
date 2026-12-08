@@ -32,6 +32,7 @@
  *    o Unifilar e a Lista de Materiais, então os três não podem divergir.
  */
 import { registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
+import { numeroDaUC } from '../dominio/cliente/unidadeConsumidora.js'
 import { especificacaoDoProjeto } from '@fortesolar/diagram-engine/adapters/especificacao-ev'
 
 // Capacidade de condução (Iz) por bitola — NBR 5410 Tab.36 (Cu 70°C, método B1),
@@ -319,8 +320,21 @@ function blocoIdentificacao(doc, x, y, largura, projeto, cliente, tecnico) {
   const rtReg = esc(registroDoRT(tecnico))
   const data = esc(projeto.data) || new Date().toLocaleDateString('pt-BR')
   const ou = (v) => (v === 0 ? '0' : (esc(v) || '—'))
-  const cidadeUF = [esc(cliente?.cidade), esc(cliente?.estado)].filter(Boolean).join(' / ') || '—'
-  const classeGrupo = [esc(cliente?.classificacao), esc(cliente?.subgrupo)].filter(Boolean).join(' / ') || '—'
+  // Local da INSTALAÇÃO é o do projeto (2026-12-08: cada projeto = 1 UC + 1
+  // endereço; o cliente pode ter várias usinas). Cadastro do cliente só cobre
+  // o que o projeto não tem — projetos antigos sem endereço próprio.
+  const loc = projeto?.localizacao ?? {}
+  const fe = projeto?.fatura_extracao ?? {}
+  const doProjeto = (vp, vc) => (vp !== null && vp !== undefined && String(vp).trim() !== '' ? vp : vc)
+  const temLocal = Boolean(loc.endereco_completo || loc.cidade)
+  const inst = {
+    endereco: temLocal ? (loc.endereco_completo || projeto.endereco_completo) : (cliente?.endereco_completo || projeto.endereco_completo),
+    cep: temLocal ? loc.cep : cliente?.cep,
+    cidade: temLocal ? loc.cidade : cliente?.cidade,
+    estado: temLocal ? loc.estado : cliente?.estado,
+  }
+  const cidadeUF = [esc(inst.cidade), esc(inst.estado)].filter(Boolean).join(' / ') || '—'
+  const classeGrupo = [esc(doProjeto(fe.classificacao, cliente?.classificacao)), esc(doProjeto(fe.subgrupo, cliente?.subgrupo))].filter(Boolean).join(' / ') || '—'
 
   const bloco1 = [
     ['Projeto', ou(projeto.nome)],
@@ -333,16 +347,16 @@ function blocoIdentificacao(doc, x, y, largura, projeto, cliente, tecnico) {
     ['E-mail', ou(cliente?.email)],
     ['Telefone', ou(cliente?.telefone)],
   ]
-  const enderecoCompleto = [['Endereço Completo', ou(cliente?.endereco_completo || projeto.endereco_completo)]]
+  const enderecoCompleto = [['Endereço da instalação', ou(inst.endereco)]]
   const bloco3 = [
-    ['CEP', ou(cliente?.cep)],
+    ['CEP', ou(inst.cep)],
     ['Cidade / UF', cidadeUF],
   ]
   const bloco4 = [
-    ['Concessionária', ou(cliente?.distribuidora)],
-    ['Unidade Consumidora', ou(cliente?.numero_cliente)],
+    ['Concessionária', ou(doProjeto(projeto?.distribuidora, doProjeto(fe.concessionaria, cliente?.distribuidora)))],
+    ['Unidade Consumidora', ou(numeroDaUC({ projeto, cliente }))],
     ['Classe / Grupo', classeGrupo],
-    ['Tipo de Ligação', ou(cliente?.tipo_ligacao)],
+    ['Tipo de Ligação', ou(doProjeto(fe.tipo_ligacao, cliente?.tipo_ligacao))],
     ['Carga Instalada (Concessionária)', cliente?.carga_instalada_kw != null ? `${n1(cliente.carga_instalada_kw)} kW` : '—'],
     ['Disjuntor Geral', cliente?.disjuntor_geral_a != null ? `${n1(cliente.disjuntor_geral_a)} A` : '—'],
   ]
