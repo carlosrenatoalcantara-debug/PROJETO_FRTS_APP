@@ -9,7 +9,7 @@
  * Saída: candidatos ordenados (PDF no site do fabricante primeiro). Sem I/O de
  * banco; chaves só via aiKeys; nada de segredo em log.
  */
-import { getAnthropicKey, getGoogleKey } from '../ai/aiKeys.js'
+import { getAnthropicKey, getGoogleKey, getOpenAIKey } from '../ai/aiKeys.js'
 import { modelosBuscaGemini, ehErroDeModelo, ehErroDeCapacidade } from '../ai/geminiModelos.js'
 import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
@@ -37,6 +37,8 @@ export function esperaPedida(corpo) {
 
 /** Claude sem crédito: não insiste por 30 min (cada chamada só devolveria o mesmo erro). */
 let claudeSemCreditoAte = 0
+/** Gemini com a cota da busca esgotada: não espera de novo por 30 min (cada espera custa até 65 s por equipamento). */
+let geminiSemCotaAte = 0
 
 /** O buscador não respondeu (cota, crédito, rede) — diferente de "procurou e não achou". */
 export class BuscadorIndisponivel extends Error {
@@ -47,6 +49,8 @@ export class BuscadorIndisponivel extends Error {
 export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dormir = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const key = getGoogleKey()
   if (!key) return []
+  const real = fetchFn === fetch
+  if (real && Date.now() < geminiSemCotaAte) throw new BuscadorIndisponivel('gemini', 'cota gratuita da busca esgotada (429)')
   const esgotados = []
   const corpo = { contents: [{ parts: [{ text: pergunta(alvo) }] }], tools: [{ google_search: {} }] }
   for (const modelo of modelosBuscaGemini()) {
@@ -87,7 +91,76 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
     await dormir(espera)
     return viaGemini(alvo, { fetchFn, jaEsperou: true, dormir })
   }
+  if (esgotados.length && real) geminiSemCotaAte = Date.now() + 30 * 60000
   throw new BuscadorIndisponivel('gemini', esgotados.length ? 'cota gratuita esgotada (429)' : 'todos os modelos sem capacidade agora')
+}
+
+/**
+ * Brave Search (2026-12-08) — busca comum, sem IA: só devolve links. Chave em
+ * BRAVE_SEARCH_API_KEY (faixa gratuita). Vem primeiro: a cota da busca do
+ * Gemini e o crédito da Anthropic esgotaram; quem lê o PDF é outro passo.
+ */
+export async function viaBrave(alvo, { fetchFn = fetch, env = process.env } = {}) {
+  const key = String(env.BRAVE_SEARCH_API_KEY ?? '').trim()
+  if (!key) return null   // sem chave: pulado (não conta como "procurou e não achou")
+  const q = `${alvo.fabricante ?? ''} ${alvo.modelo ?? ''} datasheet pdf`.replace(/\s+/g, ' ').trim()
+  const urls = []
+  for (const consulta of [q, `${q} filetype:pdf`]) {
+    const ctrl = new AbortController()
+    const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+    try {
+      const res = await fetchFn(`https://api.search.brave.com/res/v1/web/search?count=10&q=${encodeURIComponent(consulta)}`, {
+        signal: ctrl.signal, headers: { Accept: 'application/json', 'X-Subscription-Token': key },
+      })
+      if (!res.ok) {
+        throw new BuscadorIndisponivel('brave', res.status === 429 ? 'cota esgotada (429)' : `recusou (${res.status})`)
+      }
+      const j = await res.json().catch(() => ({}))
+      urls.push(...(j?.web?.results ?? []).map((r) => r?.url).filter(Boolean))
+      if (urls.some((u) => /\.pdf($|[?#])/i.test(u))) break
+    } catch (e) {
+      if (e instanceof BuscadorIndisponivel) throw e
+      throw new BuscadorIndisponivel('brave', String(e?.message ?? e).slice(0, 120))
+    } finally {
+      clearTimeout(t)
+    }
+  }
+  return urls.map(limparUrl)
+}
+
+/** ChatGPT + web_search (Responses API da OpenAI). Chave em OPENAI_API_KEY; modelo em OPENAI_BUSCA_MODELO. */
+export async function viaOpenAI(alvo, { fetchFn = fetch, env = process.env } = {}) {
+  const key = env === process.env ? getOpenAIKey() : String(env.OPENAI_API_KEY ?? '').trim()
+  if (!key) return null   // sem chave: pulado
+  const modelo = String(env.OPENAI_BUSCA_MODELO ?? '').trim() || 'gpt-4.1-mini'
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetchFn('https://api.openai.com/v1/responses', {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: modelo, tools: [{ type: 'web_search' }], input: pergunta(alvo) }),
+    })
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const motivo = res.status === 429 ? 'cota ou crédito esgotado (429)' : `recusou (${res.status} ${String(j?.error?.message ?? '').slice(0, 80)})`
+      throw new BuscadorIndisponivel('openai', motivo)
+    }
+    const urls = []
+    for (const item of j?.output ?? []) {
+      for (const c of item?.content ?? []) {
+        if (c?.text) urls.push(...(c.text.match(RE_URL) ?? []))
+        for (const a of c?.annotations ?? []) if (a?.url) urls.push(a.url)
+      }
+      for (const src of item?.action?.sources ?? []) if (src?.url) urls.push(src.url)
+    }
+    return urls.map(limparUrl)
+  } catch (e) {
+    if (e instanceof BuscadorIndisponivel) throw e
+    throw new BuscadorIndisponivel('openai', String(e?.message ?? e).slice(0, 120))
+  } finally {
+    clearTimeout(t)
+  }
 }
 
 /** Claude + web_search (ferramenta do servidor da Anthropic). */
@@ -144,13 +217,19 @@ export function ordenarCandidatos(urls, { fabricante } = {}) {
  * @param {{buscadores?: Array<Function>}} [cfg]  injetável em teste
  * @returns {Promise<{candidatos: Array<{url,pdf,oficial}>, buscadores: string[], indisponiveis: string[]}>}
  */
-export async function localizarFichaNaWeb(alvo, { buscadores = [['gemini', viaGemini], ['claude', viaClaude]] } = {}) {
+// Ordem: busca comum (Brave) → Gemini → ChatGPT → Claude. Sem chave, o buscador é pulado.
+export const BUSCADORES_PADRAO = Object.freeze([['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
+export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO } = {}) {
   const usados = []
   const indisponiveis = []
   let candidatos = []
   for (const [nome, buscar] of buscadores) {
     let urls = []
-    try { urls = (await buscar(alvo)) ?? [] } catch (e) {
+    try {
+      const r = await buscar(alvo)
+      if (r === null) continue   // buscador sem chave configurada
+      urls = r ?? []
+    } catch (e) {
       if (!(e instanceof BuscadorIndisponivel)) throw e
       indisponiveis.push(e.message)
     }
