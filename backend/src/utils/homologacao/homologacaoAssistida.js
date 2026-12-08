@@ -303,7 +303,11 @@ export function montarPacoteDocumental({ projeto = {}, cliente = null, equipamen
       id: projeto._id || null,
       nome: projeto.nome || null,
       potencia_kwp: projeto?.dimensionamento?.potenciaArredondada ?? projeto?.dimensionamento?.potencia_kwp ?? null,
-      endereco: projeto.endereco || null,
+      // Endereço da INSTALAÇÃO = o do projeto (cada projeto = 1 UC + 1 endereço).
+      endereco: [projeto?.localizacao?.endereco_completo ?? projeto.endereco_completo ?? projeto.endereco,
+        [projeto?.localizacao?.cidade, projeto?.localizacao?.estado].filter(Boolean).join('/'),
+        projeto?.localizacao?.cep ? `CEP ${projeto.localizacao.cep}` : null].filter(Boolean).join(', ') || null,
+      uc: projeto?.fatura_extracao?.numero_cliente ?? projeto?.fatura_extracao?.codigo_instalacao ?? null,
       status_homologacao: projeto?.homologacao?.status_homologacao || projeto?.homologacao?.status || null,
     },
     cliente: cliente ? {
