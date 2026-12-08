@@ -1,11 +1,17 @@
 import { useState } from 'react'
 import { Eye, EyeOff, AlertCircle } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway. Não usar VITE_API_URL */
 
 export default function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
+  const [params] = useSearchParams()
+  // Volta para a tela que pediu o login (só caminho interno: nada de //site ou http).
+  const volta = params.get('volta')
+  const destino = volta && volta.startsWith('/') && !volta.startsWith('//') && !volta.startsWith('/login') ? volta : '/dashboard'
 
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -54,8 +60,9 @@ export default function Login() {
       // Remove credencial do contrato antigo, que sobreviveria ao novo login.
       localStorage.removeItem('token')
 
-      // Redirecionar para dashboard
-      navigate('/dashboard')
+      // Avisa o AuthContext (o painel só abre com sessão) e volta para onde estava.
+      login(dados.accessToken, dados.user)
+      navigate(destino, { replace: true })
     } catch (err) {
       setErro('Erro ao conectar com o servidor')
       console.error(err)
