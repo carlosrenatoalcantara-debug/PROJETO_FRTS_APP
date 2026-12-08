@@ -34,7 +34,7 @@ let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
 
 // ── 1. lacunas ────────────────────────────────────────────────────────────────
-const modCompleto = { potencia_wp: 615, voc: 53.2, vmp: 44.6, isc: 14.6, coef_temp_voc: -0.25, noct: 43, fusivel_serie_max: 30 }
+const modCompleto = { potencia_wp: 615, voc: 53.2, vmp: 44.6, isc: 14.6, coef_temp_voc: -0.25, noct: 43, fusivel_serie_max: 30, dimensoes: '2382x1134x30' }
 ok(lacunasDoEquipamento('modulo', modCompleto).obrigatorios.length === 0, 'módulo completo sem lacuna obrigatória')
 const semCoef = { ...modCompleto }; delete semCoef.coef_temp_voc
 ok(lacunasDoEquipamento('modulo', semCoef).obrigatorios.join() === 'coef_temp_voc', 'módulo sem coef. Voc → lacuna coef_temp_voc')

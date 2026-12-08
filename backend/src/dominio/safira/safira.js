@@ -15,6 +15,7 @@ import { fabricanteAusente, chaveModelo } from '../equipamento/identidade.js'
 export const TIPOS_SAFIRA = Object.freeze(['modulo', 'inversor'])
 export const LIMITE_POR_RODADA = 15
 export const REPESQUISA_DIAS = 30
+export const ESPERA_ERRO_HORAS = 6
 
 /** Propostas que ainda esperam alguém: não se pesquisa de novo por cima. */
 const AGUARDANDO = new Set([STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO])
@@ -43,11 +44,17 @@ export function valoresSuspeitos(eq) {
     if (p && pmax && (pmax > p * 3 || pmax < p * 0.9)) add('potencia_maxima_kw', `potência máxima ${pmax} kW não combina com a nominal ${p} kW`)
     if (p && iac) {
       const fases = num(e.fases) === 3 ? 3 : 1
-      const v = num(e.tensao_ac) ?? (fases === 3 ? 380 : 220)
+      let v = num(e.tensao_ac) ?? (fases === 3 ? 380 : 220)
+      // Trifásico "220" = fase-neutro da rede 220/380 (caso Huawei 50KTL-M0, 76 A): linha = 220·√3.
+      if (fases === 3 && v < 300) v = Math.round(v * Math.sqrt(3))
       const esperada = (p * 1000) / (fases === 3 ? Math.sqrt(3) * v : v)
       const r = iac / esperada
       if (r < 0.85 || r > 1.5) add('corrente_ac_saida', `corrente CA ${iac} A; ${p} kW em ${v} V dá ~${esperada.toFixed(1)} A`)
     }
+    const ent = listaEntradas(e.entradas_por_mppt)
+    const n = num(e.n_mppts)
+    if (ent && ent.some((x) => !Number.isInteger(x) || x < 1 || x > 8)) add('entradas_por_mppt', `entradas por MPPT ${ent.join('/')} fora do possível (1 a 8 por MPPT)`)
+    else if (ent && n && ent.length > 1 && ent.length !== n) add('entradas_por_mppt', `${ent.length} valores de entradas para ${n} MPPT(s)`)
   }
   if (eq?.tipo === 'modulo') {
     const voc = num(e.voc); const vmp = num(e.vmp); const isc = num(e.isc); const imp = num(e.imp); const wp = num(e.potencia_wp)
@@ -64,13 +71,63 @@ export function valoresSuspeitos(eq) {
   return out
 }
 
+/** "2/3", [2,3], "2" → [2,3] / [2]; outra coisa → null. */
+function listaEntradas(v) {
+  if (v == null || v === '') return null
+  const partes = Array.isArray(v) ? v : String(v).split(/[/,;\s]+/).filter(Boolean)
+  const nums = partes.map((x) => Number(x))
+  return nums.length && nums.every(Number.isFinite) ? nums : null
+}
+
+/** Dimensão do módulo legível ("2279x1134x30") — a homologação calcula a área com ela. */
+const temDimensao = (eq) => /(\d{3,4})\s*[x×*]\s*(\d{3,4})/i.test(String(eq?.especificacoes?.dimensoes ?? ''))
+
+/**
+ * Correções que o PRÓPRIO cadastro prova, sem ficha nem IA (o operador aprova):
+ *   • potência máxima gravada em W no campo de kW (Deye SUN2000G3: 2000 → 2);
+ *   • entradas por MPPT coladas pelo leitor ("2 (MPPT1), 3 (MPPT2)" virou
+ *     [2132, 2132] no Growatt MID 25KTL3-X) — refeitas do texto de strings.
+ * @returns {Array<{key, atual, proposto, motivo}>}
+ */
+export function correcoesInternas(eq) {
+  if (eq?.tipo !== 'inversor') return []
+  const e = eq.especificacoes || {}
+  const out = []
+  const p = num(e.potencia_kw); const pmax = num(e.potencia_maxima_kw)
+  if (p && pmax && pmax > p * 3 && pmax / 1000 >= p * 0.9 && pmax / 1000 <= p * 3) {
+    out.push({ key: 'potencia_maxima_kw', atual: pmax, proposto: pmax / 1000, motivo: `${pmax} é a potência em W; em kW é ${pmax / 1000}` })
+  }
+  const ent = listaEntradas(e.entradas_por_mppt)
+  const n = num(e.n_mppts)
+  const ruim = ent && (ent.some((x) => !Number.isInteger(x) || x < 1 || x > 8) || (n && ent.length > 1 && ent.length !== n))
+  if (ruim && n) {
+    const txt = String(e.strings_por_mppt ?? '')
+    const porMppt = [...txt.matchAll(/(\d)\s*\(\s*MPPT\s*\d+\s*\)/gi)].map((m) => Number(m[1]))
+    const barras = /^\s*\d(\s*\/\s*\d)+\s*$/.test(txt) ? txt.split('/').map(Number) : []
+    const certo = porMppt.length === n ? porMppt : barras.length === n ? barras : null
+    if (certo) out.push({ key: 'entradas_por_mppt', atual: e.entradas_por_mppt, proposto: certo, motivo: `o próprio cadastro diz "${txt}" em strings por MPPT` })
+  }
+  return out
+}
+
 /** O que a Safira tem a fazer neste cadastro (dados faltando, valor suspeito, fabricante ausente). */
 export function pendenciasDoCadastro(eq) {
-  const lacunas = { ...lacunasDoEquipamento(eq.tipo, eq.especificacoes || {}), suspeitos: valoresSuspeitos(eq) }
-  return { lacunas, semFabricante: fabricanteAusente(eq.fabricante) }
+  const base = lacunasDoEquipamento(eq.tipo, eq.especificacoes || {})
+  // Dimensão do módulo: fora do motor estrito, mas a homologação precisa da área.
+  if (eq.tipo === 'modulo' && !temDimensao(eq)) base.complementares = [...base.complementares, 'dimensoes']
+  const lacunas = { ...base, suspeitos: valoresSuspeitos(eq) }
+  return { lacunas, semFabricante: fabricanteAusente(eq.fabricante), correcoes: correcoesInternas(eq) }
 }
-const temPendencia = ({ lacunas, semFabricante }) => semFabricante || lacunas.obrigatorios.length > 0
-  || lacunas.complementares.length > 0 || (lacunas.suspeitos?.length ?? 0) > 0
+
+/** Prioridade na fila: o que trava cálculo primeiro; módulo só sem NOCT por último. */
+export function prioridade({ equipamento, lacunas, semFabricante, correcoes = [] }) {
+  if (lacunas.obrigatorios.length) return 0
+  if (correcoes.length || lacunas.suspeitos?.length || semFabricante) return 1
+  if (equipamento.tipo === 'inversor') return 2
+  return lacunas.complementares.some((k) => k !== 'noct' && k !== 'fusivel_serie_max') ? 3 : 4
+}
+const temPendencia = ({ lacunas, semFabricante, correcoes = [] }) => semFabricante || lacunas.obrigatorios.length > 0
+  || lacunas.complementares.length > 0 || (lacunas.suspeitos?.length ?? 0) > 0 || correcoes.length > 0
 
 /**
  * Pedido explícito (botão no unifilar / homologação): diz por que cada um
@@ -115,6 +172,7 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
 } = {}) {
   const pedidos = ids?.length ? new Set(ids.map(String)) : null
   const corte = agora.getTime() - REPESQUISA_DIAS * 86400000
+  const corteErro = agora.getTime() - ESPERA_ERRO_HORAS * 3600000
   const alvos = []
   for (const eq of equipamentos) {
     if (!eq || !TIPOS_SAFIRA.includes(eq.tipo) || eq.ativo === false) continue
@@ -125,13 +183,22 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
     const { lacunas } = pend
     const ultima = ultimaProposta.get(id)
     if (ultima && AGUARDANDO.has(ultima.status)) continue
-    // Erro (busca fora do ar, falha técnica) não espera 30 dias: volta na próxima rodada.
+    const quando = ultima ? new Date(ultima.criada_em).getTime() : 0
+    // Correção que o próprio cadastro prova não depende de busca: não espera.
+    // Já proposta (e rejeitada ou sem efeito)? Não insiste — segue pela ficha.
+    const correcoes = ultima?.origem === 'correcao_interna' ? [] : pend.correcoes
     // "Sem ficha" com a ficha da série já achada para um irmão também não espera.
-    const serieNova = ultima?.status === STATUS_PROPOSTA.SEM_FICHA && urlDaSerie(eq, fichasDeSerie)
-    if (ultima && !pedidos && !serieNova && ultima.status !== STATUS_PROPOSTA.ERRO && new Date(ultima.criada_em).getTime() > corte) continue
-    alvos.push({ equipamento: eq, lacunas, semFabricante: pend.semFabricante })
+    const furaFila = correcoes.length > 0 ||(ultima?.status === STATUS_PROPOSTA.SEM_FICHA && urlDaSerie(eq, fichasDeSerie))
+    if (ultima && !pedidos && !furaFila) {
+      // Erro (busca sem cota, fora do ar) volta em 6 h — antes voltava em toda rodada e
+      // os mesmos 15 módulos ocupavam todas as rodadas (08/12: 15/15 erro, 4 vezes).
+      if (ultima.status === STATUS_PROPOSTA.ERRO ? quando > corteErro : quando > corte) continue
+    }
+    alvos.push({ equipamento: eq, lacunas, semFabricante: pend.semFabricante, correcoes, _quando: quando })
   }
-  alvos.sort((a, b) => (b.lacunas.obrigatorios.length > 0) - (a.lacunas.obrigatorios.length > 0))
+  // O que trava cálculo primeiro; no mesmo nível, quem nunca foi pesquisado / há mais tempo.
+  alvos.sort((a, b) => prioridade(a) - prioridade(b) || a._quando - b._quando)
+  for (const a of alvos) delete a._quando
   // Pedido explícito vem de quem está com um projeto parado: não corta.
   if (pedidos) return alvos
   return alvos.slice(0, Math.max(0, limite))
@@ -217,6 +284,30 @@ function resultadoFonte(r) {
   return {
     origem: r.origem ?? null, url: r.url ?? null, buscadores: r.buscadores ?? null,
     modelo_ficha: r.modelo_ficha ?? null, fabricante_ficha: r.fabricante_ficha ?? null,
+  }
+}
+
+/**
+ * Proposta com as correções que o próprio cadastro prova (sem busca). Vai pelo
+ * mesmo caminho de aprovação: `especificacoes_ficha` leva só os valores corrigidos.
+ */
+export function propostaDeCorrecao(equipamento, lacunas, correcoes) {
+  const ficha = Object.fromEntries(correcoes.map((c) => [c.key, c.proposto]))
+  const linhas = compararComFicha(equipamento.tipo, equipamento.especificacoes || {}, ficha)
+  const motivo = new Map(correcoes.map((c) => [c.key, c.motivo]))
+  const campos = linhas.filter((l) => l.situacao !== SITUACAO.CONFERE && motivo.has(l.campo.key)).map((l) => ({
+    key: l.campo.key, label: l.campo.label, atual: l.atual, proposto: l.proposto, situacao: l.situacao,
+    outra_versao_diz: null, suspeito: motivo.get(l.campo.key),
+  }))
+  return {
+    equipamento_id: equipamento._id, tipo: equipamento.tipo,
+    fabricante: equipamento.fabricante ?? null, modelo: equipamento.modelo ?? null,
+    lacunas, status: campos.length ? STATUS_PROPOSTA.PENDENTE : STATUS_PROPOSTA.SEM_NOVIDADE,
+    campos, confere: 0, especificacoes_ficha: ficha,
+    fonte: { origem: 'correcao_interna', url: null },
+    mensagem: campos.length
+      ? `Correção pelo próprio cadastro (sem ficha): ${campos.map((c) => c.suspeito).join('; ')}.`
+      : 'A correção não passou na faixa física do campo; confira na ficha.',
   }
 }
 

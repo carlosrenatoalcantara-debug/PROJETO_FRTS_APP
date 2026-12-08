@@ -11,7 +11,7 @@ import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from
 import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora,
   CAMPOS_IDENTIDADE, LIMITE_POR_RODADA,
-  alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie,
+  alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie, propostaDeCorrecao,
 } from '../dominio/safira/safira.js'
 import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
@@ -52,7 +52,7 @@ async function carregarSelecao() {
     .select('tipo fabricante modelo ativo especificacoes qualidade.alertas').lean()
   const ultimas = await SafiraProposta.aggregate([
     { $sort: { criada_em: -1 } },
-    { $group: { _id: '$equipamento_id', status: { $first: '$status' }, criada_em: { $first: '$criada_em' } } },
+    { $group: { _id: '$equipamento_id', status: { $first: '$status' }, criada_em: { $first: '$criada_em' }, origem: { $first: '$fonte.origem' } } },
   ])
   return {
     equipamentos, ultimaProposta: new Map(ultimas.map((u) => [String(u._id), u])), marcas: mapaMarcaCerta(equipamentos),
@@ -127,19 +127,28 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
     await SafiraExecucao.updateOne({ _id: execucaoId }, { $set: { alvos: alvos.length } })
 
     const feitas = []
+    let semBusca = null
     for (const alvo of alvos) {
+      // Busca na web sem cota: os que dependem dela ficam para a próxima rodada
+      // (sem gravar "erro" em cada um); correção interna segue, não usa busca.
+      if (semBusca && !alvo.correcoes?.length) continue
       // Documento completo só agora (PDF guardado em base64 pesa; não vem na seleção).
       const equipamento = (await Equipamento.findById(alvo.equipamento._id).lean()) ?? alvo.equipamento
-      const proposta = comMarcaCerta(await pesquisar(equipamento, alvo, { buscar, extrair, fichas }),
-        equipamento, marcas.get(String(equipamento._id))?.canonica)
+      const { _semBusca, ...bruta } = await pesquisar(equipamento, alvo, { buscar, extrair, fichas })
+      const proposta = comMarcaCerta(bruta, equipamento, marcas.get(String(equipamento._id))?.canonica)
       await SafiraProposta.create({ ...proposta, execucao_id: execucaoId })
       feitas.push(proposta)
+      if (_semBusca) semBusca = proposta.mensagem
       await SafiraExecucao.updateOne({ _id: execucaoId }, { $inc: { processados: 1 }, $set: { resumo: resumir(feitas) } })
       // Cota gratuita do Gemini é por minuto: um intervalo entre equipamentos evita o 429.
-      if (deps.intervaloMs !== 0) await new Promise((r) => setTimeout(r, deps.intervaloMs ?? INTERVALO_MS))
+      if (proposta.fonte?.origem !== 'correcao_interna' && deps.intervaloMs !== 0) await new Promise((r) => setTimeout(r, deps.intervaloMs ?? INTERVALO_MS))
     }
+    const parados = semBusca ? alvos.length - feitas.length : 0
     await SafiraExecucao.updateOne({ _id: execucaoId }, {
-      $set: { status: STATUS_EXECUCAO.CONCLUIDA, terminada_em: new Date(), resumo: resumir(feitas) },
+      $set: {
+        status: STATUS_EXECUCAO.CONCLUIDA, terminada_em: new Date(), resumo: resumir(feitas),
+        ...(parados ? { erro: `Parou a busca: ${semBusca} ${parados} equipamento(s) ficaram para a próxima rodada.`.slice(0, 500) } : {}),
+      },
     })
   } catch (e) {
     await SafiraExecucao.updateOne({ _id: execucaoId }, {
@@ -156,7 +165,9 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
  *      normal de `buscarFicha`);
  *   3. se o documento do cadastro foi lido mas não traz o campo que falta, web.
  */
-async function pesquisar(equipamento, { lacunas, semFabricante = false }, { buscar, extrair, fichas = [] }) {
+async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoes = [] }, { buscar, extrair, fichas = [] }) {
+  // O próprio cadastro prova o valor certo (unidade trocada, entradas coladas): sem busca.
+  if (correcoes.length) return propostaDeCorrecao(equipamento, lacunas, correcoes)
   if (NOME_GENERICO.test(String(equipamento.modelo ?? '').trim())) {
     return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ESCOLHER_MODELO,
       `O cadastro chama o equipamento de "${equipamento.modelo}", sem o código da série. `
@@ -188,15 +199,16 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false }, { busc
   } catch (e) {
     if (!(e instanceof ErroFicha)) return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e?.message)
     // SEM_FICHA aqui já inclui a busca na web; só o PDF do cadastro ilegível justifica outra tentativa.
-    if (e.codigo === 'BUSCA_INDISPONIVEL') return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e.message)
+    if (e.codigo === 'BUSCA_INDISPONIVEL') return { ...propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e.message), _semBusca: true }
     if (e.codigo !== 'EXTRACAO_VAZIA') return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.SEM_FICHA, e.message)
   }
   try {
     const r = await buscar({ equipamento, soWeb: true, extrair: ext })
     return montarProposta(equipamento, lacunas, r)
   } catch (e) {
-    const status = e instanceof ErroFicha && e.codigo !== 'BUSCA_INDISPONIVEL' ? STATUS_PROPOSTA.SEM_FICHA : STATUS_PROPOSTA.ERRO
-    return propostaDeFalha(equipamento, lacunas, status, e?.message)
+    const indisponivel = e instanceof ErroFicha && e.codigo === 'BUSCA_INDISPONIVEL'
+    const status = e instanceof ErroFicha && !indisponivel ? STATUS_PROPOSTA.SEM_FICHA : STATUS_PROPOSTA.ERRO
+    return { ...propostaDeFalha(equipamento, lacunas, status, e?.message), ...(indisponivel ? { _semBusca: true } : {}) }
   }
 }
 
