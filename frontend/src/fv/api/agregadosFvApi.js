@@ -269,6 +269,9 @@ export function salvarExecucaoObra(projetoId, corpo) {
 export function comissionarAtivoObra(projetoId, ativoId, corpo) {
   return enviar(`${base(projetoId)}/entrega/ativos/${ativoId}/comissionar`, { method: 'POST', body: json(corpo) }, 'comissionarAtivoObra')
 }
+export function reabrirListaObra(projetoId, motivo) {
+  return enviar(`${base(projetoId)}/entrega/lista-obra/reabrir`, { method: 'POST', body: json({ motivo }) }, 'reabrirListaObra')
+}
 export function emitirAsBuilt(projetoId) {
   return enviar(`${base(projetoId)}/asbuilt/emitir`, { method: 'POST' }, 'emitirAsBuilt')
 }

@@ -3,16 +3,17 @@ import { useParams } from 'react-router-dom'
 import MemorialCalculo from '../fv/componentes/MemorialCalculo'
 import { Documento as MemorialDescritivo } from '../fv/componentes/MemorialDescritivoCosern'
 import EquipamentosCampo from '../components/campo/EquipamentosCampo'
+import ListaObraCampo from '../components/campo/ListaObraCampo'
 
 /**
  * Pacote do instalador — 2026-12-07. Rota pública /campo/:token (sem login).
  *
- * Só leitura: a revisão congelada do Projeto Executivo (unifilar + memorial de
- * cálculo), o memorial descritivo, o parecer de acesso e a lista de material.
+ * A revisão congelada do Projeto Executivo (unifilar + memorial de
+ * cálculo), o memorial descritivo, o parecer de acesso e a lista de material — que o
+ * instalador ajusta durante a obra e fecha no fim (2026-12-08).
  */
 const rev = (n) => `Rev ${String(n).padStart(2, '0')}`
 const data = (d) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—')
-const moeda = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 const rotulo = (k) => k.replace(/_/g, ' ').replace(/\b(kw|kwp|a|v)\b/gi, (x) => x.toUpperCase())
 
 function Secao({ titulo, children, aberta = false }) {
@@ -42,7 +43,6 @@ export default function CampoPublico() {
   if (!p) return <main className="mx-auto max-w-3xl p-6 text-sm text-slate-500">Carregando…</main>
 
   const itens = p.lista_material?.itens ?? []
-  const grupos = [...new Set(itens.map((i) => i.grupo))]
   const parecer = p.parecer
 
   return (
@@ -68,27 +68,10 @@ export default function CampoPublico() {
         <EquipamentosCampo token={token} />
       </Secao>
 
-      <Secao titulo="Lista de material">
-        {itens.length === 0 ? <p className="text-sm text-slate-500">{p.lista_material?.impedimento?.motivo ?? 'Sem itens.'}</p> : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
-              <th className="pr-3">Item</th><th className="pr-3">Onde</th><th className="pr-3 text-right">Qtd.</th>{p.mostrar_preco && <th className="text-right">Preço ref.</th>}
-            </tr></thead>
-            {grupos.map((g) => (
-              <tbody key={g}>
-                <tr><td colSpan={4} className="pt-3 text-xs font-semibold text-slate-700">{g}</td></tr>
-                {itens.filter((i) => i.grupo === g).map((i, k) => (
-                  <tr key={k} className="border-t border-slate-200 align-top">
-                    <td className="py-1.5 pr-3"><div className="font-medium">{i.descricao}</div>{i.nota && <div className="text-xs italic text-slate-500">{i.nota}</div>}</td>
-                    <td className="py-1.5 pr-3 text-xs text-slate-600">{i.origens.join('; ')}</td>
-                    <td className="whitespace-nowrap py-1.5 pr-3 text-right">{i.quantidade !== null ? `${i.quantidade} ${i.unidade}` : 'conforme obra'}</td>
-                    {p.mostrar_preco && <td className="whitespace-nowrap py-1.5 text-right">{moeda(i.preco)}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
-        )}
+      <Secao titulo="Lista de material — ajuste na obra" aberta>
+        {p.lista_obra
+          ? <ListaObraCampo token={token} inicial={p.lista_obra} precosRef={p.mostrar_preco ? itens.map((i) => i.preco ?? null) : []} />
+          : <p className="text-sm text-slate-500">{p.lista_material?.impedimento?.motivo ?? 'Sem itens.'}</p>}
       </Secao>
 
       <Secao titulo="Parecer de acesso">

@@ -14,6 +14,7 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import User from '../models/User.js'
 import { gerarToken, hashToken, enviarEmail } from './mailService.js'
 import { urlPublica } from '../config/origens.js'
+import { listaObraInicial, aplicarEdicao, fecharLista, resumoLista } from '../dominio/obra/listaObra.js'
 
 export const VALIDADE_DIAS = 30
 export const CARGO_INSTALADOR = 'Instalador'
@@ -301,5 +302,54 @@ export async function pacotePorToken(token) {
     parecer: parecerParaCampo(projeto.parecer_extracao),
     lista_material: listaParaCampo(lista, envio.mostrar_preco),
     mostrar_preco: envio.mostrar_preco,
+    lista_obra: projeto.lista_obra ?? listaObraInicial(listaParaCampo(lista, false), rev.revisao),
   }
+}
+
+// ─── Lista de material da obra: o instalador ajusta e fecha (2026-12-08) ───────
+
+/** Lista da obra do envio: a gravada, ou a inicial tirada do Executivo do envio. */
+async function listaObraDoEnvio(envio, projeto) {
+  if (projeto.lista_obra) return projeto.lista_obra
+  const rev = await CongelamentoTecnico.findById(envio.congelamento_id).select('revisao lista_material').lean()
+  let lista = rev?.lista_material ?? null
+  if (!lista) {
+    const { montarListaMaterial } = await import('./documentosTecnicosService.js')
+    lista = await montarListaMaterial(projeto, envio.empresa_id).catch(() => null)
+  }
+  return listaObraInicial(listaParaCampo(lista, false), rev?.revisao ?? envio.revisao)
+}
+
+const quemCampo = (envio) => `campo:${envio.instalador?.nome ?? 'instalador'}`
+const comHistorico = (lista, por, resumo, agora) =>
+  ({ ...lista, historico: [...(lista.historico ?? []), { em: agora, por, resumo }].slice(-200) })
+
+/** Instalador grava a lista (inteira, texto). Fechada = recusa. */
+export async function salvarListaObraCampo(token, itens) {
+  const envio = await envioVigente(token)
+  const projeto = await ProjetoFV.findById(envio.projeto_id).lean()
+  if (!projeto) throw new ErroCampo(404, 'LINK_INVALIDO', 'O projeto deste link não existe mais.')
+  const atual = await listaObraDoEnvio(envio, projeto)
+  const { itens: novos, mudancas } = aplicarEdicao(atual, itens)
+  const agora = new Date()
+  const por = quemCampo(envio)
+  const lista = mudancas.length
+    ? comHistorico({ ...atual, itens: novos, atualizado_em: agora, atualizado_por: por }, por, mudancas.join('; ').slice(0, 1000), agora)
+    : { ...atual, itens: novos }
+  await ProjetoFV.updateOne({ _id: projeto._id }, { $set: { lista_obra: lista } })
+  return { lista_obra: lista, mudancas: mudancas.length }
+}
+
+/** Instalador fecha a lista: congela (hash). */
+export async function fecharListaObraCampo(token) {
+  const envio = await envioVigente(token)
+  const projeto = await ProjetoFV.findById(envio.projeto_id).lean()
+  if (!projeto) throw new ErroCampo(404, 'LINK_INVALIDO', 'O projeto deste link não existe mais.')
+  const agora = new Date()
+  const por = quemCampo(envio)
+  const fechada = fecharLista(await listaObraDoEnvio(envio, projeto), { por, agora })
+  const r = resumoLista(fechada)
+  const lista = comHistorico(fechada, por, `fechou a lista (${r.alterados} alterado(s), ${r.adicionados} acrescentado(s))`, agora)
+  await ProjetoFV.updateOne({ _id: projeto._id }, { $set: { lista_obra: lista } })
+  return { lista_obra: lista }
 }

@@ -3381,6 +3381,11 @@ export const comissionarAtivoObra = (req, res) => _entrega(req, res, async (svc,
   await auditarCiclo(req, 'entrega.comissionamento', p._id, `ativo:${req.params.ativoId}`)
   return r
 })
+export const reabrirListaObra = (req, res) => _entrega(req, res, async (svc, p) => {
+  const r = await svc.reabrirListaObra({ projetoId: p._id, empresaId: _emp(req), motivo: req.body?.motivo, por: _quem(req) })
+  await auditarCiclo(req, 'entrega.lista_obra_reaberta', p._id, String(req.body?.motivo ?? '').slice(0, 120))
+  return r
+})
 export const emitirAsBuilt = (req, res) => _entrega(req, res, async (_svc, p) => {
   await _exigirObra(req, p)
   const { congelarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')

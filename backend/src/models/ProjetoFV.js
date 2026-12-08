@@ -1384,6 +1384,9 @@ const projetoFVSchema = new mongoose.Schema({
     atualizado_em:  { type: Date,   default: null },
     atualizado_por: { type: String, default: null },
   },
+  // Lista de material DA OBRA (2026-12-08): o instalador ajusta pelo link e fecha.
+  // Regras em dominio/obra/listaObra.js. Texto puro, sem foto.
+  lista_obra: { type: mongoose.Schema.Types.Mixed, default: null },
 
   // ── Importação SolarMarket ───────────────────────────────────────────────────
   // Campos escritos pelo pipeline de migração SM via raw driver.

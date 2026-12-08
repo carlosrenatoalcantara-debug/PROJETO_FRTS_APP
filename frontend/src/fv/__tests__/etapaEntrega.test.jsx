@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 /** Entrega (2026-12-08): obra, comissionamento e As-Built numa página. */
 const api = vi.hoisted(() => ({
-  obterEntrega: vi.fn(), salvarExecucaoObra: vi.fn(), comissionarAtivoObra: vi.fn(), emitirAsBuilt: vi.fn(), obterDocumentoTecnico: vi.fn(),
+  obterEntrega: vi.fn(), salvarExecucaoObra: vi.fn(), comissionarAtivoObra: vi.fn(), emitirAsBuilt: vi.fn(), obterDocumentoTecnico: vi.fn(), reabrirListaObra: vi.fn(),
 }))
 vi.mock('../api/agregadosFvApi', () => api)
 import EtapaExecucao from '../paginas/etapas/EtapaExecucao'
@@ -61,6 +61,21 @@ describe('Entrega', () => {
     fireEvent.click(screen.getByText('Salvar'))
     await waitFor(() => expect(api.salvarExecucaoObra).toHaveBeenCalledWith('p1', { conclusao_em: '2026-12-09', observacoes: '' }))
     expect(await screen.findByText('Salvo.')).toBeTruthy()
+  })
+
+  it('lista da obra: previsto × usado e reabrir com motivo', async () => {
+    api.obterEntrega.mockResolvedValue(estado({ lista_obra: {
+      itens: [{ id: 'p1', origem: 'projeto', descricao: 'Cabo 6mm²', unidade: 'm', qtd_projeto: 25, qtd_real: 30 },
+        { id: 'a1', origem: 'adicionado', descricao: 'Curva 3/4"', unidade: 'pç', qtd_projeto: null, qtd_real: 1, valor_unitario: 4.9 }],
+      fechada: { em: '2026-12-08T15:00:00Z', por: 'campo:Zé', hash: 'h' }, resumo: { alterados: 1, adicionados: 1, total_valor: 4.9 } } }))
+    api.reabrirListaObra.mockResolvedValue({})
+    vi.spyOn(window, 'prompt').mockReturnValue('faltou disjuntor')
+    montar()
+    expect(await screen.findByText(/Fechada em .* por Zé/)).toBeTruthy()
+    expect(screen.getByText('30 m')).toBeTruthy()
+    expect(screen.getByText('(acrescentado)')).toBeTruthy()
+    fireEvent.click(screen.getByText('Reabrir para o instalador'))
+    await waitFor(() => expect(api.reabrirListaObra).toHaveBeenCalledWith('p1', 'faltou disjuntor'))
   })
 
   it('tudo pronto: emite o As-Built', async () => {

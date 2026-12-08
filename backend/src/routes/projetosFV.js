@@ -39,7 +39,7 @@ import {
   registrarCanalDaProposta,    // 2026-12-01 — canal do envio (WhatsApp, e-mail, impresso…)
   registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
   obterParecerFV,
-  listarInstaladoresCampo, listarEnviosCampo, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt,
+  listarInstaladoresCampo, listarEnviosCampo, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, reabrirListaObra,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -153,6 +153,7 @@ router.post('/:id/campo/ativos/:ativoId/senha',     revelarSenhaCampo)
 router.get('/:id/entrega',                                  obterEntrega)
 router.put('/:id/entrega/execucao',                         salvarExecucaoObra)
 router.post('/:id/entrega/ativos/:ativoId/comissionar',     comissionarAtivoObra)
+router.post('/:id/entrega/lista-obra/reabrir',              reabrirListaObra)
 router.post('/:id/asbuilt/emitir',                          emitirAsBuilt)
 router.post('/:id/parecer/confirmar',  confirmarParecerFV)
 

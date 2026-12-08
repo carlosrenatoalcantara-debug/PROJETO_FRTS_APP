@@ -50,6 +50,20 @@ router.post('/campo/:token/equipamentos/:ativoId', async (req, res) => {
   } catch (err) { falhaCampo(res, err, 'Falha ao gravar. Tente de novo.') }
 })
 
+// Lista de material da obra: o instalador ajusta (texto) e fecha — 2026-12-08.
+router.put('/campo/:token/lista', async (req, res) => {
+  try {
+    const { salvarListaObraCampo } = await import('../services/campoService.js')
+    res.json({ sucesso: true, ...(await salvarListaObraCampo(String(req.params.token ?? '').slice(0, 200), req.body?.itens)) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao gravar a lista. Tente de novo.') }
+})
+router.post('/campo/:token/lista/fechar', async (req, res) => {
+  try {
+    const { fecharListaObraCampo } = await import('../services/campoService.js')
+    res.json({ sucesso: true, ...(await fecharListaObraCampo(String(req.params.token ?? '').slice(0, 200))) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao fechar a lista. Tente de novo.') }
+})
+
 /**
  * FV-UX-035 — proposta do fluxo canônico: um link por GRUPO, com todas as
  * opções, e o aceite do cliente na própria página. Rota IRMÃ da de cima, não

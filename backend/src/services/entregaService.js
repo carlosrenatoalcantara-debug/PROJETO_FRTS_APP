@@ -14,6 +14,7 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import { CongelamentoTecnico } from '../models/CongelamentoTecnico.js'
 import { AtivoEquipamento } from '../models/AtivoEquipamento.js'
 import { ErroCampo, numerar } from './campoService.js'
+import { resumoLista } from '../dominio/obra/listaObra.js'
 import { EnvioCampo } from '../models/EnvioCampo.js'
 
 const CONVERSORES = ['inversor', 'microinversor']
@@ -44,7 +45,7 @@ export function validarMedicao(b = {}) {
 }
 
 /** O que falta para emitir o As-Built (lista vazia = pode). */
-export function pendenciasAsBuilt({ executivo, conversores }) {
+export function pendenciasAsBuilt({ executivo, conversores, listaObra = undefined }) {
   const out = []
   if (!executivo) out.push('Emita o Projeto Executivo.')
   if (!conversores.length) out.push('Nenhum inversor ou micro registrado na obra.')
@@ -52,6 +53,8 @@ export function pendenciasAsBuilt({ executivo, conversores }) {
   const semComiss = conversores.filter((a) => a.status !== 'operacional').map((a) => a.codigo)
   if (semSerie.length) out.push(`Sem número de série: ${semSerie.join(', ')}.`)
   if (semComiss.length) out.push(`Sem comissionamento: ${semComiss.join(', ')}.`)
+  // undefined = quem chama não informou (compatível); null = nunca aberta.
+  if (listaObra !== undefined && !listaObra?.fechada) out.push('Lista de material da obra não foi fechada pelo instalador.')
   return out
 }
 
@@ -123,7 +126,8 @@ export async function estadoEntrega({ projetoId, empresaId }) {
       com_serie: conversores.filter((a) => a.numero_serie).length,
       comissionados: conversores.filter((a) => a.status === 'operacional').length,
     },
-    pendencias_asbuilt: pendenciasAsBuilt({ executivo, conversores }),
+    lista_obra: projeto.lista_obra ? { ...projeto.lista_obra, resumo: resumoLista(projeto.lista_obra) } : null,
+    pendencias_asbuilt: pendenciasAsBuilt({ executivo, conversores, listaObra: projeto.lista_obra ?? null }),
     asbuilts: asbuilts.map((d) => ({ _id: d._id, revisao: d.revisao, emitido_em: d.criado_em, por: d.criado_por ?? null, hash: d.hash, executivo_revisao: d.executivo_revisao ?? null })),
   }
 }
@@ -190,12 +194,13 @@ export async function conteudoAsBuilt(projeto) {
     AtivoEquipamento.find({ projeto_id: projeto._id, empresa_id: projeto.empresa_id ?? null, tipo: 'modulo', status: { $nin: FORA } })
       .select('fabricante modelo quantidade arranjo_id').lean(),
   ])
-  const falta = pendenciasAsBuilt({ executivo, conversores })
+  const falta = pendenciasAsBuilt({ executivo, conversores, listaObra: projeto.lista_obra ?? null })
   if (falta.length) throw new ErroCampo(409, 'ASBUILT_INCOMPLETO', `Ainda não dá para emitir o As-Built: ${falta.join(' ')}`)
   return {
     executivo_revisao: executivo.revisao,
     ativos: {
       execucao: { inicio_em: await inicioDaObra(projeto._id), conclusao_em: projeto.execucao?.conclusao_em ?? null },
+      lista_obra: projeto.lista_obra ? { revisao: projeto.lista_obra.revisao ?? null, itens: projeto.lista_obra.itens, fechada: projeto.lista_obra.fechada } : null,
       conversores: conversores.map((a) => ({
         codigo: a.codigo, tipo: a.tipo, fabricante: a.fabricante, modelo: a.modelo, arranjo_id: a.arranjo_id,
         numero_serie: a.numero_serie, logger_id: a.logger_id, senha_definida: a.senha_definida,
@@ -204,4 +209,17 @@ export async function conteudoAsBuilt(projeto) {
       modulos: modulos.map((m) => ({ fabricante: m.fabricante, modelo: m.modelo, quantidade: m.quantidade, arranjo_id: m.arranjo_id ?? null })),
     },
   }
+}
+
+/** Engenharia reabre a lista da obra (o instalador volta a editar). Exige motivo. */
+export async function reabrirListaObra({ projetoId, empresaId, motivo, por = null }) {
+  const projeto = await projetoNoEscopo(projetoId, empresaId)
+  const m = String(motivo ?? '').trim().slice(0, 300)
+  if (!m) throw new ErroCampo(400, 'MOTIVO_OBRIGATORIO', 'Diga por que está reabrindo a lista.')
+  const lista = projeto.lista_obra
+  if (!lista?.fechada) throw new ErroCampo(409, 'LISTA_ABERTA', 'A lista da obra não está fechada.')
+  const agora = new Date()
+  const nova = { ...lista, fechada: null, historico: [...(lista.historico ?? []), { em: agora, por, resumo: `reabriu: ${m}` }].slice(-200) }
+  await ProjetoFV.updateOne({ _id: projeto._id }, { $set: { lista_obra: nova } })
+  return { lista_obra: { ...nova, resumo: resumoLista(nova) } }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { comissionarAtivoObra, emitirAsBuilt, obterDocumentoTecnico, obterEntrega, salvarExecucaoObra } from '../../api/agregadosFvApi'
+import { comissionarAtivoObra, emitirAsBuilt, obterDocumentoTecnico, obterEntrega, reabrirListaObra, salvarExecucaoObra } from '../../api/agregadosFvApi'
 
 /**
  * Entrega — 2026-12-08. Uma página, três seções (o que se faz na obra, em ordem):
@@ -179,6 +179,52 @@ function AsBuiltDoc({ projetoId, doc, onFechar }) {
   )
 }
 
+const qtd = (v, u) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')} ${u ?? ''}`)
+const brl = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
+
+/** Lista de material da obra: previsto × usado, preenchida pelo instalador no link. */
+function ListaObra({ projetoId, lista, onMudou }) {
+  const [erro, setErro] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  if (!lista) return <p className="mt-2 text-sm text-slate-500">O instalador ainda não mexeu na lista (ela fica no link do Executivo).</p>
+  async function reabrir() {
+    const motivo = window.prompt('Por que reabrir a lista para o instalador?')
+    if (!motivo?.trim()) return
+    setOcupado(true); setErro(null)
+    try { await reabrirListaObra(projetoId, motivo.trim()); await onMudou() } catch (e) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  const r = lista.resumo ?? {}
+  return (
+    <>
+      <p className="mt-1 text-sm text-slate-700">
+        {lista.fechada
+          ? <>Fechada em {dia(lista.fechada.em)} por {String(lista.fechada.por ?? '').replace(/^campo:/, '')}.</>
+          : <>Aberta: o instalador ainda está ajustando{lista.atualizado_em ? ` (última mudança ${dia(lista.atualizado_em)})` : ''}.</>}
+        {' '}{r.alterados ?? 0} item(ns) com quantidade diferente · {r.adicionados ?? 0} acrescentado(s){r.total_valor ? ` · ${brl(r.total_valor)} informados` : ''}
+      </p>
+      <table className="mt-2 w-full text-sm" aria-label="Previsto e usado">
+        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <th className="pr-3">Item</th><th className="pr-3 text-right">Previsto</th><th className="pr-3 text-right">Usado</th><th className="text-right">Valor un.</th>
+        </tr></thead>
+        <tbody>{(lista.itens ?? []).map((i) => {
+          const difere = i.origem === 'adicionado' || (i.qtd_real ?? null) !== (i.qtd_projeto ?? null)
+          return (
+            <tr key={i.id} className={`border-t border-slate-200 ${difere ? 'bg-amber-50' : ''}`}>
+              <td className="py-1 pr-3">{i.descricao}{i.origem === 'adicionado' && <span className="ml-1 text-xs text-amber-800">(acrescentado)</span>}</td>
+              <td className="whitespace-nowrap py-1 pr-3 text-right">{i.origem === 'adicionado' ? '—' : qtd(i.qtd_projeto, i.unidade)}</td>
+              <td className="whitespace-nowrap py-1 pr-3 text-right font-medium">{qtd(i.qtd_real, i.unidade)}</td>
+              <td className="whitespace-nowrap py-1 text-right">{brl(i.valor_unitario)}</td>
+            </tr>)
+        })}</tbody>
+      </table>
+      {lista.fechada && (
+        <button type="button" onClick={reabrir} disabled={ocupado} className="mt-2 text-xs underline">Reabrir para o instalador</button>
+      )}
+      {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
+    </>
+  )
+}
+
 function AsBuilt({ projetoId, estado, onMudou }) {
   const [emitindo, setEmitindo] = useState(false)
   const [erro, setErro] = useState(null)
@@ -191,7 +237,7 @@ function AsBuilt({ projetoId, estado, onMudou }) {
   }
   return (
     <>
-      <p className="mt-1 text-xs text-slate-500">Congela o que foi instalado: números de série, dataloggers, medições, unifilar e memorial. Mudou algo na obra depois? Emita nova revisão.</p>
+      <p className="mt-1 text-xs text-slate-500">Congela o que foi instalado: números de série, dataloggers, medições, lista de material da obra, unifilar e memorial. Mudou algo na obra depois? Emita nova revisão.</p>
       {falta.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-sm text-amber-800" aria-label="Falta para o As-Built">{falta.map((f) => <li key={f}>{f}</li>)}</ul>
       )}
@@ -257,6 +303,9 @@ export default function EtapaExecucao({ foco = null }) {
           </Secao>
           <Secao id="comissionamento" titulo="Equipamentos e comissionamento">
             <Equipamentos projetoId={id} estado={estado} onMudou={carregar} />
+          </Secao>
+          <Secao id="lista-obra" titulo="Lista de material da obra">
+            <ListaObra projetoId={id} lista={estado.lista_obra} onMudou={carregar} />
           </Secao>
           <Secao id="asbuilt" titulo="As-Built">
             <AsBuilt projetoId={id} estado={estado} onMudou={carregar} />
