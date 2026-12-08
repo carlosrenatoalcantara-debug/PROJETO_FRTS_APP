@@ -45,7 +45,11 @@ const CampoSchema = new mongoose.Schema({
 }, { _id: false })
 
 const PropostaSchema = new mongoose.Schema({
-  equipamento_id: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  // null em proposta de CADASTRO NOVO (ficha enviada pelo operador, modelo fora do catálogo).
+  equipamento_id: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+  novo: { type: Boolean, default: false },
+  // Pontos da ficha que a leitura não resolve sozinha (MPPTs com correntes diferentes…).
+  alertas: { type: [String], default: [] },
   execucao_id: { type: mongoose.Schema.Types.ObjectId, default: null },
   tipo: String,
   fabricante: String,

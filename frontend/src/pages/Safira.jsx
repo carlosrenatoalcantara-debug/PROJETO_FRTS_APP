@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sparkles, Check, X, ExternalLink, RefreshCw } from 'lucide-react'
+import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
@@ -22,10 +22,12 @@ const COR_STATUS = {
 }
 const ORIGEM = {
   busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
-  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo',
+  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você',
 }
 const ABERTOS = new Set(['pendente', 'escolher_modelo'])
 const mostrar = (v) => (v == null || v === '' ? '—' : Array.isArray(v) ? v.join('/') : String(v))
+/** Valor no formulário de revisão (array de entradas vira "2/1"). */
+const paraTexto = (v) => (v == null ? '' : Array.isArray(v) ? v.join('/') : String(v))
 const linkEdicao = (p) => `/equipamentos/${p.tipo === 'modulo' ? 'modulos' : 'inversores'}?editar=${p.equipamento_id}`
 const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
@@ -41,14 +43,21 @@ function Proposta({ p, aoDecidir }) {
   const [marcados, setMarcados] = useState(() => new Set(p.campos.filter((c) => c.situacao === 'novo' || c.suspeito).map((c) => c.key)))
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState(null)
+  const [feito, setFeito] = useState(null)
+  // Revisão: o operador corrige o que a leitura errou antes de aprovar (só o que mudou vai ao servidor).
+  const [valores, setValores] = useState({})
+  const [identidade, setIdentidade] = useState({ fabricante: p.fabricante ?? '', modelo: p.modelo ?? '' })
   const aberta = ABERTOS.has(p.status)
+  const editavel = p.status === 'pendente'
 
   async function decidir(acao) {
     setOcupado(true); setErro(null)
     try {
-      await chamar(`/api/safira/propostas/${p._id}/${acao}`, {
-        method: 'POST', body: JSON.stringify(acao === 'aprovar' ? { campos: [...marcados] } : {}),
+      const r = await chamar(`/api/safira/propostas/${p._id}/${acao}`, {
+        method: 'POST',
+        body: JSON.stringify(acao === 'aprovar' ? { campos: [...marcados], valores, ...(p.novo ? { identidade } : {}) } : {}),
       })
+      if (r?.criado) setFeito(r.equipamento_id)
       aoDecidir()
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
   }
@@ -60,9 +69,18 @@ function Proposta({ p, aoDecidir }) {
       <CardBody className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>
+            {p.novo && editavel ? (
+              <div className="flex flex-wrap gap-2">
+                <input aria-label="Fabricante" placeholder="Fabricante" value={identidade.fabricante}
+                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                <input aria-label="Modelo" placeholder="Modelo" value={identidade.modelo}
+                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+              </div>
+            ) : <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>}
             <div className="text-xs text-slate-500">
-              {p.tipo === 'modulo' ? 'Módulo' : 'Inversor'} · faltava: {faltam.join(', ') || '—'} · pesquisado em {dataHora(p.criada_em)}
+              {p.tipo === 'modulo' ? 'Módulo' : 'Inversor'}
+              {p.novo ? ' · novo no catálogo' : ` · faltava: ${faltam.join(', ') || '—'}`} · {p.fonte?.origem === 'ficha_enviada' ? 'lido' : 'pesquisado'} em {dataHora(p.criada_em)}
+              {p.fonte?.arquivo ? ` · ${p.fonte.arquivo}` : ''}
             </div>
           </div>
           <span className={`text-xs px-2 py-1 rounded ${COR_STATUS[p.status] ?? ''}`}>{ROTULO_STATUS[p.status] ?? p.status}</span>
@@ -74,6 +92,12 @@ function Proposta({ p, aoDecidir }) {
           </a>
         )}
         {p.mensagem && <p className="text-sm text-slate-700">{p.mensagem}</p>}
+        {p.alertas?.length > 0 && (
+          <ul className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" aria-label="Conferir na ficha">
+            {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
+          </ul>
+        )}
+        {editavel && <p className="text-xs text-slate-500">Leitura errada? Corrija o valor na coluna “Na ficha” antes de aprovar.</p>}
 
         {p.campos.length > 0 && (
           <table className="w-full text-sm">
@@ -90,7 +114,11 @@ function Proposta({ p, aoDecidir }) {
                   <td className="py-1">{c.label}</td>
                   <td>{mostrar(c.atual)}</td>
                   <td className="font-medium">
-                    {mostrar(c.proposto)}
+                    {editavel
+                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-slate-300 px-1 py-0.5 text-sm"
+                          value={c.key in valores ? valores[c.key] : paraTexto(c.proposto)}
+                          onChange={(e) => setValores((v) => ({ ...v, [c.key]: e.target.value }))} />
+                      : mostrar(c.proposto)}
                     {c.outra_versao_diz && <div className="text-xs text-amber-700">outra versão da ficha diz {mostrar(c.outra_versao_diz.valor)}</div>}
                   </td>
                   <td>
@@ -111,8 +139,56 @@ function Proposta({ p, aoDecidir }) {
             </Button>
           )}
           {aberta && <Button tamanho="sm" variante="secundario" icone={X} disabled={ocupado} onClick={() => decidir('rejeitar')}>Rejeitar</Button>}
-          <Link to={linkEdicao(p)} className="text-sm text-primary-700 hover:underline self-center">Abrir o cadastro</Link>
+          {(p.equipamento_id || feito) && (
+            <Link to={linkEdicao({ ...p, equipamento_id: p.equipamento_id ?? feito })} className="text-sm text-primary-700 hover:underline self-center">Abrir o cadastro</Link>
+          )}
         </div>
+      </CardBody>
+    </Card>
+  )
+}
+
+/**
+ * Ficha enviada: quando o leitor comum do cadastro não resolve, a Safira lê o
+ * PDF e monta propostas (cadastro novo ou completar o existente) para aprovar.
+ */
+export function EnviarFicha({ aoTerminar }) {
+  const [arquivo, setArquivo] = useState(null)
+  const [tipo, setTipo] = useState('inversor')
+  const [lendo, setLendo] = useState(false)
+  const [msg, setMsg] = useState(null)
+  async function ler() {
+    setLendo(true); setMsg(null)
+    try {
+      const fd = new FormData(); fd.append('tipo', tipo); fd.append('pdf', arquivo)
+      const res = await fetch('/api/safira/ficha', { method: 'POST', body: fd })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || j?.ok === false) throw new Error(j?.erro || `Erro ${res.status}`)
+      const n = j.propostas?.length ?? 0
+      const novos = (j.propostas ?? []).filter((p) => p.novo).length
+      setMsg(`${n} modelo(s) lido(s): ${novos} novo(s) no catálogo, ${n - novos} já cadastrado(s). Revise abaixo e aprove.`)
+      aoTerminar?.()
+    } catch (e) { setMsg(e.message) } finally { setLendo(false) }
+  }
+  return (
+    <Card>
+      <CardBody className="space-y-2">
+        <h2 className="font-semibold text-slate-800">Cadastrar por ficha</h2>
+        <p className="text-sm text-slate-600">
+          O leitor do cadastro não colocou o equipamento na lista? Envie a ficha (PDF) aqui. A Safira lê cada modelo, aponta o que
+          precisa conferir e monta a proposta. O catálogo só muda quando você aprova.
+        </p>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
+            <option value="inversor">Inversor / microinversor</option>
+            <option value="modulo">Módulo</option>
+          </select>
+          <input aria-label="PDF da ficha" type="file" accept="application/pdf,.pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+          <Button tamanho="sm" icone={Upload} carregando={lendo} disabled={!arquivo || lendo} onClick={ler}>
+            {lendo ? 'Lendo a ficha (até 1 min)…' : 'Ler ficha'}
+          </Button>
+        </div>
+        {msg && <p className="text-sm text-slate-700" role="status">{msg}</p>}
       </CardBody>
     </Card>
   )
@@ -195,7 +271,8 @@ export default function Safira() {
   // Só a proposta mais recente de cada equipamento entra na fila.
   const recentes = useMemo(() => {
     const vistos = new Set()
-    return propostas.filter((p) => (vistos.has(p.equipamento_id) ? false : vistos.add(p.equipamento_id)))
+    // Cadastro novo ainda sem equipamento: cada proposta é a sua própria chave.
+    return propostas.filter((p) => { const k = p.equipamento_id ?? p._id; return vistos.has(k) ? false : vistos.add(k) })
   }, [propostas])
   const abertas = recentes.filter((p) => ABERTOS.has(p.status))
   const historico = recentes.filter((p) => !ABERTOS.has(p.status))
@@ -229,6 +306,8 @@ export default function Safira() {
         </div>
       )}
       {erro && <p className="text-sm text-red-700">{erro}</p>}
+
+      <EnviarFicha aoTerminar={carregar} />
 
       <h2 className="font-semibold text-slate-800">Para você decidir ({abertas.length})</h2>
       {abertas.length === 0 && <p className="text-sm text-slate-500">Nenhuma proposta aguardando.</p>}

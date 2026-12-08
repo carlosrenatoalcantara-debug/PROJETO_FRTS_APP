@@ -53,7 +53,7 @@ describe('Safira', () => {
     fireEvent.click(screen.getByText('Aprovar 1 campo(s)'))
     await waitFor(() => {
       const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/p1/aprovar')
-      expect(JSON.parse(chamada[1].body)).toEqual({ campos: ['coef_temp_voc'] })
+      expect(JSON.parse(chamada[1].body)).toEqual({ campos: ['coef_temp_voc'], valores: {} })
     })
   })
 
@@ -125,5 +125,61 @@ describe('Safira', () => {
     render(<MemoryRouter><Safira /></MemoryRouter>)
     expect((await screen.findByLabelText('Aprovar Potência máxima')).checked).toBe(true)
     expect(screen.getByText(/cadastro incoerente: potência máxima 2000 kW/)).toBeTruthy()
+  })
+})
+
+/** Cadastrar por ficha (2026-12-07): ficha enviada → proposta de cadastro novo, revisada antes de aprovar. */
+const NOVO = {
+  _id: 'n1', equipamento_id: null, novo: true, tipo: 'inversor', fabricante: 'AUXSOL', modelo: 'ASN-7.5SL-G2-PRO',
+  status: 'pendente', criada_em: '2026-12-07T10:00:00Z', lacunas: {},
+  fonte: { origem: 'ficha_enviada', arquivo: 'auxsol.pdf', modelo_ficha: 'ASN-7.5SL-G2-PRO' },
+  alertas: ['A ficha traz correntes diferentes por MPPT (32 A / 18 A; 40 A / 23 A).'],
+  campos: [
+    { key: 'corrente_max_por_mppt', label: 'Corrente máx. por MPPT (A)', atual: null, proposto: 32, situacao: 'novo' },
+    { key: 'entradas_por_mppt', label: 'Entradas por MPPT', atual: null, proposto: [2, 2, 2], situacao: 'novo' },
+  ],
+}
+
+describe('Safira — cadastrar por ficha', () => {
+  function montarNovo() {
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false, rodada: null })
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [NOVO] })
+      if (url === '/api/safira/propostas/n1/aprovar' && op.method === 'POST') return resp({ ok: true, criado: true, equipamento_id: 'eq9', aplicados: ['corrente_max_por_mppt'] })
+      if (url === '/api/safira/ficha' && op.method === 'POST') return resp({ ok: true, propostas: [{ novo: true }, { novo: false }] }, 201)
+      return resp({ ok: false, erro: 'inesperado' }, 500)
+    })
+    return render(<MemoryRouter><Safira /></MemoryRouter>)
+  }
+
+  it('proposta nova: alerta de MPPT, sem link de cadastro, corrige valor e identidade antes de aprovar', async () => {
+    montarNovo()
+    expect(await screen.findByText(/correntes diferentes por MPPT/)).toBeTruthy()
+    expect(screen.getByText(/novo no catálogo/)).toBeTruthy()
+    expect(screen.queryByText('Abrir o cadastro')).toBeNull()
+    expect(screen.getByLabelText('Valor Entradas por MPPT').value).toBe('2/2/2')
+    fireEvent.change(screen.getByLabelText('Valor Corrente máx. por MPPT (A)'), { target: { value: '18' } })
+    fireEvent.change(screen.getByLabelText('Valor Entradas por MPPT'), { target: { value: '2/1' } })
+    fireEvent.change(screen.getByLabelText('Fabricante'), { target: { value: 'Auxsol' } })
+    fireEvent.click(screen.getByText('Aprovar 2 campo(s)'))
+    await waitFor(() => {
+      const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/n1/aprovar')
+      expect(JSON.parse(chamada[1].body)).toEqual({
+        campos: ['corrente_max_por_mppt', 'entradas_por_mppt'],
+        valores: { corrente_max_por_mppt: '18', entradas_por_mppt: '2/1' },
+        identidade: { fabricante: 'Auxsol', modelo: 'ASN-7.5SL-G2-PRO' },
+      })
+    })
+  })
+
+  it('envia o PDF e diz quantos modelos são novos', async () => {
+    montarNovo()
+    const input = await screen.findByLabelText('PDF da ficha')
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], 'auxsol.pdf', { type: 'application/pdf' })] } })
+    fireEvent.click(screen.getByText('Ler ficha'))
+    expect(await screen.findByText(/2 modelo\(s\) lido\(s\): 1 novo\(s\)/)).toBeTruthy()
+    const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/ficha')
+    expect(chamada[1].body instanceof FormData).toBe(true)
+    expect(chamada[1].body.get('tipo')).toBe('inversor')
   })
 })

@@ -8,12 +8,13 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import {
   iniciarRodada, rodadaEmAndamento, ultimaRodada, listarPropostas,
-  aprovarProposta, rejeitarProposta, ErroSafira, idsDoProjeto,
+  aprovarProposta, rejeitarProposta, ErroSafira, idsDoProjeto, propostasPorFicha,
 } from '../services/safiraService.js'
+import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 import { unificar } from '../services/safiraUnificar.js'
 
 const router = Router()
-const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409 }
+const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409 }
 const quem = (req) => req.auth?.email ?? req.auth?.id ?? null
 
 function falha(res, err) {
@@ -52,7 +53,7 @@ router.get('/propostas', async (req, res) => {
 router.post('/propostas/:id/aprovar', async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
-    res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req))) })
+    res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req), { valores: req.body?.valores, identidade: req.body?.identidade })) })
   } catch (err) { falha(res, err) }
 })
 
@@ -60,6 +61,20 @@ router.post('/propostas/:id/rejeitar', async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
     res.json(await rejeitarProposta(req.params.id, quem(req)))
+  } catch (err) { falha(res, err) }
+})
+
+/**
+ * Ficha enviada pelo operador (multipart: pdf, tipo). Lê pelo pipeline do
+ * cadastro e devolve as propostas (uma por modelo do PDF). Não grava no catálogo.
+ */
+router.post('/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) => {
+  try {
+    if (req.file && req.file.mimetype !== 'application/pdf' && !/\.pdf$/i.test(req.file.originalname ?? '')) {
+      return res.status(400).json({ ok: false, codigo: 'NAO_PDF', erro: 'Envie a ficha em PDF.' })
+    }
+    const r = await propostasPorFicha({ buffer: req.file?.buffer, arquivo: req.file?.originalname ?? null, tipo: req.body?.tipo || 'inversor' })
+    res.status(201).json({ ok: true, ...r })
   } catch (err) { falha(res, err) }
 })
 

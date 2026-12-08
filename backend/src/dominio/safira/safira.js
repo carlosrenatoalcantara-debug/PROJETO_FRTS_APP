@@ -209,6 +209,72 @@ export function propostaDeFalha(equipamento, lacunas, status, mensagem) {
   }
 }
 
+/**
+ * Ficha enviada pelo operador — pontos que a leitura automática não resolve.
+ * Caso real (AUXSOL ASN-7.5SL, 07/12): "32A/18A" e "40A/23A" = MPPTs com
+ * correntes diferentes; o leitor gravou 32 A para todos e trocou MPPT × entradas.
+ * @param {string} tipo
+ * @param {object} esp   especificações lidas
+ * @param {string} texto texto da ficha (camada do PDF ou OCR)
+ * @returns {string[]}
+ */
+export function alertasDaFicha(tipo, esp = {}, texto = '') {
+  const out = []
+  if (tipo === 'inversor') {
+    const pares = [...String(texto).matchAll(/(\d+(?:[.,]\d+)?)\s*A\s*\/\s*(\d+(?:[.,]\d+)?)\s*A\b/g)]
+      .filter((m) => num(m[1]) !== num(m[2])).map((m) => `${m[1]} A / ${m[2]} A`)
+    if (pares.length) {
+      out.push(`A ficha traz correntes diferentes por MPPT (${[...new Set(pares)].join('; ')}). O catálogo guarda um valor só: `
+        + 'grave o MENOR em corrente por MPPT e Isc (lado seguro) e confira na tabela quantos MPPTs e quantas entradas por MPPT.')
+    }
+    const n = num(esp.n_mppts)
+    const ent = Array.isArray(esp.entradas_por_mppt) ? esp.entradas_por_mppt : null
+    if (n && ent && ent.length !== n) out.push(`Leitura incoerente: ${n} MPPT(s), mas entradas por MPPT = ${ent.join('/')}.`)
+  }
+  for (const s of valoresSuspeitos({ tipo, especificacoes: esp })) out.push(`Confira ${s.campo}: ${s.motivo}.`)
+  return out
+}
+
+/**
+ * Proposta de CADASTRO NOVO a partir de uma ficha enviada (modelo fora do
+ * catálogo). Todos os campos lidos entram como "novo"; nada grava sem aprovação.
+ * @param {{tipo, fabricante, modelo, especificacoes}} item  variante lida no PDF
+ * @param {{arquivo?: string, alertas?: string[]}} ctx
+ */
+export function propostaNova(item, { arquivo = null, alertas = [] } = {}) {
+  const linhas = compararComFicha(item.tipo, {}, item.especificacoes || {})
+  const campos = linhas.filter((l) => l.situacao !== SITUACAO.CONFERE).map((l) => ({
+    key: l.campo.key, label: l.campo.label, atual: null, proposto: l.proposto, situacao: l.situacao, outra_versao_diz: null, suspeito: null,
+  }))
+  return {
+    equipamento_id: null, novo: true, tipo: item.tipo,
+    fabricante: fabricanteAusente(item.fabricante) ? null : String(item.fabricante).trim(),
+    modelo: String(item.modelo ?? '').trim() || null,
+    lacunas: lacunasDoEquipamento(item.tipo, item.especificacoes || {}),
+    status: campos.length ? STATUS_PROPOSTA.PENDENTE : STATUS_PROPOSTA.ESCOLHER_MODELO,
+    campos, confere: 0, especificacoes_ficha: item.especificacoes || {},
+    fonte: { origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo ?? null, fabricante_ficha: item.fabricante ?? null },
+    alertas,
+    mensagem: campos.length ? 'Modelo fora do catálogo: aprovar cria o cadastro.' : 'A ficha não trouxe dados técnicos legíveis deste modelo.',
+  }
+}
+
+/**
+ * Valor digitado pelo operador na revisão (texto do formulário) → tipo do campo.
+ * "2/1" em entradas por MPPT vira [2, 1]; número com vírgula vira número.
+ */
+export function valorRevisado(key, v) {
+  if (v === null || v === undefined) return null
+  const s = String(v).trim()
+  if (!s) return null
+  if (key === 'entradas_por_mppt') {
+    const partes = s.split(/[/,;\s]+/).map(Number)
+    return partes.length && partes.every((x) => Number.isInteger(x) && x > 0) ? partes : null
+  }
+  const n = Number(s.replace(',', '.'))
+  return /^-?\d+(?:[.,]\d+)?$/.test(s) && Number.isFinite(n) ? n : s
+}
+
 /** Contagem por status para o resumo da rodada. */
 export function resumir(propostas = []) {
   const r = {}

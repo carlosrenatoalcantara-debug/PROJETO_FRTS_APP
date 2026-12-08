@@ -11,7 +11,10 @@ import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from
 import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora,
   CAMPOS_IDENTIDADE, LIMITE_POR_RODADA,
+  alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro,
 } from '../dominio/safira/safira.js'
+import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
+import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
@@ -189,18 +192,108 @@ export async function ultimaRodada() {
  * @param {string} id
  * @param {string[]} campos  chaves aprovadas
  */
-export async function aprovarProposta(id, campos, por = null) {
+/**
+ * Ficha enviada pelo operador (o leitor comum não cadastrou, ou para conferir).
+ * Lê pelo MESMO pipeline do cadastro e gera uma proposta por modelo do PDF:
+ * modelo já no catálogo → proposta de completar/corrigir; fora → cadastro novo.
+ * @returns {Promise<{propostas: object[]}>}
+ */
+export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'inversor', deps = {} }) {
+  if (!['modulo', 'inversor'].includes(tipo)) throw new ErroSafira('TIPO_INVALIDO', 'Tipo deve ser módulo ou inversor.')
+  if (!buffer?.length) throw new ErroSafira('SEM_ARQUIVO', 'Envie o PDF da ficha.')
+  const ler = deps.extrair ?? (async (buf, t) => {
+    const { extrairVariantesDoPdf } = await import('../controllers/datasheetMultiController.js')
+    const x = await extrairVariantesDoPdf(buf, { tipoEsperado: t })
+    return { r: x.r, texto: x.textoOCR }
+  })
+  const { r, texto } = await ler(buffer, tipo)
+  const itens = (r?.itens ?? []).filter((i) => String(i?.modelo ?? '').trim())
+  if (!itens.length) throw new ErroSafira('EXTRACAO_VAZIA', 'A Safira não identificou nenhum modelo nesta ficha. Confira se é a ficha técnica (datasheet) do equipamento.')
+
+  const existentes = await Equipamento.find({ tipo }).select('tipo fabricante modelo').lean()
+  const feitas = []
+  for (const bruto of itens) {
+    const item = { ...bruto, tipo }
+    const { fabricante } = resolverFabricante({ ...item, modelo: String(item.modelo).trim() }, existentes)
+    const alertas = alertasDaFicha(tipo, item.especificacoes || {}, texto)
+    const igual = acharExistente({ tipo, fabricante, modelo: String(item.modelo).trim() }, existentes)
+    let proposta
+    if (igual) {
+      const eq = await Equipamento.findById(igual._id).lean()
+      const { lacunas } = pendenciasDoCadastro(eq)
+      proposta = montarProposta(eq, lacunas, {
+        especificacoes: item.especificacoes || {}, origem: 'ficha_enviada', url: null,
+        modelo_ficha: item.modelo, fabricante_ficha: item.fabricante ?? null,
+      })
+      proposta.fonte = { ...(proposta.fonte ?? {}), arquivo }
+      proposta.alertas = alertas
+    } else {
+      proposta = propostaNova({ ...item, fabricante }, { arquivo, alertas })
+    }
+    const doc = await SafiraProposta.create(proposta)
+    const { especificacoes_ficha: _e, ficha: _f, ...leve } = doc.toObject()
+    feitas.push(leve)
+  }
+  return { propostas: feitas }
+}
+
+/** Valores corrigidos na revisão entram por cima do que a ficha disse (só chaves da proposta). */
+function comRevisao(proposta, valores) {
+  const base = { ...(proposta.especificacoes_ficha || {}) }
+  const chaves = new Set(proposta.campos.map((c) => c.key))
+  for (const [k, v] of Object.entries(valores && typeof valores === 'object' ? valores : {})) {
+    if (!chaves.has(k) || CAMPOS_IDENTIDADE[k]) continue
+    const val = valorRevisado(k, v)
+    if (val !== null) base[k] = val
+  }
+  return base
+}
+
+/** Aprovação de cadastro NOVO: cria o equipamento só com os campos marcados. */
+async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
+  const fabricante = String(identidade?.fabricante ?? proposta.fabricante ?? '').trim().slice(0, 200)
+  const modelo = String(identidade?.modelo ?? proposta.modelo ?? '').trim().slice(0, 200)
+  if (fabricanteAusente(fabricante)) throw new ErroSafira('SEM_FABRICANTE', 'Informe o fabricante antes de aprovar.')
+  if (!modelo) throw new ErroSafira('SEM_MODELO', 'Informe o modelo antes de aprovar.')
+  const existentes = await Equipamento.find({ tipo: proposta.tipo }).select('tipo fabricante modelo').lean()
+  const ja = acharExistente({ tipo: proposta.tipo, fabricante, modelo }, existentes)
+  if (ja) throw new ErroSafira('JA_EXISTE', `Já existe no catálogo: ${ja.fabricante} ${ja.modelo}. Rejeite esta proposta e envie a ficha de novo para completar o cadastro existente.`)
+
+  const linhas = compararComFicha(proposta.tipo, {}, comRevisao(proposta, valores))
+    .map((l) => ({ ...l, marcado: escolhidos.has(l.campo.key) }))
+  const { especificacoes, fonte } = aplicarFicha({}, linhas, { url: null, modelo: proposta.fonte?.modelo_ficha ?? modelo, fonte: 'safira' })
+  if (!Object.keys(especificacoes).length) throw new ErroSafira('SEM_CAMPOS', 'Marque ao menos um campo técnico para cadastrar.')
+  const fd = {}
+  for (const [k, v] of Object.entries(fonte)) fd[k] = { ...v, arquivo: proposta.fonte?.arquivo ?? null, aprovado_por: por }
+  const novo = new Equipamento({
+    tipo: proposta.tipo, fabricante, modelo, especificacoes, preco_sugerido: 0, fonte_dados: fd,
+    origem: { tipo: 'manual', fonte: `Safira — ficha enviada${proposta.fonte?.arquivo ? `: ${proposta.fonte.arquivo}` : ''}`, em: new Date() },
+  })
+  await novo.save()
+  proposta.equipamento_id = novo._id
+  proposta.fabricante = fabricante
+  proposta.modelo = modelo
+  proposta.status = STATUS_PROPOSTA.APROVADA
+  proposta.decidida_em = new Date()
+  proposta.decidida_por = por
+  proposta.aplicados = Object.keys(fonte)
+  await proposta.save()
+  return { aplicados: proposta.aplicados, equipamento_id: String(novo._id), criado: true }
+}
+
+export async function aprovarProposta(id, campos, por = null, { valores = null, identidade = null } = {}) {
   const proposta = await SafiraProposta.findById(id)
   if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
   if (proposta.status !== STATUS_PROPOSTA.PENDENTE) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não está pendente.')
   const escolhidos = new Set((Array.isArray(campos) ? campos : []).map(String))
   if (!escolhidos.size) throw new ErroSafira('SEM_CAMPOS', 'Marque ao menos um campo para aprovar.')
+  if (proposta.novo) return aprovarNovo(proposta, escolhidos, { valores, identidade }, por)
 
   const equipamento = await Equipamento.findById(proposta.equipamento_id)
   if (!equipamento) throw new ErroSafira('EQUIPAMENTO_SUMIU', 'O equipamento desta proposta não existe mais.')
 
   const atual = equipamento.especificacoes || {}
-  const linhas = compararComFicha(equipamento.tipo, atual, proposta.especificacoes_ficha || {})
+  const linhas = compararComFicha(equipamento.tipo, atual, comRevisao(proposta, valores))
     .map((l) => ({ ...l, marcado: escolhidos.has(l.campo.key) && l.situacao !== SITUACAO.CONFERE }))
   const origem = { url: proposta.fonte?.url ?? null, modelo: proposta.fonte?.modelo_ficha ?? null }
   const { especificacoes, fonte } = aplicarFicha(atual, linhas, { ...origem, fonte: 'safira' })
