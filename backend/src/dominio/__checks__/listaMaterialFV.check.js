@@ -12,7 +12,7 @@
  *   node backend/src/dominio/__checks__/listaMaterialFV.check.js
  */
 import { gerarUnifilarDoProjeto } from '../unifilar/index.js'
-import { montarListaMaterialFV, ISOLAMENTO } from '../materiais/listaMaterialFV.js'
+import { montarListaMaterialFV, ISOLAMENTO, PADRAO_OBRA } from '../materiais/listaMaterialFV.js'
 import { assinaturaIdentidade } from '../../services/materialMatcherService.js'
 
 let falhas = 0
@@ -41,7 +41,17 @@ const lS = montarListaMaterialFV({ projeto: projString, unifilar: uS })
 ok(lS.impedimento === null && lS.itens.length > 0, `lista string montada (${lS.itens.length} itens)`)
 const solar = lS.itens.find((i) => i.categoria === 'cabos' && spec(i, 'tensao_isolamento_v') === ISOLAMENTO.SOLAR)
 ok(solar && Number(spec(solar, 'bitola_mm2')) === Number(uS.especificacoes.cabo_dc_mm2), `cabo solar = do unifilar (${spec(solar ?? { especificacoes: [] }, 'bitola_mm2')} mm²)`)
-ok(lS.itens.filter((i) => i.categoria === 'cabos').every((i) => i.quantidade === null), 'metragem de cabo nunca estimada (informar)')
+if (process.env.MOSTRAR_LISTA) for (const i of lS.itens) console.log('   S', i.grupo, '|', i.descricao, '|', i.quantidade, i.unidade, '|', i.nota ?? '')
+// ── Padrão de obra (2026-12-08) ──
+const q = (l, re) => l.itens.find((i) => re.test(i.descricao))?.quantidade
+const nStr = (uS.modelo?.mppts ?? []).reduce((s, m) => s + m.numStrings, 0)
+ok(solar.quantidade === 2 * nStr * PADRAO_OBRA.metros_por_condutor, `cabo solar: 25 m × 2 condutores × ${nStr} strings = ${solar.quantidade} m`)
+ok(q(lS, /^Cabo .*450\/750$/) === 2 * 25 && q(lS, /verde\/amarelo/) === 25, 'mono: CA 2 × 25 m (fase + neutro), terra 25 m')
+ok(lS.itens.filter((i) => /^Eletroduto/.test(i.descricao)).reduce((s, i) => s + i.quantidade, 0) === 2 * 9 && q(lS, /^Curva/) === 6, 'eletroduto: 2 percursos × 9 barras; curva 1 a cada 3')
+ok(q(lS, /^Abraçadeira/) === 54 && q(lS, /^Parafuso/) === 54 && q(lS, /^Bucha/) === 54, 'fixação: 3 de cada por eletroduto')
+ok(lS.itens.some((i) => /^Eletroduto PVC rígido 3\/4"/.test(i.descricao)) && lS.itens.some((i) => /^Eletroduto PVC rígido 1"/.test(i.descricao)), 'diâmetro por percurso: CC 4 mm² → 3/4"; CA 10 mm² → 1"')
+ok(q(lS, /^DPS CA/) === 1 && lS.itens.some((i) => i.descricao === 'Quadro de sobrepor 4 posições'), 'mono: 1 DPS CA; quadro de 4 posições (1 disjuntor + 1 DPS)')
+ok(q(lS, /^Barra de aterramento/) === 1, 'barra de aterramento com conectores')
 const djCA = lS.itens.find((i) => /^Disjuntor/.test(i.descricao))
 ok(djCA && djCA.descricao.includes(`${uS.especificacoes.disjuntor_ac_a} A`) && djCA.quantidade === 1, `disjuntor CA = do unifilar (${djCA?.descricao})`)
 const fus = lS.itens.filter((i) => /^Fusível gPV/.test(i.descricao))
@@ -82,6 +92,7 @@ const projAmpl = {
 const uA = gerarUnifilarDoProjeto(projAmpl, { moduloCatalogo: MOD, modulosCatalogo: { m1: MOD }, inversoresCatalogo: { u1: MICRO } })
 ok(uA.modelo_integrado, 'ampliação desenha com integrado')
 const lA = montarListaMaterialFV({ projeto: projAmpl, unifilar: uA })
+if (process.env.MOSTRAR_LISTA) for (const i of lA.itens) console.log('   A', i.grupo, '|', i.descricao, '|', i.quantidade, i.unidade, '|', i.nota ?? '')
 const origens = lA.itens.flatMap((i) => i.origens)
 ok(!origens.some((o) => /existente/i.test(o)), 'arranjo existente não entra na lista')
 ok(origens.some((o) => /ramal L3/.test(o)), 'ramal novo (L3) entra')
@@ -89,6 +100,10 @@ const geral = lA.itens.find((i) => i.origens.some((o) => /Sistema completo · ge
 const gInt = uA.modelo_integrado.circuito_geral
 ok(geral && geral.descricao === `Disjuntor 3P ${gInt.disjuntor_a} A`, `geral do integrado (${geral?.descricao})`)
 ok(!lA.itens.some((i) => i.origens.some((o) => /Ampliação · geral/.test(o))), 'sem geral duplicado do arranjo novo')
+ok(q(lA, /^DPS CA/) === 3 && lA.itens.some((i) => /^Quadro de sobrepor (6|8) posições/.test(i.descricao)), 'tri: 3 DPS CA; quadro com ≥ 6 posições')
+ok(/confira se o quadro existente/.test(lA.itens.find((i) => /^Quadro/.test(i.descricao))?.nota ?? ''), 'ampliação: avisa conferir o quadro existente')
+const cabo4 = lA.itens.find((i) => /^Cabo 4mm² 450\/750$/.test(i.descricao))
+ok(cabo4?.quantidade === (2 + 4) * 25 && /ramal/.test(cabo4.nota) && /padrão de entrada/.test(cabo4.nota), `mesmo cabo no ramal e no geral: soma e as duas notas (${cabo4?.quantidade} m)`)
 
 // ── 3 · Impedido ────────────────────────────────────────────────────────────
 const lI = montarListaMaterialFV({ unifilar: { impedimento: { codigo: 'X', motivo: 'm' } } })

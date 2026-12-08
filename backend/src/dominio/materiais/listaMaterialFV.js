@@ -6,9 +6,25 @@
  * Catálogo Mestre de Materiais (categoria + especificações do template), para
  * o matcher achar o material cadastrado — o mesmo catálogo do EV.
  *
- * Quantidade só quando o modelo a determina (nº de disjuntores, fusíveis).
- * Metragem de cabo depende da obra: vem `null` ("informar"), nunca estimada.
+ * Quantidade: o que o modelo determina (disjuntores, fusíveis) e, desde
+ * 2026-12-08, o PADRÃO DE OBRA da Forte Solar para o resto (regra do usuário):
+ *   • cabo: 25 m por condutor (cada perna/cor);
+ *   • eletroduto: 1 barra a cada 3 m de percurso (25 m por circuito);
+ *   • fixação: 3 parafusos, 3 buchas e 3 abraçadeiras por eletroduto;
+ *   • curva: 1 a cada 3 eletrodutos;
+ *   • quadro de sobrepor com posições para os disjuntores + DPS CA;
+ *   • DPS CA: 1 por fase; barra de aterramento com conectores.
+ * É estimativa de projeto: o instalador ajusta na lista da obra (link).
  */
+
+/** Padrão de obra (2026-12-08). Mudar aqui muda a lista inteira. */
+export const PADRAO_OBRA = Object.freeze({
+  metros_por_condutor: 25,
+  metros_por_eletroduto: 3,
+  fixacao_por_eletroduto: 3,
+  eletrodutos_por_curva: 3,
+  posicoes_quadro: [4, 6, 8, 12, 16, 18, 24, 36, 48],
+})
 
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
 const br = (v) => String(v).replace('.', ',')
@@ -17,13 +33,14 @@ const polos = (fases) => (Number(fases) === 3 ? '3P' : Number(fases) === 2 ? '2P
 /** Isolamento dos cabos (enum do template `cabos`). */
 export const ISOLAMENTO = Object.freeze({ CA: '450/750', SOLAR: '1,8kV CC' })
 
-function cabo({ bitola, isolamento, grupo, origem, nota = null, cor = null }) {
+function cabo({ bitola, isolamento, grupo, origem, nota = null, cor = null, condutores = null }) {
   const b = num(bitola)
   if (b === null) return null
+  const n = num(condutores)
   return {
     grupo, origem, nota,
     descricao: `Cabo ${br(b)}mm² ${isolamento === ISOLAMENTO.SOLAR ? 'solar ' : ''}${isolamento}${cor ? ` ${cor}` : ''}`,
-    categoria: 'cabos', unidade: 'm', quantidade: null,
+    categoria: 'cabos', unidade: 'm', quantidade: n === null ? null : n * PADRAO_OBRA.metros_por_condutor,
     especificacoes: [
       { chave: 'bitola_mm2', valor: String(b), unidade: 'mm²' },
       { chave: 'n_condutores', valor: '1', unidade: null },
@@ -41,15 +58,27 @@ function protecao(tipo, { grupo, origem, quantidade = null, nota = null }) {
   }
 }
 
+/** Condutores do circuito CA: fases + neutro. */
+const condutoresCA = (fases) => (Number(fases) === 3 ? 4 : Number(fases) === 2 ? 3 : 2)
+const coresCA = (fases) => (Number(fases) === 3 ? 'fases preto, vermelho e branco; neutro azul'
+  : Number(fases) === 2 ? 'fases preto e vermelho; neutro azul' : 'fase preto; neutro azul')
+const notaCabo = (n, quais) => `${PADRAO_OBRA.metros_por_condutor} m por condutor × ${n} (${quais}). Ajuste na obra.`
+
+/** Item genérico do catálogo identificado por `tipo`. */
+const item = (categoria, tipo, { grupo, origem = 'Instalação', quantidade, unidade = 'un', nota = null }) =>
+  ({ grupo, origem, nota, descricao: tipo, categoria, unidade, quantidade, especificacoes: [{ chave: 'tipo', valor: tipo, unidade: null }] })
+
 const disjuntor = (In, fases, opts) => (num(In) === null ? null : protecao(`Disjuntor ${polos(fases)} ${num(In)} A`, opts))
 
 // ─── String ─────────────────────────────────────────────────────────────────
 
-function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada' }) {
+function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada', obra }) {
   const out = []
   const origem = rotulo
+  const fases = m.sistema?.fasesAC
+  const nStrings = (m.mppts ?? []).reduce((s, mp) => s + (num(mp.numStrings) ?? 0), 0) * nInversores
   out.push(cabo({ bitola: m.cabos?.dc?.secao, isolamento: ISOLAMENTO.SOLAR, grupo: 'CC', origem,
-    nota: 'Metragem: ida e volta de cada string até o inversor.' }))
+    condutores: nStrings ? 2 * nStrings : null, nota: nStrings ? notaCabo(2 * nStrings, `${nStrings} string(s): positivo vermelho e negativo preto`) : 'Metragem: ida e volta de cada string até o inversor.' }))
   for (const mp of m.mppts ?? []) {
     if (!mp.fusivel?.exigido || num(mp.fusivel.corrente_a) === null) continue
     const tensao = num(mp.vocMax) !== null && mp.vocMax > 1000 ? 1500 : 1000
@@ -63,9 +92,16 @@ function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada' }) {
     const dps = m.protecoes?.dps
     if (dps?.modelo) out.push(protecao(`DPS CC ${dps.modelo.replace(/^DPS DC\s*/i, '')} ${dps.nivel}`.trim(), { grupo: 'CC', origem, nota: `Uc ≥ ${dps.ucMin} V` }))
   }
-  out.push(disjuntor(m.protecoes?.djACamp, m.sistema?.fasesAC, { grupo: 'CA', origem, quantidade: nInversores, nota: 'Saída CA de cada inversor.' }))
-  out.push(cabo({ bitola: m.cabos?.ac?.secao, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem, nota: 'Metragem: inversor até o quadro.' }))
-  if (m.cabos?.aterramento) out.push(cabo({ bitola: m.cabos.aterramento, isolamento: ISOLAMENTO.CA, grupo: 'Aterramento', origem, cor: 'verde/amarelo' }))
+  out.push(disjuntor(m.protecoes?.djACamp, fases, { grupo: 'CA', origem, quantidade: nInversores, nota: 'Saída CA de cada inversor.' }))
+  out.push(cabo({ bitola: m.cabos?.ac?.secao, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem,
+    condutores: condutoresCA(fases) * nInversores, nota: notaCabo(condutoresCA(fases) * nInversores, `inversor até o quadro: ${coresCA(fases)}`) }))
+  if (m.cabos?.aterramento) {
+    out.push(cabo({ bitola: m.cabos.aterramento, isolamento: ISOLAMENTO.CA, grupo: 'Aterramento', origem, cor: 'verde/amarelo',
+      condutores: nInversores, nota: notaCabo(nInversores, 'terra') }))
+  }
+  // Percursos: CC (módulos → inversor) e CA (inversor → quadro), um de cada por inversor.
+  obra.percursos.push(...Array(nInversores).fill(num(m.cabos?.dc?.secao) ?? 0), ...Array(nInversores).fill(num(m.cabos?.ac?.secao) ?? 0))
+  obra.fases = Math.max(obra.fases, Number(fases) || 1)
   return out
 }
 
@@ -77,18 +113,68 @@ function itensMicroCC(m, { rotulo }) {
     nota: 'Só se o cabo do módulo não alcançar o micro (extensão).' })]
 }
 
-function itensMicroCA(m, { rotulo, ramais = true, geral = true }) {
+function itensMicroCA(m, { rotulo, ramais = true, geral = true, obra }) {
   const out = []
+  const terra = (bitola, origem, quais) => cabo({ bitola, isolamento: ISOLAMENTO.CA, grupo: 'Aterramento', origem, cor: 'verde/amarelo',
+    condutores: 1, nota: notaCabo(1, quais) })
   for (const r of ramais ? (m.ramais ?? []) : []) {
     const origem = `${rotulo} · ramal ${r.fase ?? '—'}`
     out.push(disjuntor(r.disjuntor_a, 1, { grupo: 'CA', origem, quantidade: 1 }))
-    out.push(cabo({ bitola: r.cabo_mm2, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem, nota: 'Metragem: ramal até o quadro.' }))
+    out.push(cabo({ bitola: r.cabo_mm2, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem, condutores: 2,
+      nota: notaCabo(2, 'ramal até o quadro: fase preto; neutro azul') }))
+    out.push(terra(r.cabo_mm2, origem, 'terra do ramal'))
+    obra.percursos.push(num(r.cabo_mm2) ?? 0)
   }
   const g = m.circuito_geral
   if (geral && g && (m.ramais?.length ?? 0) !== 1) {
-    out.push(disjuntor(g.disjuntor_a, m.sistema?.fasesAC, { grupo: 'CA', origem: `${rotulo} · geral`, quantidade: 1 }))
-    out.push(cabo({ bitola: g.cabo_mm2, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem: `${rotulo} · geral`, nota: 'Metragem: quadro até o padrão de entrada.' }))
+    const fases = m.sistema?.fasesAC
+    out.push(disjuntor(g.disjuntor_a, fases, { grupo: 'CA', origem: `${rotulo} · geral`, quantidade: 1 }))
+    out.push(cabo({ bitola: g.cabo_mm2, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem: `${rotulo} · geral`, condutores: condutoresCA(fases),
+      nota: notaCabo(condutoresCA(fases), `quadro até o padrão de entrada: ${coresCA(fases)}`) }))
+    out.push(terra(g.cabo_mm2, `${rotulo} · geral`, 'terra do circuito geral'))
+    obra.percursos.push(num(g.cabo_mm2) ?? 0)
   }
+  if (ramais || geral) obra.fases = Math.max(obra.fases, Number(m.sistema?.fasesAC) || 1)
+  return out
+}
+
+/**
+ * Infraestrutura pelo padrão de obra: eletroduto, fixação, curva, DPS CA,
+ * quadro de sobrepor e barra de aterramento. `percursos` = bitola do maior
+ * cabo de cada percurso (define o diâmetro do eletroduto).
+ */
+export function itensInfraestrutura({ itens, obra, ampliacao = false }) {
+  const out = []
+  const P = PADRAO_OBRA
+  const porPercurso = Math.ceil(P.metros_por_condutor / P.metros_por_eletroduto)
+  const grossos = obra.percursos.filter((b) => b >= 10).length
+  const finos = obra.percursos.length - grossos
+  const eletroduto = (diam, n) => n > 0 && out.push(item('conexoes_infraestrutura', `Eletroduto PVC rígido ${diam} (barra 3 m)`, {
+    grupo: 'Infraestrutura', quantidade: n * porPercurso,
+    nota: `${n} percurso(s) × ${P.metros_por_condutor} m ÷ ${P.metros_por_eletroduto} m por barra. Ajuste na obra.` }))
+  eletroduto('3/4"', finos)
+  eletroduto('1"', grossos)
+  const nEletrodutos = obra.percursos.length * porPercurso
+  if (nEletrodutos > 0) {
+    const nFix = nEletrodutos * P.fixacao_por_eletroduto
+    const notaFix = `${P.fixacao_por_eletroduto} por eletroduto.`
+    out.push(item('conexoes_infraestrutura', 'Curva PVC 90°', { grupo: 'Infraestrutura', quantidade: Math.ceil(nEletrodutos / P.eletrodutos_por_curva),
+      nota: `1 a cada ${P.eletrodutos_por_curva} eletrodutos (mesmo diâmetro do eletroduto).` }))
+    out.push(item('fixacao', 'Abraçadeira para eletroduto', { grupo: 'Infraestrutura', quantidade: nFix, nota: notaFix }))
+    out.push(item('fixacao', 'Parafuso para bucha 6 mm', { grupo: 'Infraestrutura', quantidade: nFix, nota: notaFix }))
+    out.push(item('fixacao', 'Bucha 6 mm', { grupo: 'Infraestrutura', quantidade: nFix, nota: notaFix }))
+  }
+  const fases = obra.fases || 1
+  const dpsCA = protecao('DPS CA Classe II 275 V', { grupo: 'CA', origem: 'Quadro', quantidade: fases, nota: `1 por fase (${fases}).` })
+  out.push(dpsCA)
+  // Posições: polos de cada disjuntor CA + 1 por DPS CA.
+  const polosDj = itens.filter((i) => /^Disjuntor (\d)P/.test(i.descricao))
+    .reduce((s, i) => s + Number(i.descricao.match(/^Disjuntor (\d)P/)[1]) * (num(i.quantidade) ?? 1), 0)
+  const posicoes = polosDj + fases
+  const tamanho = P.posicoes_quadro.find((t) => t >= posicoes) ?? P.posicoes_quadro.at(-1)
+  out.push(item('quadros_barramentos', `Quadro de sobrepor ${tamanho} posições`, { grupo: 'Quadro', quantidade: 1,
+    nota: `${posicoes} posição(ões): disjuntores (${polosDj} polo(s)) + DPS CA (${fases}).${ampliacao ? ' Ampliação: confira se o quadro existente tem posições livres.' : ''}` }))
+  out.push(item('quadros_barramentos', 'Barra de aterramento com conectores', { grupo: 'Aterramento', quantidade: 1, nota: 'No quadro.' }))
   return out
 }
 
@@ -106,6 +192,8 @@ function consolidar(itens) {
     if (!x) { mapa.set(k, { ...it, chave: k, origens: [it.origem] }); continue }
     x.quantidade = x.quantidade === null || it.quantidade === null ? null : x.quantidade + it.quantidade
     if (!x.origens.includes(it.origem)) x.origens.push(it.origem)
+    // Mesmo cabo em circuitos diferentes: cada nota diz de onde vem a sua parte.
+    if (it.nota && it.nota !== x.nota) x.nota = x.nota ? `${x.nota} | ${it.nota}` : it.nota
   }
   return [...mapa.values()].map(({ origem: _o, ...r }) => r)
 }
@@ -127,6 +215,7 @@ export function montarListaMaterialFV({ projeto = null, unifilar = null } = {}) 
   const protecaoCC = unifilar?.especificacoes?.protecao_cc ?? 'integrada'
   const integrado = unifilar?.modelo_integrado ?? null
   const itens = []
+  const obra = { percursos: [], fases: 0 }
   for (const x of modelos) {
     const arr = arranjos.find((a) => String(a?.id) === String(x.arranjo_id))
     // Equipamento JÁ instalado não se compra de novo.
@@ -135,13 +224,16 @@ export function montarListaMaterialFV({ projeto = null, unifilar = null } = {}) 
     if (x.topologia === 'micro') {
       itens.push(...itensMicroCC(x.modelo, { rotulo }))
       // Com diagrama integrado: os ramais NOVOS deste arranjo; o geral vem do integrado.
-      itens.push(...itensMicroCA(x.modelo, { rotulo, geral: !integrado }))
+      itens.push(...itensMicroCA(x.modelo, { rotulo, geral: !integrado, obra }))
     } else {
       const nInv = (arr?.inversores ?? []).reduce((s, i) => s + (num(i?.quantidade) ?? 0), 0) || 1
-      itens.push(...itensString(x.modelo, { rotulo, nInversores: nInv, protecaoCC }))
+      itens.push(...itensString(x.modelo, { rotulo, nInversores: nInv, protecaoCC, obra }))
     }
   }
   // O circuito geral passa a carregar a instalação inteira (existente + novo).
-  if (integrado) itens.push(...itensMicroCA(integrado, { rotulo: 'Sistema completo', ramais: false }))
-  return { itens: consolidar(itens), impedimento: null }
+  if (integrado) itens.push(...itensMicroCA(integrado, { rotulo: 'Sistema completo', ramais: false, obra }))
+  const eletricos = itens.filter(Boolean)
+  if (!eletricos.length) return { itens: [], impedimento: null }
+  const ampliacao = arranjos.some((a) => a?.tipo === 'existente')
+  return { itens: consolidar([...eletricos, ...itensInfraestrutura({ itens: eletricos, obra, ampliacao })]), impedimento: null }
 }
