@@ -41,6 +41,18 @@ describe('EtapaExecutivo', () => {
     expect(api.obterMemorialCalculo).not.toHaveBeenCalled()
   })
 
+  it('abre o Executivo vigente com a lista de material congelada', async () => {
+    const ex = { ...homolog, _id: 'd3', marco: 'executivo_emitido', revisao: 1 }
+    api.listarDocumentosTecnicos.mockResolvedValue({ documentos: [homolog, { ...ex, _id: 'd2', revisao: 0 }, ex] })
+    api.obterDocumentoTecnico.mockResolvedValue({ documento: { _id: 'd3', hash: 'h', unifilar_svg: null, memorial,
+      lista_material: { impedimento: null, itens: [{ grupo: 'CC', descricao: 'Cabo 6', unidade: 'm', quantidade: null, origens: ['String 1'], material: { descricao: 'Cabo solar 6mm² 1,8kV', preco: 9.9 } }] } } })
+    renderizar()
+    expect(await screen.findByText('Lista de material — Rev 01')).toBeTruthy()
+    expect(api.obterDocumentoTecnico).toHaveBeenCalledWith('p1', 'd3')
+    expect(screen.getByText('Cabo solar 6mm² 1,8kV')).toBeTruthy()
+    expect(screen.getByText('conforme obra')).toBeTruthy()
+  })
+
   it('recusa do servidor aparece na tela', async () => {
     api.listarDocumentosTecnicos.mockResolvedValue({ documentos: [] })
     api.emitirProjetoExecutivo.mockRejectedValue(new Error('O memorial tem item não conforme: Voc máximo. Corrija antes de emitir.'))

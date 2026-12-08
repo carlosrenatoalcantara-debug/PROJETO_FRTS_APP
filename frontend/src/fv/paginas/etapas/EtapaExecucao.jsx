@@ -27,7 +27,6 @@ function Secao({ id, titulo, children }) {
 }
 
 function Obra({ projetoId, execucao, onSalvo }) {
-  const [inicio, setInicio] = useState(paraInput(execucao?.inicio_em))
   const [fim, setFim] = useState(paraInput(execucao?.conclusao_em))
   const [obs, setObs] = useState(execucao?.observacoes ?? '')
   const [salvando, setSalvando] = useState(false)
@@ -35,16 +34,19 @@ function Obra({ projetoId, execucao, onSalvo }) {
   async function salvar() {
     setSalvando(true); setMsg(null)
     try {
-      await salvarExecucaoObra(projetoId, { inicio_em: inicio || '', conclusao_em: fim || '', observacoes: obs })
+      await salvarExecucaoObra(projetoId, { conclusao_em: fim || '', observacoes: obs })
       setMsg({ ok: true, texto: 'Salvo.' }); onSalvo()
     } catch (e) { setMsg({ ok: false, texto: e.message }) } finally { setSalvando(false) }
   }
   const campo = 'mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm'
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
-      <label className="flex flex-col text-xs text-slate-600">Início da obra
-        <input type="date" className={campo} value={inicio} onChange={(e) => setInicio(e.target.value)} aria-label="Início da obra" />
-      </label>
+      <div className="flex flex-col text-xs text-slate-600">Início da obra
+        <span className="mt-0.5 py-1 text-sm text-slate-900" aria-label="Início da obra">
+          {execucao?.inicio_em ? new Date(execucao.inicio_em).toLocaleDateString('pt-BR') : 'quando o Executivo for enviado ao instalador'}
+        </span>
+        <span className="text-[11px] text-slate-400">= 1º envio do Executivo ao instalador</span>
+      </div>
       <label className="flex flex-col text-xs text-slate-600">Conclusão
         <input type="date" className={campo} value={fim} onChange={(e) => setFim(e.target.value)} aria-label="Conclusão da obra" />
       </label>

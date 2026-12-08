@@ -17,6 +17,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { CongelamentoTecnico } from '../../models/CongelamentoTecnico.js'
 import { AtivoEquipamento } from '../../models/AtivoEquipamento.js'
+import { EnvioCampo } from '../../models/EnvioCampo.js'
 import { validarMedicao, estadoEntrega, salvarExecucao, comissionarAtivo, conteudoAsBuilt } from '../../services/entregaService.js'
 import { impedimentoDoMarco, montarCongelamento } from '../memorial/congelamento.js'
 import { classificarProjetosFV } from '../../services/rbacRotas.js'
@@ -56,21 +57,30 @@ try {
   const { insertedId: pid } = await ProjetoFV.collection.insertOne({ nome: 'Obra', empresa_id: EMP, arranjos })
   const base = { projetoId: pid, empresaId: EMP }
 
-  // 2. datas
+  // 2. datas — início = 1º envio ao instalador (não se digita)
   let e = await tenta(() => salvarExecucao({ ...base, dados: { conclusao_em: '2026-12-10' } }))
-  ok(e?.codigo === 'SEM_INICIO', 'conclusão sem início: recusa')
-  e = await tenta(() => salvarExecucao({ ...base, dados: { inicio_em: '2026-12-10', conclusao_em: '2026-12-01' } }))
-  ok(e?.codigo === 'DATAS_INVERTIDAS', 'conclusão antes do início: recusa')
-  await salvarExecucao({ ...base, dados: { inicio_em: '2026-12-01', observacoes: 'telhado ok' }, por: 'eng@teste.invalid' })
+  ok(e?.codigo === 'SEM_INICIO', 'conclusão sem envio ao instalador: recusa')
+  const envio1 = new Date('2026-12-03T12:00:00Z')
+  const envioBase = { empresa_id: EMP, projeto_id: pid, congelamento_id: new mongoose.Types.ObjectId(), revisao: 1,
+    instalador: { usuario_id: new mongoose.Types.ObjectId() }, expira_em: new Date('2027-01-01') }
+  await EnvioCampo.collection.insertMany([
+    { ...envioBase, token_hash: 'b', criado_em: new Date('2026-12-06T12:00:00Z') },
+    { ...envioBase, token_hash: 'a', criado_em: envio1 },
+  ])
+  e = await tenta(() => salvarExecucao({ ...base, dados: { conclusao_em: '2026-12-01' } }))
+  ok(e?.codigo === 'DATAS_INVERTIDAS', 'conclusão antes do 1º envio: recusa')
+  await salvarExecucao({ ...base, dados: { inicio_em: '2026-11-01', observacoes: 'telhado ok' }, por: 'eng@teste.invalid' })
   await salvarExecucao({ ...base, dados: { conclusao_em: '2026-12-05' }, por: 'eng@teste.invalid' })
   const pj = await ProjetoFV.findById(pid).lean()
-  ok(pj.execucao.inicio_em && pj.execucao.conclusao_em && pj.execucao.observacoes === 'telhado ok', 'campo ausente não apaga o que já estava')
+  ok(pj.execucao.inicio_em?.getTime() === envio1.getTime(), 'início = 1º envio; o digitado é ignorado')
+  ok(pj.execucao.conclusao_em && pj.execucao.observacoes === 'telhado ok', 'campo ausente não apaga o que já estava')
   e = await tenta(() => estadoEntrega({ projetoId: pid, empresaId: new mongoose.Types.ObjectId() }))
   ok(e?.status === 404, 'outra empresa não vê a obra')
 
   // estado inicial: gera os ativos, sem executivo
   let st = await estadoEntrega(base)
   ok(st.conversores.length === 2 && st.conversores.map((a) => a.codigo).sort().join() === 'INV-01,MIC-01', 'ativos gerados: INV-01 e MIC-01')
+  ok(st.execucao.inicio_em?.getTime() === envio1.getTime(), 'estado: início do 1º envio')
   ok(st.pendencias_asbuilt.some((x) => /Executivo/.test(x)) && st.pendencias_asbuilt.some((x) => /série/.test(x)), 'pendências: Executivo e números de série')
   e = await tenta(() => conteudoAsBuilt(pj))
   ok(e?.codigo === 'ASBUILT_INCOMPLETO', 'As-Built incompleto: recusa com o que falta')
@@ -92,7 +102,8 @@ try {
   ok(st.pendencias_asbuilt.some((x) => /comissionamento: MIC-01/.test(x)), 'pendência: MIC-01 sem comissionamento')
 
   // 4. As-Built completo
-  await CongelamentoTecnico.collection.insertOne({ empresa_id: EMP, projeto_id: pid, marco: 'executivo_emitido', revisao: 2, criado_em: new Date(), hash: 'h' })
+  await CongelamentoTecnico.collection.insertOne({ empresa_id: EMP, projeto_id: pid, marco: 'executivo_emitido', revisao: 2, criado_em: new Date(), hash: 'h',
+    lista_material: { impedimento: null, itens: [{ grupo: 'CC', descricao: 'Cabo solar 6 mm²', unidade: 'm', quantidade: null, material: { descricao: 'Cabo solar 6mm² 1,8kV', preco: 9.9 } }] } })
   await comissionarAtivo({ ...base, ativoId: mic._id, dados: { potencia: 1800 }, por: 'eng@teste.invalid' })
   st = await estadoEntrega(base)
   ok(st.pendencias_asbuilt.length === 0 && st.executivo.revisao === 2, 'tudo pronto: sem pendências; Executivo Rev 02')

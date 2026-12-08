@@ -52,13 +52,14 @@ describe('Entrega', () => {
     await waitFor(() => expect(api.obterEntrega).toHaveBeenCalledTimes(2))
   })
 
-  it('salva as datas da obra', async () => {
-    api.obterEntrega.mockResolvedValue(estado())
+  it('início = 1º envio (só leitura); salva conclusão e observação', async () => {
+    api.obterEntrega.mockResolvedValue(estado({ execucao: { inicio_em: '2026-12-03T12:00:00Z' } }))
     api.salvarExecucaoObra.mockResolvedValue({})
     montar()
-    fireEvent.change(await screen.findByLabelText('Início da obra'), { target: { value: '2026-12-01' } })
+    expect((await screen.findByLabelText('Início da obra')).textContent).toBe('03/12/2026')
+    fireEvent.change(screen.getByLabelText('Conclusão da obra'), { target: { value: '2026-12-09' } })
     fireEvent.click(screen.getByText('Salvar'))
-    await waitFor(() => expect(api.salvarExecucaoObra).toHaveBeenCalledWith('p1', { inicio_em: '2026-12-01', conclusao_em: '', observacoes: '' }))
+    await waitFor(() => expect(api.salvarExecucaoObra).toHaveBeenCalledWith('p1', { conclusao_em: '2026-12-09', observacoes: '' }))
     expect(await screen.findByText('Salvo.')).toBeTruthy()
   })
 

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { emitirProjetoExecutivo, listarDocumentosTecnicos, obterDocumentoTecnico } from '../../api/agregadosFvApi'
 import MemorialCalculo from '../../componentes/MemorialCalculo'
 import EnvioCampo from '../../componentes/EnvioCampo'
+import ListaMaterialCongelada from '../../componentes/ListaMaterialCongelada'
 
 /**
  * Projeto Executivo — 2026-12-07.
@@ -17,6 +18,18 @@ const MARCO = {
   as_built: 'As-Built',
 }
 const SITUACAO = { completo: 'Completo', com_lacunas: 'Com lacunas de cadastro', nao_conforme: 'Não conforme', impedido: 'Impedido' }
+/** Itens congelados (material casado do catálogo) → linhas da tabela, como no link do instalador. */
+export function linhasDaLista(lista) {
+  if (!lista) return null
+  return {
+    impedimento: lista.impedimento ?? null,
+    itens: (lista.itens ?? []).map((i) => ({
+      grupo: i.grupo, descricao: i.material?.descricao ?? i.descricao, unidade: i.unidade,
+      quantidade: i.quantidade ?? null, nota: i.nota ?? null, origens: i.origens ?? [], preco: i.material?.preco ?? null,
+    })),
+  }
+}
+
 const rev = (n) => `Rev ${String(n).padStart(2, '0')}`
 const quando = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
@@ -46,6 +59,14 @@ function Documento({ projetoId, doc, onFechar }) {
                 dangerouslySetInnerHTML={{ __html: cheio.unifilar_svg }} />
             : <p className="mt-3 text-sm text-amber-800">O unifilar não pôde ser desenhado neste marco.</p>}
           <MemorialCalculo projetoId={projetoId} congelado={cheio.memorial} />
+          {doc.marco === 'executivo_emitido' && (
+            <div className="mt-4">
+              <h5 className="text-sm font-semibold text-slate-900">Lista de material — {rev(doc.revisao)}</h5>
+              {cheio.lista_material
+                ? <ListaMaterialCongelada lista={linhasDaLista(cheio.lista_material)} />
+                : <p className="text-sm text-slate-500">Revisão emitida antes de a lista ser congelada. Emita uma nova revisão para congelá-la (a lista atual está na Engenharia).</p>}
+            </div>
+          )}
           <p className="mt-2 break-all font-mono text-[10px] text-slate-400">hash {cheio.hash}</p>
         </>
       )}
@@ -66,6 +87,14 @@ export default function EtapaExecutivo() {
   useEffect(() => { carregar() }, [carregar])
 
   const emitidos = (docs ?? []).filter((d) => d.marco === 'executivo_emitido')
+  // Abre a revisão vigente do Executivo (unifilar, memorial e lista de material) ao entrar.
+  const vigente = emitidos.length ? emitidos.reduce((a, b) => (b.revisao > a.revisao ? b : a)) : null
+  const abriuVigente = useRef(false)
+  useEffect(() => {
+    if (abriuVigente.current || !vigente) return
+    abriuVigente.current = true
+    setAberto((x) => x ?? vigente._id)
+  }, [vigente])
   const proxima = emitidos.length ? Math.max(...emitidos.map((d) => d.revisao)) + 1 : 0
 
   async function emitir() {
@@ -81,7 +110,7 @@ export default function EtapaExecutivo() {
     <section className="mx-auto max-w-6xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Projeto Executivo</h2>
       <p className="mt-1 text-sm text-slate-600">
-        Emitir congela o diagrama unifilar e o memorial de cálculo como estão agora. Mudou o projeto depois? Emita uma nova revisão.
+        Emitir congela o diagrama unifilar, o memorial de cálculo e a lista de material como estão agora. Mudou o projeto depois? Emita uma nova revisão.
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -14,6 +14,7 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import { CongelamentoTecnico } from '../models/CongelamentoTecnico.js'
 import { AtivoEquipamento } from '../models/AtivoEquipamento.js'
 import { ErroCampo, numerar } from './campoService.js'
+import { EnvioCampo } from '../models/EnvioCampo.js'
 
 const CONVERSORES = ['inversor', 'microinversor']
 const FORA = ['substituido', 'desativado']
@@ -84,6 +85,20 @@ async function projetoNoEscopo(projetoId, empresaId) {
 }
 
 /** Tudo que as telas Execução e As-Built mostram. */
+/**
+ * Início da obra = data em que o Executivo (unifilar + lista) foi enviado ao
+ * instalador pela 1ª vez (2026-12-08, regra do usuário). Não se digita.
+ */
+export async function inicioDaObra(projetoId) {
+  const primeiro = await EnvioCampo.findOne({ projeto_id: projetoId }).sort({ criado_em: 1 }).select('criado_em').lean()
+  return primeiro?.criado_em ?? null
+}
+
+/** Datas da obra com o início derivado do 1º envio. */
+function execucaoComInicio(execucao, inicio) {
+  return { ...(execucao ?? {}), inicio_em: inicio ?? null }
+}
+
 export async function estadoEntrega({ projetoId, empresaId }) {
   const projeto = await projetoNoEscopo(projetoId, empresaId)
   const [executivo, asbuilts, conversores, modulos] = await Promise.all([
@@ -93,10 +108,12 @@ export async function estadoEntrega({ projetoId, empresaId }) {
     AtivoEquipamento.find({ projeto_id: projeto._id, empresa_id: projeto.empresa_id ?? null, tipo: 'modulo', status: { $nin: FORA } })
       .select('fabricante modelo quantidade arranjo_id status').lean(),
   ])
-  const { EnvioCampo } = await import('../models/EnvioCampo.js')
-  const envios = await EnvioCampo.countDocuments({ projeto_id: projeto._id })
+  const [envios, inicio] = await Promise.all([
+    EnvioCampo.countDocuments({ projeto_id: projeto._id }),
+    inicioDaObra(projeto._id),
+  ])
   return {
-    execucao: projeto.execucao ?? null,
+    execucao: execucaoComInicio(projeto.execucao, inicio),
     executivo: executivo ? { revisao: executivo.revisao, emitido_em: executivo.criado_em, por: executivo.criado_por ?? null } : null,
     envios,
     conversores,
@@ -119,16 +136,19 @@ const data = (v, campo) => {
   return d
 }
 
-/** Datas e observação da obra. Campo ausente = não mexe; '' = apaga. */
+/**
+ * Conclusão e observação da obra. Campo ausente = não mexe; '' = apaga.
+ * O início NÃO se digita: é o 1º envio ao instalador (`inicioDaObra`).
+ */
 export async function salvarExecucao({ projetoId, empresaId, dados = {}, por = null }) {
   const projeto = await projetoNoEscopo(projetoId, empresaId)
   const atual = projeto.execucao ?? {}
   const novo = {
-    inicio_em: data(dados.inicio_em, 'início') ?? (dados.inicio_em === undefined ? atual.inicio_em ?? null : null),
+    inicio_em: await inicioDaObra(projeto._id),
     conclusao_em: data(dados.conclusao_em, 'conclusão') ?? (dados.conclusao_em === undefined ? atual.conclusao_em ?? null : null),
     observacoes: dados.observacoes === undefined ? atual.observacoes ?? null : (String(dados.observacoes ?? '').trim().slice(0, 2000) || null),
   }
-  if (novo.conclusao_em && !novo.inicio_em) throw new ErroCampo(400, 'SEM_INICIO', 'Informe o início da obra antes da conclusão.')
+  if (novo.conclusao_em && !novo.inicio_em) throw new ErroCampo(400, 'SEM_INICIO', 'A obra começa no envio do Executivo ao instalador — envie antes de informar a conclusão.')
   if (novo.conclusao_em && novo.inicio_em && novo.conclusao_em < novo.inicio_em) throw new ErroCampo(400, 'DATAS_INVERTIDAS', 'A conclusão não pode ser antes do início.')
   const execucao = { ...novo, atualizado_em: new Date(), atualizado_por: por }
   await ProjetoFV.updateOne({ _id: projeto._id }, { $set: { execucao } })
@@ -175,7 +195,7 @@ export async function conteudoAsBuilt(projeto) {
   return {
     executivo_revisao: executivo.revisao,
     ativos: {
-      execucao: projeto.execucao ? { inicio_em: projeto.execucao.inicio_em ?? null, conclusao_em: projeto.execucao.conclusao_em ?? null } : null,
+      execucao: { inicio_em: await inicioDaObra(projeto._id), conclusao_em: projeto.execucao?.conclusao_em ?? null },
       conversores: conversores.map((a) => ({
         codigo: a.codigo, tipo: a.tipo, fabricante: a.fabricante, modelo: a.modelo, arranjo_id: a.arranjo_id,
         numero_serie: a.numero_serie, logger_id: a.logger_id, senha_definida: a.senha_definida,
