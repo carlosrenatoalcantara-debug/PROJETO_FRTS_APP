@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { criarEnvioCampo, listarEnviosCampo, listarInstaladoresCampo, revogarEnvioCampo } from '../api/agregadosFvApi'
+import { criarEnvioCampo, listarAtivosCampo, listarEnviosCampo, listarInstaladoresCampo, revelarSenhaCampo, revogarEnvioCampo } from '../api/agregadosFvApi'
 
 /**
  * Enviar para campo — 2026-12-07.
@@ -18,6 +18,57 @@ export function linkWhatsApp(telefone, texto) {
   if (!d) return null
   if (d.length <= 11) d = `55${d}`
   return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`
+}
+
+/**
+ * O que o instalador registrou no link: série e datalogger. A senha só aparece
+ * ao pedir (exige Engenharia) e some em 30 s; cada exibição fica no histórico.
+ */
+export function RegistradoEmCampo({ projetoId }) {
+  const [ativos, setAtivos] = useState(null)
+  const [senhas, setSenhas] = useState({})
+  const [erro, setErro] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    Promise.resolve().then(() => listarAtivosCampo(projetoId)).then((r) => vivo && setAtivos(r?.ativos ?? [])).catch(() => vivo && setAtivos([]))
+    return () => { vivo = false }
+  }, [projetoId])
+  async function mostrar(id) {
+    setErro(null)
+    try {
+      const r = await revelarSenhaCampo(projetoId, id)
+      setSenhas((s) => ({ ...s, [id]: r.senha }))
+      setTimeout(() => setSenhas((s) => { const n = { ...s }; delete n[id]; return n }), 30000)
+    } catch (x) { setErro(x.message) }
+  }
+  if (!ativos?.some((a) => a.numero_serie || a.logger_id || a.senha_definida)) return null
+  return (
+    <div className="mt-4" aria-label="Registrado em campo">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registrado em campo</h4>
+      <table className="mt-1 w-full text-sm">
+        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <th className="pr-3">Equip.</th><th className="pr-3">Modelo</th><th className="pr-3">Nº de série</th><th className="pr-3">Datalogger</th><th className="pr-3">Senha</th><th>Por</th>
+        </tr></thead>
+        <tbody>
+          {ativos.map((a) => (
+            <tr key={a._id} className="border-t border-slate-200">
+              <td className="pr-3 font-medium">{a.codigo}</td>
+              <td className="pr-3 text-xs">{[a.fabricante, a.modelo].filter(Boolean).join(' ')}</td>
+              <td className="pr-3 font-mono text-xs">{a.numero_serie ?? '—'}</td>
+              <td className="pr-3 font-mono text-xs">{a.logger_id ?? '—'}</td>
+              <td className="pr-3 font-mono text-xs">
+                {!a.senha_definida ? '—' : senhas[a._id] != null ? senhas[a._id]
+                  : <button type="button" className="text-sky-700 underline" onClick={() => mostrar(a._id)}>mostrar senha</button>}
+              </td>
+              <td className="text-xs text-slate-500">{a.comissionado_por ? `${a.comissionado_por.replace(/^campo:/, '')} · ${data(a.registrado_em)}` : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {erro && <p className="mt-1 text-sm text-red-700" role="alert">{erro}</p>}
+      <p className="mt-1 text-[11px] text-slate-500">A senha some em 30 s. Quem a vê fica registrado.</p>
+    </div>
+  )
 }
 
 export default function EnvioCampo({ projetoId, temExecutivo }) {
@@ -126,6 +177,7 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
           </tbody>
         </table>
       )}
+      <RegistradoEmCampo projetoId={projetoId} />
     </section>
   )
 }

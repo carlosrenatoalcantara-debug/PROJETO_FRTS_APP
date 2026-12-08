@@ -244,6 +244,16 @@ export function revogarEnvioCampo(projetoId, envioId) {
   return enviar(`${base(projetoId)}/campo/envios/${envioId}/revogar`, { method: 'POST' }, 'revogarEnvioCampo')
 }
 
+/** O que o instalador registrou em campo (série, datalogger; senha só "definida"). */
+export function listarAtivosCampo(projetoId) {
+  return obterJson(`${base(projetoId)}/campo/ativos`, 'listarAtivosCampo')
+}
+
+/** Senha do datalogger — exige Engenharia; cada exibição fica registrada. */
+export function revelarSenhaCampo(projetoId, ativoId) {
+  return enviar(`${base(projetoId)}/campo/ativos/${ativoId}/senha`, { method: 'POST' }, 'revelarSenhaCampo')
+}
+
 /** Emite o Projeto Executivo: congela unifilar + memorial (Rev 00, 01…). */
 export function emitirProjetoExecutivo(projetoId) {
   return enviar(`${base(projetoId)}/executivo/emitir`, { method: 'POST' }, 'emitirProjetoExecutivo')

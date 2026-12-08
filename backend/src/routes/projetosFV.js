@@ -39,7 +39,7 @@ import {
   registrarCanalDaProposta,    // 2026-12-01 — canal do envio (WhatsApp, e-mail, impresso…)
   registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
   obterParecerFV,
-  listarInstaladoresCampo, listarEnviosCampo, criarEnvioCampo, revogarEnvioCampo,
+  listarInstaladoresCampo, listarEnviosCampo, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -146,6 +146,9 @@ router.get('/:id/campo/instaladores',              listarInstaladoresCampo)
 router.get('/:id/campo/envios',                    listarEnviosCampo)
 router.post('/:id/campo/envios',                   criarEnvioCampo)
 router.post('/:id/campo/envios/:envioId/revogar',  revogarEnvioCampo)
+router.get('/:id/campo/ativos',                     listarAtivosCampo)
+// POST de propósito: exige Engenharia (editar) no RBAC; cada exibição vai ao histórico.
+router.post('/:id/campo/ativos/:ativoId/senha',     revelarSenhaCampo)
 router.post('/:id/parecer/confirmar',  confirmarParecerFV)
 
 // FV-DOM-047 — o FATO da conexão. Não altera Gate, Baseline nem projeto.status.

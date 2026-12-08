@@ -16,7 +16,8 @@ import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { CongelamentoTecnico } from '../../models/CongelamentoTecnico.js'
 import { AtivoEquipamento } from '../../models/AtivoEquipamento.js'
 import User from '../../models/User.js'
-import { criarEnvio, revogarEnvio, equipamentosCampo, registrarEquipamentoCampo } from '../../services/campoService.js'
+import { criarEnvio, revogarEnvio, equipamentosCampo, registrarEquipamentoCampo, ativosRegistrados, revelarSenha } from '../../services/campoService.js'
+import { classificarProjetosFV } from '../../services/rbacRotas.js'
 import { descriptografar } from '../../services/ativoSeguranca.js'
 
 process.env.ENCRYPTION_KEY ??= 'a'.repeat(64)
@@ -78,6 +79,18 @@ try {
   e = await tenta(() => registrarEquipamentoCampo(tB, eqsB[0]._id, { numero_serie: 'SN123ABC' }))
   ok(e?.status === 409 && /outra obra/.test(e.message), 'série de outra obra: recusa')
 
+  // 5. engenharia: lista sem senha; exibir registra quem viu
+  const lista = await ativosRegistrados(projetoId, EMP)
+  const linhaInv = lista.ativos.find((x) => x.codigo === 'INV-01')
+  ok(lista.ativos.length === 3 && linhaInv.numero_serie === 'SN123ABC' && linhaInv.senha_definida && !JSON.stringify(lista).includes('segredo1'), 'lista da engenharia: série e datalogger, sem senha')
+  ok((await revelarSenha({ projetoId, empresaId: EMP, ativoId: inv._id, por: 'eng@teste.invalid' })).senha === 'segredo1', 'exibir senha devolve o valor')
+  const hist = (await AtivoEquipamento.findById(inv._id).lean()).historico.at(-1)
+  ok(hist.descricao === 'Senha do datalogger exibida' && hist.usuario === 'eng@teste.invalid', 'exibição registrada no histórico (quem viu)')
+  let semSenha = await tenta(() => revelarSenha({ projetoId, empresaId: EMP, ativoId: mic._id, por: 'x' }))
+  ok(semSenha?.codigo === 'SEM_SENHA', 'sem senha registrada: 404 SEM_SENHA')
+  semSenha = await tenta(() => revelarSenha({ projetoId, empresaId: new mongoose.Types.ObjectId(), ativoId: inv._id, por: 'x' }))
+  ok(semSenha?.status === 404, 'outra empresa não vê a senha')
+
   // 4. fora do link
   e = await tenta(() => registrarEquipamentoCampo(tA, eqsB[0]._id, { numero_serie: 'X1' }))
   ok(e?.status === 404, 'equipamento de outra obra pelo link desta: 404')
@@ -91,6 +104,13 @@ try {
 } finally {
   await mongoose.disconnect()
   await mongod.stop()
+}
+{
+  // RBAC: ver a lista = qualquer área do projeto; exibir a senha = Engenharia (editar).
+  const ver = classificarProjetosFV({ method: 'GET', path: '/p1/campo/ativos' })
+  const senha = classificarProjetosFV({ method: 'POST', path: '/p1/campo/ativos/a1/senha' })
+  ok(ver?.modo === 'qualquer', 'RBAC: lista de ativos para qualquer área do projeto')
+  ok(senha?.chaves?.join() === 'fv.engenharia' && senha.acao === 'editar', `RBAC: exibir senha exige Engenharia editar (${JSON.stringify(senha)})`)
 }
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo')
 process.exit(falhas ? 1 : 0)

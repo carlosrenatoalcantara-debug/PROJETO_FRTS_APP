@@ -229,6 +229,40 @@ export async function registrarEquipamentoCampo(token, ativoId, dados = {}) {
   return { equipamento: vistaCampo(ativo.toObject(), dados.codigo ?? null) }
 }
 
+// ─── Lado da engenharia (app, com login) — 2026-12-07 ──────────────────────────
+
+/** O que foi registrado em campo neste projeto (sem senha: só se está definida). */
+export async function ativosRegistrados(projetoId, empresaId) {
+  const { AtivoEquipamento } = await import('../models/AtivoEquipamento.js')
+  const ativos = await AtivoEquipamento.find({ projeto_id: projetoId, empresa_id: empresaId ?? null, tipo: { $in: CONVERSORES } })
+    .select('-historico -medicoes -documentos').lean()
+  const porId = new Map(ativos.map((a) => [String(a._id), a]))
+  return {
+    ativos: numerar(ativos).map((v) => {
+      const a = porId.get(v._id)
+      return { ...v, comissionado_por: a.comissionado_por ?? null, monitoramento_atualizado_em: a.monitoramento?.atualizado_em ?? null }
+    }),
+  }
+}
+
+/**
+ * Mostra a senha do datalogger (rota exige Engenharia; admin passa). Cada
+ * exibição fica no histórico do equipamento: quem viu e quando.
+ */
+export async function revelarSenha({ projetoId, empresaId, ativoId, por }) {
+  if (!mongoose.Types.ObjectId.isValid(ativoId)) throw new ErroCampo(400, 'ID_INVALIDO', 'Equipamento inválido.')
+  const { AtivoEquipamento } = await import('../models/AtivoEquipamento.js')
+  const { descriptografar } = await import('./ativoSeguranca.js')
+  const ativo = await AtivoEquipamento.findOne({ _id: ativoId, projeto_id: projetoId, empresa_id: empresaId ?? null })
+  if (!ativo) throw new ErroCampo(404, 'EQUIPAMENTO_NAO_ENCONTRADO', 'Equipamento não encontrado neste projeto.')
+  if (!ativo.monitoramento?.senha) throw new ErroCampo(404, 'SEM_SENHA', 'Nenhuma senha registrada para este equipamento.')
+  const senha = descriptografar(ativo.monitoramento.senha, ativo._id)
+  if (senha == null) throw new ErroCampo(500, 'SENHA_ILEGIVEL', 'Não foi possível decifrar a senha (chave de criptografia mudou?).')
+  ativo.historico.push({ tipo: 'monitoramento', usuario: por ?? 'desconhecido', descricao: 'Senha do datalogger exibida' })
+  await ativo.save()
+  return { senha }
+}
+
 /** Pacote do link (rota pública). Conta o acesso. */
 export async function pacotePorToken(token) {
   const envio = await envioVigente(token)

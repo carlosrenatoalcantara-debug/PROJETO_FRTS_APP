@@ -3326,3 +3326,11 @@ export const criarEnvioCampo = (req, res) => _campo(req, res, (svc, p) => svc.cr
   mostrarPreco: req.body?.mostrar_preco === true, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) }))
 export const revogarEnvioCampo = (req, res) => _campo(req, res, async (svc, p) =>
   ({ envio: await svc.revogarEnvio({ projetoId: p._id, envioId: req.params.envioId, por: _quem(req) }) }))
+export const listarAtivosCampo = (req, res) => _campo(req, res, (svc, p) =>
+  svc.ativosRegistrados(p._id, req.auth?.empresa_id ?? null))
+export const revelarSenhaCampo = (req, res) => _campo(req, res, async (svc, p) => {
+  const r = await svc.revelarSenha({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, ativoId: req.params.ativoId, por: _quem(req) })
+  await auditarCiclo(req, 'campo.senha_datalogger_exibida', p._id, `ativo:${req.params.ativoId}`)
+  res.set('Cache-Control', 'no-store')
+  return r
+})
