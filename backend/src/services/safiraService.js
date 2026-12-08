@@ -11,7 +11,7 @@ import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from
 import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora,
   CAMPOS_IDENTIDADE, LIMITE_POR_RODADA,
-  alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro,
+  alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie,
 } from '../dominio/safira/safira.js'
 import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
@@ -54,7 +54,19 @@ async function carregarSelecao() {
     { $sort: { criada_em: -1 } },
     { $group: { _id: '$equipamento_id', status: { $first: '$status' }, criada_em: { $first: '$criada_em' } } },
   ])
-  return { equipamentos, ultimaProposta: new Map(ultimas.map((u) => [String(u._id), u])), marcas: mapaMarcaCerta(equipamentos) }
+  return {
+    equipamentos, ultimaProposta: new Map(ultimas.map((u) => [String(u._id), u])), marcas: mapaMarcaCerta(equipamentos),
+    fichasDeSerie: await fichasDeSerie(),
+  }
+}
+
+/** Fichas da web já lidas (com a lista de modelos do PDF): servem aos irmãos da mesma série. */
+async function fichasDeSerie() {
+  const ps = await SafiraProposta.find({
+    status: { $in: [STATUS_PROPOSTA.APROVADA, STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.SEM_NOVIDADE] },
+    'fonte.url': { $ne: null }, 'variantes.1': { $exists: true },
+  }).sort({ criada_em: -1 }).select('tipo fonte.url variantes').limit(500).lean()
+  return ps.map((p) => ({ tipo: p.tipo, url: p.fonte.url, variantes: p.variantes }))
 }
 
 const rotuloEq = (eq) => [eq?.fabricante, eq?.modelo].filter(Boolean).join(' ') || null
@@ -66,8 +78,8 @@ const rotuloEq = (eq) => [eq?.fabricante, eq?.modelo].filter(Boolean).join(' ') 
  */
 export async function iniciarRodada({ gatilho, por = null, ids = null, limite = LIMITE_POR_RODADA, deps = {} }) {
   if (await rodadaEmAndamento()) throw new ErroSafira('EM_ANDAMENTO', 'A Safira já está pesquisando. Aguarde terminar e chame de novo.')
-  const { equipamentos, ultimaProposta, marcas } = await carregarSelecao()
-  const alvos = escolherAlvos(equipamentos, ultimaProposta, { ids, limite })
+  const { equipamentos, ultimaProposta, marcas, fichasDeSerie: fichas } = await carregarSelecao()
+  const alvos = escolherAlvos(equipamentos, ultimaProposta, { ids, limite, fichasDeSerie: fichas })
   const porId = new Map(equipamentos.map((e) => [String(e._id), e]))
   const escolhidos = new Set(alvos.map((a) => String(a.equipamento._id)))
   // Marca escrita diferente em cadastro que não vai ser pesquisado: proposta só de marca, na hora.
@@ -81,7 +93,7 @@ export async function iniciarRodada({ gatilho, por = null, ids = null, limite = 
   const resumoAlvos = alvos.map((a) => ({ id: String(a.equipamento._id), rotulo: rotuloEq(a.equipamento) }))
   if (!alvos.length) return { rodada: null, alvos: [], ignorados, marcas: soMarca.length }
   const execucao = await SafiraExecucao.create({ gatilho, disparada_por: por, alvos: alvos.length })
-  executarRodada(execucao._id, { alvos, marcas, deps }).catch((e) => console.error('[safira] rodada falhou:', e?.message))
+  executarRodada(execucao._id, { alvos, marcas, fichas, deps }).catch((e) => console.error('[safira] rodada falhou:', e?.message))
   return { rodada: execucao.toObject(), alvos: resumoAlvos, ignorados, marcas: soMarca.length }
 }
 
@@ -102,14 +114,15 @@ async function proporMarcas({ equipamentos, ultimaProposta, marcas, fora, ids })
 }
 
 /** Corpo da rodada (exportado para os checks; em produção roda em segundo plano). */
-export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_POR_RODADA, alvos = null, marcas = null, deps = {} } = {}) {
+export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_POR_RODADA, alvos = null, marcas = null, fichas = null, deps = {} } = {}) {
   const buscar = deps.buscarFicha ?? buscarFicha
   const extrair = deps.extrair ?? extrairPadrao
   try {
-    if (!alvos || !marcas) {
+    if (!alvos || !marcas || !fichas) {
       const sel = await carregarSelecao()
-      alvos ??= escolherAlvos(sel.equipamentos, sel.ultimaProposta, { ids, limite })
+      alvos ??= escolherAlvos(sel.equipamentos, sel.ultimaProposta, { ids, limite, fichasDeSerie: sel.fichasDeSerie })
       marcas ??= sel.marcas
+      fichas ??= sel.fichasDeSerie
     }
     await SafiraExecucao.updateOne({ _id: execucaoId }, { $set: { alvos: alvos.length } })
 
@@ -117,7 +130,7 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
     for (const alvo of alvos) {
       // Documento completo só agora (PDF guardado em base64 pesa; não vem na seleção).
       const equipamento = (await Equipamento.findById(alvo.equipamento._id).lean()) ?? alvo.equipamento
-      const proposta = comMarcaCerta(await pesquisar(equipamento, alvo, { buscar, extrair }),
+      const proposta = comMarcaCerta(await pesquisar(equipamento, alvo, { buscar, extrair, fichas }),
         equipamento, marcas.get(String(equipamento._id))?.canonica)
       await SafiraProposta.create({ ...proposta, execucao_id: execucaoId })
       feitas.push(proposta)
@@ -143,13 +156,25 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
  *      normal de `buscarFicha`);
  *   3. se o documento do cadastro foi lido mas não traz o campo que falta, web.
  */
-async function pesquisar(equipamento, { lacunas, semFabricante = false }, { buscar, extrair }) {
+async function pesquisar(equipamento, { lacunas, semFabricante = false }, { buscar, extrair, fichas = [] }) {
   if (NOME_GENERICO.test(String(equipamento.modelo ?? '').trim())) {
     return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ESCOLHER_MODELO,
       `O cadastro chama o equipamento de "${equipamento.modelo}", sem o código da série. `
       + 'Nenhuma busca identifica a ficha certa assim: corrija o modelo no cadastro (o código da etiqueta ou da nota) e peça à Safira de novo.')
   }
   const ext = (buf) => extrair(buf, equipamento.tipo)
+  // 0. ficha da série já achada para um irmão (mesmo PDF lista este modelo).
+  const daSerie = urlDaSerie(equipamento, fichas)
+  if (daSerie) {
+    try {
+      const r = await buscar({ equipamento, url: daSerie, extrair: ext })
+      if (r?.especificacoes) {
+        const proposta = montarProposta(equipamento, lacunas, r)
+        proposta.fonte = { ...(proposta.fonte ?? {}), origem: 'ficha_da_serie' }
+        return proposta
+      }
+    } catch { /* link caiu ou não lê: segue o caminho normal */ }
+  }
   try {
     const r = await buscar({ equipamento, extrair: ext })
     const proposta = montarProposta(equipamento, lacunas, r)

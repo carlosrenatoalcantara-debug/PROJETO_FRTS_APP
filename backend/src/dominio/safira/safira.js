@@ -85,6 +85,24 @@ export function motivoDeFora(eq, ultima) {
 }
 
 /**
+ * Ficha de SÉRIE já achada para um irmão (caso SAJ R5-*-S2, 06/12: a web achou
+ * "R5 3K-8K-S2" para o 4K/7K/8K, com o 3K/3.6K/6K na lista de modelos, e esses
+ * três ficaram "ficha não encontrada"). Variante "R5-3K-S2-15" cobre "R5-3K-S2".
+ * @param {object} eq
+ * @param {Array<{tipo, url, variantes: string[]}>} fichas  fichas lidas em propostas anteriores
+ * @returns {string|null} url
+ */
+export function urlDaSerie(eq, fichas = []) {
+  const k = chaveModelo(eq?.modelo)
+  if (!k || k.length < 4) return null
+  for (const f of fichas) {
+    if (!f?.url || (f.tipo && f.tipo !== eq.tipo)) continue
+    if ((f.variantes ?? []).some((v) => { const kv = chaveModelo(v); return kv === k || (kv.startsWith(k) && kv.length - k.length <= 3) })) return f.url
+  }
+  return null
+}
+
+/**
  * Escolhe quem pesquisar nesta rodada.
  * @param {Array} equipamentos             catálogo (lean)
  * @param {Map<string, {status, criada_em}>} ultimaProposta  última proposta por equipamento
@@ -93,7 +111,7 @@ export function motivoDeFora(eq, ultima) {
  * @returns {Array<{ equipamento, lacunas }>} obrigatórios faltando primeiro
  */
 export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
-  agora = new Date(), limite = LIMITE_POR_RODADA, ids = null,
+  agora = new Date(), limite = LIMITE_POR_RODADA, ids = null, fichasDeSerie = [],
 } = {}) {
   const pedidos = ids?.length ? new Set(ids.map(String)) : null
   const corte = agora.getTime() - REPESQUISA_DIAS * 86400000
@@ -108,7 +126,9 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
     const ultima = ultimaProposta.get(id)
     if (ultima && AGUARDANDO.has(ultima.status)) continue
     // Erro (busca fora do ar, falha técnica) não espera 30 dias: volta na próxima rodada.
-    if (ultima && !pedidos && ultima.status !== STATUS_PROPOSTA.ERRO && new Date(ultima.criada_em).getTime() > corte) continue
+    // "Sem ficha" com a ficha da série já achada para um irmão também não espera.
+    const serieNova = ultima?.status === STATUS_PROPOSTA.SEM_FICHA && urlDaSerie(eq, fichasDeSerie)
+    if (ultima && !pedidos && !serieNova && ultima.status !== STATUS_PROPOSTA.ERRO && new Date(ultima.criada_em).getTime() > corte) continue
     alvos.push({ equipamento: eq, lacunas, semFabricante: pend.semFabricante })
   }
   alvos.sort((a, b) => (b.lacunas.obrigatorios.length > 0) - (a.lacunas.obrigatorios.length > 0))

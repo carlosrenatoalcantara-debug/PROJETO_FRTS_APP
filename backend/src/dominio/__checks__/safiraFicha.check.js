@@ -13,10 +13,11 @@
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { alertasDaFicha, valorRevisado } from '../safira/safira.js'
+import { alertasDaFicha, valorRevisado, urlDaSerie, escolherAlvos } from '../safira/safira.js'
 import { SafiraProposta, STATUS_PROPOSTA } from '../../models/Safira.js'
 import { Equipamento } from '../../models/Equipamento.js'
-import { propostasPorFicha, aprovarProposta, ErroSafira } from '../../services/safiraService.js'
+import { propostasPorFicha, aprovarProposta, ErroSafira, executarRodada } from '../../services/safiraService.js'
+import { SafiraExecucao } from '../../models/Safira.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
@@ -40,6 +41,19 @@ ok(JSON.stringify(valorRevisado('entradas_por_mppt', '2/1')) === '[2,1]', '"2/1"
 ok(valorRevisado('entradas_por_mppt', '2/x') === null, 'entradas inválidas → ignora')
 ok(valorRevisado('corrente_max_por_mppt', '18') === 18 && valorRevisado('corrente_ac_saida', '36,4') === 36.4, 'número com vírgula vira número')
 ok(valorRevisado('tensao_ac', '220/230') === '220/230' && valorRevisado('x', '  ') === null, 'texto fica texto; vazio = sem revisão')
+
+// ── 5. ficha da série (caso SAJ R5-*-S2) ──────────────────────────────────────
+const URL_SERIE = 'https://saj.example/R5-3K-8K-S2.pdf'
+const FICHAS = [{ tipo: 'inversor', url: URL_SERIE, variantes: ['R5-3K-S2-15', 'R5-3.6K-S2-15', 'R5-6K-S2-15', 'R5-8K-S2-15'] }]
+ok(urlDaSerie({ tipo: 'inversor', modelo: 'R5-3K-S2' }, FICHAS) === URL_SERIE, 'R5-3K-S2 coberto pela variante R5-3K-S2-15')
+ok(urlDaSerie({ tipo: 'inversor', modelo: 'R5-3.6K-S2' }, FICHAS) === URL_SERIE, 'R5-3.6K-S2 coberto')
+ok(urlDaSerie({ tipo: 'inversor', modelo: 'R5-5K-S2' }, FICHAS) === null, 'modelo fora da lista do PDF não usa a ficha')
+ok(urlDaSerie({ tipo: 'modulo', modelo: 'R5-3K-S2' }, FICHAS) === null, 'outro tipo não usa a ficha')
+ok(urlDaSerie({ tipo: 'inversor', modelo: 'R5' }, FICHAS) === null, 'chave curta demais não casa')
+const saj = { _id: 'a1', tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-3K-S2', especificacoes: { potencia_kw: 3, n_mppts: 2, tipo_topologia: 'STRING' } }
+const ultimaSemFicha = new Map([['a1', { status: 'sem_ficha', criada_em: new Date() }]])
+ok(escolherAlvos([saj], ultimaSemFicha).length === 0, 'sem ficha há 1 dia e nenhuma série: espera 30 dias')
+ok(escolherAlvos([saj], ultimaSemFicha, { fichasDeSerie: FICHAS }).length === 1, 'sem ficha, mas a série foi achada para um irmão: pesquisa já')
 
 // ── 3 e 4. banco em memória ───────────────────────────────────────────────────
 const srv = await MongoMemoryServer.create()
@@ -86,6 +100,25 @@ try {
   const p73 = r.propostas.find((p) => p.modelo === 'ASN-7.3SL-G2-PRO')
   try { await aprovarProposta(String(p73._id), ['potencia_kw'], 'teste', { identidade: { fabricante: '' } }) } catch (x) { semFab = x }
   ok(semFab?.codigo === 'SEM_FABRICANTE', 'fabricante apagado na revisão → recusa')
+
+  // Rodada: o SAJ "sem ficha" usa a ficha da série achada para o irmão, sem ir à web.
+  const eqSaj = await Equipamento.create({ tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-3K-S2', especificacoes: { potencia_kw: 3, n_mppts: 2, tipo_topologia: 'STRING', entradas_por_mppt: [1, 1] } })
+  await SafiraProposta.create({ equipamento_id: new mongoose.Types.ObjectId(), tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-8K-S2', status: 'aprovada',
+    fonte: { origem: 'busca_web', url: URL_SERIE }, variantes: FICHAS[0].variantes })
+  await SafiraProposta.create({ equipamento_id: eqSaj._id, tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-3K-S2', status: 'sem_ficha', criada_em: new Date() })
+  const pedidas = []
+  const buscarFicha = async ({ url }) => {
+    pedidas.push(url ?? 'web')
+    if (url !== URL_SERIE) throw new Error('não devia ir à web')
+    return { origem: 'url_informada', url, variantes: FICHAS[0].variantes, modelo_ficha: 'R5-3K-S2-15', fabricante_ficha: 'SAJ',
+      especificacoes: { potencia_kw: 3, corrente_max_por_mppt: 15, corrente_isc_max: 18.75, corrente_ac_saida: 13.6 } }
+  }
+  const ex = await SafiraExecucao.create({ gatilho: 'manual' })
+  await executarRodada(ex._id, { ids: [String(eqSaj._id)], deps: { buscarFicha, intervaloMs: 0 } })
+  const pSaj = await SafiraProposta.findOne({ equipamento_id: eqSaj._id }).sort({ criada_em: -1 }).lean()
+  ok(pedidas.join() === URL_SERIE, 'rodada foi direto à ficha da série (sem busca na web)')
+  ok(pSaj?.status === 'pendente' && pSaj.fonte?.origem === 'ficha_da_serie' && pSaj.campos.some((c) => c.key === 'corrente_max_por_mppt' && c.proposto === 15),
+    'proposta do R5-3K-S2 com corrente por MPPT, fonte = ficha da série')
 
   let vazia = null
   try { await propostasPorFicha({ buffer: Buffer.from('%PDF'), tipo: 'inversor', deps: { extrair: async () => ({ r: { itens: [] }, texto: '' }) } }) } catch (x) { vazia = x }

@@ -22,7 +22,7 @@ const COR_STATUS = {
 }
 const ORIGEM = {
   busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
-  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você',
+  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você', ficha_da_serie: 'da mesma série (achada para outro modelo)', url_informada: 'link informado',
 }
 const ABERTOS = new Set(['pendente', 'escolher_modelo'])
 const mostrar = (v) => (v == null || v === '' ? '—' : Array.isArray(v) ? v.join('/') : String(v))
