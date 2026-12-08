@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { emitirProjetoExecutivo, listarDocumentosTecnicos, obterDocumentoTecnico } from '../../api/agregadosFvApi'
 import MemorialCalculo from '../../componentes/MemorialCalculo'
+import EnvioCampo from '../../componentes/EnvioCampo'
 
 /**
  * Projeto Executivo — 2026-12-07.
@@ -119,6 +120,7 @@ export default function EtapaExecutivo() {
       {aberto && docs?.some((d) => d._id === aberto) && (
         <Documento projetoId={id} doc={docs.find((d) => d._id === aberto)} onFechar={() => setAberto(null)} />
       )}
+      {docs !== null && <EnvioCampo projetoId={id} temExecutivo={emitidos.length > 0} />}
     </section>
   )
 }

@@ -230,6 +230,20 @@ export function obterDocumentoTecnico(projetoId, docId) {
   return obterJson(`${base(projetoId)}/documentos-tecnicos/${docId}`, 'obterDocumentoTecnico')
 }
 
+/** Envio para campo: instaladores (cargo Instalador), envios, criar e revogar. */
+export function listarInstaladoresCampo(projetoId) {
+  return obterJson(`${base(projetoId)}/campo/instaladores`, 'listarInstaladoresCampo')
+}
+export function listarEnviosCampo(projetoId) {
+  return obterJson(`${base(projetoId)}/campo/envios`, 'listarEnviosCampo')
+}
+export function criarEnvioCampo(projetoId, corpo) {
+  return enviar(`${base(projetoId)}/campo/envios`, { method: 'POST', body: json(corpo) }, 'criarEnvioCampo')
+}
+export function revogarEnvioCampo(projetoId, envioId) {
+  return enviar(`${base(projetoId)}/campo/envios/${envioId}/revogar`, { method: 'POST' }, 'revogarEnvioCampo')
+}
+
 /** Emite o Projeto Executivo: congela unifilar + memorial (Rev 00, 01…). */
 export function emitirProjetoExecutivo(projetoId) {
   return enviar(`${base(projetoId)}/executivo/emitir`, { method: 'POST' }, 'emitirProjetoExecutivo')

@@ -181,20 +181,29 @@ router.get('/folha', async (req, res) => {
   }
 })
 
-// Memorial descritivo de GD no modelo da Cosern, preenchido com a folha (07/12).
+/**
+ * Memorial descritivo de GD no modelo da Cosern, preenchido com a folha (07/12).
+ * Exportado: o pacote do instalador (link de campo) usa o mesmo, com um `req`
+ * sintético que só carrega o tenant do envio.
+ */
+export async function memorialDescritivoDoProjeto(req) {
+  const r = await _folha(req)
+  if (!r) return null
+  const { _ctx, ...folha } = r
+  const { _rtDosDocumentos } = await import('../controllers/homologacaoController.js')
+  const { registroDoRT } = await import('@fortesolar/fv-shared/projeto/responsabilidade-tecnica')
+  const rt = await _rtDosDocumentos(_ctx.projeto).catch(() => null)
+  const { montarMemorialCosern } = await import('../dominio/homologacao/memorialDescritivoCosern.js')
+  return montarMemorialCosern({ folha, composicao: _ctx.composicao, composicaoExistente: _ctx.composicaoExistente,
+    protocolo: _ctx.projeto?.homologacao?.numero_protocolo ?? null,
+    rt: rt?.nome ? { nome: rt.nome, registro: registroDoRT(rt) || null } : null })
+}
+
 router.get('/memorial-descritivo', async (req, res) => {
   try {
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
-    const r = await _folha(req)
-    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
-    const { _ctx, ...folha } = r
-    const { _rtDosDocumentos } = await import('../controllers/homologacaoController.js')
-    const { registroDoRT } = await import('@fortesolar/fv-shared/projeto/responsabilidade-tecnica')
-    const rt = await _rtDosDocumentos(_ctx.projeto).catch(() => null)
-    const { montarMemorialCosern } = await import('../dominio/homologacao/memorialDescritivoCosern.js')
-    const memorial = montarMemorialCosern({ folha, composicao: _ctx.composicao, composicaoExistente: _ctx.composicaoExistente,
-      protocolo: _ctx.projeto?.homologacao?.numero_protocolo ?? null,
-      rt: rt?.nome ? { nome: rt.nome, registro: registroDoRT(rt) || null } : null })
+    const memorial = await memorialDescritivoDoProjeto(req)
+    if (!memorial) return res.status(404).json({ erro: 'Projeto não encontrado' })
     res.json({ sucesso: true, memorial })
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })

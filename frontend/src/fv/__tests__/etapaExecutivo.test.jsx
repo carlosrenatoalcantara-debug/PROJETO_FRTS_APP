@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 vi.mock('../api/agregadosFvApi', () => ({
   listarDocumentosTecnicos: vi.fn(), obterDocumentoTecnico: vi.fn(), emitirProjetoExecutivo: vi.fn(), obterMemorialCalculo: vi.fn(),
+  listarInstaladoresCampo: vi.fn(async () => ({ instaladores: [] })), listarEnviosCampo: vi.fn(async () => ({ envios: [] })),
+  criarEnvioCampo: vi.fn(), revogarEnvioCampo: vi.fn(),
 }))
 import * as api from '../api/agregadosFvApi'
 import EtapaExecutivo from '../paginas/etapas/EtapaExecutivo'

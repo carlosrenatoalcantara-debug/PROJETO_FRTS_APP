@@ -39,6 +39,7 @@ import {
   registrarCanalDaProposta,    // 2026-12-01 — canal do envio (WhatsApp, e-mail, impresso…)
   registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
   obterParecerFV,
+  listarInstaladoresCampo, listarEnviosCampo, criarEnvioCampo, revogarEnvioCampo,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -140,6 +141,11 @@ router.put('/:id/contrato/:docId/itens',       itensContrato)
 // a confirmação humana é o portão antes de qualquer uso do dado.
 router.post('/:id/parecer',            registrarParecerFV)
 router.get('/:id/parecer',             obterParecerFV)
+// Envio para campo (Projeto Executivo → instalador, link sem login) — 2026-12-07.
+router.get('/:id/campo/instaladores',              listarInstaladoresCampo)
+router.get('/:id/campo/envios',                    listarEnviosCampo)
+router.post('/:id/campo/envios',                   criarEnvioCampo)
+router.post('/:id/campo/envios/:envioId/revogar',  revogarEnvioCampo)
 router.post('/:id/parecer/confirmar',  confirmarParecerFV)
 
 // FV-DOM-047 — o FATO da conexão. Não altera Gate, Baseline nem projeto.status.

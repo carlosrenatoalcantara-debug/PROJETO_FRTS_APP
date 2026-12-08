@@ -62,6 +62,11 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
       return um(seg[2] === 'comercial' ? 'fv.comercial' : 'fv.engenharia', acao)
     case 'unifilar': case 'telhado':
       return um('fv.engenharia', acao)
+    // 2026-12-07: documentos técnicos, Executivo e envio para campo. Ver: qualquer
+    // área do projeto; emitir, enviar e revogar: Engenharia.
+    case 'executivo': case 'documentos-tecnicos': case 'memorial-calculo': case 'lista-material': case 'campo':
+      if (acao === 'visualizar') return { chaves: VISTA_DO_PROJETO, modo: 'qualquer', acao }
+      return um('fv.engenharia', 'editar')
     case 'caixa': {
       // Livro caixa: ver = visualizar; lançar/realizar/pedir quitação = editar;
       // estornar e decidir quitação = aprovar (rótulo do nível no bloco).

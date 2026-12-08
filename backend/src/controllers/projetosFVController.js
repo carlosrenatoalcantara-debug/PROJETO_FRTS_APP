@@ -3302,3 +3302,27 @@ export const removerConexaoFV = async (req, res) => {
     res.status(500).json({ erro: err.message })
   }
 }
+
+// ─── Envio para campo (2026-12-07) ───────────────────────────────────────────
+async function _campo(req, res, fn) {
+  try {
+    const p = await _projetoNoEscopo(req)
+    if (!p) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const svc = await import('../services/campoService.js')
+    res.json({ sucesso: true, ...(await fn(svc, p)) })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(err?.status || 500).json({ codigo: err?.codigo ?? null, erro: err.message })
+  }
+}
+const _quem = (req) => req.auth?.email ?? req.auth?.id ?? null
+
+export const listarInstaladoresCampo = (req, res) => _campo(req, res, async (svc) =>
+  ({ instaladores: await svc.listarInstaladores(req.auth?.empresa_id ?? null) }))
+export const listarEnviosCampo = (req, res) => _campo(req, res, async (svc, p) =>
+  ({ envios: await svc.listarEnvios(p._id) }))
+export const criarEnvioCampo = (req, res) => _campo(req, res, (svc, p) => svc.criarEnvio({
+  projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, instaladorId: req.body?.instalador_id,
+  mostrarPreco: req.body?.mostrar_preco === true, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) }))
+export const revogarEnvioCampo = (req, res) => _campo(req, res, async (svc, p) =>
+  ({ envio: await svc.revogarEnvio({ projetoId: p._id, envioId: req.params.envioId, por: _quem(req) }) }))

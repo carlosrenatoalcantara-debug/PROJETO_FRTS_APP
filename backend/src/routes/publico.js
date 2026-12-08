@@ -15,6 +15,18 @@ const router = Router()
 
 router.get('/proposta/:token', obterPropostaPublica)
 
+// Pacote do instalador (envio para campo): leitura só, por token de link — 2026-12-07.
+router.get('/campo/:token', async (req, res) => {
+  try {
+    const { pacotePorToken } = await import('../services/campoService.js')
+    res.set('Cache-Control', 'no-store')
+    res.json({ sucesso: true, pacote: await pacotePorToken(String(req.params.token ?? '').slice(0, 200)) })
+  } catch (err) {
+    if (!err?.status) console.error('[campo] pacote:', err?.message)
+    res.status(err?.status || 500).json({ codigo: err?.codigo ?? 'ERRO_INTERNO', erro: err?.status ? err.message : 'Falha ao abrir o pacote.' })
+  }
+})
+
 /**
  * FV-UX-035 — proposta do fluxo canônico: um link por GRUPO, com todas as
  * opções, e o aceite do cliente na própria página. Rota IRMÃ da de cima, não

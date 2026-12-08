@@ -39,6 +39,7 @@ const SaudeCatalogo = lazy(() => import('./pages/SaudeCatalogo'))
 const AlertCenter = lazy(() => import('./pages/AlertCenter'))
 const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha'))
 const AtivoQR = lazy(() => import('./pages/AtivoQR'))
+const CampoPublico = lazy(() => import('./pages/CampoPublico'))
 const Unifilar = lazy(() => import('./pages/Unifilar'))
 import { rotasFv } from './fv/rotas'
 
@@ -58,6 +59,7 @@ export default function App() {
       <Route path="/calculadora" element={P(Calculadora)} />
       <Route path="/p/:token" element={P(PropostaPublica)} />
       <Route path="/proposta/:token" element={P(PropostaFVPublica)} />
+      <Route path="/campo/:token" element={P(CampoPublico)} />   {/* 2026-12-07 — pacote do instalador (sem login) */}
       <Route path="/ativo/:qr" element={P(AtivoQR)} />   {/* P1-ASSET-QR-CODE-01 — pública (campo) */}
       <Route path="/unifilar/:projetoId" element={P(Unifilar)} />   {/* P1-UNIFILAR-INTERATIVO-01 — pública (campo) */}
       <Route path="/" element={<Layout />}>
