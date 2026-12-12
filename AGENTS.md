@@ -26,6 +26,8 @@ O Codex é responsável pelo trabalho do EI360 na branch `feature/ei360`. O agen
 - A seleção de fonte deve ser configurável por ativo/fabricante; evitar duplicidade de coleta e registros ao alternar conectores. Preservar origem, timestamp, qualidade e proveniência de cada dado.
 - Nunca fazer scraping ou automatizar login humano quando existir API oficial; não presumir acesso gratuito, escopo ou direito de uso. Validar documentação, termos, quotas e consentimento/autorização do cliente.
 - Criar adaptadores independentes por fornecedor e normalizar tudo no contrato interno de telemetria; módulos analíticos não podem depender do formato de uma API externa.
+- Incluir medidores inteligentes multi-marca como fontes distintas de inversores. Avaliar Tuya/Smart Life com autorização oficial, multi-tenant, OAuth/Device Data Sharing, DPs reais, custos e quotas. Cada cliente autoriza sua própria conta; nunca pedir senha do app nem compartilhar contas.
+- Não presumir compatibilidade universal dos dispositivos Smart Life: homologar marca/modelo/firmware e pontos de dados antes de declarar suporte. Separar potência (kW) de energia (kWh), preservar direção do fluxo, timestamps e qualidade.
 
 ## Referências preliminares a verificar
 - `backend/src/models/AtivoEquipamento.js`
