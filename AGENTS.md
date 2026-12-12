@@ -17,6 +17,16 @@ O Codex é responsável pelo trabalho do EI360 na branch `feature/ei360`. O agen
 9. Antes de editar, verificar branch, estado do Git e alterações preexistentes. Nunca sobrescrever trabalho alheio.
 10. Manter compatibilidade retroativa e demonstrar que módulos existentes não sofreram regressões.
 
+## Política obrigatória de conectores de monitoramento
+- A Forte Solar/EI360 é dona do modelo canônico, histórico próprio, cálculos, regras, diagnósticos, alertas e experiência do usuário. Nenhum agregador externo pode ser a fonte de verdade do EI360.
+- **Prioridade 1: API oficial do próprio fabricante**, sempre que houver API tecnicamente acessível, autorização contratual/comercial, cobertura suficiente e segurança adequada. Implementar conector direto e deixar de consultar a SolarZ para aquele ativo/fabricante após validar equivalência e estabilidade.
+- **Prioridade 2: SolarZ**, como conector alternativo para fabricantes sem API própria acessível, sem autorização/condições viáveis ou cuja integração direta não atenda aos requisitos.
+- **Prioridade 3: gateways/medidores locais ou outras fontes autorizadas**, quando necessárias.
+- Não desconectar um ativo de uma fonte funcional antes de validar a API direta em piloto: autenticação, dados, granularidade, histórico, latência, limites, estabilidade e reconciliação. Manter fallback/rollback até a aprovação do teste.
+- A seleção de fonte deve ser configurável por ativo/fabricante; evitar duplicidade de coleta e registros ao alternar conectores. Preservar origem, timestamp, qualidade e proveniência de cada dado.
+- Nunca fazer scraping ou automatizar login humano quando existir API oficial; não presumir acesso gratuito, escopo ou direito de uso. Validar documentação, termos, quotas e consentimento/autorização do cliente.
+- Criar adaptadores independentes por fornecedor e normalizar tudo no contrato interno de telemetria; módulos analíticos não podem depender do formato de uma API externa.
+
 ## Referências preliminares a verificar
 - `backend/src/models/AtivoEquipamento.js`
 - `backend/src/routes/ativos.js`
