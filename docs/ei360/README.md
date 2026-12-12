@@ -27,7 +27,8 @@ A Forte Solar/EI360 será responsável pelo modelo canônico, armazenamento hist
 Ordem de preferência:
 1. **API oficial do fabricante:** primeira opção quando tecnicamente acessível, autorizada, estável e suficiente. Ao validar a integração direta de um fabricante, os ativos atendidos passam a consultar diretamente essa API, sem depender da SolarZ.
 2. **SolarZ:** alternativa para fabricantes sem API própria acessível, sem autorização/condições viáveis ou cuja API direta não atenda aos requisitos.
-3. **Gateway/medidor local ou outra fonte autorizada:** alternativa complementar quando necessária.
+3. **APIs de medidores inteligentes e plataformas IoT (ex.: Tuya/Smart Life):** para consumo, potência e grandezas elétricas, desde que o modelo exponha os pontos de dados necessários e haja autorização do titular.
+4. **Gateway/medidor local ou outra fonte autorizada:** alternativa complementar quando necessária.
 
 Regras de transição:
 - Não desconectar a SolarZ antes de validar a API direta com piloto e reconciliação dos dados.
@@ -37,6 +38,8 @@ Regras de transição:
 - Registrar origem, fornecedor, timestamp de coleta e medição, qualidade, versão do conector e trilha de sincronização.
 - Não fazer scraping nem automatizar login humano; validar documentação, termos, quotas, permissões e autorização do cliente.
 - Implementar adaptadores desacoplados e normalizar dados no contrato interno do EI360. O restante da plataforma não pode depender de payloads proprietários.
+- Medidores inteligentes devem ser tratados como fontes de medição independentes dos inversores. Suportar múltiplas contas Smart Life/Tuya, cada uma vinculada ao cliente/tenant e aos dispositivos autorizados, sem compartilhar senha pessoal.
+- Para Tuya, avaliar Cloud Development/Smart Home, vinculação de conta Smart Life e Device Data Sharing/OAuth conforme o fluxo aprovado para integração multi-cliente. Validar região/data center, plano/serviços, quotas, permissões, termos e revogação de consentimento. Não assumir que a vinculação QR de uma conta de desenvolvedor é automaticamente adequada para SaaS multi-tenant.
 
 ## 4. Inventário preliminar — confirmar no código
 Os seguintes componentes foram identificados em inspeção preliminar e devem ser reavaliados:
@@ -56,7 +59,11 @@ A auditoria deve verificar também schema/migrations, controllers, serviços, jo
 Navegação e permissões; contratos API; integração com entidades existentes; persistência e histórico; arquitetura de eventos/jobs. Sem duplicar cadastros.
 
 ### EI360-02 — Monitoramento multimarca
-- Construir arquitetura de conectores desacoplados e um contrato canônico de telemetria.
+- Construir arquitetura de conectores desacoplados e um contrato canônico de telemetria para inversores e medidores inteligentes.
+- Criar capacidade de integração de medidores de energia multi-marca. Incluir Tuya/Smart Life como candidato prioritário, sem presumir compatibilidade universal: auditar marca/modelo, firmware, DPs expostos, leitura de energia acumulada, potência instantânea, tensão, corrente, sentido do fluxo, granularidade e histórico.
+- Cada conta Smart Life deve ser autorizada individualmente pelo cliente e associada ao tenant, cliente, unidade consumidora e medidor correspondente. Prever revogação, renovação de tokens, isolamento entre clientes e exclusão segura de vínculos.
+- A ingestão deve distinguir telemetria instantânea, acumuladores de energia e histórico; armazenar timestamp do dispositivo e timestamp de coleta, unidade, sentido, qualidade e origem. Tratar rollover/reset de contador, falta de comunicação, leituras repetidas e lacunas.
+- Medidores e inversores devem ser conciliados no mesmo intervalo temporal, mas permanecer como fontes físicas distintas.
 - Priorizar APIs oficiais diretas dos fabricantes, marca por marca, quando acessíveis e autorizadas.
 - Usar SolarZ como alternativa para fabricantes sem integração direta viável; não a tornar dependência obrigatória.
 - Auditar compatibilidade e viabilidade de Huawei, Growatt, Solarman, Deye, GoodWe, Sungrow, Solis, Hoymiles, Fronius, SolarEdge e outros fabricantes efetivamente encontrados na base de ativos.
@@ -103,10 +110,11 @@ Estabelecer a verdade técnica do repositório e recomendar a arquitetura increm
 7. Auditar unidades beneficiárias e rateio: regras, validações, histórico, cálculo e pontos de extensão.
 8. Auditar NASA POWER e outros dados de referência já disponíveis.
 9. Auditar a estratégia de telemetria por fabricante: inventariar marcas presentes nos ativos, localizar APIs oficiais e documentações, verificar acesso/termos/quotas e comparar com a SolarZ. Não presumir que uma API exista ou seja gratuita.
-10. Verificar testes existentes e executar apenas testes seguros, sem escrita em produção.
-11. Identificar duplicidades, débitos técnicos, riscos de regressão e dependências externas.
-12. Propor arquitetura alvo, sequência de entregas, contratos API, entidades/eventos necessários e critérios de aceitação.
-13. Produzir relatório com evidências verificáveis e recomendações priorizadas.
+10. Auditar integração de medidores inteligentes/IoT: inventariar marcas e modelos usados pelos clientes, investigar Tuya/Smart Life Cloud Development, OAuth/Device Data Sharing, serviços e custos, permissões multi-conta, região, DPs elétricos disponíveis e possibilidade de histórico. Validar se o fluxo é compatível com SaaS multi-tenant e LGPD.
+11. Verificar testes existentes e executar apenas testes seguros, sem escrita em produção.
+12. Identificar duplicidades, débitos técnicos, riscos de regressão e dependências externas.
+13. Propor arquitetura alvo, sequência de entregas, contratos API, entidades/eventos necessários e critérios de aceitação.
+14. Produzir relatório com evidências verificáveis e recomendações priorizadas.
 
 ### Restrições
 - Não modificar código de aplicação.
@@ -122,7 +130,8 @@ Estabelecer a verdade técnica do repositório e recomendar a arquitetura increm
 - Mapa de componentes e dependências.
 - Matriz de status: comprovado; parcial; não comprovado; inexistente.
 - Matriz de riscos e impacto.
-- Matriz por fabricante: API oficial, viabilidade direta, decisão (direta/SolarZ/pendente), dados cobertos, limitações e evidências.
+- Matriz por fabricante de inversor: API oficial, viabilidade direta, decisão (direta/SolarZ/pendente), dados cobertos, limitações e evidências.
+- Matriz de medidores inteligentes: marca/modelo, plataforma, protocolo/API, DPs, leituras disponíveis, frequência, histórico, autorização multi-cliente, custos e viabilidade.
 - Arquitetura recomendada e decisões pendentes.
 - PET revisado para EI360-01 a EI360-10, com dependências e critérios de aceite.
 - Relação de testes executados, resultados e limitações.
