@@ -1,70 +1,98 @@
-# Decisão arquitetural preliminar — SolarZ como camada de integração de monitoramento
+# Decisão arquitetural — APIs diretas de fabricantes como prioridade; SolarZ como alternativa
 
 **Projeto:** Energy Intelligence 360° (EI360)  
-**Status:** proposta técnica para validação durante EI360-00  
+**Status:** diretriz arquitetural aprovada pelo responsável do projeto para orientar a auditoria; viabilidade técnica e contratual de cada integração ainda precisa ser comprovada.  
 **Data:** 12/12/2026
 
-## 1. Decisão proposta
+## 1. Decisão
+A Forte Solar/EI360 deve priorizar a integração direta com a API oficial do fabricante do inversor sempre que houver acesso tecnicamente viável, autorização de uso e cobertura adequada.
 
-Avaliar a SolarZ como primeiro agregador/conector de telemetria multimarca do EI360, aproveitando sua cobertura declarada de mais de 100 fabricantes e sua Open API oficial.
+Quando a API direta não existir, não estiver acessível/autorizada, for insuficiente ou não atender aos requisitos operacionais, utilizar a SolarZ como conector alternativo. Outros gateways e medidores autorizados poderão complementar a telemetria.
 
-A SolarZ deve ser tratada como uma fonte externa de dados e um adaptador de integração, não como banco mestre nem como dependência exclusiva da plataforma Forte Solar.
+**Consequência:** quando uma API direta for homologada para determinado fabricante/ativo, a coleta desse ativo deixa de depender da SolarZ. A transição não é automática nem deve ocorrer antes de piloto, reconciliação e aprovação.
 
-## 2. Evidências públicas encontradas
+## 2. Papel da Forte Solar
+A SolarZ e as APIs dos fabricantes são fontes de telemetria. A Forte Solar mantém:
+- Modelo canônico de ativos e telemetria.
+- Banco e histórico próprios do EI360.
+- Normalização, validação e qualidade dos dados.
+- Cálculos de geração, consumo, injeção e autoconsumo.
+- Conciliação com faturas, créditos e rateios.
+- Diagnósticos, alertas, auditorias e relatórios.
+- Experiência do usuário e inteligência energética.
 
-- A SolarZ declara integração com mais de 100 fabricantes e cita marcas como Growatt, Huawei, Solis, Deye, Fronius, WEG, GoodWe, Sofar, Sungrow, Solarman, Intelbras, entre outras.
-- A central de ajuda descreve cadastro de credenciais de portais e importação das usinas; alguns portais exigem API própria.
-- A documentação oficial da Open API informa autenticação Basic Auth com usuário específico de API (prefixo oa_), criado no painel SolarZ. A senha é exibida uma única vez.
-- A Open API possui endpoints documentados para listagem de usinas, geração por período, produção mensal, performance, potência, status, relatórios/faturas e unidades com créditos.
-- A documentação prevê limites de requisições e respostas 429/Retry-After. A integração deve implementar throttling, retries com backoff e respeito ao Retry-After.
-- A SolarZ informa que a licença gratuita de uma usina permite acompanhamento básico da geração; recursos avançados, relatórios e outras funções dependem de licença Premium. Confirmar por escrito quais endpoints e volumes de API estão disponíveis no plano da Forte Solar.
+Nenhum módulo analítico deve depender diretamente de payload, nomenclatura ou disponibilidade exclusiva de um fornecedor.
 
-## 3. Arquitetura recomendada
+## 3. Ordem de preferência das fontes
+1. **API oficial do fabricante:** primeira opção, desde que tecnicamente acessível, contratualmente autorizada, estável e suficiente.
+2. **SolarZ Open API:** alternativa para fabricantes sem integração direta viável ou quando a API direta não atender aos requisitos.
+3. **Gateway/medidor local ou outra fonte autorizada:** complemento ou alternativa para lacunas específicas.
 
-Criar um adaptador desacoplado, por exemplo SolarZMonitoringConnector, atrás de uma interface interna comum de conectores de monitoramento.
+A decisão é por fabricante e pode ser por ativo quando houver diferenças de modelo, firmware, região, conta/portal ou permissões.
 
-Fluxo:
-1. SolarZ Open API autentica por usuário de API dedicado.
-2. EI360 importa/lista usinas autorizadas e faz o mapeamento para os ativos já existentes na Forte Solar.
-3. Coleta dados por janelas temporais e sincronização incremental.
-4. Normaliza os dados para o modelo canônico de telemetria EI360.
-5. Persiste os dados no banco da Forte Solar, com origem, timestamp, unidade, qualidade, versão do conector e trilha de sincronização.
-6. Os módulos de diagnóstico, alertas e dashboard consomem o modelo canônico, nunca dependem diretamente do formato SolarZ.
+## 4. Critérios para homologar API direta
+Avaliar e registrar, por fabricante e família de produto:
+- Existência e documentação oficial da API/SDK.
+- Modelo de acesso: integrador, proprietário, parceiro ou aprovação comercial.
+- Termos de uso, permissão para integração em plataforma própria e uso de dados de clientes.
+- Autenticação, autorização, rotação de tokens e escopo mínimo.
+- Dados disponíveis: energia total/diária, potência instantânea, curva temporal, estado, alarmes, tensão/corrente, strings/MPPT, temperatura e demais campos efetivamente expostos.
+- Granularidade, frequência de atualização, latência e profundidade histórica.
+- Quotas, limites, custos, estabilidade, paginação e comportamento de erros.
+- Identificação inequívoca da usina, datalogger, inversor e dispositivo.
+- Capacidade de coleta incremental, reconciliação, deduplicação e recuperação de lacunas.
+- Segurança, privacidade, isolamento por cliente e armazenamento permitido.
 
-## 4. Segurança e conformidade
+Não presumir que API pública exista, que o acesso seja gratuito ou que a API permita uso comercial/por integrador. Não fazer scraping nem automatizar login humano.
 
-- Não armazenar nem utilizar login/senha pessoal da conta SolarZ para integração automatizada.
-- Criar usuário exclusivo de API e conceder somente privilégios necessários.
-- Guardar segredo no mecanismo seguro já existente; nunca expor no frontend ou logs.
-- Avaliar allowlist de IP; confirmar se o ambiente de hospedagem possui IP de saída estável antes de habilitá-la.
-- Obter confirmação da SolarZ sobre autorização de uso da Open API para alimentar uma aplicação própria Forte Solar, incluindo dados de clientes/terceiros, limites, cache, retenção, redistribuição e uso comercial.
-- Respeitar escopo do integrador e permissões por usina. Não importar usinas sem autorização do titular/cliente.
-- Não fazer scraping de interface nem automatizar login humano.
-- Manter conectores diretos de fabricantes quando tecnicamente e contratualmente viáveis, para reduzir dependência e permitir fallback.
+## 5. Estratégia de transição SolarZ → API direta
+1. Manter SolarZ como fonte ativa durante a construção e validação do conector direto.
+2. Executar piloto em ativo autorizado, coletando ambas as fontes em paralelo apenas durante a janela de homologação, se termos e quotas permitirem.
+3. Comparar leituras equivalentes, timestamps, unidades, granularidade, lacunas, alarmes e histórico.
+4. Documentar diferenças e definir regras de precedência/qualidade.
+5. Homologar critérios mínimos de completude, precisão operacional, estabilidade e recuperação.
+6. Trocar a fonte por configuração versionada do ativo/fabricante, com trilha auditável.
+7. Manter plano de rollback para SolarZ ou outra fonte viável.
+8. Evitar consultas duplicadas após homologação, salvo período controlado de auditoria ou contingência.
 
-## 5. Limitações a validar antes de estimar prazo
+Não apagar nem sobrescrever o histórico canônico já coletado. Toda medição deve preservar origem e proveniência.
 
-1. Quais dados exatos cada endpoint fornece: energia diária/mensal, potência instantânea, curva, alarmes, estado do inversor, strings/MPPT, tensão/corrente e granularidade.
-2. Frequência e latência de atualização dos dados.
-3. Cobertura real por fabricante/portal e diferenças por versão/região.
-4. Quais endpoints funcionam com licença gratuita versus Premium.
-5. Limites por segundo/dia/mês e quotas por integrador.
-6. Política de API, autorização de integração em produto de terceiros e direitos de armazenamento/uso dos dados.
-7. Tratamento de dados históricos, falhas, correções e lacunas.
+## 6. Arquitetura de conectores
+Criar interface comum de telemetria e adaptadores independentes, por exemplo:
+- `HuaweiDirectConnector`
+- `GrowattDirectConnector`
+- `SungrowDirectConnector`
+- `GoodWeDirectConnector`
+- `DeyeDirectConnector`
+- `SolisDirectConnector`
+- `SolarEdgeDirectConnector`
+- `SolarZConnector`
 
-## 6. Alteração sugerida no plano
+Os nomes são exemplos de organização, não afirmação de que APIs ou acessos estejam disponíveis. Implementar somente após auditoria documental e prova técnica.
 
-- EI360-00: auditar a Open API, termos, permissões, limites e cobertura; criar matriz de capacidades por endpoint/fabricante.
-- EI360-02: priorizar SolarZ como primeiro conector multimarca, se aprovado técnica e contratualmente. Implementar o adaptador e validar com uma usina de teste autorizada.
-- EI360-02 também deve manter a interface de conectores para APIs diretas dos fabricantes, quando necessário.
-- Não iniciar implementação nem inserir credenciais reais antes da conclusão da auditoria e autorização do responsável.
+O roteador de fontes seleciona o conector habilitado por ativo/fabricante. Os adaptadores entregam dados ao mesmo pipeline de validação, normalização, persistência e auditoria. O dashboard e os motores de cálculo consomem somente o modelo canônico do EI360.
 
-## 7. Fontes públicas
+## 7. SolarZ — papel residual e validações
+A SolarZ continua valiosa para acelerar cobertura multimarca e servir de fallback. Antes de uso, confirmar:
+- Endpoints disponíveis na conta/licença do integrador.
+- Dados e granularidade realmente expostos.
+- Limites e quotas, inclusive 429/Retry-After.
+- Permissão para alimentar plataforma própria Forte Solar, dados de clientes/terceiros, cache, retenção e uso comercial.
+- Autorização do titular/cliente para vincular a usina.
+- Segurança e política de credenciais de API.
 
-- SolarZ — cobertura de fabricantes: https://lp.solarz.com.br/conv-monitoramento-b
-- SolarZ — instruções de integração e importação de usinas: https://monitoramento.ajuda.solarz.com.br/monitoramento/importacao-e-configuracoes-de-usinas
-- SolarZ — usuário de API e Open API: https://monitoramento.ajuda.solarz.com.br/monitoramento/como-utilizar-a-funcionalidade-usuario-de-api-na-s
-- SolarZ — especificação OpenAPI: https://app.solarz.com.br/v3/api-docs/seller-open-api
-- SolarZ — termos gerais: https://app.solarz.com.br/termos/TERMOSCONDIESEPOLITICADEPRIVACIDADE.docx.html
+A documentação pública consultada indica usuário de API dedicado e Open API; não usar login/senha pessoal nem armazenar segredo no frontend ou logs.
 
-**Conclusão:** SolarZ pode reduzir significativamente o esforço inicial de integração multimarca. A adoção deve ser condicionada à validação dos dados expostos, licenças, quotas e autorização contratual. A Forte Solar mantém o banco mestre, o modelo de dados, o motor de análise e a experiência do usuário.
+## 8. Auditoria e próximos passos
+- **EI360-00:** inventariar fabricantes/modelos presentes na base de ativos; pesquisar documentação oficial e avaliar API direta, acesso, termos, quotas e cobertura. Comparar com SolarZ e registrar uma decisão por fabricante.
+- **EI360-02:** implementar primeiro os conectores diretos com melhor viabilidade e impacto; usar SolarZ para os demais. Homologar cada fonte antes de produção.
+- A implementação permanece sujeita à conclusão e aprovação da auditoria EI360-00.
+
+## 9. Referências SolarZ
+- Cobertura de fabricantes: https://lp.solarz.com.br/conv-monitoramento-b
+- Importação e configuração de usinas: https://monitoramento.ajuda.solarz.com.br/monitoramento/importacao-e-configuracoes-de-usinas
+- Usuário de API e Open API: https://monitoramento.ajuda.solarz.com.br/monitoramento/como-utilizar-a-funcionalidade-usuario-de-api-na-s
+- Especificação OpenAPI: https://app.solarz.com.br/v3/api-docs/seller-open-api
+- Termos gerais: https://app.solarz.com.br/termos/TERMOSCONDIESEPOLITICADEPRIVACIDADE.docx.html
+
+**Conclusão:** API oficial direta do fabricante é a primeira escolha; SolarZ é alternativa estratégica, não dependência central. A inteligência energética e o histórico analítico pertencem à Forte Solar.
