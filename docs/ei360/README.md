@@ -21,7 +21,24 @@ Construir um módulo de inteligência energética integrado à Forte Solar para 
 - Processos longos (telemetria, OCR, coleta) devem ser assíncronos, resilientes e observáveis.
 - Nenhuma alteração de produção, migração destrutiva ou deploy sem autorização.
 
-## 3. Inventário preliminar — confirmar no código
+## 3. Estratégia obrigatória de fontes de monitoramento
+A Forte Solar/EI360 será responsável pelo modelo canônico, armazenamento histórico próprio, processamento, cálculos, diagnósticos, alertas e relatórios. SolarZ e fabricantes são fornecedores de telemetria, não donos da inteligência nem fonte de verdade do produto.
+
+Ordem de preferência:
+1. **API oficial do fabricante:** primeira opção quando tecnicamente acessível, autorizada, estável e suficiente. Ao validar a integração direta de um fabricante, os ativos atendidos passam a consultar diretamente essa API, sem depender da SolarZ.
+2. **SolarZ:** alternativa para fabricantes sem API própria acessível, sem autorização/condições viáveis ou cuja API direta não atenda aos requisitos.
+3. **Gateway/medidor local ou outra fonte autorizada:** alternativa complementar quando necessária.
+
+Regras de transição:
+- Não desconectar a SolarZ antes de validar a API direta com piloto e reconciliação dos dados.
+- Comparar autenticação, cobertura, granularidade, histórico, latência, limites, alarmes, estabilidade e qualidade.
+- Manter fallback/rollback durante homologação; a troca deve ser configurável por ativo/fabricante.
+- Evitar coleta duplicada, duplicação de eventos e lacunas históricas na mudança de fonte.
+- Registrar origem, fornecedor, timestamp de coleta e medição, qualidade, versão do conector e trilha de sincronização.
+- Não fazer scraping nem automatizar login humano; validar documentação, termos, quotas, permissões e autorização do cliente.
+- Implementar adaptadores desacoplados e normalizar dados no contrato interno do EI360. O restante da plataforma não pode depender de payloads proprietários.
+
+## 4. Inventário preliminar — confirmar no código
 Os seguintes componentes foram identificados em inspeção preliminar e devem ser reavaliados:
 - `AtivoEquipamento.js`: entidade de ativo/equipamento, vínculos e dados de conectividade/monitoramento.
 - `routes/ativos.js`: rotas de cadastro/consulta associadas a ativos.
@@ -33,13 +50,19 @@ Os seguintes componentes foram identificados em inspeção preliminar e devem se
 
 A auditoria deve verificar também schema/migrations, controllers, serviços, jobs, filas, armazenamento, frontend, testes, autenticação, autorização, observabilidade e deploy. Não tomar comentários/documentação como prova de implementação.
 
-## 4. Escopo funcional pretendido
+## 5. Escopo funcional pretendido
 
 ### EI360-01 — Fundação e integração
 Navegação e permissões; contratos API; integração com entidades existentes; persistência e histórico; arquitetura de eventos/jobs. Sem duplicar cadastros.
 
 ### EI360-02 — Monitoramento multimarca
-Camada de conectores desacoplada; avaliar compatibilidade e viabilidade de Huawei, Growatt, Solarman, Deye, GoodWe, Sungrow, Solis, Hoymiles, Fronius e SolarEdge. Priorizar um conector real após análise de APIs, autenticação, termos e disponibilidade. Normalizar telemetria, potência, energia, estado, alarmes e timestamps. Incluir estado offline, lacunas, retries e deduplicação. Não inventar API nem simular integração como se fosse real.
+- Construir arquitetura de conectores desacoplados e um contrato canônico de telemetria.
+- Priorizar APIs oficiais diretas dos fabricantes, marca por marca, quando acessíveis e autorizadas.
+- Usar SolarZ como alternativa para fabricantes sem integração direta viável; não a tornar dependência obrigatória.
+- Auditar compatibilidade e viabilidade de Huawei, Growatt, Solarman, Deye, GoodWe, Sungrow, Solis, Hoymiles, Fronius, SolarEdge e outros fabricantes efetivamente encontrados na base de ativos.
+- Para cada fabricante, documentar API oficial, autenticação, escopo, termos, quotas, endpoints, granularidade, histórico, latência, alarmes, limitações e custo.
+- Normalizar potência, energia, estado, alarmes e timestamps. Incluir estado offline, lacunas, retries, deduplicação e proveniência.
+- Validar cada integração em piloto autorizado antes de trocar a fonte em produção. Não inventar API nem simular integração como se fosse real.
 
 ### EI360-03 — Desempenho e diagnóstico
 Comparar geração medida com referência tecnicamente adequada; identificar queda de desempenho, indisponibilidade, perdas e anomalias; diagnóstico explicável e score com metodologia documentada. IA deve apoiar, não substituir regras determinísticas nem ocultar incerteza.
@@ -65,7 +88,7 @@ Visão consolidada de ativos, geração, disponibilidade, faturas, créditos, di
 ### EI360-10 — Manutenção e relatórios
 Ordens de serviço, ocorrências, manutenção preventiva, histórico, contratos e relatórios técnicos/gerenciais. Reutilizar CRM/OS se já existir.
 
-## 5. PET — EI360-00: auditoria técnica (única etapa autorizada agora)
+## 6. PET — EI360-00: auditoria técnica (única etapa autorizada agora)
 
 ### Objetivo
 Estabelecer a verdade técnica do repositório e recomendar a arquitetura incremental do EI360, sem alterar o produto.
@@ -79,10 +102,11 @@ Estabelecer a verdade técnica do repositório e recomendar a arquitetura increm
 6. Auditar faturas: endpoints efetivamente montados, parser, DTO, PDF textual, PDF imagem, OCR, armazenamento, histórico e tratamento de falhas.
 7. Auditar unidades beneficiárias e rateio: regras, validações, histórico, cálculo e pontos de extensão.
 8. Auditar NASA POWER e outros dados de referência já disponíveis.
-9. Verificar testes existentes e executar apenas testes seguros, sem escrita em produção.
-10. Identificar duplicidades, débitos técnicos, riscos de regressão e dependências externas.
-11. Propor arquitetura alvo, sequência de entregas, contratos API, entidades/eventos necessários e critérios de aceitação.
-12. Produzir relatório com evidências verificáveis e recomendações priorizadas.
+9. Auditar a estratégia de telemetria por fabricante: inventariar marcas presentes nos ativos, localizar APIs oficiais e documentações, verificar acesso/termos/quotas e comparar com a SolarZ. Não presumir que uma API exista ou seja gratuita.
+10. Verificar testes existentes e executar apenas testes seguros, sem escrita em produção.
+11. Identificar duplicidades, débitos técnicos, riscos de regressão e dependências externas.
+12. Propor arquitetura alvo, sequência de entregas, contratos API, entidades/eventos necessários e critérios de aceitação.
+13. Produzir relatório com evidências verificáveis e recomendações priorizadas.
 
 ### Restrições
 - Não modificar código de aplicação.
@@ -98,6 +122,7 @@ Estabelecer a verdade técnica do repositório e recomendar a arquitetura increm
 - Mapa de componentes e dependências.
 - Matriz de status: comprovado; parcial; não comprovado; inexistente.
 - Matriz de riscos e impacto.
+- Matriz por fabricante: API oficial, viabilidade direta, decisão (direta/SolarZ/pendente), dados cobertos, limitações e evidências.
 - Arquitetura recomendada e decisões pendentes.
 - PET revisado para EI360-01 a EI360-10, com dependências e critérios de aceite.
 - Relação de testes executados, resultados e limitações.
