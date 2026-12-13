@@ -91,6 +91,7 @@ export function normalizarLeituraTelemetry(input, context) {
     collected_at: collectedAt,
     period_start: periodStart,
     period_end: periodEnd,
+    source_timezone: input.source_timezone ? String(input.source_timezone).slice(0, 64) : null,
     quality,
     connector_version: String(context.connector_version || '1').slice(0, 50),
   }
