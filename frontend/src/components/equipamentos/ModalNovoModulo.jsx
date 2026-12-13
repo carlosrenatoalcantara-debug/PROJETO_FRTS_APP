@@ -4,6 +4,8 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
 import BuscaWebFicha from './BuscaWebFicha'
+import PainelFichaFabricante from './PainelFichaFabricante'
+import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { cadastrosDaLeitura, motivoDaFalha } from '../../utils/leituraFicha'
 
@@ -57,6 +59,10 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
   const inputRef = useRef(null)
 
   // ── Modo manual ─────────────────────────────────────────────────────────────
+  // AE na edição: o que a ficha do fabricante trouxe e o operador aceitou (vai no Salvar).
+  const [fonteFicha, setFonteFicha] = useState({})
+  const [fichaNova, setFichaNova] = useState(null)
+  const [avisoFicha, setAvisoFicha] = useState(null)
   const [formData, setFormData] = useState(
     modulo || {
       tipo: 'modulo',
@@ -237,10 +243,14 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
     }
     try {
       const url = modulo ? `${API_URL}/api/equipamentos/${modulo._id}` : `${API_URL}/api/equipamentos`
+      const { fonte_dados: _fd, ficha_fabricante: _ff, ...resto } = formData
+      const corpo = modulo ? { ...resto } : formData
+      if (modulo && Object.keys(fonteFicha).length) corpo.fonte_dados = fonteFicha
+      if (modulo && fichaNova) corpo.ficha_fabricante = fichaNova
       const res = await fetch(url, {
         method: modulo ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(corpo),
       })
       if (res.ok) { onSalvar(); onClose() }
       else alert('Erro ao salvar módulo')
@@ -412,6 +422,20 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
           )}
 
           {/* ── MODO MANUAL ── */}
+          {modulo?._id && (
+            <div className="space-y-2">
+              <PainelFichaFabricante equipamentoId={modulo._id} tipo="modulo" especAtual={formData.especificacoes || {}}
+                aoAplicar={(linhas, meta) => {
+                  const r = aplicarFicha(formData.especificacoes || {}, linhas, meta)
+                  setFormData((f) => ({ ...f, especificacoes: r.especificacoes }))
+                  setFonteFicha((x) => ({ ...x, ...r.fonte }))
+                  if (meta.ficha) setFichaNova(meta.ficha)
+                  setAvisoFicha(`${r.aplicados} campo(s) da ficha aplicados${meta.ficha ? ' e a ficha em texto será guardada' : ''}. Confira e clique em Salvar.`)
+                }} />
+              {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
+            </div>
+          )}
+
           {(modo === 'manual' || modulo) && (
             <div className="grid grid-cols-2 gap-4">
               <input
