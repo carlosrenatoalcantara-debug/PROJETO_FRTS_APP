@@ -135,7 +135,7 @@ test('EI360 com Express e Mongo efêmero: RBAC, conexões, tenants, ingestão, d
   })
 
   await t.test('isola conexões entre duas empresas e não retorna segredo por padrão', async () => {
-    const owned = await Connection.findOne({ empresa_id: empresaA, provider: 'TUYA' })
+    const owned = await Connection.findOne({ empresa_id: empresaA, provider: 'TUYA', status: 'active' })
     const foreignLookup = await Connection.findOne({ _id: owned._id, empresa_id: empresaB })
     assert.equal(foreignLookup, null)
     const defaultProjection = await Connection.findById(owned._id)
