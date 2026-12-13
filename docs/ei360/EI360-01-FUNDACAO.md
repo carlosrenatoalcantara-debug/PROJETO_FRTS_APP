@@ -22,6 +22,7 @@ Esta fase implementa contrato de telemetria, catálogo/registro extensível de c
 
 - EI360Connection referencia empresa_id, Cliente opcional e AtivoEquipamento opcional. Armazena fornecedor, consentimento/estado, scopes e sincronização; credenciais ficam em secret_ciphertext, com select:false e removidas de toJSON/toObject.
 - EI360Telemetry referencia empresa_id, AtivoEquipamento e conexão. Guarda métrica, tipo de leitura, valor/unidade, direção do fluxo, timestamps de medição/coleta, timezone de origem, intervalo, qualidade, versão do conector e ID externo.
+- EI360Connection e EI360Telemetry estão classificadas em TENANCY.ESCOPO_TENANT; as consultas do serviço ainda filtram explicitamente empresa_id.
 - Índice único por tenant/conexão/ID de origem/métrica/instante suporta ingestão idempotente. Índices adicionais atendem consultas por ativo e métrica em linha temporal.
 - Não armazena payload bruto do fornecedor. O contrato guarda apenas dados normalizados e proveniência mínima.
 
