@@ -93,12 +93,12 @@ import {
 
 import {
   CADASTRO, PAINEL_FV, CATALOGO, CONFIGURACOES, IA, EMPRESA, GESTAO, PAINEL, TEMPLATES,
+  CALCULO_TECNICO,
 } from './middleware/guardasDeArea.js'
 import rotasTemplates from './routes/templates.js'   // 2026-12-05 — templates de documento
 
 import rotasProjetosEV from './routes/projetosEV.js'
 import rotasDashboard  from './routes/dashboard.js'
-import rotasUpload      from './routes/upload.js'
 // ⚠️ Parser routes loaded lazily AFTER polyfills to prevent DOMMatrix ReferenceError
 // import rotasEquipamentos from './routes/equipamentos.js'
 import rotasEngenharia   from './routes/engenharia.js'
@@ -121,7 +121,7 @@ import rotasProposta     from './routes/proposta.js'
 // import rotasFatura       from './routes/fatura.js'
 import rotasBeneficiarias from './routes/beneficiarias.js'
 import rotasAuth         from './routes/auth.js'
-import rotasCalculadora  from './routes/calculadora.js'
+import rotasCalculadora, { corpoCalculadora } from './routes/calculadora.js'
 // import rotasCarregadoresEV from './routes/carregadoresEV.js'
 // import rotasParecerAcesso from './routes/pareceracesso.js'
 import rotasAuthSegura   from './routes/auth-security.js'  // 🔐 Novo sistema de autenticação seguro
@@ -164,6 +164,8 @@ app.use(cors(corsOptions))
 setupSecurityHeaders(app)
 
 // Aumentar limite de payload para aceitar PDFs grandes (até 50MB)
+// /api/calculadora é pública: corpo de até 10 KB, lido antes do parser de 50 MB.
+app.use('/api/calculadora', corpoCalculadora)
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ limit: '50mb', extended: true }))
 
@@ -234,7 +236,7 @@ app.use('/api/auth',         rotasAuthSegura)
 // 🔐 Gerenciamento seguro de integrações (APIs, chaves)
 app.use('/api/integrations', rotasIntegrations)
 // 🌞 Motor de dimensionamento FV (Sprint 1 — sem efeito em dados existentes)
-app.use('/api/dimensionamento', rotasDimensionamento)
+app.use('/api/dimensionamento', CALCULO_TECNICO, rotasDimensionamento)
 // 🧪 Catálogo técnico — qualidade (S2.6.1 — endpoint admin de leitura)
 app.use('/api/admin/catalogo', CATALOGO, rotasAdminCatalogo)
 app.use('/api/materiais',      CATALOGO, exigirOrganizacao, rotasMateriais)
@@ -264,20 +266,19 @@ app.use('/api/painel',       PAINEL, exigirOrganizacao, rotasPainel)    // S7.3 
 app.use('/api/alertcenter',  PAINEL_FV, exigirOrganizacao, rotasAlertCenter)  // S8.8 — AlertCenter unificado
 app.use('/api/catalogo',     rotasCatalogoDiagnostico)  // CAT-P0-UNIFY — diagnóstico (read-only)
 app.use('/api/projetos-ev',  protegerProjetosEV, exigirOrganizacao, rotasProjetosEV)
-app.use('/api/upload',       rotasUpload)
 app.use('/api/engenharia',   rotasEngenharia)
 app.use('/api/string',       rotasString)
 app.use('/api/carga',        rotasCarga)
-app.use('/api/bess',         rotasBESS)
+app.use('/api/bess',         CALCULO_TECNICO, rotasBESS)
 // Simulador financeiro de venda: cálculo puro, para quem vende ou cuida do caixa.
 app.use('/api/financeiro',   protegerBloco(['fv.comercial', 'ev.comercial', 'financeiro'], { modo: 'qualquer', acao: 'visualizar' }), rotasFinanceiro)
 app.use('/api/orcamento',    rotasOrcamento)
 app.use('/api/crm',          CADASTRO, exigirOrganizacao, rotasCRM)
-app.use('/api/projeto',      rotasProjeto)
+app.use('/api/projeto',      CALCULO_TECNICO, rotasProjeto)
 app.use('/api/recomendacao', rotasRecomendacao)
 app.use('/api/decisao',      rotasDecisao)
 app.use('/api/admin',        rotasAdmin)
-app.use('/api/unifilar',     rotasUnifilar)
+app.use('/api/unifilar',     CALCULO_TECNICO, rotasUnifilar)
 app.use('/api/irradiancia',  rotasIrradiancia)
 app.use('/api/referencia',   rotasReferencia)   // biblioteca de topologias de referência
 app.use('/api/projetos-fv/:projetoId/homologacao', protegerBloco('fv.homologacao'), exigirOrganizacao, rotasHomologacao)

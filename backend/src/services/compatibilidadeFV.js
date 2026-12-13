@@ -153,6 +153,10 @@ export function extrairSpecsInversor(equipamento) {
 
 // ─── 1. Montagem de strings ──────────────────────────────────────────────────
 
+// Acima de qualquer usina atendida (20 mil módulos ≈ 12 MWp; string de 1500 V
+// com módulo de ~15 V dá 100) e baixo o bastante para o laço terminar logo.
+export const LIMITES_STRINGS = Object.freeze({ modulos_total: 20000, modulos_serie: 100 })
+
 /**
  * Dado um módulo, inversor e quantidade total desejada, calcula a melhor
  * configuração de strings (série × paralelo) respeitando limites elétricos.
@@ -231,6 +235,23 @@ export function montarStrings({ modulo, inversor, qtd_modulos_total }) {
   const voc_corrigido = modulo.voc * FATOR_TEMPERATURA_VOC
   const max_modulos_serie = Math.floor(inversor.voc_max_dc / voc_corrigido)
   const min_modulos_serie = Math.ceil(inversor.mppt_min_v / modulo.vmpp || 1)
+
+  // Teto do laço abaixo: Voc minúsculo (ex.: 1e-9) ou quantidade gigante faziam
+  // o laço rodar bilhões de vezes e travavam o servidor inteiro com um só POST.
+  if (!Number.isInteger(Number(qtd_modulos_total)) || qtd_modulos_total > LIMITES_STRINGS.modulos_total
+    || !(modulo?.voc > 0) || !(modulo?.vmpp > 0)
+    || !Number.isFinite(max_modulos_serie) || max_modulos_serie > LIMITES_STRINGS.modulos_serie) {
+    return {
+      ok: false,
+      configuracao: null,
+      alertas: [{
+        nivel: 'erro',
+        codigo: 'ENTRADA_FORA_DO_LIMITE',
+        mensagem: `Entrada fora do limite: até ${LIMITES_STRINGS.modulos_total} módulos no total, ` +
+          `até ${LIMITES_STRINGS.modulos_serie} em série, Voc e Vmpp do módulo > 0.`,
+      }],
+    }
+  }
 
   if (max_modulos_serie < min_modulos_serie) {
     return {

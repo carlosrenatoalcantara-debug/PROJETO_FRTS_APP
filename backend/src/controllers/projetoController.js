@@ -1,6 +1,10 @@
 // Orquestrador central que coordena a simulação completa de um projeto
 import { calcularTIR } from '@fortesolar/fv-shared/financeiro/fluxo-caixa'
 
+// Tetos de entrada da simulação: muito acima de qualquer usina real atendida
+// (20 mil módulos ≈ 12 MWp), e baixos o bastante para os laços terminarem logo.
+export const LIMITES_SIMULACAO = Object.freeze({ modulos: 20000, mppts: 64, strings: 1000, modulosPorString: 100 })
+
 async function simularProjetoCompleto(req, res) {
   try {
     const input = req.body
@@ -159,6 +163,25 @@ function gerarStringsLocal(modulos, modulo, inversor, tempMin = -2) {
   if (isNaN(numModulos) || numModulos <= 0) {
     throw new Error('Número de módulos inválido.')
   }
+  // Tetos: sem eles, um único POST com `modulos`, `nMppts` ou `voc` absurdos
+  // prendia os laços abaixo e derrubava o processo por falta de memória.
+  if (!Number.isInteger(numModulos) || numModulos > LIMITES_SIMULACAO.modulos) {
+    throw new Error(`Número de módulos deve ser inteiro até ${LIMITES_SIMULACAO.modulos}.`)
+  }
+  const nMppts = Number(inversor.nMppts)
+  const nStrings = Number(inversor.nStringsTotal)
+  if (!Number.isInteger(nMppts) || nMppts < 1 || nMppts > LIMITES_SIMULACAO.mppts) {
+    throw new Error(`Inversor: nMppts deve ser inteiro entre 1 e ${LIMITES_SIMULACAO.mppts}.`)
+  }
+  if (!Number.isInteger(nStrings) || nStrings < 1 || nStrings > LIMITES_SIMULACAO.strings) {
+    throw new Error(`Inversor: nStringsTotal deve ser inteiro entre 1 e ${LIMITES_SIMULACAO.strings}.`)
+  }
+  for (const [campo, valor] of [['voc', modulo.voc], ['vmpp', modulo.vmpp], ['vocMax', inversor.vocMax],
+    ['mpptMin', inversor.mpptMin], ['mpptMax', inversor.mpptMax]]) {
+    if (!Number.isFinite(Number(valor)) || Number(valor) <= 0) {
+      throw new Error(`Campo "${campo}" deve ser número > 0.`)
+    }
+  }
 
   function vocPorTemperatura(mod, tMin) {
     const coef = mod.tempCoefVoc ?? -0.28
@@ -175,6 +198,9 @@ function gerarStringsLocal(modulos, modulo, inversor, tempMin = -2) {
 
   if (maxPorString < minPorString) {
     throw new Error('Combinação módulo-inversor incompatível.')
+  }
+  if (!Number.isFinite(maxPorString) || maxPorString > LIMITES_SIMULACAO.modulosPorString) {
+    throw new Error(`Mais de ${LIMITES_SIMULACAO.modulosPorString} módulos por string: confira Voc e Vmpp.`)
   }
 
   let melhorPps = maxPorString, melhorSobra = Infinity

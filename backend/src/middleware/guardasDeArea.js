@@ -25,7 +25,14 @@ export const EMPRESA = (req, res, next) => {
   if (req.path.startsWith('/permissoes')) return protegerBloco('configuracoes', { acao: 'administrar' })(req, res, next)
   return protegerBloco('configuracoes', { acao: 'editar' })(req, res, next)
 }
-export const QUALQUER_AREA = protegerBloco(CHAVES_BLOCOS, { modo: 'qualquer', acao: 'visualizar' })
+// Cálculos técnicos puros (BESS, simulação, unifilar, strings): não gravam nada,
+// então basta VER algum bloco de projeto FV ou EV. POST aqui não é edição: com
+// o nível pelo método, visualizador e financeiro perderiam as próprias telas.
+export const CALCULO_TECNICO = protegerBloco(
+  [...BLOCOS_DO_FV, 'ev.cadastro', 'ev.comercial', 'ev.contrato', 'ev.engenharia'],
+  { modo: 'qualquer', acao: 'visualizar' },
+)
+export const QUALQUER_AREA =protegerBloco(CHAVES_BLOCOS, { modo: 'qualquer', acao: 'visualizar' })
 // /api/templates (2026-12-05): quem gera documento (Formalização) precisa ler
 // os templates; cadastrar, editar e arquivar é Configurações.
 export const TEMPLATES = (req, res, next) => (req.method === 'GET' || req.method === 'HEAD'

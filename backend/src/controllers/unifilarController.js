@@ -1,6 +1,8 @@
 import * as SVG from '../utils/simbolosUnifilar.js'
 import { criarSVGArquitetura, gerarArquiteturaCompleta } from '../utils/arquiteturaUnifilar.js'
 
+export const LIMITES_UNIFILAR = Object.freeze({ strings: 200, paineis: 20000 })
+
 export function gerarUnifilarFV(req, res) {
   try {
     const { paineis, strings, inversor, tensao_rede, bess } = req.body
@@ -9,8 +11,16 @@ export function gerarUnifilarFV(req, res) {
       return res.status(400).json({ erro: 'Dados incompletos: paineis, strings, inversor obrigatórios' })
     }
 
+    // `strings` precisava ser lista: um objeto `{ length: 1e9 }` passava e o laço
+    // abaixo esgotava a memória do processo. Tetos acima de qualquer desenho legível.
+    if (!Array.isArray(strings) || strings.length > LIMITES_UNIFILAR.strings) {
+      return res.status(400).json({ erro: `"strings" deve ser uma lista com até ${LIMITES_UNIFILAR.strings} itens.` })
+    }
+    const totalPaineis = Number(paineis)
+    if (!Number.isInteger(totalPaineis) || totalPaineis < 1 || totalPaineis > LIMITES_UNIFILAR.paineis) {
+      return res.status(400).json({ erro: `"paineis" deve ser inteiro entre 1 e ${LIMITES_UNIFILAR.paineis}.` })
+    }
     const numeroStrings = strings.length || 1
-    const totalPaineis = paineis || 10
     const painelsPorString = Math.ceil(totalPaineis / numeroStrings)
 
     let conteudo = SVG.marcadores()

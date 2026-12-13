@@ -1,3 +1,5 @@
+export const ANOS_SIMULACAO_MAX = 50
+
 export function dimensionarBESS(req, res) {
   try {
     const {
@@ -22,6 +24,10 @@ export function dimensionarBESS(req, res) {
     const tarifaEnergia = Number(tarifa_energia)
     const inflacaoEnergia = Number(inflacao_energia)
     const anosSimulacao = Number(anos_simulacao)
+    // Sem teto, `anos_simulacao: 1e9` enchia a memória e derrubava o processo
+    // (o try/catch não pega falta de heap). A vida útil de uma bateria cabe em 50 anos.
+    if (!Number.isInteger(anosSimulacao) || anosSimulacao < 1 || anosSimulacao > ANOS_SIMULACAO_MAX)
+      return res.status(400).json({ erro: `Campo "anos_simulacao" deve ser inteiro entre 1 e ${ANOS_SIMULACAO_MAX}.` })
 
     // Capacidade e especificações da bateria
     const capacidadeKWh = +((cargaKW * horasBackup) / 0.8).toFixed(2)
