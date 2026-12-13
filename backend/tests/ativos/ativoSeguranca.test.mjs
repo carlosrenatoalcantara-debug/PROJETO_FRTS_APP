@@ -8,6 +8,7 @@ import {
   sanitizarAtivo,
   sanitizarCamposEtiqueta,
 } from '../../src/services/ativoSeguranca.js'
+import { aplicarEscopo, ErroTenantAusente } from '../../src/dominio/tenancy/index.js'
 
 process.env.ENCRYPTION_KEY = 'a'.repeat(64)
 
@@ -51,4 +52,10 @@ test('rotas gerais aplicam cifragem e sanitização; modelo protege todo save', 
   assert.match(controller, /protegerSenhaWifi\(doc\.conectividade\.senha_wifi,\s*doc\._id\)/)
   assert.match(controller, /protegerSenhaWifi\(senhaRecebida,\s*ativo\._id\)/)
   assert.match(model, /AtivoEquipamentoSchema\.pre\('save',[\s\S]*?protegerSenhaWifi\(valor,\s*this\._id\)/)
+})
+
+test('escopo de tenant sempre usa a organização autenticada e falha sem tenant', () => {
+  const filtro = aplicarEscopo({ _id: 'fixture-asset', empresa_id: 'tenant-b' }, { auth: { empresa_id: 'tenant-a' } })
+  assert.equal(filtro.empresa_id, 'tenant-a')
+  assert.throws(() => aplicarEscopo({ _id: 'fixture-asset' }, { auth: {} }), ErroTenantAusente)
 })
