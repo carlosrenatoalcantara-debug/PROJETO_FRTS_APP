@@ -17,6 +17,8 @@
  */
 import 'dotenv/config'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import mongoose from 'mongoose'
 import { LeitorCaso, LeitorPlacar } from '../src/models/Leitor.js'
 import { compararLeitura, resumirPlacar, RESULTADO, chaveFabricante, esperadoDoCadastro } from '../src/dominio/leitura/placar.js'
@@ -32,6 +34,7 @@ const MAX = Number(val('max')) || Infinity
 const TIPO = val('tipo') || null
 const GRAVAR = !!arg('gravar')
 const PROPOR = !!arg('propor')
+const PASTA = arg('pasta')?.slice(8) || null
 const sha = (b) => createHash('sha256').update(b).digest('hex')
 
 async function semear() {
@@ -87,7 +90,13 @@ async function placar({ ab }) {
   const A = [], B = []
   for (const c of casos) {
     let buf
-    try { buf = await baixarPdf(c.url) } catch (e) {
+    try {
+      // Caso vindo da pasta local (placar-pasta.mjs): o arquivo só existe nesta máquina.
+      if (c.url.startsWith('arquivo:')) {
+        if (!PASTA) throw new Error('ficha local — rode com --pasta=<pasta das fichas>')
+        buf = readFileSync(join(PASTA, c.url.slice(8)))
+      } else buf = await baixarPdf(c.url)
+    } catch (e) {
       const m = { estado: `link: ${e?.message ?? e}`.slice(0, 120), campos: null }
       A.push({ caso: c, ...m }); if (ab) B.push({ caso: c, ...m })
       console.log(linha(c, m)); continue
