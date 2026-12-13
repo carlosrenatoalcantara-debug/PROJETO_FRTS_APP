@@ -15,6 +15,11 @@ import net from 'node:net'
 const CABECALHOS = ['x-real-ip', 'x-vercel-forwarded-for']
 
 export function ipDoCliente(req) {
+  // DIAGNÓSTICO TEMPORÁRIO (2026-12-13): só com este user-agent; sai no próximo commit.
+  if (req.headers?.['user-agent'] === 'diagnostico-ip-frts') {
+    const h = Object.fromEntries(Object.entries(req.headers).filter(([k]) => /ip|forward|vercel|client|via/i.test(k)))
+    console.log('[diagnostico-ip]', JSON.stringify({ h, reqIp: req.ip, socket: req.socket?.remoteAddress }))
+  }
   for (const nome of CABECALHOS) {
     const valor = String(req.headers?.[nome] ?? '').split(',')[0].trim()
     if (net.isIP(valor)) return valor
