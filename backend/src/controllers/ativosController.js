@@ -9,7 +9,7 @@ import { AtivoEquipamento } from '../models/AtivoEquipamento.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
 import { Equipamento } from '../models/Equipamento.js'
 import { gerarAtivosProjeto, gerarQrCode } from '../services/ativoService.js'
-import { criptografar, descriptografar } from '../services/ativoSeguranca.js'
+import { criptografar, descriptografar, protegerSenhaWifi, sanitizarAtivo, sanitizarCamposEtiqueta } from '../services/ativoSeguranca.js'
 import { parseEtiqueta } from '../services/etiquetaParser.js'
 
 function _dbOk(res) {
@@ -71,7 +71,7 @@ export const listarAtivosProjeto = async (req, res) => {
     if (req.query.status)     filtro.status = req.query.status
     const itens = await AtivoEquipamento.find(aplicarEscopo(filtro, req, { contexto: 'ativos.listar' })).sort({ createdAt: 1 }).lean()
     const por_tipo = itens.reduce((acc, a) => { acc[a.tipo] = (acc[a.tipo] || 0) + 1; return acc }, {})
-    res.json({ sucesso: true, total: itens.length, por_tipo, itens })
+    res.json({ sucesso: true, total: itens.length, por_tipo, itens: itens.map(sanitizarAtivo) })
   } catch (e) { res.status(500).json({ erro: e.message }) }
 }
 
@@ -83,7 +83,7 @@ export const buscarAtivo = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido' })
     const ativo = await AtivoEquipamento.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'ativos' })).lean()
     if (!ativo) return res.status(404).json({ erro: 'Ativo não encontrado' })
-    res.json({ sucesso: true, item: ativo })
+    res.json({ sucesso: true, item: sanitizarAtivo(ativo) })
   } catch (e) { res.status(500).json({ erro: e.message }) }
 }
 
@@ -393,7 +393,7 @@ export const scanEtiqueta = async (req, res) => {
     }
     if (!texto.trim()) return res.status(400).json({ erro: 'Envie {texto} (QR) ou uma foto no campo "foto".' })
     const r = parseEtiqueta(texto, { fabricante: req.body?.fabricante })
-    res.json({ sucesso: true, fonte, campos: r.campos, confianca: r.confianca, texto_bruto: r.texto_normalizado.slice(0, 500) })
+    res.json({ sucesso: true, fonte, campos: sanitizarCamposEtiqueta(r.campos), confianca: r.confianca })
   } catch (e) { res.status(500).json({ erro: e.message }) }
 }
 
@@ -412,9 +412,13 @@ export const criarAtivo = async (req, res) => {
       status: body.status || 'planejado',
       historico: [{ tipo: 'criacao', usuario: req.auth?.email || 'manual', descricao: 'Ativo criado manualmente' }],
     }, req, { contexto: 'ativos.criar' }))
+    if (doc.conectividade?.senha_wifi != null) {
+      doc.conectividade.senha_wifi = protegerSenhaWifi(doc.conectividade.senha_wifi, doc._id)
+      doc.markModified('conectividade')
+    }
     await _autoPreencherGarantia(doc)
     await doc.save()
-    res.status(201).json({ sucesso: true, item: doc.toObject() })
+    res.status(201).json({ sucesso: true, item: sanitizarAtivo(doc) })
   } catch (e) { res.status(400).json({ erro: e.message }) }
 }
 
@@ -451,14 +455,31 @@ export const atualizarAtivo = async (req, res) => {
       'quantidade', 'status', 'data_instalacao', 'data_comissionamento', 'garantia_inicio',
       'garantia_fim', 'origem_garantia', 'conectividade', 'localizacao', 'observacoes', 'topologia',
       'substitui_ativo_id', 'substituido_por_ativo_id']
-    for (const k of CAMPOS) if (body[k] !== undefined) ativo[k] = body[k]
+    for (const k of CAMPOS) if (k !== 'conectividade' && body[k] !== undefined) ativo[k] = body[k]
+    if (body.conectividade !== undefined) {
+      if (body.conectividade === null) {
+        ativo.conectividade = null
+      } else {
+        const atual = ativo.conectividade?.toObject?.() || ativo.conectividade || {}
+        const recebido = body.conectividade || {}
+        const { senha_wifi: senhaRecebida, ...camposRecebidos } = recebido
+        const proxima = { ...atual, ...camposRecebidos }
+        if (Object.prototype.hasOwnProperty.call(recebido, 'senha_wifi')) {
+          proxima.senha_wifi = protegerSenhaWifi(senhaRecebida, ativo._id)
+        } else if (atual.senha_wifi != null) {
+          proxima.senha_wifi = protegerSenhaWifi(atual.senha_wifi, ativo._id)
+        }
+        ativo.conectividade = proxima
+      }
+      ativo.markModified('conectividade')
+    }
 
     // auto-preenche garantia_fim se data_instalacao mudou e garantia_fim ainda está em branco
     const dataInstalacaoMudou = body.data_instalacao !== undefined
     if (dataInstalacaoMudou && !ativo.garantia_fim) await _autoPreencherGarantia(ativo)
 
     await ativo.save()
-    res.json({ sucesso: true, item: ativo.toObject() })
+    res.json({ sucesso: true, item: sanitizarAtivo(ativo) })
   } catch (e) { res.status(400).json({ erro: e.message }) }
 }
 
