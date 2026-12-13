@@ -1,3 +1,4 @@
+import { protegerSenhaWifi } from '../services/ativoSeguranca.js'
 import mongoose from 'mongoose'
 
 /**
@@ -126,6 +127,18 @@ const AtivoEquipamentoSchema = new mongoose.Schema({
   // ── Documentos (RESERVADO — não implementado nesta sprint) ────────────────────
   documentos: { type: [mongoose.Schema.Types.Mixed], default: [] },
 }, { collection: 'ativos_equipamento', timestamps: true })
+
+// Proteção transversal: qualquer documento salvo (inclusive serviços de campo) grava
+// senha Wi-Fi em ciphertext. Registros legados em plaintext são migrados ao próximo save.
+AtivoEquipamentoSchema.pre('save', function protegerSenhaWifiAntesDeSalvar() {
+  const valor = this.conectividade?.senha_wifi
+  if (valor == null || valor === '') return
+  const protegido = protegerSenhaWifi(valor, this._id)
+  if (protegido !== valor) {
+    this.conectividade.senha_wifi = protegido
+    this.markModified('conectividade')
+  }
+})
 
 // Índices (conforme diagrama): QR único, chave_origem única (idempotência), projeto+arranjo.
 AtivoEquipamentoSchema.index({ qr_code: 1 },      { unique: true, partialFilterExpression: { qr_code: { $type: 'string' } } })
