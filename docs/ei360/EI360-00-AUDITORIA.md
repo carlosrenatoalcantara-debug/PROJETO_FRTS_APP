@@ -248,3 +248,18 @@ Evidências adicionais:
 - [rotas/ativos.js — scan, monitoramento e medições manuais](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/routes/ativos.js)
 - [ativosController.js — scan e comissionamento](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/ativosController.js#L149)
 - [AtivoEquipamento.js — registry reservado e credenciais](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/models/AtivoEquipamento.js#L86)
+
+
+## 12. Acompanhamento após a auditoria — correção do achado P1
+
+**Atualização posterior à inspeção estática de 2026-12-13.** Em commits subsequentes nesta branch, o tratamento da senha Wi-Fi foi corrigido:
+
+- proteção idempotente para cifrar a senha antes da persistência;
+- middleware pre-save no modelo AtivoEquipamento para cobrir saves de outras rotinas e recifrar valores legados quando salvos;
+- sanitização das respostas de criação, leitura, listagem e atualização;
+- remoção do valor e do texto bruto do retorno de OCR; a resposta conserva apenas um indicador booleano de reconhecimento;
+- teste focal para cifra/round-trip, redação de valores legado e cifrado, retorno do OCR e wiring dos caminhos/tenant.
+
+**Verificação executada:** cinco testes focados passaram usando um espelho local isolado dos arquivos atuais da branch; node --check passou para controller e modelo. Isso não equivale a testes de integração com Express/MongoDB nem valida o estado dos dados existentes. Não houve conexão ao banco ou migração nesta etapa; uma migração anterior é mencionada em documentação da branch, mas o estado atual dos registros não foi revalidado. Não foram encontrados workflow runs de CI associados ao último commit verificado.
+
+Assim, a avaliação de risco P1 nas seções anteriores descreve o achado original; após a correção, os caminhos de código verificados não devem mais devolver a senha em claro. Permanece pendente validar integração em runtime e a situação dos registros legados no banco autorizado.
