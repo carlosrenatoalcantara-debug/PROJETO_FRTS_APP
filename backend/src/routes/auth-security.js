@@ -8,20 +8,43 @@ import mongoose from 'mongoose'
 import { JWTService, AuditLogger, ValidationService } from '../security/index.js'
 import { createRateLimiter, authenticateToken } from '../security/auth-middleware.js'
 import User from '../models/User.js'
-import { hashToken } from '../services/mailService.js'
+import { hashToken, gerarToken, enviarEmail } from '../services/mailService.js'
+import { templateReset } from '../services/emailTemplates.js'
+import { urlPublica } from '../config/origens.js'
+import { limitePorChave } from '../security/limitePorChave.js'
 
 const router = express.Router()
 const jwtService = new JWTService()
 const auditLogger = new AuditLogger()
 
-// Rate limiting for login (5 attempts per 15 minutes)
-const loginLimiter = createRateLimiter(5, 15 * 60 * 1000)
+// Freio do login, por FALHA (login certo não conta): por conta, que não dá
+// para falsificar, e por IP. O limite antigo contava todo login por IP — o
+// escritório inteiro sai pelo mesmo IP e travava com 5 entradas em 15 min —
+// e era contornável trocando o X-Forwarded-For (trust proxy).
+const QUINZE_MIN = 15 * 60 * 1000
+export const falhasPorConta = limitePorChave({ max: 5, janelaMs: QUINZE_MIN })
+export const falhasPorIp = limitePorChave({ max: 30, janelaMs: QUINZE_MIN })
+const emailNormalizado = (e) => String(e ?? '').trim().toLowerCase()
+function freioLogin(req, res, next) {
+  const conta = falhasPorConta.excedeu(emailNormalizado(req.body?.email))
+  const ip = falhasPorIp.excedeu(req.ip || 'sem-ip')
+  const bloqueio = !conta.ok ? conta : (!ip.ok ? ip : null)
+  if (!bloqueio) return next()
+  res.set('Retry-After', String(bloqueio.espera_s))
+  return res.status(429).json({
+    success: false,
+    error: 'Muitas tentativas. Tente novamente em alguns minutos.',
+    code: 'RATE_LIMIT_EXCEEDED',
+    retryAfter: bloqueio.espera_s,
+  })
+}
+void createRateLimiter
 
 /**
  * POST /auth/login
  * Login com email e senha
  */
-router.post('/login', loginLimiter, async (req, res, next) => {
+router.post('/login', freioLogin, async (req, res, next) => {
   try {
     const { email, password } = req.body
 
@@ -63,6 +86,8 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     // Resposta única para inexistente / senha errada / inativo: distingui-las
     // permitiria enumerar usuários. O motivo real vai só para a auditoria.
     const negarCredencial = (reason) => {
+      falhasPorConta.registrar(emailNormalizado(email))
+      falhasPorIp.registrar(req.ip || 'sem-ip')
       auditLogger.logAuthFailure({ email, reason, ip: req.ip, userAgent: req.get('user-agent') })
       return res.status(401).json({
         success: false,
@@ -92,6 +117,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       })
     }
 
+    falhasPorConta.limpar(emailNormalizado(email))
     user.ultimo_login = new Date()
     await user.save()
 
@@ -140,7 +166,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
  * POST /auth/refresh
  * Renovar access token usando refresh token
  */
-router.post('/refresh', (req, res) => {
+router.post('/refresh', async (req, res) => {
   try {
     const { refreshToken } = req.body
 
@@ -154,6 +180,16 @@ router.post('/refresh', (req, res) => {
 
     // ✅ Validar refresh token
     const decoded = jwtService.verifyRefreshToken(refreshToken)
+
+    // Conta desativada ou excluída não renova: antes, o refresh de 7 dias
+    // seguia emitindo acesso para quem já tinha sido desligado. Banco fora do
+    // ar: renova (mesma regra do authenticateToken), para não derrubar a equipe.
+    if (mongoose.connection.readyState === 1) {
+      const u = await User.findById(decoded.sub).select('ativo').lean().catch(() => null)
+      if (!u || u.ativo === false) {
+        return res.status(401).json({ success: false, error: 'Usuário inativo', code: 'USER_INACTIVE' })
+      }
+    }
 
     // ✅ Gerar novo access token
     const newAccessToken = jwtService.generateAccessToken({
@@ -215,12 +251,71 @@ router.post('/logout', authenticateToken, (req, res) => {
 })
 
 /**
+ * POST /auth/reset-password — "Esqueci a senha" da tela de login (público).
+ * A tela já chamava esta rota, que não existia. Resposta SEMPRE igual, exista
+ * ou não a conta (não revela quem é usuário). Envia o mesmo e-mail do reset
+ * feito pelo administrador: link de uso único, 30 minutos.
+ */
+export const pedidosResetPorIp = limitePorChave({ max: 5, janelaMs: 60 * 60 * 1000 })
+export const pedidosResetPorConta = limitePorChave({ max: 3, janelaMs: 60 * 60 * 1000 })
+const RESPOSTA_RESET = { success: true, mensagem: 'Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha.' }
+router.post('/reset-password', async (req, res) => {
+  try {
+    const email = emailNormalizado(req.body?.email)
+    if (!ValidationService.isValidEmail(email)) {
+      return res.status(400).json({ success: false, error: 'Informe um e-mail válido.', code: 'INVALID_INPUT' })
+    }
+    const ip = req.ip || 'sem-ip'
+    const lim = !pedidosResetPorIp.excedeu(ip).ok ? pedidosResetPorIp.excedeu(ip) : pedidosResetPorConta.excedeu(email)
+    if (!lim.ok) {
+      res.set('Retry-After', String(lim.espera_s))
+      return res.status(429).json({ success: false, error: 'Muitos pedidos. Tente novamente mais tarde.', code: 'RATE_LIMIT_EXCEEDED' })
+    }
+    pedidosResetPorIp.registrar(ip)
+    pedidosResetPorConta.registrar(email)
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ success: false, error: 'Serviço indisponível. Tente mais tarde.', code: 'DB_OFFLINE' })
+    }
+
+    const user = await User.findOne({ email })
+    if (!user || user.ativo === false || user.empresa_id == null) {
+      auditLogger.logAuthFailure({ email, reason: 'RESET_SEM_CONTA', ip, userAgent: req.get('user-agent') })
+      return res.json(RESPOSTA_RESET)
+    }
+    const { raw, hash } = gerarToken()
+    user.reset_token_hash = hash
+    user.reset_token_expira = new Date(Date.now() + 30 * 60 * 1000)
+    user.reset_token_usado = false
+    user.reset_token_tipo = 'reset'
+    await user.save()   // a senha atual segue valendo até o link ser usado
+
+    const tpl = templateReset({ nome: user.nome, link: urlPublica(`/redefinir-senha?token=${raw}`), validadeMinutos: 30 })
+    try {
+      await enviarEmail({ to: user.email, subject: tpl.subject, html: tpl.html })
+      auditLogger.logAuthSuccess({ userId: user._id.toString(), email: user.email, method: 'password_reset_request', ip })
+    } catch (e) {
+      console.error('[AUTH] reset-password: e-mail não saiu:', e.message)
+    }
+    return res.json(RESPOSTA_RESET)
+  } catch (error) {
+    console.error('[AUTH] reset-password:', error.message)
+    return res.status(500).json({ success: false, error: 'Não foi possível processar o pedido.' })
+  }
+})
+
+/**
  * POST /auth/redefinir-senha — P0-AUTH-MAIL-01 (público)
  * Consome o token enviado por e-mail (convite/reset) e define a nova senha.
  * Token de uso único: validado por hash, expiração e flag `usado`.
  */
+export const tentativasRedefinirPorIp = limitePorChave({ max: 20, janelaMs: 60 * 60 * 1000 })
 router.post('/redefinir-senha', async (req, res) => {
   try {
+    const ipRedef = req.ip || 'sem-ip'
+    if (!tentativasRedefinirPorIp.excedeu(ipRedef).ok) {
+      return res.status(429).json({ success: false, error: 'Muitas tentativas. Tente mais tarde.', code: 'RATE_LIMIT_EXCEEDED' })
+    }
+    tentativasRedefinirPorIp.registrar(ipRedef)
     const { token, novaSenha } = req.body || {}
     if (!token || !novaSenha) {
       return res.status(400).json({ success: false, error: 'token e novaSenha são obrigatórios', code: 'INVALID_INPUT' })
@@ -248,7 +343,8 @@ router.post('/redefinir-senha', async (req, res) => {
     auditLogger.logAuthSuccess({ userId: user._id.toString(), email: user.email, method: 'password_reset_consume', ip: req.ip })
     res.json({ success: true, message: 'Senha redefinida com sucesso. Você já pode entrar.' })
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    console.error('[AUTH] redefinir-senha:', error.message)
+    res.status(500).json({ success: false, error: 'Não foi possível redefinir a senha.' })
   }
 })
 

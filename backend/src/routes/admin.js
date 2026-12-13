@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { exigirChaveAdmin } from '../middleware/exigirChaveAdmin.js'
 import {
   importarSolarMarket,
   statusImportacao,
@@ -14,6 +15,9 @@ import {
 } from '../controllers/limpezaDesconhecidosController.js'
 
 const router = Router()
+
+// Todas as rotas: chave no cabeçalho (nunca na URL), comparação em tempo constante.
+router.use(exigirChaveAdmin)
 
 // Importação SolarMarket
 router.post('/importar-solarmarket', importarSolarMarket)

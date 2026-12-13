@@ -32,7 +32,16 @@ export const CALCULO_TECNICO = protegerBloco(
   [...BLOCOS_DO_FV, 'ev.cadastro', 'ev.comercial', 'ev.contrato', 'ev.engenharia'],
   { modo: 'qualquer', acao: 'visualizar' },
 )
-export const QUALQUER_AREA =protegerBloco(CHAVES_BLOCOS, { modo: 'qualquer', acao: 'visualizar' })
+// /api/integrations guarda chaves de API pagas: ver a lista é de quem vê
+// Configurações; cadastrar, girar, excluir e DECIFRAR a chave é administrar.
+export const INTEGRACOES = (req, res, next) => {
+  const leitura = (req.method === 'GET' || req.method === 'HEAD') && !/\/decrypt\/?$/.test(req.path)
+  return protegerBloco('configuracoes', { acao: leitura ? 'visualizar' : 'administrar' })(req, res, next)
+}
+// /api/reconectar força desconectar/reconectar o banco: só administrador.
+// Com o banco fora do ar o RBAC usa o perfil do token, então continua usável.
+export const ADMINISTRADOR = protegerBloco('configuracoes', { acao: 'administrar' })
+export const QUALQUER_AREA = protegerBloco(CHAVES_BLOCOS, { modo: 'qualquer', acao: 'visualizar' })
 // /api/templates (2026-12-05): quem gera documento (Formalização) precisa ler
 // os templates; cadastrar, editar e arquivar é Configurações.
 export const TEMPLATES = (req, res, next) => (req.method === 'GET' || req.method === 'HEAD'

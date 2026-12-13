@@ -10,6 +10,7 @@ import { Cliente } from '../models/Cliente.js'
 import { enderecoDoNovoProjeto, enderecosDoCliente, enderecoJaUsado } from '../dominio/projeto/enderecoDoNovoProjeto.js'
 import { Tecnico } from '../models/Tecnico.js'
 import mongoose from 'mongoose'
+import { tokenPublicoAleatorio } from '../utils/tokenPublico.js'
 import { memoryStore } from '../config/memoryStorage.js'
 import { montarSnapshotRT } from '../utils/snapshotRT.js'
 import { montarArranjosAmpliacao, composicaoDoProjeto, garantirIdentidade } from '../services/arranjosService.js'
@@ -2316,7 +2317,7 @@ export const criarCompartilhamento = async (req, res) => {
     }
 
     const agora = new Date()
-    const token = `${id.slice(-6)}${agora.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+    const token = tokenPublicoAleatorio()   // antes: id + relógio + Math.random (adivinhável)
     const share_id = `SHARE-${agora.getTime().toString(36)}`
     const validade = new Date(agora.getTime() + (Number(validade_dias) || 30) * 86400000)
 

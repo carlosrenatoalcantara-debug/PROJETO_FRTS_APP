@@ -30,6 +30,7 @@
  * foi.
  */
 import mongoose from 'mongoose'
+import { tokenPublicoAleatorio } from '../utils/tokenPublico.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
 import { OrcamentoService } from './OrcamentoService.js'
 import { composicaoDoProjeto } from './arranjosService.js'
@@ -201,8 +202,9 @@ export async function enviarProposta({ projeto, empresaId, cliente = null,
   const dias = Number(validade_dias)
   const validade = new Date(agora.getTime()
     + (Number.isFinite(dias) && dias > 0 ? dias : VALIDADE_PADRAO_DIAS) * 86400000)
-  const token = `${String(grupoId).slice(-6)}${agora.getTime().toString(36)}`
-    + `${new mongoose.Types.ObjectId().toString().slice(-8)}`
+  // O link público é a credencial do cliente: 192 bits aleatórios. O formato
+  // antigo (fim do id do grupo + relógio + fim de um ObjectId) era adivinhável.
+  const token = tokenPublicoAleatorio()
   const share_id = `ENVIO-${agora.getTime().toString(36)}`
 
   const entrada = {

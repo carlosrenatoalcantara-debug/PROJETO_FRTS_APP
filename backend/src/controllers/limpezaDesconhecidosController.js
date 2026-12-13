@@ -9,7 +9,7 @@ import { CarregadorEV } from '../models/CarregadorEV.js'
 export const limparDesconhecidos = async (req, res) => {
   try {
     // Validar admin key
-    const adminKey = req.headers['x-admin-key'] || req.query.key
+    const adminKey = req.headers['x-admin-key']
     if (!adminKey || adminKey !== process.env.ADMIN_API_KEY) {
       return res.status(403).json({ erro: 'Acesso negado - chave admin inválida' })
     }

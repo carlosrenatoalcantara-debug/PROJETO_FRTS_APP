@@ -93,7 +93,7 @@ import {
 
 import {
   CADASTRO, PAINEL_FV, CATALOGO, CONFIGURACOES, IA, EMPRESA, GESTAO, PAINEL, TEMPLATES,
-  CALCULO_TECNICO,
+  CALCULO_TECNICO, INTEGRACOES, ADMINISTRADOR, QUALQUER_AREA,
 } from './middleware/guardasDeArea.js'
 import rotasTemplates from './routes/templates.js'   // 2026-12-05 — templates de documento
 
@@ -133,6 +133,7 @@ import rotasMateriais    from './routes/materiais.js'           // 📦 Catálog
 import rotasCategoriasMaterial from './routes/categoriasMaterial.js'  // 📦 Templates de Categoria (P0-CATALOGO Fase 2A)
 // import rotasBillIntake   from './routes/billIntakeRoutes.js'   // 📋 Bill intake + parser (S3.1) — BLOCKED by pdfjs-dist
 import errorHandler      from './middleware/errorHandler.js'
+import { limitarPorIp } from './security/limitePorChave.js'
 
 const app  = express()
 const PORT = process.env.PORT || 5001
@@ -213,7 +214,8 @@ app.use('/api/health', (_req, res) => {
   })
 })
 
-app.use('/api/reconectar', async (_req, res) => {
+app.use('/api/reconectar', ADMINISTRADOR, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ erro: 'Use POST.' })
   try {
     if (mongoose.connection.readyState === 1) {
       return res.json({ status: 'já conectado' })
@@ -225,7 +227,8 @@ app.use('/api/reconectar', async (_req, res) => {
     })
     res.json({ status: 'conectado com sucesso' })
   } catch (erro) {
-    res.status(500).json({ status: 'falhou', erro: erro.message })
+    console.error('[reconectar] falhou:', erro.message)
+    res.status(500).json({ status: 'falhou' })   // a mensagem trazia o host do banco
   }
 })
 // 🔐 Usar nova rota de autenticação segura
@@ -234,7 +237,7 @@ app.use('/api/auth',         rotasAuthSegura)
 // do corpo e devolvia token de administrador; o login não limitava tentativas nem
 // recusava usuário inativo. Contas novas entram por convite, em /api/gestao.
 // 🔐 Gerenciamento seguro de integrações (APIs, chaves)
-app.use('/api/integrations', rotasIntegrations)
+app.use('/api/integrations', INTEGRACOES, rotasIntegrations)
 // 🌞 Motor de dimensionamento FV (Sprint 1 — sem efeito em dados existentes)
 app.use('/api/dimensionamento', CALCULO_TECNICO, rotasDimensionamento)
 // 🧪 Catálogo técnico — qualidade (S2.6.1 — endpoint admin de leitura)
@@ -242,7 +245,7 @@ app.use('/api/admin/catalogo', CATALOGO, rotasAdminCatalogo)
 app.use('/api/materiais',      CATALOGO, exigirOrganizacao, rotasMateriais)
 app.use('/api/categorias-material', CATALOGO, exigirOrganizacao, rotasCategoriasMaterial)
 // 🔍 Motor de Recomendação de Kits FV (S2.14 — read-only analítico)
-app.use('/api/v1/kits',        rotasKitsV1)
+app.use('/api/v1/kits',        CALCULO_TECNICO, rotasKitsV1)
 // app.use('/api/auth-legacy', rotasAuth)  // Rota antiga desabilitada
 app.use('/api/calculadora',  rotasCalculadora)
 // app.use('/api/carregadores-ev', rotasCarregadoresEV)  // ⚠️ DISABLED: pdfjs-dist blocker
@@ -250,7 +253,7 @@ app.use('/api/dashboard',    PAINEL_FV, exigirOrganizacao, rotasDashboard)
 app.use('/api/clientes',     CADASTRO, exigirOrganizacao, rotasClientes)
 app.use('/api/projetos-fv',  protegerProjetosFV, exigirOrganizacao, rotasProjetosFV)
 app.use('/api/instalacoes',  protegerBloco('fv.engenharia'), exigirOrganizacao, rotasInstalacoes)   // S4A — Instalacao (isolado)
-app.use('/api/publico',      rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
+app.use('/api/publico',      limitarPorIp({ max: 300, janelaMs: 10 * 60 * 1000 }), rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
 app.use('/api/empresa',      EMPRESA, rotasEmpresa)   // S7.1
 app.use('/api/templates',    TEMPLATES, exigirOrganizacao, rotasTemplates)
 // As permissões da própria pessoa — a interface usa para mostrar/ocultar.
@@ -264,23 +267,23 @@ app.use('/api/gestao',       GESTAO, exigirOrganizacao, rotasGestao)    // S7.2
 app.use('/api/ativos',       protegerBloco('fv.engenharia'), exigirOrganizacao, rotasAtivos)    // P1-ASSET-CORE-01 — Gêmeo Digital
 app.use('/api/painel',       PAINEL, exigirOrganizacao, rotasPainel)    // S7.3 — painel executivo, health, auditoria
 app.use('/api/alertcenter',  PAINEL_FV, exigirOrganizacao, rotasAlertCenter)  // S8.8 — AlertCenter unificado
-app.use('/api/catalogo',     rotasCatalogoDiagnostico)  // CAT-P0-UNIFY — diagnóstico (read-only)
+app.use('/api/catalogo',     (req, res, next) => (req.path === '/flags' ? next() : QUALQUER_AREA(req, res, next)), rotasCatalogoDiagnostico)  // flags: liga/desliga de tela, lidas antes do login  // CAT-P0-UNIFY — diagnóstico (read-only)
 app.use('/api/projetos-ev',  protegerProjetosEV, exigirOrganizacao, rotasProjetosEV)
-app.use('/api/engenharia',   rotasEngenharia)
-app.use('/api/string',       rotasString)
-app.use('/api/carga',        rotasCarga)
+app.use('/api/engenharia',   CALCULO_TECNICO, rotasEngenharia)
+app.use('/api/string',       CALCULO_TECNICO, rotasString)
+app.use('/api/carga',        CALCULO_TECNICO, rotasCarga)
 app.use('/api/bess',         CALCULO_TECNICO, rotasBESS)
 // Simulador financeiro de venda: cálculo puro, para quem vende ou cuida do caixa.
 app.use('/api/financeiro',   protegerBloco(['fv.comercial', 'ev.comercial', 'financeiro'], { modo: 'qualquer', acao: 'visualizar' }), rotasFinanceiro)
-app.use('/api/orcamento',    rotasOrcamento)
+app.use('/api/orcamento',    CALCULO_TECNICO, rotasOrcamento)
 app.use('/api/crm',          CADASTRO, exigirOrganizacao, rotasCRM)
 app.use('/api/projeto',      CALCULO_TECNICO, rotasProjeto)
-app.use('/api/recomendacao', rotasRecomendacao)
-app.use('/api/decisao',      rotasDecisao)
+app.use('/api/recomendacao', CALCULO_TECNICO, rotasRecomendacao)
+app.use('/api/decisao',      CALCULO_TECNICO, rotasDecisao)
 app.use('/api/admin',        rotasAdmin)
 app.use('/api/unifilar',     CALCULO_TECNICO, rotasUnifilar)
-app.use('/api/irradiancia',  rotasIrradiancia)
-app.use('/api/referencia',   rotasReferencia)   // biblioteca de topologias de referência
+app.use('/api/irradiancia',  CALCULO_TECNICO, rotasIrradiancia)
+app.use('/api/referencia',   CALCULO_TECNICO, rotasReferencia)   // biblioteca de topologias de referência
 app.use('/api/projetos-fv/:projetoId/homologacao', protegerBloco('fv.homologacao'), exigirOrganizacao, rotasHomologacao)
 app.use('/api/projetos-fv/:projetoId/proposta', protegerBloco('fv.comercial'), exigirOrganizacao, rotasProposta)
 app.use('/api/projetos-fv/:id/beneficiarias', protegerBloco('fv.cadastro'), exigirOrganizacao, rotasBeneficiarias)
