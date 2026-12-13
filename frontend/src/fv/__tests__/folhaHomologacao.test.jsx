@@ -7,7 +7,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
  *  2. Copiar põe o valor na área de transferência; campo sem valor não copia;
  *  3. campo digitável grava ao sair, só se mudou; vazio = null.
  */
-const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn(), salvarFolhaHomologacao: vi.fn(), pedirAoComercialHomologacao: vi.fn() }))
+const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn(), salvarFolhaHomologacao: vi.fn(), pedirAoComercialHomologacao: vi.fn(), obterPastaClienteHomologacao: vi.fn().mockResolvedValue({ ok: false, faltando: ['cpf_cnpj'] }) }))
 vi.mock('../api/agregadosFvApi', () => api)
 const { default: FolhaHomologacao } = await import('../componentes/FolhaHomologacao')
 
@@ -34,6 +34,7 @@ const base = (extra = {}) => ({
 
 beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset())
+  api.obterPastaClienteHomologacao.mockResolvedValue({ ok: false, faltando: ['cpf_cnpj'] })
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue() } })
 })
 

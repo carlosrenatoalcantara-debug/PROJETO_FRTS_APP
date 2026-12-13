@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { obterFolhaHomologacao, salvarFolhaHomologacao, pedirAoComercialHomologacao } from '../api/agregadosFvApi'
 import BotaoSafira from '../../components/equipamentos/BotaoSafira'
+import PastaClienteOneDrive from './PastaClienteOneDrive'
 
 /**
  * FolhaHomologacao — campos na ORDEM do portal da distribuidora, cada um com
@@ -163,6 +164,8 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
           </a>
         </p>
       </div>
+
+      <PastaClienteOneDrive projetoId={projetoId} />
 
       {folha.bloqueios?.length > 0 && (
         <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">

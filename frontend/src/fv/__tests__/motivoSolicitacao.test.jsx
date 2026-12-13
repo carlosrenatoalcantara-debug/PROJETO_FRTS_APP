@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../api/agregadosFvApi', () => ({
-  obterFolhaHomologacao: vi.fn(), salvarFolhaHomologacao: vi.fn(), listarCatalogo: vi.fn(),
+  obterFolhaHomologacao: vi.fn(), obterPastaClienteHomologacao: vi.fn().mockResolvedValue({ ok: false, faltando: ['cpf_cnpj'] }), salvarFolhaHomologacao: vi.fn(), listarCatalogo: vi.fn(),
 }))
 import * as api from '../api/agregadosFvApi'
 import MotivoSolicitacao from '../componentes/MotivoSolicitacao'
@@ -18,7 +18,7 @@ const existente = { id: 'e1', tipo: 'existente', somente_leitura: true,
   inversores: [{ marca: 'NEP', modelo: 'BDM-2000', potencia_kw: 2, quantidade: 4 }] }
 const ampliacao = { id: 'a1', tipo: 'ampliacao', somente_leitura: false, paineis: [{ modelo: 'NOVO', quantidade: 4 }], inversores: [] }
 
-beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()) })
+beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()); api.obterPastaClienteHomologacao.mockResolvedValue({ ok: false, faltando: ['cpf_cnpj'] }) })
 
 describe('MotivoSolicitacao (Projeto)', () => {
   it('grava o motivo pela rota da folha', async () => {
