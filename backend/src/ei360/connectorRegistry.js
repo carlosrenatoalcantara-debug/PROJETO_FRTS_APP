@@ -65,3 +65,5 @@ export function catalogWithConnectorStatus(registry) {
     connector_configured: Boolean(registry?.has(provider.key)),
   }))
 }
+
+export const ei360ConnectorRegistry = createConnectorRegistry()
