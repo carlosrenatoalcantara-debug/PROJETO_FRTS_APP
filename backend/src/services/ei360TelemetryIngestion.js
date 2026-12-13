@@ -80,21 +80,34 @@ export function createEi360TelemetryIngestionService({
         throw new EI360IngestionError('EI360_NORMALIZATION_FAILED', 422, 'Não foi possível normalizar as leituras.')
       }
 
-      if (normalized.length === 0) {
+      const uniqueReadings = new Map()
+      for (const reading of normalized) {
+        const key = JSON.stringify([
+          reading.connection_id, reading.source_record_id, reading.metric, reading.measured_at.toISOString(),
+        ])
+        const previous = uniqueReadings.get(key)
+        if (previous && JSON.stringify(previous) !== JSON.stringify(reading)) {
+          throw new EI360IngestionError('EI360_SOURCE_CONFLICT', 409, 'A fonte retornou leituras conflitantes para a mesma chave.')
+        }
+        uniqueReadings.set(key, reading)
+      }
+      const batch = [...uniqueReadings.values()]
+
+      if (batch.length === 0) {
         await Connection.updateOne({ _id: connection._id, empresa_id }, {
           $set: { last_sync_at: collectedAt, last_sync_status: 'ok' },
         })
         return { received: 0, inserted: 0, duplicates: 0 }
       }
 
-      const assetIds = [...new Set(normalized.map((reading) => reading.ativo_id))]
+      const assetIds = [...new Set(batch.map((reading) => reading.ativo_id))]
       const assets = await Asset.find({ _id: { $in: assetIds }, empresa_id }).select('_id').lean()
       const ownedAssets = new Set(assets.map((asset) => String(asset._id)))
       if (assetIds.some((id) => !ownedAssets.has(String(id)))) {
         throw new EI360IngestionError('EI360_ASSET_OUT_OF_SCOPE', 403, 'Uma ou mais leituras não correspondem a ativos desta empresa.')
       }
 
-      const operations = normalized.map((reading) => ({
+      const operations = batch.map((reading) => ({
         updateOne: {
           filter: {
             empresa_id,
@@ -107,7 +120,7 @@ export function createEi360TelemetryIngestionService({
           upsert: true,
         },
       }))
-      const result = await Telemetry.bulkWrite(operations, { ordered: false })
+      const result = await Telemetry.bulkWrite(operations, { ordered: true })
       await Connection.updateOne({ _id: connection._id, empresa_id }, {
         $set: { last_sync_at: collectedAt, last_sync_status: 'ok' },
       })
