@@ -16,6 +16,9 @@ let ativoA
 let ativoB
 let projetoA
 let projetoB
+let clienteA
+let clienteB
+let ProjetoFV
 let router
 let auth
 let JWTService
@@ -54,8 +57,8 @@ before(async () => {
   empresaA = empresaARecord._id
   empresaB = empresaBRecord._id
 
-  const clienteA = await Cliente.create({ empresa_id: empresaA, nome: 'Cliente EI360 A', email: 'ei360-a@example.test' })
-  const clienteB = await Cliente.create({ empresa_id: empresaB, nome: 'Cliente EI360 B', email: 'ei360-b@example.test' })
+  clienteA = await Cliente.create({ empresa_id: empresaA, nome: 'Cliente EI360 A', email: 'ei360-a@example.test' })
+  clienteB = await Cliente.create({ empresa_id: empresaB, nome: 'Cliente EI360 B', email: 'ei360-b@example.test' })
   projetoA = await ProjetoFV.create({ empresa_id: empresaA, clienteId: clienteA._id, nome: 'Projeto EI360 A' })
   projetoB = await ProjetoFV.create({ empresa_id: empresaB, clienteId: clienteB._id, nome: 'Projeto EI360 B' })
   ativoA = await Asset.create({ empresa_id: empresaA, projeto_id: projetoA._id, cliente_id: clienteA._id, tipo: 'medidor', fabricante: 'Teste' })
@@ -110,7 +113,7 @@ test('EI360 com Express e Mongo efêmero: RBAC, conexões, tenants, ingestão, d
   await t.test('suporta várias conexões por empresa, fabricante e ativo existente sem duplicar cadastros', async () => {
     const projectA = ativoA.projeto_id
     const first = new Connection({
-      empresa_id: empresaA, cliente_id: null, ativo_id: ativoA._id,
+      empresa_id: empresaA, cliente_id: clienteA._id, ativo_id: ativoA._id,
       provider: 'TUYA', provider_account_ref: 'account-1', status: 'active',
     })
     first.secret_ciphertext = encryptSecrets({ api_token: 'fake-secret' }, first._id)
