@@ -173,14 +173,14 @@ const PERFIS = ['administrador', 'diretor', 'engenheiro', 'tecnico', 'comercial'
   ok(r.join() === '200,200,200,429' && outro.status === 200, `limitarPorIp: 4ª do mesmo IP 429, outro IP passa (${r.join()})`)
 }
 
-// IP real atrás da Vercel: x-real-ip manda; a borda (X-Forwarded-For) varia.
+// IP real atrás da Vercel: x-vercel-forwarded-for manda; a borda (X-Forwarded-For, x-real-ip) varia.
 {
   const r = []
-  for (let i = 0; i < 4; i++) r.push((await chamar('GET', '/teste-limite', { ip: `18.230.25.${i}`, headers: { 'x-real-ip': '186.236.214.75' } })).status)
-  const vizinho = await chamar('GET', '/teste-limite', { ip: '18.230.25.0', headers: { 'x-real-ip': '186.236.214.76' } })
+  for (let i = 0; i < 4; i++) r.push((await chamar('GET', '/teste-limite', { ip: `18.230.25.${i}`, headers: { 'x-vercel-forwarded-for': '186.236.214.75', 'x-real-ip': `18.230.25.${i}` } })).status)
+  const vizinho = await chamar('GET', '/teste-limite', { ip: '18.230.25.0', headers: { 'x-vercel-forwarded-for': '186.236.214.76' } })
   const { ipDoCliente } = await import('../../security/ipDoCliente.js')
-  ok(r.join() === '200,200,200,429' && vizinho.status === 200, `limite conta o visitante (x-real-ip), não a borda da Vercel (${r.join()}; vizinho ${vizinho.status})`)
-  ok(ipDoCliente({ headers: { 'x-real-ip': 'lixo' }, ip: '9.9.9.9' }) === '9.9.9.9', 'x-real-ip inválido: cai no req.ip')
+  ok(r.join() === '200,200,200,429' && vizinho.status === 200, `limite conta o visitante (x-vercel-forwarded-for), não a borda da Vercel (${r.join()}; vizinho ${vizinho.status})`)
+  ok(ipDoCliente({ headers: { 'x-vercel-forwarded-for': 'lixo', 'x-real-ip': '8.8.8.8' }, ip: '9.9.9.9' }) === '9.9.9.9', 'cabeçalho da Vercel inválido: cai no req.ip (x-real-ip ignorado)')
 }
 
 // Token de proposta.
