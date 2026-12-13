@@ -114,34 +114,27 @@ A tabela `CATALOGO_BLOCOS` em `backend/src/services/rbacBlocos.js` define `fv.en
 
 ## 6. Testes
 
-Executados em espelho local da branch, porque o checkout Git não pôde ser obtido neste ambiente; os arquivos de código foram lidos da branch e reproduzidos no espelho para execução.
+### Execução de validação final (13/12/2026)
 
-| Verificação | Resultado |
+Não foi possível executar a suíte corrente no checkout real da branch:
+
+- O único checkout Git local encontrado está em `feat/integracao-ae`, HEAD `c3e3086d61da3d6a1e969a4dbb34406eee49e964`, e contém um diretório não commitado `sprint-p0a-source-of-truth`. Ele foi preservado sem alterações.
+- `git fetch --no-tags origin feature/ei360` falhou com `Could not resolve host: github.com`.
+- Portanto, não foi seguro trocar de branch ou rodar `npm ci` no checkout disponível. O lockfile atual da branch foi lido via GitHub; versões travadas relevantes: Express 4.22.2, Mongoose 9.7.3, MongoDB Memory Server 11.2.0 e jsonwebtoken 9.0.3. As versões instaladas no checkout incompatível coincidem nesses quatro pacotes, mas esse checkout não contém a revisão EI360-01 atual e não foi usado para alegar aprovação.
+
+| Comando/verificação | Resultado observado |
 |---|---|
-| `npm run test:ei360:foundation` | Na EI360-01 anterior à revisão: 7 aprovados, 0 falhas. Foi acrescentado um teste para chave criptográfica (a suíte passa a conter 8), mas não foi executada após a revisão por falta de dependências instaladas no espelho local. |
-| `node --test tests/ativos/ativoSeguranca.test.mjs` | 5 testes aprovados, 0 falhas, como regressão do fluxo de segurança de ativos. |
-| `node --check` nos arquivos JS afetados | Sintaxe aprovada nos 11 arquivos JavaScript da alteração original. |
-| `npm run test:ei360:integration` | Suíte adicionada. Tentativa local parou antes dos testes: não havia dependência `mongoose` instalada no espelho de execução (`ERR_MODULE_NOT_FOUND`). Nenhum caso da suíte foi contado como aprovado. |
-| `node --check` em `integration.test.mjs` | Sintaxe aprovada. |
+| `npm run test:ei360:foundation` | Rodado no espelho parcial local: 7 passaram, 0 falharam. O teste executado não continha a nova verificação de formato da chave que está no HEAD atual; resultado não valida a suíte corrente. |
+| `node --test tests/ativos/ativoSeguranca.test.mjs` | Rodado no espelho parcial: 5 passaram, 0 falharam. Não é resultado de checkout da branch atual. |
+| `npm run test:ei360:integration` | Não executou casos. O espelho não tinha `mongoose` instalado (`ERR_MODULE_NOT_FOUND`) e encerrou na resolução do módulo. |
+| `node --check` em arquivos EI360 | Sintaxe aprovada para os blobs atuais da branch obtidos via GitHub: `ei360SecretService.js`, `EI360Connection.js`, `EI360Telemetry.js`, `foundation.test.mjs` e `integration.test.mjs`. |
+| JSON do manifesto | `backend/package.json` e `backend/package-lock.json` foram lidos; o lock inclui MongoDB Memory Server e as versões listadas acima. Nenhuma instalação/restauração foi feita. |
 
-### Operação — avaliação final
+### Cobertura integrada que continua pendente
 
-- **Índices:** foram removidos índices escalares redundantes que duplicavam prefixos dos índices compostos. Conexões têm índices por tenant/provedor/estado e por tenant + cliente/ativo; telemetria tem índice único de idempotência e linhas históricas tenant/ativo ou tenant/métrica. Não há unicidade em conexões, permitindo fontes/contas alternativas.
-- **Aplicação de índices:** nenhum índice foi aplicado em banco de produção. `syncIndexes()` aparece apenas na suíte contra MongoDB efêmero e ainda aguarda execução num ambiente com dependências instaladas.
-- **Criptografia:** EI360 falha fechado se `ENCRYPTION_KEY` não for uma string hex válida de 32 bytes. Rotação e recriptografia de registros existentes não estão implementadas.
-- **Logs e falhas:** a aplicação existente registra método/caminho; a ingestão não registra payload ou credenciais e mascara exceções do conector. Falhas de normalização, validação de ativo e persistência não atualizam uniformemente `last_sync_status`; padronizar status/retentativas/observabilidade antes de operar sincronização contínua.
-- **Retenção:** sem política de retenção/expurgo para telemetria.
+A suíte `backend/tests/ei360/integration.test.mjs` foi preparada com Express, MongoDB Memory Server, modelos reais e serviço de ingestão. O código inclui verificações de autenticação/RBAC, conexão multiempresa, isolamento entre duas empresas, ingestão, deduplicação, consulta histórica e rejeição de ativo fora do escopo. Contudo, **nenhum desses casos foi executado nesta validação**.
 
-### Não executados e limitações
-
-- Suíte completa do backend.
-- Execução dos testes de integração com MongoDB Memory Server, criação/uso dos índices, servidor Express de teste e tokens reais. O código de teste está preparado, mas não foi executado neste ambiente.
-- Chamadas a APIs de fabricantes, SolarZ ou Tuya; não havia credenciais nem conectores reais.
-- Testes de carga, concorrência distribuída e recuperação de jobs.
-- CRUD de conexões e endpoint de consulta histórica não existem na API de produção; a suíte testa persistência e consulta nos modelos/serviço, não endpoints inexistentes. Ingestão continua serviço interno sem endpoint público.
-- Pipeline CI associado ao HEAD final; não há resultado de CI apresentado neste encerramento.
-
-Os testes unitários demonstram propriedades locais do código, mas não substituem validação em ambiente integrado.
+Assim, não há confirmação runtime de inicialização do Express/MongoDB Memory Server, criação dos índices com `syncIndexes()`, nem de isolamento multiempresa em Mongo real. Os resultados 7/7 e 5/5 acima são de um espelho anterior e são informativos apenas como referência, não como aprovação da branch atual. A etapa de validação final permanece bloqueada até haver checkout atualizado de `feature/ei360` e dependências restauradas conforme o lockfile.
 
 ## 7. Pendências
 
