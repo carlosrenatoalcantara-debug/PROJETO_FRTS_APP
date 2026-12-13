@@ -15,6 +15,7 @@ import {
   publicEi360Connection,
 } from '../../src/services/ei360SecretService.js'
 import { createEi360TelemetryIngestionService } from '../../src/services/ei360TelemetryIngestion.js'
+import { TENANCY, aplicarEscopo, ErroTenantAusente } from '../../src/dominio/tenancy/index.js'
 
 process.env.ENCRYPTION_KEY = 'b'.repeat(64)
 
@@ -160,4 +161,15 @@ test('ingestão rejeita ativo de outro tenant antes de gravar qualquer leitura',
     (error) => error.code === 'EI360_ASSET_OUT_OF_SCOPE' && error.status === 403,
   )
   assert.equal(writes, 0)
+})
+
+test('modelos EI360 entram no escopo tenant e o filtro vem da sessão', () => {
+  assert.equal(TENANCY.ESCOPO_TENANT.includes('EI360Connection'), true)
+  assert.equal(TENANCY.ESCOPO_TENANT.includes('EI360Telemetry'), true)
+  const filtro = aplicarEscopo(
+    { ativo_id: 'asset-1', empresa_id: 'tenant-b' },
+    { auth: { empresa_id: 'tenant-a' } },
+  )
+  assert.equal(filtro.empresa_id, 'tenant-a')
+  assert.throws(() => aplicarEscopo({}, { auth: {} }), ErroTenantAusente)
 })
