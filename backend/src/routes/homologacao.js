@@ -32,6 +32,7 @@ import { composicaoDoProjeto, composicaoSeparada } from '../services/arranjosSer
 import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js'
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
+import { planoPastaCliente } from '../dominio/homologacao/pastaCliente.js'
 
 const router = Router({ mergeParams: true })
 
@@ -178,6 +179,26 @@ router.get('/folha', async (req, res) => {
     if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
     const { _ctx, ...folha } = r
     res.json(folha)
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+/** Plano de pastas do cliente no OneDrive (só os nomes; o navegador cria, com confirmação do operador). */
+router.get('/pasta', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _folha(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const campo = (bloco, chave) => r.blocos?.find((b) => b.chave === bloco)?.campos?.find((c) => c.chave === chave)?.valor ?? null
+    const h = r._ctx?.projeto?.homologacao ?? {}
+    res.json(planoPastaCliente({
+      nome: campo('titular', 'titular'),
+      documento: campo('identificacao', 'documento'),
+      motivo: h.folha?.motivo ?? null,
+      protocolo: h.numero_protocolo ?? null,
+    }))
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })

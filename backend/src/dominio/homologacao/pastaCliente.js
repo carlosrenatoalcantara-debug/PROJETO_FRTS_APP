@@ -1,6 +1,7 @@
 /**
  * Plano de pastas do cliente no OneDrive (puro: só monta os caminhos, não toca em disco).
  *
+ *   <ano corrente>/                          ← em "3 - Projetos"; na virada do ano a pasta vai para "4 - Instalados"
  *   <Nome> - <CPF/CNPJ só dígitos>/          ← documentos do cliente (unifilar etc.)
  *     <Concessionária>/                      ← o cliente pode ter mais de uma
  *       <Assunto> (<nº da solicitação>)/     ← Homologação, Mudança de rateio…
@@ -32,10 +33,10 @@ export function assuntoDoMotivo(motivo) {
 }
 
 /**
- * @param {{nome:string, documento:string, concessionaria?:string, motivo?:string, protocolo?:string}} p
+ * @param {{ano?:number, nome:string, documento:string, concessionaria?:string, motivo?:string, protocolo?:string}} p
  * @returns {{ok:boolean, faltando:string[], cliente?:string, concessionaria?:string, solicitacao?:string|null, caminho_cliente?:string, caminho_solicitacao?:string|null}}
  */
-export function planoPastaCliente({ nome, documento, concessionaria = 'Cosern', motivo, protocolo } = {}) {
+export function planoPastaCliente({ nome, documento, concessionaria = 'Cosern', motivo, protocolo, ano = new Date().getFullYear() } = {}) {
   const doc = soDigitos(documento)
   const n = limpa(nome)
   const faltando = []
@@ -50,10 +51,11 @@ export function planoPastaCliente({ nome, documento, concessionaria = 'Cosern', 
   return {
     ok: true,
     faltando: [],
+    ano: String(ano),
     cliente,
     concessionaria: conc,
     solicitacao,
-    caminho_cliente: cliente,
-    caminho_solicitacao: solicitacao ? `${cliente}/${conc}/${solicitacao}` : null,
+    caminho_cliente: `${ano}/${cliente}`,
+    caminho_solicitacao: solicitacao ? `${ano}/${cliente}/${conc}/${solicitacao}` : null,
   }
 }
