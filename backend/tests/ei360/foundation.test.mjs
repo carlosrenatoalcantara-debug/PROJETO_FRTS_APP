@@ -125,7 +125,7 @@ test('ingestão impõe tenant do backend, valida ativo no tenant e usa chave ide
   const registry = createConnectorRegistry([{
     provider: 'TUYA',
     version: 'test',
-    fetchTelemetry: async () => [baseReading],
+    fetchTelemetry: async () => [baseReading, { ...baseReading }],
   }])
   const service = createEi360TelemetryIngestionService({
     Connection, Asset, Telemetry, connectorRegistry: registry,
@@ -135,8 +135,9 @@ test('ingestão impõe tenant do backend, valida ativo no tenant e usa chave ide
 
   assert.equal(assetFilter.empresa_id, 'tenant-a')
   assert.equal(writes[0].updateOne.update.$setOnInsert.empresa_id, 'tenant-a')
+  assert.equal(writes.length, 1)
   assert.equal(writes[0].updateOne.filter.connection_id, 'connection-a')
-  assert.deepEqual(result, { received: 1, inserted: 1, duplicates: 0 })
+  assert.deepEqual(result, { received: 2, inserted: 1, duplicates: 1 })
 })
 
 test('ingestão rejeita ativo de outro tenant antes de gravar qualquer leitura', async () => {
