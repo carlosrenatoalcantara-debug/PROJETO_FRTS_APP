@@ -79,6 +79,7 @@ import rotasClientes   from './routes/clientes.js'
 import rotasProjetosFV from './routes/projetosFV.js'
 import rotasInstalacoes from './routes/instalacoes.js'   // S4A — write path do Aggregate Root Instalacao
 import rotasPublico from './routes/publico.js'
+import rotasSite from './routes/site.js'   // formulários do site institucional (CORS próprio)
 import rotasEmpresa from './routes/empresa.js'
 import rotasGestao from './routes/gestao.js'
 import rotasAtivos from './routes/ativos.js'   // P1-ASSET-CORE-01
@@ -153,6 +154,9 @@ app.set('trust proxy', true)
 const corsOptions = opcoesCors({
   aoRecusar: (origem) => console.warn(`⚠️ CORS: origem recusada: ${origem}`),
 })
+
+// Site institucional: CORS próprio, sem credenciais — antes do CORS do app.
+app.use('/api/site', rotasSite)
 
 app.use(cors(corsOptions))
 
