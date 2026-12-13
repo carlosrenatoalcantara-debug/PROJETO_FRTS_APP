@@ -162,7 +162,7 @@ Riscos técnicos incluem diferenças de semântica/unidade entre fabricantes, du
 - **Branch alvo e branch de trabalho:** `feature/ei360`.
 - **Commit da implementação EI360-01 original:** `2569d0e284e7d5484345f74a4cbe1764741098f2`.
 - **Commits desta revisão técnica:** alteração limitada a testes, índices EI360, validação de configuração de chave e documentação, todos feitos em `feature/ei360`.
-- **Este relatório:** atualização documental na mesma branch; o SHA resultante aparecerá após a gravação.
+- **HEAD de código anterior à última atualização documental:** `8c74c011d94c7c122546444a88802a1bc58ad499` (revisão e testes preparados). O relatório atualizado é um commit documental separado na mesma branch.
 - **Arquivos removidos na diferença EI360-01:** nenhum.
 - **Main, merge e deploy:** esta execução não alterou a branch `main`, não fez merge e não realizou deploy. Também não executou migrations nem escreveu em banco de produção.
 - **Limite de verificação:** como não houve checkout Git local neste ambiente, a confirmação é baseada nas operações e metadados observados via GitHub para a branch alvo; não foi feita inspeção de estado de working tree local.
