@@ -37,7 +37,7 @@ import { DatasheetProcessamento } from '../models/DatasheetProcessamento.js'
  *
  * A versão aqui deve coincidir com a constante em datasheetGeminiUnificado.js.
  */
-export const VERSAO_PARSER_ATUAL = '1.2.0'  // 2026-12-06: módulo traz NOCT, tensão máx., fusível e modelo por potência
+export const VERSAO_PARSER_ATUAL = '1.3.0'  // 2026-12-13: corrente de entrada TOTAL (soma das entradas) e potência máxima ≠ nominal (placar do leitor)
 
 // ─── Hash SHA-256 ────────────────────────────────────────────────────────────
 

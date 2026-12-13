@@ -53,10 +53,15 @@ export function esperadoDoCadastro(tipo, especificacoes = {}) {
  */
 export function equivalente(a, b) {
   if (mesmoValor(a, b)) return true
-  const partes = (v) => (typeof v === 'string' && /^[\d.\s]+([,;/][\d.\s]+)+$/.test(v.trim()) ? v.split(/[,;/]/).map((x) => x.trim()) : null)
+  const partes = (v) => {
+    if (Array.isArray(v)) return v.length > 1 ? v.map(String) : null
+    return typeof v === 'string' && /^[\d.\s]+([,;/][\d.\s]+)+$/.test(v.trim()) ? v.split(/[,;/]/).map((x) => x.trim()) : null
+  }
   const pa = partes(a), pb = partes(b)
   if (pa && !pb) return pa.every((x) => mesmoValor(x, b))
   if (pb && !pa) return pb.every((x) => mesmoValor(a, x))
+  // "2 / 2" = "2/2"; ["2","2"] = "2,2"
+  if (pa && pb) return pa.length === pb.length && pa.every((x, i) => mesmoValor(x, pb[i]))
   return false
 }
 

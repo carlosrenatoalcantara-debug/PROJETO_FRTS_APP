@@ -44,5 +44,29 @@ const { equivalente } = await import('../leitura/placar.js')
 ok(equivalente('2,2,2,2,2,2', 2) && equivalente(2, '2/2') && !equivalente('2/1', 2) && !equivalente('2,3', '2,3,4'), 'lista de valores iguais = o valor; "2/1" ≠ 2')
 ok(!equivalente('220/380', 220), '"220/380" não vira 220')
 
+// ── decisão da pessoa (banco em memória) ──
+const mongoose = (await import('mongoose')).default
+const { MongoMemoryServer } = await import('mongodb-memory-server')
+const mem = await MongoMemoryServer.create()
+await mongoose.connect(mem.getUri())
+const { LeitorCaso } = await import('../../models/Leitor.js')
+const { propostaDeArbitragem, registrarDecisaoPlacar } = await import('../../services/leitorAprendizado.js')
+const caso = await LeitorCaso.create({ equipamento_id: new mongoose.Types.ObjectId(), tipo: 'inversor', fabricante: 'SolaX', fabricante_chave: 'solax', modelo: 'X3-ULT-25K', url: 'https://x.example/f.pdf', esperado: { corrente_max_entrada: 36, potencia_maxima_kw: 7 } })
+const divergentes = [
+  { key: 'corrente_max_entrada', label: 'Corrente total', esperado: 36, lido: 108, resultado: 'erro' },
+  { key: 'potencia_maxima_kw', label: 'Potência máx.', esperado: 7, lido: 7.7, resultado: 'erro' },
+]
+const prop = propostaDeArbitragem(caso.toObject(), divergentes, { corrente_max_entrada: 108, potencia_maxima_kw: 7.7 })
+ok(prop.status === 'pendente' && prop.campos[0].atual === 36 && prop.campos[0].proposto === 108 && prop.fonte.origem === 'placar_leitor', 'divergência vira proposta: atual = cadastro, proposto = leitura')
+// pessoa marca a corrente (ficha certa) e deixa a potência (cadastro certo)
+await registrarDecisaoPlacar(prop, ['corrente_max_entrada'])
+const dep = await LeitorCaso.findById(caso._id).lean()
+ok(dep.esperado.corrente_max_entrada === 108, 'campo marcado: a leitura vira o gabarito (cadastro estava errado)')
+ok(dep.erros_conhecidos.length === 1 && dep.erros_conhecidos[0].key === 'potencia_maxima_kw' && dep.erros_conhecidos[0].lido === 7.7, 'campo não marcado: erro confirmado do leitor')
+await registrarDecisaoPlacar({ ...prop, campos: [prop.campos[1]] }, [])
+ok((await LeitorCaso.findById(caso._id).lean()).erros_conhecidos.length === 1, 'decidir de novo o mesmo campo não duplica o erro')
+ok(await registrarDecisaoPlacar({ fonte: { origem: 'busca_web' } }, []) === null, 'proposta comum da Safira não mexe no placar')
+await mongoose.disconnect(); await mem.stop()
+
 console.log(falhas ? `\nfalhas=${falhas}` : '\nfalhas=0')
 process.exit(falhas ? 1 : 0)

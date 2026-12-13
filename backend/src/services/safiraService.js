@@ -18,7 +18,7 @@ import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
-import { registrarCaso } from './leitorAprendizado.js'
+import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
 import { ORIGEM_DOCUMENTO } from '../dominio/equipamento/fichaFabricante.js'
@@ -372,6 +372,7 @@ export async function aprovarProposta(id, campos, por = null, { valores = null, 
   proposta.decidida_por = por
   proposta.aplicados = Object.keys(fonte)
   await proposta.save()
+  await registrarDecisaoPlacar(proposta, proposta.aplicados).catch((e) => console.warn('[safira] decisão do placar não registrada:', e?.message))
   return { aplicados: proposta.aplicados, equipamento_id: String(equipamento._id) }
 }
 
@@ -385,6 +386,7 @@ export async function rejeitarProposta(id, por = null) {
   proposta.decidida_em = new Date()
   proposta.decidida_por = por
   await proposta.save()
+  await registrarDecisaoPlacar(proposta, []).catch((e) => console.warn('[safira] decisão do placar não registrada:', e?.message))
   return { ok: true }
 }
 

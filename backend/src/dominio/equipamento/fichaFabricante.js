@@ -42,12 +42,14 @@ export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador =
   if (escolhaDoOperador) {
     return lista.find((v) => _chave(v?.modelo) === _chave(escolhaDoOperador)) ?? null
   }
-  const alvo = _chave(modeloAlvo)
+  // "ZXNR-BD132 Séries 620W" = "ZXNR-BD132-620W": a palavra série não faz parte do modelo.
+  const _chaveV = (m) => _chave(String(m ?? '').replace(/s[ée]ries?/gi, ''))
+  const alvo = _chaveV(modeloAlvo)
   if (!alvo || !lista.length) return null
-  const exata = lista.filter((v) => _chave(v?.modelo) === alvo)
+  const exata = lista.filter((v) => _chaveV(v?.modelo) === alvo)
   if (exata.length === 1) return exata[0]
   const contidas = lista.filter((v) => {
-    const k = _chave(v?.modelo)
+    const k = _chaveV(v?.modelo)
     return k && (k.includes(alvo) || alvo.includes(k))
   })
   if (contidas.length === 1) return contidas[0]
@@ -58,7 +60,7 @@ export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador =
   // se escolhe só pela potência: outro produto pode ter a mesma.
   const semPotencia = (k) => k.replace(String(Math.round(p)), '')
   const mesmaPotencia = lista.filter((v) => {
-    const k = _chave(v?.modelo)
+    const k = _chaveV(v?.modelo)
     const s = semPotencia(k)
     return k && (k.includes(alvo) || alvo.includes(k) || s.includes(alvo) || (s.length >= 4 && alvo.includes(s)))
       && Math.abs(Number(v?.especificacoes?.potencia_wp) - p) <= 0.5

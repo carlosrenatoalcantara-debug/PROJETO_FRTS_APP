@@ -55,4 +55,48 @@ export async function registrarCaso(equipamento, { url, sha256 = null, origem = 
   )
 }
 
+export const ORIGEM_PLACAR = 'placar_leitor'
+
+/**
+ * Divergência leitor × cadastro → proposta da Safira para uma pessoa arbitrar.
+ * Marcar = a ficha está certa (o cadastro é corrigido). Não marcar / rejeitar =
+ * o cadastro está certo → erro confirmado do leitor (vira correção conhecida).
+ * @param {object} caso      LeitorCaso (lean)
+ * @param {Array}  campos    compararLeitura → só os ERRO
+ * @param {object} lido      especificações lidas da variante
+ */
+export function propostaDeArbitragem(caso, campos, lido, { variante = null } = {}) {
+  return {
+    equipamento_id: caso.equipamento_id, tipo: caso.tipo, fabricante: caso.fabricante, modelo: caso.modelo,
+    status: 'pendente',
+    campos: campos.map((f) => ({ key: f.key, label: f.label, atual: f.esperado, proposto: f.lido, situacao: 'diverge' })),
+    especificacoes_ficha: lido,
+    fonte: { origem: ORIGEM_PLACAR, url: caso.url, modelo_ficha: variante, caso_id: caso._id },
+    mensagem: 'Placar do leitor: a leitura da ficha oficial diverge do cadastro. Marque os campos em que a FICHA está certa '
+      + '(o cadastro é corrigido). Campos não marcados — ou a proposta rejeitada — contam como erro do leitor e ensinam a leitura.',
+  }
+}
+
+/** Grava a decisão da pessoa no caso: o que vira gabarito e o que vira erro confirmado do leitor. */
+export async function registrarDecisaoPlacar(proposta, aplicados = []) {
+  const casoId = proposta?.fonte?.caso_id
+  if (proposta?.fonte?.origem !== ORIGEM_PLACAR || !casoId) return null
+  const { LeitorCaso } = await import('../models/Leitor.js')
+  const caso = await LeitorCaso.findById(casoId)
+  if (!caso) return null
+  const ok = new Set(aplicados)
+  const esperado = { ...(caso.esperado ?? {}) }
+  const erros = (caso.erros_conhecidos ?? []).filter((e) => !(proposta.campos ?? []).some((c) => c.key === e.key))
+  for (const c of proposta.campos ?? []) {
+    if (ok.has(c.key)) esperado[c.key] = c.proposto   // a ficha estava certa: novo gabarito
+    else erros.push({ key: c.key, label: c.label, lido: c.proposto, esperado: c.atual, em: new Date() })
+  }
+  caso.esperado = esperado
+  caso.markModified('esperado')
+  caso.erros_conhecidos = erros
+  await caso.save()
+  _cache.clear()
+  return caso
+}
+
 export function _limparCacheDicas() { _cache.clear() }

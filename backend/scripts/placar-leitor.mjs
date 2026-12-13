@@ -7,8 +7,11 @@
  *   node scripts/placar-leitor.mjs --semear --aplicar       # grava os casos (coleção nova leitor_casos; catálogo intocado)
  *   node scripts/placar-leitor.mjs [--max=10] [--tipo=modulo]            # placar SEM correções (só mostra)
  *   node scripts/placar-leitor.mjs --gravar                 # idem, grava o placar e os erros conhecidos de cada caso
+ *   node scripts/placar-leitor.mjs --propor                 # cada divergência vira proposta da Safira para você arbitrar
  *   node scripts/placar-leitor.mjs --ab [--gravar]          # A/B: sem × com correções, só nos casos que têm correções
  *                                                           #      de OUTROS modelos do mesmo fabricante (deixa-um-fora)
+ *
+ * Erro conhecido do leitor só nasce da SUA decisão na proposta (o cadastro também erra).
  *
  * Relê de verdade (sem cache). Não altera o catálogo.
  */
@@ -20,13 +23,15 @@ import { compararLeitura, resumirPlacar, RESULTADO, chaveFabricante, esperadoDoC
 import { escolherVariante } from '../src/dominio/equipamento/fichaFabricante.js'
 import { baixarPdf } from '../src/services/fichaFabricanteService.js'
 import { extrairVariantesDoPdf } from '../src/controllers/datasheetMultiController.js'
-import { dicasParaLeitura, _limparCacheDicas } from '../src/services/leitorAprendizado.js'
+import { dicasParaLeitura, _limparCacheDicas, propostaDeArbitragem, ORIGEM_PLACAR } from '../src/services/leitorAprendizado.js'
+import { SafiraProposta } from '../src/models/Safira.js'
 
 const arg = (n) => process.argv.find((a) => a === `--${n}` || a.startsWith(`--${n}=`))
 const val = (n) => arg(n)?.split('=')[1]
 const MAX = Number(val('max')) || Infinity
 const TIPO = val('tipo') || null
 const GRAVAR = !!arg('gravar')
+const PROPOR = !!arg('propor')
 const sha = (b) => createHash('sha256').update(b).digest('hex')
 
 async function semear() {
@@ -57,7 +62,7 @@ async function medir(caso, buf, comDicas) {
   const v = escolherVariante(itens, caso.modelo, null, { potenciaWp: caso.tipo === 'modulo' ? caso.potencia_wp : null })
     ?? (itens.length === 1 ? itens[0] : null)
   if (!v) return { estado: 'variante_nao_casou', campos: null, variantes: itens.map((i) => i.modelo).slice(0, 8) }
-  return { estado: 'ok', variante: v.modelo, provider: r.provider, dicas_usadas: !!r.dicas_usadas, campos: compararLeitura(caso.tipo, caso.esperado, v.especificacoes) }
+  return { estado: 'ok', variante: v.modelo, provider: r.provider, dicas_usadas: !!r.dicas_usadas, lido: v.especificacoes, campos: compararLeitura(caso.tipo, caso.esperado, v.especificacoes) }
 }
 
 const linha = (c, m) => {
@@ -107,19 +112,30 @@ async function placar({ ab }) {
     console.log(`COM correções: ${rb.acerto_pct ?? '—'}% (${rb.acertos}/${rb.campos_avaliados})  → diferença ${ra.acerto_pct != null && rb.acerto_pct != null ? (rb.acerto_pct - ra.acerto_pct).toFixed(1) : '—'} pontos`)
   }
 
-  if (!GRAVAR) { console.log('\n(só mostrado — use --gravar para guardar o placar e os erros conhecidos)'); return }
+  if (PROPOR) {
+    let n = 0
+    for (const x of A) {
+      const erros = (x.campos ?? []).filter((f) => f.resultado === RESULTADO.ERRO)
+      if (!erros.length) continue
+      const aberta = await SafiraProposta.exists({ equipamento_id: x.caso.equipamento_id, status: 'pendente', 'fonte.origem': ORIGEM_PLACAR })
+      if (aberta) continue
+      await SafiraProposta.create(propostaDeArbitragem(x.caso, erros, x.lido, { variante: x.variante }))
+      n++
+    }
+    console.log(`\n${n} proposta(s) de arbitragem criada(s) na Safira.`)
+  }
+  if (!GRAVAR) { if (!PROPOR) console.log('\n(só mostrado — use --gravar para guardar o placar, --propor para arbitrar as divergências)'); return }
   const versao = process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 8) ?? 'local'
   const enxuto = (lista) => lista.map((x) => ({ caso_id: x.caso._id, modelo: x.caso.modelo, estado: x.estado, variante: x.variante ?? null,
     documento_mudou: x.documento_mudou ?? false, campos: x.campos?.filter((f) => f.resultado !== RESULTADO.ACERTO) ?? null, total: x.campos?.length ?? 0 }))
   await LeitorPlacar.create({ versao, com_dicas: false, resumo: ra, casos: enxuto(A) })
   if (ab) await LeitorPlacar.create({ versao, com_dicas: true, resumo: rb, casos: enxuto(B) })
-  // Os erros do placar SEM correções viram as correções conhecidas do caso (só ERRO; FALTOU não ensina valor).
+  // Erro conhecido NÃO nasce aqui (o cadastro também erra): só da decisão na proposta (--propor).
   for (const x of A) {
     if (!x.campos) continue
-    const erros = x.campos.filter((f) => f.resultado === RESULTADO.ERRO).map((f) => ({ key: f.key, label: f.label, lido: f.lido, esperado: f.esperado, em: new Date() }))
-    await LeitorCaso.updateOne({ _id: x.caso._id }, { $set: { erros_conhecidos: erros, ultimo_placar: { em: new Date(), acertos: x.campos.length - x.campos.filter((f) => f.resultado !== RESULTADO.ACERTO).length, total: x.campos.length } } })
+    await LeitorCaso.updateOne({ _id: x.caso._id }, { $set: { ultimo_placar: { em: new Date(), acertos: x.campos.filter((f) => f.resultado === RESULTADO.ACERTO).length, total: x.campos.length } } })
   }
-  console.log('\nPlacar gravado (leitor_placar) e erros conhecidos atualizados (leitor_casos).')
+  console.log('\nPlacar gravado (leitor_placar).')
 }
 
 await mongoose.connect(process.env.MONGODB_URI)

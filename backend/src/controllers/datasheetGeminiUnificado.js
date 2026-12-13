@@ -115,7 +115,7 @@ RETORNE EXATAMENTE ESTE JSON:
     {
       "modelo_variante": "Se múltiplos, especificar cada um",
       "potencia_nominal_kw": número,
-      "potencia_maxima_kw": número ou null,
+      "potencia_maxima_kw": potência CA MÁXIMA/aparente ("Max. AC Power", "Max. apparent power", VA → kVA: 3300 VA → 3.3). NÃO repita a nominal; null se o documento não trouxer,
       "tensao_ac_nominal_v": "220 ou 380 ou similar",
       "fases_ac": 1 ou 3,
       "frequencia_hz": 50 ou 60,
@@ -136,7 +136,7 @@ RETORNE EXATAMENTE ESTE JSON:
       "tensao_max_entrada_dc_v": número,
       "tensao_mppt_min_v": número,
       "tensao_mppt_max_v": número,
-      "corrente_max_entrada_dc_a": número,
+      "corrente_max_entrada_dc_a": corrente CC máxima TOTAL do equipamento = SOMA de todas as entradas/MPPTs ("12.5/12.5" → 25; "25/12.5" → 37.5; "36 A por MPPT" com 3 MPPTs → 108; micro "19 x 4" → 76). Se o documento der o total explícito, use-o,
       "corrente_isc_max_a": número ou null,
       "eficiencia_maxima_pct": número,
       "eficiencia_europeia_pct": número ou null,
