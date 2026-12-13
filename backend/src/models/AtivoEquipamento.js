@@ -57,7 +57,7 @@ const AtivoEquipamentoSchema = new mongoose.Schema({
   // ── Identidade física (as-built) ──────────────────────────────────────────────
   tipo: {
     type: String,
-    enum: ['modulo', 'inversor', 'microinversor', 'otimizador', 'bess', 'carregador'],
+    enum: ['modulo', 'inversor', 'microinversor', 'otimizador', 'bess', 'carregador', 'medidor'],
     required: true,
     index: true,
   },
