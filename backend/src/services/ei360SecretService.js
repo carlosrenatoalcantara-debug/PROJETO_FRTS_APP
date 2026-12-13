@@ -3,8 +3,18 @@ import EncryptionService from '../security/encryption.js'
 const TAG = 'EI360ENCv1:'
 let encryption = null
 
+export function validarConfiguracaoCriptografiaEi360(masterKey = process.env.ENCRYPTION_KEY) {
+  if (typeof masterKey !== 'string' || !/^[a-f0-9]{64}$/i.test(masterKey)) {
+    throw new Error('ENCRYPTION_KEY inválida para EI360; configure uma chave hexadecimal de 32 bytes.')
+  }
+  return true
+}
+
 function cryptoService() {
-  if (!encryption) encryption = new EncryptionService()
+  if (!encryption) {
+    validarConfiguracaoCriptografiaEi360()
+    encryption = new EncryptionService()
+  }
   return encryption
 }
 
