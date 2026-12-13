@@ -45,6 +45,7 @@ test('resposta de OCR omite a senha e informa somente se foi reconhecida', () =>
 test('rotas gerais aplicam cifragem e sanitização; modelo protege todo save', async () => {
   const controller = await readFile(new URL('../../src/controllers/ativosController.js', import.meta.url), 'utf8')
   const model = await readFile(new URL('../../src/models/AtivoEquipamento.js', import.meta.url), 'utf8')
+  const server = await readFile(new URL('../../src/server.js', import.meta.url), 'utf8')
 
   assert.match(controller, /itens:\s*itens\.map\(sanitizarAtivo\)/)
   assert.match(controller, /item:\s*sanitizarAtivo\(ativo\)/)
