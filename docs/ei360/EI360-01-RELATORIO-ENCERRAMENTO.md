@@ -160,34 +160,32 @@ Riscos técnicos incluem diferenças de semântica/unidade entre fabricantes, du
 - **Main, merge e deploy:** esta execução não alterou a branch `main`, não fez merge e não realizou deploy. Também não executou migrations nem escreveu em banco de produção.
 - **Limite de verificação:** como não houve checkout Git local neste ambiente, a confirmação é baseada nas operações e metadados observados via GitHub para a branch alvo; não foi feita inspeção de estado de working tree local.
 
-## Adendo â€” ValidaÃ§Ã£o final executada em ambiente local
+## Adendo — Validação final executada em ambiente local
 
-- Data/hora: 2026-12-13 10:49:33 -03:00
-- Branch testada: eature/ei360
-- Commit testado: $testedHead
-- DependÃªncias: restauradas por 
-pm ci usando ackend/package-lock.json.
-- VersÃµes instaladas confirmadas:
+Este adendo substitui o estado pendente registrado anteriormente nesta seção.
 
-`	ext
-forte-solar-backend@1.0.0 C:\Users\Forte Solar\Documents\Codex\EI360-validacao\backend
-+-- express@4.22.2
-+-- jsonwebtoken@9.0.3
-+-- mongodb-memory-server@11.2.0
-`-- mongoose@9.7.3
+- Data/hora informada pelo executor local: 2026-12-13 10:49:33 -03:00.
+- Branch testada: `feature/ei360`.
+- Commit de código testado: `3fcef0b75caed8f4a1e11262fa17030eb6974b92`.
+- Dependências restauradas com `npm ci` a partir de `backend/package-lock.json`; o npm informou 263 pacotes adicionados.
+- Versões confirmadas: Express 4.22.2, jsonwebtoken 9.0.3, MongoDB Memory Server 11.2.0 e Mongoose 9.7.3.
+- O npm avisou que os scripts de instalação de `mongodb-memory-server` e `tesseract.js` não estavam aprovados por `allowScripts`. Apesar do aviso, os comandos de teste terminaram com código de sucesso; a suíte de integração iniciou o MongoDB Memory Server e foi aprovada.
 
-`
-
-| SuÃ­te | Executados | Aprovados | Reprovados |
+| Suíte/verificação | Executados | Aprovados | Reprovados |
 |---|---:|---:|---:|
-| FundaÃ§Ã£o EI360 | 8 | 8 | 0 |
-| IntegraÃ§Ã£o Express/MongoDB | 6 | 6 | 0 |
-| RegressÃ£o de seguranÃ§a de ativos | 5 | 5 | 0 |
-| **Total** | **19** | **19** | **0** |
+| `npm run test:ei360:foundation` | 8 | 8 | 0 |
+| `npm run test:ei360:integration` | 6 | 6 | 0 |
+| `node --test tests/ativos/ativoSeguranca.test.mjs` | 5 | 5 | 0 |
+| **Total de testes** | **19** | **19** | **0** |
 
 - Sintaxe: aprovada em 13 arquivos JavaScript/ESM.
-- Express e MongoDB Memory Server: a suÃ­te de integraÃ§Ã£o executou e passou.
-- Ãndices: criaÃ§Ã£o verificada no banco efÃªmero; os trÃªs Ã­ndices de conexÃ£o, os trÃªs Ã­ndices de telemetria e a unicidade da chave de idempotÃªncia foram confirmados.
-- Isolamento, ativo fora do tenant, deduplicaÃ§Ã£o, consulta histÃ³rica e proteÃ§Ã£o de credenciais: cobertos pela suÃ­te de integraÃ§Ã£o/fundaÃ§Ã£o; todos os testes listados acima passaram.
-- LimitaÃ§Ã£o operacional: esta execuÃ§Ã£o nÃ£o acessou banco real, nÃ£o realizou migrations, deploy ou merge.
-- Logs completos da execuÃ§Ã£o: .ei360-validation-logs/ no checkout local.
+- Integração Express e MongoDB Memory Server: executada nesta validação.
+- Índices criados e verificados no banco efêmero:
+  - Conexões: `ei360_tenant_provider_status`, `ei360_tenant_client_provider_status`, `ei360_tenant_asset_provider_status`.
+  - Telemetria: `ei360_reading_idempotency` (único), `ei360_asset_timeline`, `ei360_tenant_metric_timeline`.
+- Os testes de integração passaram para autenticação/RBAC, conexões em duas empresas, isolamento multi-tenant, ingestão, deduplicação, consulta histórica ligada a projeto por meio do ativo e rejeição de ativo de outra empresa. A suíte de fundação passou para proteção de credenciais e normalização.
+- Falhas de teste: nenhuma.
+- A única interrupção anterior foi causada pelo Windows PowerShell 5.1 tratando um aviso de stderr do npm como erro do PowerShell. A captura foi ajustada no script de validação; não foi necessária correção de código da EI360-01.
+- Limites: validação feita em checkout independente e banco efêmero. Não houve acesso a banco real, migrations, deploy ou merge.
+- O relatório foi atualizado em commit separado após os testes. A branch `feature/ei360` contém a atualização; o SHA final do relatório está registrado no histórico da branch.
+
