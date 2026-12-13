@@ -17,6 +17,7 @@
  * credenciais, sem quebrar a request.
  */
 import crypto from 'crypto'
+import { enviarPorZohoMail, zohoMailApiConfigurado } from './zohoMailApi.js'
 
 const API   = process.env.ZEPTOMAIL_API || 'https://cpaas.zoho.com/v1.1/email'
 const TOKEN = process.env.ZEPTOMAIL_TOKEN || null
@@ -34,7 +35,7 @@ function cabecalhoAutorizacao() {
 }
 
 export function smtpConfigurado() {
-  return !!(TOKEN && FROM)
+  return !!(TOKEN && FROM) || zohoMailApiConfigurado()
 }
 
 /** `Nome <endereco@dominio>` ou `endereco@dominio` → { address, name? }. */
@@ -142,6 +143,19 @@ export async function enviarEmail({ to, subject, html, text, replyTo = null }) {
     console.warn(`[mailService] canal de e-mail não configurado — e-mail para ${to} NÃO enviado ("${subject}")`)
     return { enviado: false, motivo: 'Canal de e-mail não configurado' }
   }
+
+  // Sem ZeptoMail (ou com ele recusando, ex.: créditos esgotados), usa a API do Zoho Mail.
+  if (!(TOKEN && FROM)) return enviarPorZohoMail({ to, subject, html, text })
+  try {
+    return await enviarPeloZeptoMail({ to, subject, html, text, replyTo })
+  } catch (e) {
+    if (!zohoMailApiConfigurado()) throw e
+    console.warn(`[mailService] ${e.message} — tentando pela API do Zoho Mail`)
+    return enviarPorZohoMail({ to, subject, html, text })
+  }
+}
+
+async function enviarPeloZeptoMail({ to, subject, html, text, replyTo }) {
 
   const payload = {
     from: parseRemetente(FROM),
