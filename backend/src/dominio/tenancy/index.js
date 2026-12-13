@@ -36,7 +36,7 @@ export const TENANCY = {
     'ProjetoFV', 'ProjetoEV', 'Cliente', 'Local', 'Instalacao',
     'Cotacao', 'Orcamento', 'Baseline',   // FV-DOM-001 — fluxo canônico, fase 1
     'UnidadeBeneficiaria', 'Lead', 'CrmLead', 'CrmFunil', 'CrmColuna',
-    'AtivoEquipamento', 'DocumentoTecnico', 'AlertaStatus', 'FaturaEnergia',
+    'AtivoEquipamento', 'EI360Connection', 'EI360Telemetry', 'DocumentoTecnico', 'AlertaStatus', 'FaturaEnergia',
     'Material', 'CategoriaMaterial', 'Tecnico', 'Vendedor', 'User',
     'ContaEnergiaCliente',   // conta de energia anexada ao cliente
   ],
