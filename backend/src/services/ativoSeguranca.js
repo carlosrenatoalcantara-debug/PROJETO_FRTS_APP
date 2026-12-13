@@ -42,3 +42,38 @@ export function descriptografar(armazenado, ctx) {
 export function mascarar(armazenado) {
   return (armazenado == null || armazenado === '') ? null : MASCARA
 }
+
+/**
+ * Protege uma senha Wi-Fi antes de qualquer persistência. Idempotente para que
+ * caminhos que já cifraram o campo não cifrem novamente o ciphertext.
+ */
+export function protegerSenhaWifi(valor, ctx) {
+  if (valor == null || valor === '') return null
+  if (estaCriptografado(valor)) return valor
+  return criptografar(valor, ctx)
+}
+
+/**
+ * Remove o segredo do objeto serializado para API. Aplica tanto a documentos
+ * Mongoose quanto a objetos lean; não altera o objeto persistido/original.
+ */
+export function sanitizarAtivo(ativo) {
+  if (!ativo) return ativo
+  const obj = typeof ativo.toObject === 'function' ? ativo.toObject() : { ...ativo }
+  if (obj.conectividade) {
+    obj.conectividade = { ...obj.conectividade }
+    const senha = obj.conectividade.senha_wifi
+    delete obj.conectividade.senha_wifi
+    obj.conectividade.senha_definida = senha != null && senha !== ''
+  }
+  return obj
+}
+
+/** O OCR pode extrair segredo, mas a API devolve somente se foi reconhecido. */
+export function sanitizarCamposEtiqueta(campos = {}) {
+  const out = { ...campos }
+  const senha = out.wifi_senha
+  delete out.wifi_senha
+  out.wifi_senha_definida = senha != null && senha !== ''
+  return out
+}
