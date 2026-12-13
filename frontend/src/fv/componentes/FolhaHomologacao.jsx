@@ -35,15 +35,7 @@ const EDITAVEIS = {
 /** Campos que pedem 2 colunas (texto longo); o resto é dado curto. */
 const LARGOS = new Set(['titular', 'email_titular', 'uc_logradouro', 'cnae_descricao', 'email_fatura'])
 
-/**
- * Seções CONSECUTIVAS e curtas lado a lado em tela larga (lg, 4 colunas).
- * Só visual: ordem, títulos e campos de cada seção continuam os do portal.
- * Par incompleto (o parceiro não veio para este motivo) volta à largura total.
- */
-const PARES = { identificacao: ['titular', 1], titular: ['identificacao', 3], unidade: ['coordenadas', 2], coordenadas: ['unidade', 2] }
-const SPAN_SECAO = { 1: 'lg:col-span-1', 2: 'lg:col-span-2', 3: 'lg:col-span-3', 4: 'lg:col-span-4' }
-const COLS_GRADE = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' }
-
+/** Grade como a do portal Cosern: 3 colunas em tela larga, uma seção atrás da outra. */
 /** O que a Alice faz no campo (o backend decide). */
 const ACAO = {
   preencher: { texto: 'preencher', card: 'border-l-amber-400 bg-amber-50/40' },
@@ -152,7 +144,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
     <div className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Folha de homologação">
       <h3 className="text-sm font-semibold text-slate-800">Folha de homologação</h3>
       <p className="mt-1 text-xs text-slate-500">
-        Mesma ordem e seções do portal. Faixa à esquerda:{' '}
+        Mesma ordem, títulos e rótulos do portal. Faixa à esquerda:{' '}
         <span className="border-l-4 border-amber-400 pl-1 text-amber-800">preencher</span> = digitar;{' '}
         <span className="border-l-4 border-sky-400 pl-1 text-sky-700">conferir</span> = veio pronto, só confira;{' '}
         <span className="border-l-4 border-slate-300 pl-1 text-slate-600">portal preenche</span> = o portal traz pelo código da UC.
@@ -200,13 +192,13 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
         </p>
       )}
 
-      <div className="lg:grid lg:grid-cols-4 lg:gap-x-4">
-      {folha.blocos.map((b) => {
-        const par = PARES[b.chave]
-        const span = par && folha.blocos.some((x) => x.chave === par[0]) ? par[1] : 4
+      <div>
+      {folha.blocos.map((b, bi) => {
+        // Titular e unidade não têm título no portal: continuam a identificação.
+        const continua = !b.titulo && bi > 0
         return (
-        <section key={b.chave} className={`mt-4 min-w-0 ${SPAN_SECAO[span]}`}>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{b.titulo}</h4>
+        <section key={b.chave} data-bloco={b.chave} className={`min-w-0 ${continua ? 'mt-1.5' : 'mt-6'}`}>
+          {b.titulo && <h4 className="border-b border-slate-300 pb-1 text-[15px] font-semibold text-slate-800">{b.titulo}</h4>}
           {/* Equipamento novo sem toda a ficha: a Safira pesquisa e propõe (marca, modelo e dados). */}
           {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" projetoId={projetoId} ids={b.campos.map((c) => c.equipamento_id)} />}
           {b.chave === 'uc' && folha.padrao_entrada && (
@@ -218,7 +210,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
           )}
           {/* items-start: cada cartão tem a altura do próprio conteúdo — uma nota
               longa num cartão não estica a linha inteira. */}
-          <ul className={`mt-1 grid grid-flow-row-dense grid-cols-2 items-start gap-1 sm:grid-cols-3 ${COLS_GRADE[span]}`}>
+          <ul className="mt-1.5 grid grid-flow-row-dense grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
             {b.campos.filter((c) => c.chave !== 'motivo').map((c, idx, lista) => {
               // O que o portal traz e trava não se edita aqui.
               const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
@@ -230,7 +222,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
               const temNota = !!c.nota || c.chave === 'modalidade'
               const largo = LARGOS.has(c.chave) || temNota || (typeof c.valor === 'string' && c.valor.length > 28)
               const largura = comPartes ? 'col-span-full'
-                : largo ? (span === 1 ? 'col-span-2 lg:col-span-1' : 'col-span-2') : ''
+                : largo ? 'sm:col-span-2' : ''
               const novoGrupo = c.grupo && c.grupo !== lista[idx - 1]?.grupo
               return (
                 <Fragment key={c.chave}>
@@ -240,14 +232,14 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                     {c.grupo}
                   </li>
                 )}
-                <li data-acao={c.acao} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
+                <li data-acao={c.acao} data-portal-id={c.portal_id ?? undefined} data-portal-escopo={c.portal_escopo ?? undefined} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
                   className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
                     c.grupo?.startsWith('Existente') ? 'bg-slate-50' : ''}`}>
                   {comPartes ? (
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
                       <span className="text-[10px] uppercase tracking-wide text-slate-500">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                       {c.partes.map((p) => (
-                        <span key={p.rotulo} className="flex items-center gap-0.5">
+                        <span key={p.rotulo} data-portal-id={p.portal_id ?? undefined} className="flex items-center gap-0.5">
                           <span className="text-[10px] text-slate-500">{p.rotulo}</span>
                           <span className="rounded bg-slate-100 px-1 font-mono text-slate-900">{p.valor}</span>
                           <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />

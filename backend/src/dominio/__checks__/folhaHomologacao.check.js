@@ -314,5 +314,26 @@ ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensa
     'ligação nova: carga/fases/tensão vêm travadas do pedido; no motivo 2 são digitadas')
 }
 
+{
+  // Layout do portal: ordem das seções, rótulos e identificadores para o robô (13/12/2026).
+  const comp = { modulos: [{ marca: 'Trina Solar', modelo: 'TSM-645', quantidade: 10, potencia_w: 645 }],
+    inversores: [{ marca: 'GOODWE', modelo: 'GW12K-DT', quantidade: 1, potencia_kw: 12, fases: 'trifasico' }] }
+  const f = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' }, composicao: comp,
+    beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 100 }] })
+  ok(f.blocos.map((b) => b.chave).join() === 'analise,identificacao,titular,unidade,compensacao,coordenadas,geracao,equipamentos,uc,solicitante',
+    'ordem do portal: lista de compensação antes das coordenadas')
+  const campos = f.blocos.flatMap((b) => b.campos)
+  const c = (k) => campos.find((x) => x.chave === k)
+  ok(c('carga_instalada_kw').portal_id === 'cargaInstalada' && c('disjuntor_entrada_a').portal_id === 'disjuntor' && c('solicitante_email').portal_id === 'emailSol',
+    'campos levam o id do portal (cargaInstalada, disjuntor, emailSol)')
+  ok(c('latitude').partes.map((p) => p.portal_id).join() === 'grauLa,minutosLa,segundosLa' && c('longitude').partes[0].portal_id === 'grauLong', 'lat/long: id de graus, minutos e segundos')
+  ok(c('modulo_1').portal_escopo === 'linha' && c('modulo_1').partes.find((p) => p.rotulo === 'quantidade').portal_id === 'qtdGer'
+    && c('inversor_1').partes.find((p) => p.rotulo === 'potência unitária (kW)').portal_id === 'potKwpModuloInversor', 'linha de equipamento: ids por sufixo')
+  ok(c('protecao_ca_a').portal_id === 'protecaoCACadastrado' && c('protecao_ca_a').portal_id_micro === 'MicroInversor_protecaoCACadastrado', 'proteção: id do inversor e do micro')
+  ok(f.blocos.find((b) => b.chave === 'identificacao').titulo === 'Identificação da Unidade Consumidora' && f.blocos.find((b) => b.chave === 'titular').titulo === null,
+    'títulos do portal; titular e unidade continuam a identificação')
+  ok(c('titular').rotulo === 'Nome do titular da conta contrato' && c('disjuntor_entrada_a').rotulo === 'Corrente de interrupção do disjuntor (A)', 'rótulos com o texto do portal')
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
 process.exit(falhas ? 1 : 0)

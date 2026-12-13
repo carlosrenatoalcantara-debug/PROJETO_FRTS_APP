@@ -33,7 +33,7 @@ const CHAVES_MOTIVO = MOTIVOS.map((m) => m.chave)
  * Blocos da folha por motivo, na ORDEM das seções do portal Cosern
  * (observado em 05/12). Motivos 4–7 confirmados só na 1ª solicitação real.
  */
-const COMPLETO = ['analise', 'identificacao', 'titular', 'unidade', 'coordenadas', 'geracao', 'equipamentos', 'uc', 'compensacao', 'solicitante']
+const COMPLETO = ['analise', 'identificacao', 'titular', 'unidade', 'compensacao', 'coordenadas', 'geracao', 'equipamentos', 'uc', 'solicitante']
 /**
  * Análise de acesso (o que a Alice anotava no SolarMarket): classificação pela
  * potência de geração (CA, inversores). Lei 14.300/2022: micro até 75 kW;
@@ -255,6 +255,67 @@ import {
   CATEGORIAS_COSERN, FONTE_TABELA, categoriaSugerida, bitolaDaTabela, fasesDaLigacao, potenciaDisponivelKw,
 } from './padraoEntradaCosern.js'
 
+
+/**
+ * Identificador do campo equivalente no portal Cosern (atributo `id` do HTML, sem o
+ * prefixo "solicitacao:"), levantado em 13/12/2026. É para o robô (Alice) achar o campo
+ * sem depender de texto. Campo ausente = id ainda não visto (ex.: CNAE só aparece p/ CNPJ).
+ * Campos de LINHA de equipamento têm prefixo dinâmico (`j_idtNNN:0:`): casar pelo SUFIXO.
+ */
+export const PORTAL_IDS = Object.freeze({
+  motivo: 'motivoSolicitacao', uc_codigo: 'codUC', documento: 'cadNacional', classe: 'classeUC',
+  titular: 'titular', email_titular: 'email', uc_cep: 'cep', uc_logradouro: 'logradouro', uc_numero: 'numero',
+  uc_bairro: 'bairro', uc_cidade: 'cidade', uc_complemento: 'complemento', celular: 'celular',
+  subgrupo: 'subGrupoUC', modalidade: 'modalidadeUC', data_implantacao: 'dataImplantacaoUnidadeGeradoraUC',
+  tipo_geracao: 'tipoGeracao', tipo_fonte: 'tipoDeFonte', fonte: 'tipoFonte',
+  area_modulos_m2: 'areaModulo', modulos_qtd: 'qtdeModulo', modulos_kwp_total: 'potenciaModulo',
+  inversor_qtd: 'qtdeInversor', inversor_kw_total: 'potenciaInversor',
+  micro_qtd: 'qtdeMicroInversor', micro_kw_total: 'potenciaMicroInversor',
+  carga_instalada_kw: 'cargaInstalada', nivel_tensao: 'nivelTensao', tipo_conexao: 'qtdeFases',
+  tensao_atendimento: 'tensaoAtendimento', fator_potencia: 'fatorPotencia', ramal_tipo: 'ramal',
+  ramal_isolacao: 'isolacaoRamal', ramal_bitola_mm2: 'bitolaRamal', disjuntor_entrada_a: 'disjuntor',
+  tarifa_branca: 'tarifaBranca', carga_perturbadora: 'possuiCargaPertubadora',
+  solicitante_nome: 'nomeResp', solicitante_telefone: 'telefoneSol', solicitante_email: 'emailSol',
+  email_fatura: 'emailFatura', email_demonstrativos: 'emailDemonstrativo',
+})
+/** Ids de uma linha de equipamento (sufixo), por tipo e por parte. */
+const PORTAL_LINHA = Object.freeze({
+  modulo: { fabricante: 'fabricanteModuloSolar', modelo: 'modeloModuloSolar', 'potência unitária (kWp)': 'potKwpModuloSolar', quantidade: 'qtdGer' },
+  inversor: { fabricante: 'fabricanteModuloInversor', modelo: 'modeloModuloInversor', 'potência unitária (kW)': 'potKwpModuloInversor', quantidade: 'Inversor_quantidade' },
+  micro: { fabricante: 'fabricanteModuloMicroInversor', modelo: 'modeloModuloMicroInversor', 'potência unitária (kW)': 'potKwpModuloMicroInversor',
+    fase: 'MicroInversor_fase', quantidade: 'MicroInversor_quantidade' },
+})
+/** Latitude/longitude: id de cada parte (graus, minutos, segundos). */
+const PORTAL_GMS = Object.freeze({
+  latitude: { graus: 'grauLa', min: 'minutosLa', seg: 'segundosLa' },
+  longitude: { graus: 'grauLong', min: 'minutosLong', seg: 'segundosLong' },
+})
+/** Proteções e conexão do inversor: id por linha (string × micro). */
+const PORTAL_PROTECAO = Object.freeze({
+  inversor_conexao: ['tipoConexao', 'MicroInversor_tipoConexao'],
+  protecao_ca_tipo: ['tipoProtecaoCACadastrado', 'MicroInversor_tipoProtecaoCACadastrado'],
+  protecao_ca_a: ['protecaoCACadastrado', 'MicroInversor_protecaoCACadastrado'],
+  protecao_cc_tipo: ['tipoProtecaoCCCadastrado', 'MicroInversor_tipoProtecaoCCCadastrado'],
+  protecao_cc_a: ['protecaoCCCadastrado', 'MicroInversor_protecaoCCCadastrado'],
+})
+
+/** Anota o campo com o id do portal (e das partes). Não altera valor nem ação. */
+function comIdPortal(x) {
+  const out = { ...x, portal_id: PORTAL_IDS[x.chave] ?? null }
+  const m = /^(?:existente_)?(modulo|inversor|micro)_\d+$/.exec(x.chave)
+  if (m && x.partes) {
+    out.portal_escopo = 'linha'
+    out.partes = x.partes.map((p) => ({ ...p, portal_id: PORTAL_LINHA[m[1]][p.rotulo] ?? null }))
+  } else if (PORTAL_GMS[x.chave] && x.partes) {
+    out.partes = x.partes.map((p) => ({ ...p, portal_id: PORTAL_GMS[x.chave][p.rotulo] ?? null }))
+  } else if (PORTAL_PROTECAO[x.chave]) {
+    out.portal_id = PORTAL_PROTECAO[x.chave][0]
+    out.portal_id_micro = PORTAL_PROTECAO[x.chave][1]
+    out.portal_escopo = 'linha'
+  }
+  return out
+}
+
 /** Decimal → graus/minutos/segundos (SIRGAS2000). Graus levam o sinal (S/O negativos). */
 export function paraGMS(decimal) {
   const d = num(decimal)
@@ -326,7 +387,7 @@ const GRUPO_EXISTENTE = 'Existente (já instalado e homologado)'
 const GRUPO_NOVO = 'Novo (esta solicitação)'
 
 /** Campos de módulos e inversores de uma composição; `grupo` separa existente × novo. */
-function camposEquipamentos(comp, prefixo, grupo) {
+function camposEquipamentos(comp, prefixo, grupo, areaCampo = null) {
   const modulos = comp?.modulos ?? []
   const inversores = comp?.inversores ?? []
   // Totais no título do grupo: o operador compara existente × novo sem outra caixa.
@@ -345,16 +406,18 @@ function camposEquipamentos(comp, prefixo, grupo) {
       return campo(`${prefixo}modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
         [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '),
         { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
-          { rotulo: 'kWp unitária', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
+          { rotulo: 'potência unitária (kWp)', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
         // Safira: o botão da folha pesquisa a ficha destes cadastros.
         equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo' })
     }),
     ...(modulos.length ? [] : [campo(`${prefixo}modulo_1`, 'Módulo', null, {})]),
+    ...(!modulos.length && areaCampo ? [areaCampo] : []),
     // Portal: "quantidade de módulos geradores" e "potência total do(s) módulo(s) gerador(es)".
     ...(modulos.length ? [
-      campo(`${prefixo}modulos_qtd`, 'Quantidade de módulos', nMod ? String(nMod) : null, { origem: 'derivado' }),
-      campo(`${prefixo}modulos_kwp_total`, 'Potência total dos módulos (kWp)', kwp ? br(kwp, 3) : null, { origem: 'derivado',
+      campo(`${prefixo}modulos_qtd`, 'Quantidade de módulos geradores', nMod ? String(nMod) : null, { origem: 'derivado' }),
+      campo(`${prefixo}modulos_kwp_total`, 'Potência total do(s) módulo(s) gerador(es) (kWp)', kwp ? br(kwp, 3) : null, { origem: 'derivado',
         nota: kwp ? null : 'Algum módulo sem potência no cadastro: informe.' }),
+      ...(areaCampo ? [areaCampo] : []),   // portal: a área vem logo após o total de módulos
     ] : []),
     // Portal: inversor e micro inversor são seções separadas, cada uma com potência unitária,
     // quantidade e potência total (kW). Mesma regra do memorial: `tipo === 'micro'`.
@@ -393,7 +456,7 @@ function secaoConversores(lista, todos, { prefixo, campo, nome, plural, chave })
   return [
     ...linhas,
     campo(`${prefixo}${chave}_qtd`, `Quantidade de ${plural}`, qtd ? String(qtd) : null, { origem: 'derivado' }),
-    campo(`${prefixo}${chave}_kw_total`, `Potência total dos ${plural} (kW)`, kw && !semPot ? br(kw, 3) : null, { origem: 'derivado',
+    campo(`${prefixo}${chave}_kw_total`, `Potência total do(s) ${plural.replace(/es$/, '(es)')} (kW)`, kw && !semPot ? br(kw, 3) : null, { origem: 'derivado',
       nota: semPot ? 'Algum equipamento sem potência unitária no cadastro: o total não fecha.' : null }),
   ]
 }
@@ -504,6 +567,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const cls = classificarGeracao(pGer)
   const precisaAumento = !grupoA && pGer !== null && pDisp !== null && pGer > pDisp
   const sugAumento = precisaAumento ? categoriaSugerida({ fases: cat?.fases ?? fases, potenciaCaKw: pGer }).categoria : null
+  // Memorial descritivo da Cosern pede a área ocupada pelos módulos (07/12).
+  const areaCampo = { ...ed('area_modulos_m2', 'Área do(s) módulo(s) gerador(es) (m²)', { padrao: num(areaModulosM2), origemPadrao: 'derivado', fmt: (x) => br(x, 1), obrigatorio: true }),
+        nota: num(areaModulosM2) !== null ? 'Dimensões da ficha × quantidade.' : 'Sem dimensões no cadastro do módulo: informe.' }
   const BLOCOS = {
     analise: { titulo: 'Análise de acesso', campos: [
       c('an_potencia_disponibilizada', 'Potência disponibilizada (kW)', pDisp !== null ? br(pDisp) : null, 'derivado', !grupoA,
@@ -516,53 +582,50 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
         : precisaAumento ? `Sim: pedir junto, padrão ${sugAumento?.chave ?? 'maior'}` : 'Não', 'derivado', false,
         { nota: precisaAumento ? `A usina (${br(pGer)} kW) passa da potência disponibilizada (${br(pDisp)} kW).` : null }),
     ] },
-    identificacao: { titulo: 'Identificação', campos: [
+    identificacao: { titulo: 'Identificação da Unidade Consumidora', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
-      ed('documento', 'CPF/CNPJ do titular', { padrao: doc || null, obrigatorio: true }),
+      ed('documento', 'CPF/CNPJ', { padrao: doc || null, obrigatorio: true }),
       // Conta contrato (padrão novo da concessionária) ou código do cliente (antigo): mesma função.
       // Ligação nova ainda não tem UC; o campo fica, mas não é obrigatório.
       // Número da UC (padrão atual) ou conta contrato (antigo): mesma função. Ver unidadeConsumidora.js.
-      ed('uc_codigo', 'Nº da unidade consumidora / conta contrato (só números)', {
+      ed('uc_codigo', 'Código da unidade consumidora', {
         padrao: digitos(numeroDaUC({ projeto: { fatura_extracao: fe }, cliente })) || null, obrigatorio: motivo !== 'ligacao_nova' }),
     ] },
-    titular: { titulo: 'Titular e endereço', campos: [
+    titular: { titulo: null, campos: [
       c('classe', 'Classe', classe, 'sistema'),
       ...(tipoDoc === 'CNPJ' ? [
-        ed('cnae_codigo', 'Código da atividade (CNAE)'),
+        ed('cnae_codigo', 'Código da atividade'),
         ed('cnae_descricao', 'Descrição da atividade'),
       ] : []),
-      c('titular', 'Nome do titular', txt(fe.nome) ?? txt(cliente?.nome), 'sistema', true),
-      c('email_titular', 'E-mail do titular', txt(cliente?.email), 'sistema', true),
+      c('titular', 'Nome do titular da conta contrato', txt(fe.nome) ?? txt(cliente?.nome), 'sistema', true),
+      c('email_titular', 'E-mail do titular da conta contrato', txt(cliente?.email), 'sistema', true),
       ed('uc_cep', 'CEP', { padrao: cepSistema, obrigatorio: true }),
       ed('uc_logradouro', 'Logradouro', { padrao: end.logradouro ?? null, obrigatorio: true }),
       ed('uc_numero', 'Número', { padrao: end.numero ?? null, obrigatorio: true }),
       ed('uc_bairro', 'Bairro', { padrao: txt(fe.bairro) ?? txt(loc.bairro) ?? end.bairro ?? null, obrigatorio: true }),
       c('uc_cidade', 'Cidade', cidade, 'sistema', true),
       ed('uc_complemento', 'Complemento', { padrao: end.complemento ?? null }),
-      c('celular', 'Celular / telefone', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', !motivo || CELULAR_OBRIGATORIO.has(motivo)),
+      c('celular', 'Celular do titular', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', !motivo || CELULAR_OBRIGATORIO.has(motivo)),
     ] },
-    unidade: { titulo: 'Unidade consumidora', campos: [
-      c('subgrupo', 'Subgrupo', subgrupo, 'sistema'),
+    unidade: { titulo: null, campos: [
+      c('subgrupo', 'Subgrupo tarifário', subgrupo, 'sistema'),
       { ...ed('modalidade', 'Modalidade', { padrao: tem('modalidade') ? null : modSug.chave, origemPadrao: 'derivado',
         fmt: (x) => opcao(MODALIDADES, x), obrigatorio: true }), nota: modSug.nota },
-      ed('data_implantacao', 'Data de implantação da unidade geradora (opcional)', { fmt: (x) => x.split('-').reverse().join('/') }),
+      ed('data_implantacao', 'Data da implantação da unidade geradora', { fmt: (x) => x.split('-').reverse().join('/') }),
     ] },
-    coordenadas: { titulo: 'Coordenadas (SIRGAS2000)', campos: [
+    coordenadas: { titulo: 'Coordenadas Geodésicas (SIRGAS2000) da localização da usina em Grau, Minuto e Segundo', campos: [
       c('latitude', 'Latitude', gmsTexto(lat), 'derivado', true, { partes: gms(lat) }),
       c('longitude', 'Longitude', gmsTexto(lon), 'derivado', true, { partes: gms(lon) }),
     ] },
-    geracao: { titulo: 'Dados da geração', campos: [
+    geracao: { titulo: 'Dados de Geração', campos: [
       c('tipo_geracao', 'Tipo de geração', 'Conversor eletrônico/inversor', 'fixo', true),
-      c('tipo_fonte', 'Despacho', 'Não despachável', 'fixo', true),
-      c('fonte', 'Fonte', 'Solar', 'fixo', true),
+      c('tipo_fonte', 'Tipo de fonte', 'Não despachável', 'fixo', true),
+      c('fonte', 'Tipo da fonte de geração', 'Solar', 'fixo', true),
     ] },
-    equipamentos: { titulo: 'Equipamentos da geração', campos: [
+    equipamentos: { titulo: 'Dados da Solicitação', campos: [
       // Ampliação/modificação: o que JÁ EXISTE primeiro, depois o NOVO desta solicitação.
       ...(composicaoExistente ? camposEquipamentos(composicaoExistente, 'existente_', GRUPO_EXISTENTE) : []),
-      ...camposEquipamentos(composicao, '', composicaoExistente ? GRUPO_NOVO : null),
-      // Memorial descritivo da Cosern pede a área ocupada pelos módulos (07/12).
-      { ...ed('area_modulos_m2', 'Área dos módulos (m²)', { padrao: num(areaModulosM2), origemPadrao: 'derivado', fmt: (x) => br(x, 1), obrigatorio: true }),
-        nota: num(areaModulosM2) !== null ? 'Dimensões da ficha × quantidade.' : 'Sem dimensões no cadastro do módulo: informe.' },
+      ...camposEquipamentos(composicao, '', composicaoExistente ? GRUPO_NOVO : null, areaCampo),
       c('inversor_conexao', 'Tipo de conexão do inversor', rotuloFases[fasesInv] ?? null, 'sistema', true),
       ed('protecao_ca_tipo', 'Proteção CA: tipo', { padrao: 'disjuntor', origemPadrao: 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       { ...ed('protecao_ca_a', 'Proteção CA: corrente (A)', { padrao: disjCa, origemPadrao: disjProjeto !== null ? 'sistema' : 'derivado', fmt: (x) => br(x, 0), obrigatorio: true }),
@@ -573,25 +636,25 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
         origemPadrao: projeto?.unifilar_opcoes?.protecao_cc ? 'sistema' : 'padrao', fmt: (x) => opcao(PROTECAO_TIPOS, x), obrigatorio: true }),
       ed('protecao_cc_a', 'Proteção CC: corrente (A)', { padrao: correnteCc, origemPadrao: 'sistema', fmt: (x) => br(x, 1), obrigatorio: true }),
     ] },
-    uc: { titulo: 'Dados da unidade consumidora', campos: [
+    uc: { titulo: 'Dados da Unidade Consumidora', campos: [
       ...(grupoA ? [] : [{ ...ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
         origemPadrao: 'tabela', obrigatorio: true }),
       nota: motivo && motivo !== 'ligacao_nova' ? 'Cliente já ligado: informe o padrão EXISTENTE; a análise diz se precisa de aumento de carga.' : null }]),
       ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: cat?.carga_max_kw ?? null, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
-      c('tipo_conexao', 'Quantidade de fases', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
+      c('tipo_conexao', 'Tipo de conexão', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
       c('tensao_atendimento', 'Tensão de atendimento', tensaoPortal(tensao, grupoA), tensaoFatura !== null ? 'sistema' : 'derivado', true),
       ...(grupoA ? [] : [c('tipo_padrao_entrada', 'Tipo de padrão de entrada', 'Não Se Aplica', 'fixo', true)]),
-      ed('fator_potencia', 'Fator de potência', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
-      ed('ramal_tipo', 'Ramal', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
-      ed('ramal_isolacao', 'Isolação do ramal', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
+      ed('fator_potencia', 'Fator de potência da carga', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
+      ed('ramal_tipo', 'Tipo de ramal de entrada', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
+      ed('ramal_isolacao', 'Isolação do ramal de entrada', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
         fmt: (x) => opcao(RAMAL_ISOLACOES, x), obrigatorio: true }),
-      ed('ramal_bitola_mm2', 'Bitola do ramal (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
-      ed('disjuntor_entrada_a', 'Corrente do disjuntor (A)', { padrao: cat?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
-      ed('tarifa_branca', 'Tarifa branca', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
-      ed('carga_perturbadora', 'Carga perturbadora', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
+      ed('ramal_bitola_mm2', 'Bitola do ramal de entrada (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
+      ed('disjuntor_entrada_a', 'Corrente de interrupção do disjuntor (A)', { padrao: cat?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
+      ed('tarifa_branca', 'Possui tarifa branca', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
+      ed('carga_perturbadora', 'Possui carga perturbadora', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
     ] },
-    compensacao: { titulo: 'Lista de compensação', campos: benefs.length
+    compensacao: { titulo: 'Lista de Compensação', campos: benefs.length
       ? [
         c('tipo_compensacao', 'Tipo de compensação', tipoComp, 'sistema', true,
           { nota: tipoComp === 'Porcentagem' && Math.abs(somaPct - 100) > 0.01 ? `Os percentuais somam ${br(somaPct)}% (devem somar 100%).` : null }),
@@ -602,11 +665,11 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ]
       : [c('benef_nenhuma', 'Unidades beneficiárias', null, 'sistema', motivo === 'lista_compensacao')] },
     solicitante: { titulo: 'Solicitante', campos: [
-      c('solicitante_nome', 'Nome do solicitante', txt(ec.razaoSocial) ?? txt(ec.nomeFantasia), 'sistema', true),
-      c('solicitante_telefone', 'Telefone do solicitante', txt(ec.telefone) ?? txt(ec.whatsapp), 'sistema', true),
-      c('solicitante_email', 'E-mail do solicitante', txt(ec.email), 'sistema', true),
-      ed('email_fatura', 'E-mail da fatura eletrônica', { padrao: txt(cliente?.email), obrigatorio: true }),
-      c('email_demonstrativos', 'E-mail dos demonstrativos', dados.email_fatura ?? txt(cliente?.email), tem('email_fatura') ? 'folha' : 'sistema'),
+      c('solicitante_nome', 'Nome/procurador legal', txt(ec.razaoSocial) ?? txt(ec.nomeFantasia), 'sistema', true),
+      c('solicitante_telefone', 'Telefone', txt(ec.telefone) ?? txt(ec.whatsapp), 'sistema', true),
+      c('solicitante_email', 'E-mail', txt(ec.email), 'sistema', true),
+      ed('email_fatura', 'E-mail para recebimento da fatura eletrônica - geradora', { padrao: txt(cliente?.email), obrigatorio: true }),
+      c('email_demonstrativos', 'E-mail para recebimento dos demonstrativos de geração distribuidora', dados.email_fatura ?? txt(cliente?.email), tem('email_fatura') ? 'folha' : 'sistema'),
     ] },
   }
 
@@ -620,7 +683,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const acao = (x) => ((ucExiste && PORTAL_PREENCHE.has(x.chave)) || trava.has(x.chave) ? 'portal'
     : x.valor === null || x.origem === 'folha' ? 'preencher' : 'conferir')
   const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k],
-    campos: BLOCOS[k].campos.filter((x) => !oculto.has(x.chave)).map((x) => ({ ...x, acao: acao(x) })) }))
+    campos: BLOCOS[k].campos.filter((x) => !oculto.has(x.chave)).map((x) => comIdPortal({ ...x, acao: acao(x) })) }))
   const faltando = blocos.flatMap((b) => b.campos.filter((x) => x.obrigatorio && x.valor === null && x.acao !== 'portal')
     .map((x) => ({ chave: x.chave, rotulo: x.rotulo, bloco: b.titulo })))
   // Bloqueios: sem eles resolvidos, a homologação não anda.
