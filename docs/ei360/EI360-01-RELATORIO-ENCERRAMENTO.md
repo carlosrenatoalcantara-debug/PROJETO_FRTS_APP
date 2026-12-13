@@ -16,7 +16,7 @@ A implementação é aditiva: reutiliza Empresa, Cliente e AtivoEquipamento já 
 - Criptografia de credenciais de conexão por meio do serviço de criptografia já existente.
 - Contrato de normalização e validação para leituras energéticas.
 - Registro/catálogo de provedores e interfaces internas para conectores.
-- Serviço de ingestão com escopo de empresa, validação de ativos, idempotência e deduplicação/conflição de eventos na mesma remessa.
+- Serviço de ingestão com escopo de empresa, validação de ativos, idempotência e deduplicação e tratamento de conflitos de eventos na mesma remessa.
 - Rotas autenticadas para consultar estado e fontes suportadas.
 - Inclusão dos modelos EI360 no registro central de escopos multi-tenant.
 - Testes unitários da fundação e regressão de segurança de ativos.
@@ -103,7 +103,7 @@ Executados em espelho local da branch, porque o checkout Git não pôde ser obti
 
 | Verificação | Resultado |
 |---|---|
-| `npm run test:ei360:foundation` | 7 testes aprovados, 0 falhas. Cobriu contrato/unidades/contexto, rejeição de valores inválidos, registro duplicado/estado de conector, cifra e redação de segredo, isolamento da ingestão, duplicatas/conflições na mesma remessa, ativo fora da empresa e helpers/registro de tenant. |
+| `npm run test:ei360:foundation` | 7 testes aprovados, 0 falhas. Cobriu contrato/unidades/contexto, rejeição de valores inválidos, registro duplicado/estado de conector, cifra e redação de segredo, isolamento da ingestão, duplicatas e conflitos na mesma remessa, ativo fora da empresa e helpers/registro de tenant. |
 | `node --test tests/ativos/ativoSeguranca.test.mjs` | 5 testes aprovados, 0 falhas, como regressão do fluxo de segurança de ativos. |
 | `node --check` nos arquivos JS afetados | Sintaxe aprovada nos 11 arquivos JavaScript da alteração. |
 
