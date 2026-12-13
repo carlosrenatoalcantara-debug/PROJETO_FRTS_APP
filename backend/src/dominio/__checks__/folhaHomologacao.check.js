@@ -95,7 +95,7 @@ ok(bitolaDaTabela(cat('T12'), { isolacao: 'pvc_cobre' }) === 70 && bitolaDaTabel
 const f6 = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'lista_compensacao' },
   beneficiarias: [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 40 }] })
 ok(f6.blocos.map((b) => b.chave).join() === 'identificacao,titular,unidade,compensacao,solicitante' && campo(f6, 'benef_1').valor === '7001 · B · 40%' && campo(f6, 'tipo_compensacao').valor === 'Porcentagem', 'motivo 6: lista de compensação')
-ok(campo(f6, 'modalidade').valor === null && f6.faltando.some((x) => x.chave === 'modalidade'), 'com beneficiária: modalidade não é inventada')
+ok(campo(f6, 'modalidade').valor === null && campo(f6, 'modalidade').acao === 'portal', 'motivo 6: modalidade travada no portal e não inventada')
 const pj = montarFolha({ projeto: { fatura_extracao: { cpf_cnpj: '12345678000199' } }, dados: { motivo: 'email_fatura' } })
 ok(!!campo(pj, 'cnae_codigo'), 'CNPJ: CNAE aparece')
 
@@ -271,6 +271,47 @@ ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensa
   const au = montarFolha({ projeto: { fatura_extracao: { tipo_ligacao: 'Trifásico', subgrupo: 'B1' } }, potenciaCaKw: 25,
     dados: { motivo: 'modificacao_contratual_conexao', categoria_padrao: 'T6' } })
   ok(/^Sim: pedir junto, padrão T8/.test(campo(au, 'an_aumento_carga').valor) && au.padrao_entrada.aumento_carga === 'T8', '25 kW no T6: aumento de carga para T8')
+}
+
+{
+  // Equipamentos como o portal Cosern (13/12/2026): potência unitária e total, inversor × micro.
+  const comp = { modulos: [{ marca: 'Trina Solar', modelo: 'TSM-645', quantidade: 10, potencia_w: 645 }],
+    inversores: [{ marca: 'GOODWE', modelo: 'GW12K-DT', quantidade: 2, potencia_kw: 12, fases: 'trifasico' }] }
+  const fe = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: 'ligacao_nova' }, composicao: comp })
+  ok(campo(fe, 'inversor_1').partes.some((x) => x.rotulo === 'potência unitária (kW)' && x.valor === '12'), 'inversor: potência unitária (kW) copiável')
+  ok(campo(fe, 'inversor_qtd').valor === '2' && campo(fe, 'inversor_kw_total').valor === '24', 'inversores: quantidade 2 e potência total 24 kW')
+  ok(campo(fe, 'modulos_qtd').valor === '10' && campo(fe, 'modulos_kwp_total').valor === '6,45', 'módulos: quantidade 10 e potência total 6,45 kWp')
+  const sem = montarFolha({ projeto: PROJ, dados: { motivo: 'ligacao_nova' },
+    composicao: { modulos: comp.modulos, inversores: [{ marca: 'X', modelo: 'Y', quantidade: 1, potencia_kw: null }] } })
+  ok(campo(sem, 'inversor_kw_total').valor === null && sem.faltando.some((x) => x.chave === 'inversor_kw_total'),
+    'inversor sem potência no cadastro: total NÃO é inventado e aparece como falta')
+  const mix = montarFolha({ projeto: PROJ, dados: { motivo: 'ligacao_nova' },
+    composicao: { modulos: comp.modulos, inversores: [
+      { marca: 'A', modelo: 'S1', quantidade: 1, potencia_kw: 5, fases: 'trifasico' },
+      { marca: 'NEP', modelo: 'BDM', quantidade: 3, potencia_kw: 2, fases: 1, tipo: 'micro' }] } })
+  ok(campo(mix, 'inversor_kw_total').valor === '5' && campo(mix, 'micro_kw_total').valor === '6' && campo(mix, 'micro_1').partes.some((x) => x.rotulo === 'fase' && x.valor === 'Monofásica'),
+    'inversor e micro inversor são seções separadas (5 kW e 6 kW), micro com fase')
+}
+
+{
+  // Blocos e campos por motivo, como o passo 1 do portal (13/12/2026).
+  const bl = (m, extra = {}) => montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, dados: { motivo: m }, ...extra })
+  const chaves = (f) => f.blocos.map((b) => b.chave).join()
+  const benef = [{ contaContrato: '7001', titular: 'B', tipoRateio: 'percentual', valor: 100 }]
+  ok(!bl('modificacao_projeto', { beneficiarias: benef }).blocos.some((b) => b.chave === 'compensacao'), 'motivo 3: portal não mostra lista de compensação')
+  ok(bl('modificacao_contratual_conexao', { beneficiarias: benef }).blocos.some((b) => b.chave === 'compensacao'), 'motivo 2: mostra lista de compensação')
+  ok(chaves(bl('desconexao')) === 'identificacao,titular,unidade,solicitante', 'motivo 4: identificação, titular, modalidade/subgrupo e solicitante')
+  ok(chaves(bl('alteracao_modalidade')) === 'identificacao,titular,unidade,solicitante', 'motivo 5: sem dados da UC (o portal não os mostra)')
+  ok(chaves(bl('email_fatura')) === 'identificacao,titular,unidade,solicitante', 'motivo 7: modalidade/subgrupo travados à vista')
+  const c = (f, k) => f.blocos.flatMap((b) => b.campos).find((x) => x.chave === k)
+  ok(!c(bl('desconexao'), 'email_fatura') && !c(bl('desconexao'), 'email_demonstrativos') && c(bl('email_fatura'), 'email_fatura'),
+    'motivo 4 não tem e-mail de fatura; motivo 7 tem')
+  ok(!c(bl('desconexao'), 'data_implantacao') && !c(bl('alteracao_modalidade'), 'data_implantacao') && c(bl('modificacao_projeto'), 'data_implantacao'),
+    'data de implantação só nos motivos 1–3')
+  ok(c(bl('desconexao'), 'celular').obrigatorio === false && c(bl('ligacao_nova'), 'celular').obrigatorio === true, 'celular opcional nos motivos 4–7, obrigatório em 1–3')
+  ok(c(bl('modificacao_projeto'), 'modalidade').acao === 'portal' && c(bl('modificacao_contratual_conexao'), 'modalidade').acao !== 'portal', 'modalidade travada no motivo 3, editável no 2')
+  ok(c(bl('ligacao_nova'), 'carga_instalada_kw').acao === 'portal' && c(bl('modificacao_contratual_conexao'), 'carga_instalada_kw').acao !== 'portal',
+    'ligação nova: carga/fases/tensão vêm travadas do pedido; no motivo 2 são digitadas')
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')

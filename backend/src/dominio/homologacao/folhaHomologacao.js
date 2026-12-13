@@ -49,14 +49,20 @@ export function classificarGeracao(potenciaKw) {
   }
 }
 
+// Conferido no portal em 13/12/2026 (passo 1, motivo a motivo; nada enviado):
+//   1–2 telas completas (1 e 2 mostram a Lista de Compensação; 3 não);
+//   4 só identificação, modalidade/subgrupo (travados) e solicitante;
+//   5–7 identificação, modalidade/subgrupo, 1 declaração, solicitante e e-mail de fatura.
+// A lista de compensação do motivo 6 não aparece no passo 1: mantida aqui por ser o dado
+// do pedido, mas a tela dela no portal ainda NÃO foi vista (passos seguintes).
 const BLOCOS_POR_MOTIVO = {
   ligacao_nova: COMPLETO,
   modificacao_contratual_conexao: COMPLETO,
-  modificacao_projeto: COMPLETO,
-  desconexao: ['identificacao', 'titular', 'solicitante'],
-  alteracao_modalidade: ['identificacao', 'titular', 'unidade', 'uc', 'solicitante'],
+  modificacao_projeto: COMPLETO.filter((k) => k !== 'compensacao'),
+  desconexao: ['identificacao', 'titular', 'unidade', 'solicitante'],
+  alteracao_modalidade: ['identificacao', 'titular', 'unidade', 'solicitante'],
   lista_compensacao: ['identificacao', 'titular', 'unidade', 'compensacao', 'solicitante'],
-  email_fatura: ['identificacao', 'titular', 'solicitante'],
+  email_fatura: ['identificacao', 'titular', 'unidade', 'solicitante'],
 }
 
 /**
@@ -65,6 +71,25 @@ const BLOCOS_POR_MOTIVO = {
  */
 const PORTAL_PREENCHE = new Set(['classe', 'cnae_codigo', 'cnae_descricao', 'titular', 'uc_cep', 'uc_logradouro',
   'uc_numero', 'uc_bairro', 'uc_cidade', 'uc_complemento', 'subgrupo', 'latitude', 'longitude', 'nivel_tensao'])
+
+/** Campos que o portal TRAVA além dos acima, por motivo (campo desabilitado na tela). */
+const PORTAL_TRAVA_POR_MOTIVO = {
+  // Ligação nova: carga, fases e tensão vêm do pedido de ligação nova (campos travados).
+  ligacao_nova: ['carga_instalada_kw', 'tipo_conexao', 'tensao_atendimento'],
+  modificacao_projeto: ['modalidade'],
+  desconexao: ['modalidade'],
+  lista_compensacao: ['modalidade'],
+  email_fatura: ['modalidade'],
+}
+/** Campos que o portal NÃO mostra em certos motivos. */
+const OCULTOS_POR_MOTIVO = {
+  desconexao: ['email_fatura', 'email_demonstrativos', 'data_implantacao'],
+  alteracao_modalidade: ['data_implantacao'],
+  lista_compensacao: ['data_implantacao'],
+  email_fatura: ['data_implantacao'],
+}
+/** Motivos em que o celular do titular é obrigatório (nos demais o portal o deixa opcional). */
+const CELULAR_OBRIGATORIO = new Set(['ligacao_nova', 'modificacao_contratual_conexao', 'modificacao_projeto'])
 
 // Rótulos como no portal Cosern.
 export const MODALIDADES = Object.freeze([
@@ -325,12 +350,51 @@ function camposEquipamentos(comp, prefixo, grupo) {
         equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo' })
     }),
     ...(modulos.length ? [] : [campo(`${prefixo}modulo_1`, 'Módulo', null, {})]),
-    ...inversores.map((v, i) => campo(`${prefixo}inversor_${i + 1}`, `Inversor ${inversores.length > 1 ? i + 1 : ''}`.trim(),
-      [v.marca, v.modelo, `${v.quantidade} un.`].filter(Boolean).join(' · '),
-      { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
-        { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
-      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor' })),
+    // Portal: "quantidade de módulos geradores" e "potência total do(s) módulo(s) gerador(es)".
+    ...(modulos.length ? [
+      campo(`${prefixo}modulos_qtd`, 'Quantidade de módulos', nMod ? String(nMod) : null, { origem: 'derivado' }),
+      campo(`${prefixo}modulos_kwp_total`, 'Potência total dos módulos (kWp)', kwp ? br(kwp, 3) : null, { origem: 'derivado',
+        nota: kwp ? null : 'Algum módulo sem potência no cadastro: informe.' }),
+    ] : []),
+    // Portal: inversor e micro inversor são seções separadas, cada uma com potência unitária,
+    // quantidade e potência total (kW). Mesma regra do memorial: `tipo === 'micro'`.
+    ...secaoConversores(inversores.filter((v) => !ehMicro(v)), inversores, { prefixo, campo, nome: 'Inversor', plural: 'inversores', chave: 'inversor' }),
+    ...secaoConversores(inversores.filter(ehMicro), inversores, { prefixo, campo, nome: 'Micro inversor', plural: 'micro inversores', chave: 'micro' }),
     ...(inversores.length ? [] : [campo(`${prefixo}inversor_1`, 'Inversor', null, {})]),
+  ]
+}
+
+const ehMicro = (v) => String(v?.tipo ?? '').toLowerCase() === 'micro'
+
+/**
+ * Linhas + totais de uma seção do portal (inversor OU micro inversor).
+ * Chaves das linhas: `inversor_N` (string, N = posição na lista inteira, como sempre foi) e
+ * `micro_N`. Totais: quantidade e potência total (kW) da seção.
+ */
+function secaoConversores(lista, todos, { prefixo, campo, nome, plural, chave }) {
+  if (!lista.length) return []
+  const rotuloF = { 1: 'Monofásica', 2: 'Bifásica', 3: 'Trifásica' }
+  const fasesDe = (f) => (typeof f === 'number' ? f : fasesDaLigacao(f))
+  const linhas = lista.map((v, i) => {
+    const pos = chave === 'inversor' ? todos.indexOf(v) + 1 : i + 1
+    const kwUn = num(v.potencia_kw) !== null && num(v.potencia_kw) > 0 ? br(num(v.potencia_kw), 3) : null
+    const fase = chave === 'micro' ? (rotuloF[fasesDe(v.fases)] ?? null) : null
+    return campo(`${prefixo}${chave}_${pos}`, `${nome} ${lista.length > 1 ? i + 1 : ''}`.trim(),
+      [v.marca, v.modelo, kwUn ? `${kwUn} kW` : null, `${v.quantidade} un.`].filter(Boolean).join(' · '),
+      { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
+        { rotulo: 'potência unitária (kW)', valor: kwUn }, { rotulo: 'fase', valor: fase },
+        { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
+      nota: kwUn ? null : 'Sem potência unitária no cadastro do equipamento: informe.',
+      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor' })
+  })
+  const qtd = lista.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)
+  const kw = lista.reduce((t, v) => t + (num(v.quantidade) ?? 0) * (num(v.potencia_kw) ?? 0), 0)
+  const semPot = lista.some((v) => !(num(v.potencia_kw) > 0))
+  return [
+    ...linhas,
+    campo(`${prefixo}${chave}_qtd`, `Quantidade de ${plural}`, qtd ? String(qtd) : null, { origem: 'derivado' }),
+    campo(`${prefixo}${chave}_kw_total`, `Potência total dos ${plural} (kW)`, kw && !semPot ? br(kw, 3) : null, { origem: 'derivado',
+      nota: semPot ? 'Algum equipamento sem potência unitária no cadastro: o total não fecha.' : null }),
   ]
 }
 
@@ -475,7 +539,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('uc_bairro', 'Bairro', { padrao: txt(fe.bairro) ?? txt(loc.bairro) ?? end.bairro ?? null, obrigatorio: true }),
       c('uc_cidade', 'Cidade', cidade, 'sistema', true),
       ed('uc_complemento', 'Complemento', { padrao: end.complemento ?? null }),
-      c('celular', 'Celular / telefone', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', true),
+      c('celular', 'Celular / telefone', txt(cliente?.telefone) ?? txt(fe.telefone), 'sistema', !motivo || CELULAR_OBRIGATORIO.has(motivo)),
     ] },
     unidade: { titulo: 'Unidade consumidora', campos: [
       c('subgrupo', 'Subgrupo', subgrupo, 'sistema'),
@@ -551,9 +615,12 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     .filter((k) => k !== 'compensacao' || benefs.length || motivo === 'lista_compensacao')
   const ucExiste = motivo && motivo !== 'ligacao_nova'
   // O que a Alice faz em cada campo: preencher (falta ou é dela), conferir (veio pronto) ou nada (o portal traz).
-  const acao = (x) => (ucExiste && PORTAL_PREENCHE.has(x.chave) ? 'portal'
+  const trava = new Set(PORTAL_TRAVA_POR_MOTIVO[motivo] ?? [])
+  const oculto = new Set(OCULTOS_POR_MOTIVO[motivo] ?? [])
+  const acao = (x) => ((ucExiste && PORTAL_PREENCHE.has(x.chave)) || trava.has(x.chave) ? 'portal'
     : x.valor === null || x.origem === 'folha' ? 'preencher' : 'conferir')
-  const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k], campos: BLOCOS[k].campos.map((x) => ({ ...x, acao: acao(x) })) }))
+  const blocos = chaves.map((k) => ({ chave: k, ...BLOCOS[k],
+    campos: BLOCOS[k].campos.filter((x) => !oculto.has(x.chave)).map((x) => ({ ...x, acao: acao(x) })) }))
   const faltando = blocos.flatMap((b) => b.campos.filter((x) => x.obrigatorio && x.valor === null && x.acao !== 'portal')
     .map((x) => ({ chave: x.chave, rotulo: x.rotulo, bloco: b.titulo })))
   // Bloqueios: sem eles resolvidos, a homologação não anda.

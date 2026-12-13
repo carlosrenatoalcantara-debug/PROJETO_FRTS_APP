@@ -28,7 +28,11 @@ const f = montarFolha({ projeto, dados: { motivo: 'modificacao_projeto' }, compo
 const eq = f.blocos.find((b) => b.chave === 'equipamentos').campos
 const ex = eq.filter((c) => c.grupo?.startsWith('Existente'))
 const nv = eq.filter((c) => c.grupo?.startsWith('Novo'))
-ok(ex.length === 2 && nv.length === 2, 'folha: módulo+inversor existentes e módulo+inversor novos')
+// Cada grupo: módulo + qtd + kWp total, micro + qtd + kW total (o portal pede potência unitária e total).
+ok(ex.length === 6 && nv.length === 6, 'folha: módulo+micro existentes e módulo+micro novos, cada um com seus totais')
+const val = (lista, ch) => lista.find((c) => c.chave === ch)?.valor
+ok(val(ex, 'existente_micro_kw_total') === '9' && val(nv, 'micro_kw_total') === '4,5', 'potência total dos micros: 4×2,25 = 9 kW (existente) e 2×2,25 = 4,5 kW (novo)')
+ok(nv.find((c) => c.chave === 'micro_1').partes.some((p) => p.rotulo === 'potência unitária (kW)' && p.valor === '2,25'), 'micro mostra a potência unitária (2,25 kW)')
 ok(ex.find((c) => c.equipamento_tipo === 'modulo').partes.find((p) => p.rotulo === 'quantidade').valor === '16', 'existente mostra 16 módulos')
 ok(nv.find((c) => c.equipamento_tipo === 'inversor').partes.find((p) => p.rotulo === 'quantidade').valor === '2', 'novo mostra 2 micros')
 ok(new Set(eq.map((c) => c.chave)).size === eq.length, 'chaves únicas na folha')
