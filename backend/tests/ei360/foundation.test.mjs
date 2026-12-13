@@ -13,6 +13,7 @@ import {
   decryptEi360Secrets,
   isEncryptedEi360Secret,
   publicEi360Connection,
+  validarConfiguracaoCriptografiaEi360,
 } from '../../src/services/ei360SecretService.js'
 import { createEi360TelemetryIngestionService } from '../../src/services/ei360TelemetryIngestion.js'
 import { TENANCY, aplicarEscopo, ErroTenantAusente } from '../../src/dominio/tenancy/index.js'
@@ -81,6 +82,12 @@ test('registry valida contratos, impede duplicidade e informa conectores ainda n
   const catalog = catalogWithConnectorStatus(registry)
   assert.equal(catalog.find((provider) => provider.key === 'TUYA').connector_configured, true)
   assert.equal(catalog.find((provider) => provider.key === 'SOLARZ').connector_configured, false)
+})
+
+test('configuração de chave EI360 exige exatamente 32 bytes hexadecimais', () => {
+  assert.equal(validarConfiguracaoCriptografiaEi360('a'.repeat(64)), true)
+  assert.throws(() => validarConfiguracaoCriptografiaEi360('short'), /ENCRYPTION_KEY inválida/)
+  assert.throws(() => validarConfiguracaoCriptografiaEi360('z'.repeat(64)), /ENCRYPTION_KEY inválida/)
 })
 
 test('credenciais de integração são cifradas, context-bound e omitidas da visão pública', () => {
