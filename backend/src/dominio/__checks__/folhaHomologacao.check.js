@@ -60,8 +60,11 @@ ok(campo(arred, 'latitude').partes.map((x) => x.valor).join('|') === '-6|0|0', '
 ok(campo(f1, 'tensao_atendimento').valor === '380/220V' && campo(f1, 'tensao_atendimento').origem === 'derivado', 'monofásico sem tensão → 220 V derivado')
 ok(campo(f1, 'nivel_tensao').valor === 'Baixa tensão' && campo(f1, 'modalidade').valor === 'Compensação Local', 'B1 = baixa; sem beneficiária = compensação local')
 ok(campo(f1, 'fator_potencia').valor === '0,92' && campo(f1, 'fator_potencia').origem === 'padrao', 'fator de potência 0,92 pré-preenchido')
-ok(campo(f1, 'categoria_padrao').valor === 'M2' && campo(f1, 'carga_instalada_kw').valor === '10' && campo(f1, 'disjuntor_entrada_a').valor === '40'
-  && campo(f1, 'carga_instalada_kw').origem === 'tabela', 'mono sem potência: M2, carga 10 kW, disjuntor 40 A (máximo da tabela)')
+// UC já ligada (motivo 2): a carga é a REAL da unidade, que o portal traz; a tabela não a sugere.
+ok(campo(f1, 'categoria_padrao').valor === 'M2' && campo(f1, 'disjuntor_entrada_a').valor === '40'
+  && campo(f1, 'carga_instalada_kw').valor === null && campo(f1, 'carga_instalada_kw').acao === 'portal', 'UC existente: M2, disjuntor 40 A; carga NÃO sugerida (vem do portal)')
+const fLN = montarFolha({ projeto: { fatura_extracao: { tipo_ligacao: 'Monofásico', subgrupo: 'B1' } }, dados: { motivo: 'ligacao_nova' } })
+ok(campo(fLN, 'carga_instalada_kw').valor === '10' && campo(fLN, 'carga_instalada_kw').origem === 'tabela', 'ligação nova: carga 10 kW = máximo da categoria M2 (tabela)')
 ok(campo(f1, 'ramal_tipo').valor === 'Aéreo' && campo(f1, 'ramal_bitola_mm2').valor === '10' && !f1.faltando.some((x) => x.chave === 'carga_instalada_kw'),
   'ramal aéreo por padrão; M2 → bitola 10 mm² (prática Cosern)')
 
@@ -310,8 +313,10 @@ ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensa
     'data de implantação só nos motivos 1–3')
   ok(c(bl('desconexao'), 'celular').obrigatorio === false && c(bl('ligacao_nova'), 'celular').obrigatorio === true, 'celular opcional nos motivos 4–7, obrigatório em 1–3')
   ok(c(bl('modificacao_projeto'), 'modalidade').acao === 'portal' && c(bl('modificacao_contratual_conexao'), 'modalidade').acao !== 'portal', 'modalidade travada no motivo 3, editável no 2')
-  ok(c(bl('ligacao_nova'), 'carga_instalada_kw').acao === 'portal' && c(bl('modificacao_contratual_conexao'), 'carga_instalada_kw').acao !== 'portal',
-    'ligação nova: carga/fases/tensão vêm travadas do pedido; no motivo 2 são digitadas')
+  ok(c(bl('ligacao_nova'), 'tensao_atendimento').acao === 'portal' && c(bl('modificacao_contratual_conexao'), 'tensao_atendimento').acao !== 'portal',
+    'ligação nova: fases/tensão vêm travadas do pedido; no motivo 2 são digitadas')
+  ok(c(bl('modificacao_contratual_conexao'), 'carga_instalada_kw').acao === 'portal' && c(bl('modificacao_projeto'), 'carga_instalada_kw').valor === null,
+    'UC existente: carga instalada vem do portal (real), não da tabela')
 }
 
 {

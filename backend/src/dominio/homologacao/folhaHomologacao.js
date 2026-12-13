@@ -567,6 +567,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const cls = classificarGeracao(pGer)
   const precisaAumento = !grupoA && pGer !== null && pDisp !== null && pGer > pDisp
   const sugAumento = precisaAumento ? categoriaSugerida({ fases: cat?.fases ?? fases, potenciaCaKw: pGer }).categoria : null
+  // UC já ligada: o portal traz a carga instalada REAL da unidade (conferido 13/12/2026: 20 kW no portal
+  // contra 75 kW = máximo da categoria na nossa tabela). Nunca sugerir o máximo da categoria nesses motivos.
+  const existeUC = !!motivo && motivo !== 'ligacao_nova'
   // Memorial descritivo da Cosern pede a área ocupada pelos módulos (07/12).
   const areaCampo = { ...ed('area_modulos_m2', 'Área do(s) módulo(s) gerador(es) (m²)', { padrao: num(areaModulosM2), origemPadrao: 'derivado', fmt: (x) => br(x, 1), obrigatorio: true }),
         nota: num(areaModulosM2) !== null ? 'Dimensões da ficha × quantidade.' : 'Sem dimensões no cadastro do módulo: informe.' }
@@ -640,7 +643,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ...(grupoA ? [] : [{ ...ed('categoria_padrao', 'Categoria do padrão (DIS-NOR-030)', { padrao: dados.categoria_padrao ? null : sug.categoria?.chave ?? null,
         origemPadrao: 'tabela', obrigatorio: true }),
       nota: motivo && motivo !== 'ligacao_nova' ? 'Cliente já ligado: informe o padrão EXISTENTE; a análise diz se precisa de aumento de carga.' : null }]),
-      ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: cat?.carga_max_kw ?? null, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
+      ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: existeUC ? null : (cat?.carga_max_kw ?? null), origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
       c('tipo_conexao', 'Tipo de conexão', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
       c('tensao_atendimento', 'Tensão de atendimento', tensaoPortal(tensao, grupoA), tensaoFatura !== null ? 'sistema' : 'derivado', true),
@@ -678,7 +681,7 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     .filter((k) => k !== 'compensacao' || benefs.length || motivo === 'lista_compensacao')
   const ucExiste = motivo && motivo !== 'ligacao_nova'
   // O que a Alice faz em cada campo: preencher (falta ou é dela), conferir (veio pronto) ou nada (o portal traz).
-  const trava = new Set(PORTAL_TRAVA_POR_MOTIVO[motivo] ?? [])
+  const trava = new Set([...(PORTAL_TRAVA_POR_MOTIVO[motivo] ?? []), ...(ucExiste ? ['carga_instalada_kw'] : [])])
   const oculto = new Set(OCULTOS_POR_MOTIVO[motivo] ?? [])
   const acao = (x) => ((ucExiste && PORTAL_PREENCHE.has(x.chave)) || trava.has(x.chave) ? 'portal'
     : x.valor === null || x.origem === 'folha' ? 'preencher' : 'conferir')

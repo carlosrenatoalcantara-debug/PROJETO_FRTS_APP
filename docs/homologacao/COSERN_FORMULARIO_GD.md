@@ -43,6 +43,40 @@ Ainda sem campo na folha: *Ligação convencional conectada*, *Nº do pedido de 
 "instalada em lâmina d'água", fase/tipo de conexão e proteções **por linha** de inversor
 (a folha tem uma proteção só, para o conjunto).
 
+## Teste real passo 1 → 2 (13/12/2026, motivo 2, um cliente; nada enviado além de "Validar Dados")
+
+Fluxo: motivo → código da UC + CPF/CNPJ (o portal consulta ao sair do campo) → preencher → *Validar Dados* →
+**Passo 2** ("Dados validados com sucesso!"). O passo 2 mostra só o cálculo de rede e tem **Voltar e alterar**
+(mantém tudo o que foi digitado) e **Próximo passo** (não clicado).
+
+**Regras que o portal impôs**
+- **E-mail do solicitante** (representante legal) tem de ser o da **conta logada no portal** (ou o do titular da UC).
+  Mensagem literal: *"O e-mail do usuário logado deve corresponder ao e-mail do titular da UC ou ao e-mail do
+  representante legal da solicitação."* Com o e-mail da empresa no cadastro (outro endereço) a validação falha.
+- **UC não encontrada**: *"Código do Cliente não localizado em nosso sistema."* (a consulta não registra nada).
+- Ao consultar UC + CPF/CNPJ o portal **preenche e trava** classe, CNAE, titular, endereço, subgrupo, nível de tensão
+  e **preenche** (editáveis) e-mail do titular, telefone, **carga instalada real da UC**, fases e tensão.
+  A carga real veio 20 kW; a tabela do padrão sugeria 75 kW (máximo da categoria): em UC existente não se sugere carga.
+- **Confira o titular**: um projeto tinha UC + CNPJ que o portal resolveu para OUTRA empresa e cidade. Antes de
+  preencher o resto, comparar nome/CEP que o portal trouxe com o cadastro do cliente e parar se divergir.
+- Máscara do celular: `(84) 996597242` (DDD + 9 dígitos, sem hífen). Digitar só dígitos corta o último.
+- Declarações: marquei as duas obrigatórias (`preenchimentoObrigatorio1` e `2`); não se sabe qual delas o portal exige.
+- `demandaContratada` ("Demanda máxima") é obrigatório e **travado** (Grupo A); ignorar em baixa tensão.
+
+**Catálogo de equipamentos do portal** (determina se o projeto passa)
+- O modelo tem de existir na lista do portal; o cadastro nosso nem sempre existe lá (ex.: um módulo de 620 W de
+  um fabricante só tem modelos de 200 a 545 W no portal).
+- **Fabricantes repetidos com o mesmo nome e listas de modelos diferentes** (ex.: três entradas "KEHUA"); o modelo
+  pode estar só na segunda. O robô deve percorrer **todas** as opções com o mesmo nome até achar o modelo.
+- Nome do fabricante difere do nosso ("Osda" → "NINGBO OSDA SOLAR CO., LTD" ou "OSDA (Ningbo Osda Solar Co.,Ltd.)").
+- Ao escolher o modelo, o portal calcula potência unitária, quantidade total e potência total; no inversor também
+  traz o tipo de conexão.
+
+**Resultado do passo 2 comparado ao nosso cálculo**
+- Potência disponibilizada: igual à nossa (38,15 kW).
+- **Potência de geração**: o portal mostrou a soma dos **módulos** (21,8 kW), não a dos inversores (36 kW CA) que a
+  nossa "Análise de acesso" usa. Provável regra: o menor entre módulos e inversores. Um só caso; confirmar antes de mudar.
+
 ## Identificação da Unidade Consumidora
 | Campo do portal | Obrig. | Origem no sistema |
 |---|---|---|
