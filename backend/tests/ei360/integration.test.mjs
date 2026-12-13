@@ -14,6 +14,8 @@ let empresaA
 let empresaB
 let ativoA
 let ativoB
+let projetoA
+let projetoB
 let router
 let auth
 let JWTService
@@ -31,6 +33,7 @@ before(async () => {
   ;({ default: Connection } = await import('../../src/models/EI360Connection.js'))
   ;({ default: Telemetry } = await import('../../src/models/EI360Telemetry.js'))
   ;({ default: Asset } = await import('../../src/models/AtivoEquipamento.js'))
+  ;({ ProjetoFV } = await import('../../src/models/ProjetoFV.js'))
   ;({ default: router } = await import('../../src/routes/ei360.js'))
   ;({ default: JWTService } = await import('../../src/security/jwt.js'))
   const rbac = await import('../../src/middleware/rbacMiddleware.js')
@@ -45,15 +48,18 @@ before(async () => {
   const Empresa = (await import('../../src/models/Empresa.js')).default
   // O model Empresa também exporta por nome em algumas versões do módulo.
   const empresaModel = Empresa || (await import('../../src/models/Empresa.js')).Empresa
+  const Cliente = (await import('../../src/models/Cliente.js')).Cliente
   const empresaARecord = await empresaModel.create({ nome: 'EI360 Teste A' })
   const empresaBRecord = await empresaModel.create({ nome: 'EI360 Teste B' })
   empresaA = empresaARecord._id
   empresaB = empresaBRecord._id
 
-  const projetoA = new mongoose.Types.ObjectId()
-  const projetoB = new mongoose.Types.ObjectId()
-  ativoA = await Asset.create({ empresa_id: empresaA, projeto_id: projetoA, tipo: 'medidor', fabricante: 'Teste' })
-  ativoB = await Asset.create({ empresa_id: empresaB, projeto_id: projetoB, tipo: 'medidor', fabricante: 'Teste' })
+  const clienteA = await Cliente.create({ empresa_id: empresaA, nome: 'Cliente EI360 A', email: 'ei360-a@example.test' })
+  const clienteB = await Cliente.create({ empresa_id: empresaB, nome: 'Cliente EI360 B', email: 'ei360-b@example.test' })
+  projetoA = await ProjetoFV.create({ empresa_id: empresaA, clienteId: clienteA._id, nome: 'Projeto EI360 A' })
+  projetoB = await ProjetoFV.create({ empresa_id: empresaB, clienteId: clienteB._id, nome: 'Projeto EI360 B' })
+  ativoA = await Asset.create({ empresa_id: empresaA, projeto_id: projetoA._id, cliente_id: clienteA._id, tipo: 'medidor', fabricante: 'Teste' })
+  ativoB = await Asset.create({ empresa_id: empresaB, projeto_id: projetoB._id, cliente_id: clienteB._id, tipo: 'medidor', fabricante: 'Teste' })
 
   const app = express()
   app.use(express.json())
