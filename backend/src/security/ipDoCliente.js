@@ -14,7 +14,7 @@
  */
 import net from 'node:net'
 
-const CABECALHOS = ['x-vercel-forwarded-for', 'x-vercel-proxied-for']
+const CABECALHOS = ['x-vercel-proxied-for']
 
 export function ipDoCliente(req) {
   for (const nome of CABECALHOS) {
