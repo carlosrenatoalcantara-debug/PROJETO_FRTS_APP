@@ -6,6 +6,15 @@
 
 ## 1. Resumo
 
+### Revisão técnica final da EI360-01
+
+- A matriz RBAC não tem bloco EI360 próprio. Mantida a proteção `fv.engenharia`: para as rotas atualmente existentes (somente GET informativo), perfis de engenharia/técnico/administração, diretor, comercial e visualizador conservam os níveis já definidos no catálogo; financeiro permanece sem acesso. GET exige apenas `visualizar`. Um bloco EI360 separado exigiria nova política e migração de permissões; não foi introduzido nesta revisão.
+- `EI360Connection` já permite várias conexões por empresa/cliente/ativo e fornecedor: não há índice único de conta/provedor. Uma conexão com `ativo_id` nulo pode servir múltiplos ativos; cada leitura identifica seu ativo por `ativo_id`. A associação direta conexão-cliente/ativo é opcional e singular, usada como escopo/metadado.
+- O vínculo de projeto deve continuar vindo do cadastro existente: `AtivoEquipamento.projeto_id` referencia `ProjetoFV`; `EI360Telemetry.ativo_id` aponta ao ativo. Para histórico por projeto, resolver primeiro os ativos por `empresa_id + projeto_id` e então consultar a telemetria por tenant e IDs dos ativos. Não foi duplicado `projeto_id` em conexão/telemetria.
+- As rotas atuais não implementam CRUD de conexão nem consulta histórica; os testes de integração exercitam persistência Mongoose/serviço nessas operações e a rota Express real para auth/RBAC. Criar endpoints de conexão, sincronização ou histórico permanece decisão de etapa posterior.
+- Ajustes aplicados: chave criptográfica EI360 validada como 64 hexadecimais (32 bytes) antes do uso; índices EI360 alinhados a consultas com tenant e removidos índices de campo redundantes; suíte de integração Express + MongoDB efêmero adicionada.
+
+
 A EI360-01 estabeleceu uma fundação nativa no backend existente do Forte Solar para registrar conexões de fontes, definir um contrato canônico de telemetria, aplicar escopo de tenant durante a ingestão e catalogar provedores candidatos. Foram acrescentados modelos, serviços, rotas de consulta, validações e testes unitários.
 
 A implementação é aditiva: reutiliza Empresa, Cliente e AtivoEquipamento já existentes, sem criar cadastros paralelos para esses conceitos. O tipo `medidor` foi acrescentado ao cadastro existente de equipamentos.
@@ -36,19 +45,20 @@ Comparação da fundação contra o ponto-base anterior à EI360-01 (`bacec86bda
 
 | Arquivo | Estado | Finalidade |
 |---|---|---|
-| `backend/package.json` | Modificado | Adiciona o comando de teste focado da fundação EI360. |
+| `backend/package.json` | Modificado | Comandos de teste da fundação e da suíte de integração com MongoDB efêmero. |
 | `backend/src/dominio/tenancy/index.js` | Modificado | Inclui os modelos EI360 no registro central de escopo de tenant. |
 | `backend/src/ei360/connectorRegistry.js` | Criado | Catálogo e registro de conectores/provedores. |
 | `backend/src/ei360/telemetryContract.js` | Criado | Contrato canônico, validação e normalização de telemetria. |
 | `backend/src/models/AtivoEquipamento.js` | Modificado | Acrescenta o tipo de equipamento medidor ao modelo existente. |
-| `backend/src/models/EI360Connection.js` | Criado | Persistência de conexões, escopo, estado, consentimentos e credencial cifrada. |
-| `backend/src/models/EI360Telemetry.js` | Criado | Persistência de leituras normalizadas, referências e índices. |
+| `backend/src/models/EI360Connection.js` | Criado e ajustado nesta revisão | Persistência multi-conexão; índices compostos por tenant/provedor/estado e tenant/cliente ou ativo. Sem unicidade que impeça fontes alternativas. |
+| `backend/src/models/EI360Telemetry.js` | Criado e ajustado nesta revisão | Persistência de leituras; índices compostos tenant-scoped para idempotência e linha histórica, sem índices escalares redundantes. |
 | `backend/src/routes/ei360.js` | Criado | Rotas de consulta do estado e catálogo EI360. |
 | `backend/src/server.js` | Modificado | Monta as rotas EI360 na aplicação Express existente. |
 | `backend/src/services/ativoService.js` | Modificado | Reconhece o tipo de medidor no fluxo existente de ativos/identificação. |
-| `backend/src/services/ei360SecretService.js` | Criado | Criptografa/decriptografa segredos e oferece projeção pública segura. |
+| `backend/src/services/ei360SecretService.js` | Criado e ajustado nesta revisão | Cifra/decripta segredos, projeção pública segura e validação fail-closed da chave hexadecimal de 32 bytes. |
 | `backend/src/services/ei360TelemetryIngestion.js` | Criado | Orquestra sincronização interna, valida escopo e faz upsert idempotente. |
-| `backend/tests/ei360/foundation.test.mjs` | Criado | Testes unitários da fundação e de isolamento/normalização. |
+| `backend/tests/ei360/foundation.test.mjs` | Criado e ajustado nesta revisão | Testes unitários da fundação, isolamento, normalização e formato da chave de criptografia. |
+| `backend/tests/ei360/integration.test.mjs` | Criado nesta revisão | Testes com Express e MongoDB Memory Server: auth/RBAC, múltiplas conexões, isolamento tenant, ingestão, deduplicação, histórico por ativo/projeto e ativo fora de escopo. |
 | `docs/ei360/EI360-01-FUNDACAO.md` | Criado | Descreve arquitetura, limites, segurança e próximos passos da fundação. |
 
 **Observação de escopo:** a lista acima é a diferença da EI360-01 a partir do ponto-base informado, não o inventário de todo o trabalho anterior já presente na branch (por exemplo, auditoria e correções de segurança anteriores).
@@ -75,6 +85,7 @@ O escopo de organização usa a empresa já associada à requisição. As conex�
 
 ### Isolamento multi-tenant
 
+
 O tenant/empresa é obtido pelo contexto autenticado do servidor, não aceito do payload do fornecedor. A conexão ativa é procurada dentro desse escopo; os ativos são verificados sob a mesma empresa; os documentos de telemetria recebem o tenant derivado do contexto confiável. Os dois modelos foram adicionados ao mapa central de escopo e possuem campos de empresa. A implementação não representa uma auditoria formal de todos os endpoints do sistema nem substitui testes de integração com autenticação e banco reais.
 
 ## 4. Conectores
@@ -90,10 +101,14 @@ O registro sinaliza configuração conforme conectores registrados, mas a funda�
 
 Nenhum fornecedor deve ser considerado pronto para produção com base apenas na presença no catálogo.
 
+### Autorização revisada
+
+A tabela `CATALOGO_BLOCOS` em `backend/src/services/rbacBlocos.js` define `fv.engenharia` como “Engenharia e operação”, com níveis nenhum/visualizar/editar. Perfis padrão conferidos: engenheiro e técnico têm editar; diretor, comercial e visualizador têm visualizar; financeiro tem nenhum; administrador administra. `protegerBloco` é fail-closed, mapeia GET/HEAD para visualizar e usa ajustes individuais persistidos (`User.permissoes_blocos`) sobre os padrões. A montagem atual em `server.js` exige esse bloco e `exigirOrganizacao`. A permissão é adequada para as rotas informativas presentes e compatível com os papéis que já podem visualizar engenharia. Operações de criação/alteração de conexões não existem hoje; se forem propostas, exigirão `editar` explicitamente. Uma permissão EI360 separada deverá ser introduzida somente com decisão de produto e defaults compatíveis para evitar revogação surpresa.
+
 ## 5. Segurança
 
 - **Autenticação e autorização:** as rotas de consulta usam os middlewares já existentes de organização e permissão do bloco FV. A fundação depende do contexto autenticado da aplicação; ela não cria um mecanismo de autenticação próprio.
-- **Credenciais:** segredos de conexão são cifrados com o `EncryptionService` existente (AES-256-GCM e `ENCRYPTION_KEY`), com contexto associado ao identificador da conexão. O campo é excluído da seleção padrão e removido das serializações públicas.
+- **Credenciais:** segredos de conexão são cifrados com o `EncryptionService` existente (AES-256-GCM e `ENCRYPTION_KEY`), com contexto associado ao identificador da conexão. A revisão valida que a variável tenha exatamente 64 caracteres hexadecimais antes de cifrar/decriptar; chave ausente/malformada falha fechado. O campo é excluído da seleção padrão e removido das serializações públicas.
 - **Isolamento:** buscas e validações de conexão/ativo são limitadas à empresa derivada da requisição/conexão; tenant enviado por fonte externa não é aceito como autoridade.
 - **Controles ainda necessários:** validar política de rotação e gestão da chave em cada ambiente; revisar logs e tracing de ponta a ponta quando conectores forem ligados; testar permissões por papéis e tentativas cross-tenant através da API; definir retenção/expurgo e trilha de auditoria para credenciais e telemetria. A suíte atual não comprova segurança operacional completa.
 
@@ -103,16 +118,20 @@ Executados em espelho local da branch, porque o checkout Git não pôde ser obti
 
 | Verificação | Resultado |
 |---|---|
-| `npm run test:ei360:foundation` | 7 testes aprovados, 0 falhas. Cobriu contrato/unidades/contexto, rejeição de valores inválidos, registro duplicado/estado de conector, cifra e redação de segredo, isolamento da ingestão, duplicatas e conflitos na mesma remessa, ativo fora da empresa e helpers/registro de tenant. |
+| `npm run test:ei360:foundation` | Na EI360-01 anterior à revisão: 7 aprovados, 0 falhas. Foi acrescentado um teste para chave criptográfica (a suíte passa a conter 8), mas não foi executada após a revisão por falta de dependências instaladas no espelho local. |
 | `node --test tests/ativos/ativoSeguranca.test.mjs` | 5 testes aprovados, 0 falhas, como regressão do fluxo de segurança de ativos. |
 | `node --check` nos arquivos JS afetados | Sintaxe aprovada nos 11 arquivos JavaScript da alteração. |
+
+| `npm run test:ei360:integration` | Suíte adicionada. Tentativa local parou antes dos testes: não havia dependência `mongoose` instalada no espelho de execução (`ERR_MODULE_NOT_FOUND`). Nenhum caso da suíte foi contado como aprovado. |
+| `node --check` em `integration.test.mjs` | Sintaxe aprovada. |
 
 ### Não executados e limitações
 
 - Suíte completa do backend.
-- Testes de integração com MongoDB real, criação/uso dos índices, servidor Express em execução e tokens de autenticação reais.
+- Execução dos testes de integração com MongoDB Memory Server, criação/uso dos índices, servidor Express de teste e tokens reais. O código de teste está preparado, mas não foi executado neste ambiente.
 - Chamadas a APIs de fabricantes, SolarZ ou Tuya; não havia credenciais nem conectores reais.
 - Testes de carga, concorrência distribuída e recuperação de jobs.
+- CRUD de conexões e endpoint de consulta histórica não existem na API de produção; a suíte testa persistência e consulta nos modelos/serviço, não endpoints inexistentes. Ingestão continua serviço interno sem endpoint público.
 - Pipeline CI associado ao HEAD final; não há resultado de CI apresentado neste encerramento.
 
 Os testes unitários demonstram propriedades locais do código, mas não substituem validação em ambiente integrado.
@@ -125,8 +144,8 @@ Os testes unitários demonstram propriedades locais do código, mas não substit
 - Decidir fonte de medição por caso de uso e reconciliar precisão, fuso, intervalos e semântica de cada fornecedor.
 - Projetar armazenamento e ciclo de vida dos documentos de fatura; OCR, interpretação e revisão humana não estão implementados.
 - Implementar conciliação entre geração, consumo, injeção e créditos, com regras tarifárias e validação de dados.
-- Fazer análise formal de permissões, segregação entre empresas, retenção, auditoria e rotação/backup de chaves.
-- Validar eventual vínculo com Projetos e outras entidades de negócio antes de ampliar os modelos.
+- Fazer análise formal de permissões, segregação entre empresas, retenção, auditoria e rotação/backup de chaves. A chave atual não implementa rotação de ciphertext; o campo de versão não resolve essa operação por si só.
+- Manter o vínculo de projeto via `AtivoEquipamento.projeto_id`; validar a semântica dos projetos e dos escopos de cliente/ativo na futura API sem duplicar relação.
 - Obter credenciais de sandbox e documentação oficial de cada fornecedor, além de verificar requisitos contratuais e de privacidade.
 
 Riscos técnicos incluem diferenças de semântica/unidade entre fabricantes, duplicidade ou atraso de medições, reprocessamento, dependência de disponibilidade e mudanças de API, configuração incorreta de chave criptográfica e falhas de autorização em caminhos ainda não cobertos por testes ponta a ponta.
@@ -134,8 +153,9 @@ Riscos técnicos incluem diferenças de semântica/unidade entre fabricantes, du
 ## 8. Git e ambiente
 
 - **Branch alvo e branch de trabalho:** `feature/ei360`.
-- **Commit da implementação EI360-01 anterior a este relatório:** `2569d0e284e7d5484345f74a4cbe1764741098f2`.
-- **Este relatório:** será adicionado como commit documental separado na mesma branch. O SHA resultante aparecerá no registro do GitHub após a gravação.
+- **Commit da implementação EI360-01 original:** `2569d0e284e7d5484345f74a4cbe1764741098f2`.
+- **Commits desta revisão técnica:** alteração limitada a testes, índices EI360, validação de configuração de chave e documentação, todos feitos em `feature/ei360`.
+- **Este relatório:** atualização documental na mesma branch; o SHA resultante aparecerá após a gravação.
 - **Arquivos removidos na diferença EI360-01:** nenhum.
 - **Main, merge e deploy:** esta execução não alterou a branch `main`, não fez merge e não realizou deploy. Também não executou migrations nem escreveu em banco de produção.
 - **Limite de verificação:** como não houve checkout Git local neste ambiente, a confirmação é baseada nas operações e metadados observados via GitHub para a branch alvo; não foi feita inspeção de estado de working tree local.
