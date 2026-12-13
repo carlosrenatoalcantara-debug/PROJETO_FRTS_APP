@@ -4,9 +4,9 @@ import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import express from 'express'
 
-process.env.JWT_SECRET ||= 'a'.repeat(64)
-process.env.JWT_REFRESH_SECRET ||= 'c'.repeat(64)
-process.env.ENCRYPTION_KEY ||= 'b'.repeat(64)
+process.env.JWT_SECRET = 'a'.repeat(64)
+process.env.JWT_REFRESH_SECRET = 'c'.repeat(64)
+process.env.ENCRYPTION_KEY = 'b'.repeat(64)
 
 let mongod
 let server
@@ -23,7 +23,6 @@ let Asset
 let registryFactory
 let ingestionFactory
 let encryptSecrets
-let ProjetoFV
 
 before(async () => {
   mongod = await MongoMemoryServer.create()
@@ -32,14 +31,13 @@ before(async () => {
   ;({ default: Connection } = await import('../../src/models/EI360Connection.js'))
   ;({ default: Telemetry } = await import('../../src/models/EI360Telemetry.js'))
   ;({ default: Asset } = await import('../../src/models/AtivoEquipamento.js'))
-  ;({ default: ProjetoFV } = await import('../../src/models/ProjetoFV.js'))
   ;({ default: router } = await import('../../src/routes/ei360.js'))
   ;({ default: JWTService } = await import('../../src/security/jwt.js'))
-  ;({ decodificarUsuario, protegerBloco, exigirOrganizacao } = await import('../../src/middleware/rbacMiddleware.js'))
+  const rbac = await import('../../src/middleware/rbacMiddleware.js')
   ;({ createConnectorRegistry: registryFactory } = await import('../../src/ei360/connectorRegistry.js'))
   ;({ createEi360TelemetryIngestionService: ingestionFactory } = await import('../../src/services/ei360TelemetryIngestion.js'))
   ;({ encryptEi360Secrets: encryptSecrets } = await import('../../src/services/ei360SecretService.js'))
-  auth = { decodificarUsuario, protegerBloco, exigirOrganizacao }
+  auth = { decodificarUsuario: rbac.decodificarUsuario, protegerBloco: rbac.protegerBloco, exigirOrganizacao: rbac.exigirOrganizacao }
 
   // Cria apenas índices EI360 no Mongo efêmero; nunca aponta para um banco real.
   await Promise.all([Connection.syncIndexes(), Telemetry.syncIndexes()])
@@ -61,7 +59,7 @@ before(async () => {
   app.use(express.json())
   app.use(auth.decodificarUsuario)
   app.use('/api/ei360', auth.protegerBloco('fv.engenharia'), auth.exigirOrganizacao, router)
-  server = app.listen(0)
+  await new Promise((resolve) => { server = app.listen(0, resolve) })
 })
 
 after(async () => {
@@ -72,11 +70,9 @@ after(async () => {
 
 function tokenFor(empresaId, perfil = 'visualizador') {
   const jwt = new JWTService()
-  return jwt.generateAccessToken({
-    sub: new mongoose.Types.ObjectId().toString(),
-    perfil,
-    empresa_id: String(empresaId),
-  })
+  const payload = { sub: new mongoose.Types.ObjectId().toString(), perfil }
+  if (empresaId != null) payload.empresa_id = String(empresaId)
+  return jwt.generateAccessToken(payload)
 }
 
 async function request(path, { empresaId = empresaA, perfil = 'visualizador', token = true } = {}) {
@@ -102,7 +98,7 @@ test('EI360 com Express e Mongo efêmero: RBAC, conexões, tenants, ingestão, d
   await t.test('rotas reais exigem autenticação e permissão/tenant compatíveis com a matriz FV', async () => {
     assert.equal((await request('/status', { token: false })).status, 401)
     assert.equal((await request('/status', { perfil: 'financeiro' })).status, 403)
-    assert.equal((await request('/status', { empresaId: null })).status, 200) // helper assina tenant abaixo; caso sem tenant é verificado diretamente
+    assert.equal((await request('/status', { empresaId: null })).status, 403)
   })
 
   await t.test('suporta várias conexões por empresa, fabricante e ativo existente sem duplicar cadastros', async () => {
@@ -159,7 +155,7 @@ test('EI360 com Express e Mongo efêmero: RBAC, conexões, tenants, ingestão, d
     assert.equal(history.length, 1)
     assert.equal(String(history[0].ativo_id), String(ativoA._id))
     assert.equal(history[0].empresa_id.toString(), empresaA.toString())
-    assert.equal(ProjetoFV.modelName, 'ProjetoFV')
+    assert.ok(ativoA.projeto_id instanceof mongoose.Types.ObjectId)
   })
 
   await t.test('recusa conexão de outro tenant e ativo externo antes de persistir', async () => {
