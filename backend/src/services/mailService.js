@@ -134,9 +134,10 @@ export async function verificarTransporte() {
 
 /**
  * Envia um e-mail. Não lança quando o canal não está configurado.
+ * `replyTo` (opcional): endereço que recebe a resposta.
  * @returns {Promise<{enviado:boolean, messageId?, motivo?}>}
  */
-export async function enviarEmail({ to, subject, html, text }) {
+export async function enviarEmail({ to, subject, html, text, replyTo = null }) {
   if (!smtpConfigurado()) {
     console.warn(`[mailService] canal de e-mail não configurado — e-mail para ${to} NÃO enviado ("${subject}")`)
     return { enviado: false, motivo: 'Canal de e-mail não configurado' }
@@ -148,6 +149,8 @@ export async function enviarEmail({ to, subject, html, text }) {
     subject,
     ...(html ? { htmlbody: html } : {}),
     ...(text ? { textbody: text } : {}),
+    // Responder vai para quem pediu (ex.: visitante do site), não para o remetente automático.
+    ...(replyTo ? { reply_to: [{ address: String(replyTo) }] } : {}),
   }
 
   const { status, corpo } = await chamarApi(payload)
