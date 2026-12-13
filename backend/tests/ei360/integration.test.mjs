@@ -18,7 +18,6 @@ let projetoA
 let projetoB
 let clienteA
 let clienteB
-let ProjetoFV
 let router
 let auth
 let JWTService
@@ -36,7 +35,6 @@ before(async () => {
   ;({ default: Connection } = await import('../../src/models/EI360Connection.js'))
   ;({ default: Telemetry } = await import('../../src/models/EI360Telemetry.js'))
   ;({ default: Asset } = await import('../../src/models/AtivoEquipamento.js'))
-  ;({ ProjetoFV } = await import('../../src/models/ProjetoFV.js'))
   ;({ default: router } = await import('../../src/routes/ei360.js'))
   ;({ default: JWTService } = await import('../../src/security/jwt.js'))
   const rbac = await import('../../src/middleware/rbacMiddleware.js')
@@ -59,8 +57,8 @@ before(async () => {
 
   clienteA = await Cliente.create({ empresa_id: empresaA, nome: 'Cliente EI360 A', email: 'ei360-a@example.test' })
   clienteB = await Cliente.create({ empresa_id: empresaB, nome: 'Cliente EI360 B', email: 'ei360-b@example.test' })
-  projetoA = await ProjetoFV.create({ empresa_id: empresaA, clienteId: clienteA._id, nome: 'Projeto EI360 A' })
-  projetoB = await ProjetoFV.create({ empresa_id: empresaB, clienteId: clienteB._id, nome: 'Projeto EI360 B' })
+  projetoA = new mongoose.Types.ObjectId()
+  projetoB = new mongoose.Types.ObjectId()
   ativoA = await Asset.create({ empresa_id: empresaA, projeto_id: projetoA._id, cliente_id: clienteA._id, tipo: 'medidor', fabricante: 'Teste' })
   ativoB = await Asset.create({ empresa_id: empresaB, projeto_id: projetoB._id, cliente_id: clienteB._id, tipo: 'medidor', fabricante: 'Teste' })
 
@@ -164,6 +162,7 @@ test('EI360 com Express e Mongo efêmero: RBAC, conexões, tenants, ingestão, d
     assert.equal(history.length, 1)
     assert.equal(String(history[0].ativo_id), String(ativoA._id))
     assert.equal(history[0].empresa_id.toString(), empresaA.toString())
+    assert.equal(Asset.schema.path('projeto_id').options.ref, 'ProjetoFV')
     assert.ok(ativoA.projeto_id instanceof mongoose.Types.ObjectId)
   })
 
