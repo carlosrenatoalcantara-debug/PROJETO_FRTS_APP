@@ -141,6 +141,9 @@ secao('7 · Textos e pagamento')
   ok(r.faltando.includes('distribuidora'), 'marcador sem valor é declarado')
   ok(validarTextosProposta({ secoes: { inexistente: 'x' } }).ok === false, 'seção desconhecida recusada')
   ok(validarTextosProposta({ secoes: { kit: 'ok' }, pagamento: { entrada_r: 500, marcos: [{ pct: 100 }] } }).ok, 'válido')
+  ok(validarTextosProposta({ secoes: { gerais: 'Aprovação da {distribuidora} e {entrega}.' } }).ok, 'marcadores conhecidos aceitos')
+  ok(validarTextosProposta({ secoes: { gerais: 'Veja {cliente_nome}.' } }).ok === false, 'marcador desconhecido recusado')
+  ok(validarTextosProposta({ secoes: { gerais: null } }).ok, 'seção null (voltar ao padrão) aceita')
 }
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os checks passaram.')

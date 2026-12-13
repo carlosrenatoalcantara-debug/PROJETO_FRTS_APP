@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import { EmpresaConfig } from '../models/EmpresaConfig.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { validarFvPadroes } from '../dominio/empresa/fvPadroes.js'
-import { validarTextosProposta } from '../dominio/proposta/textosProposta.js'
+import { validarTextosProposta, SECOES, MARCADORES, TEXTOS_PADRAO, VALORES_PADRAO } from '../dominio/proposta/textosProposta.js'
 import { MATRIZ_RBAC, PERFIS, MODULOS, mesclarMatriz } from '../services/rbac.js'
 
 /**
@@ -57,6 +57,11 @@ router.get('/', async (_req, res) => {
   }
 })
 
+// Textos-padrão da proposta FV: fonte única do editor de Configurações (sem cópia no frontend).
+router.get('/textos-proposta-fv/padrao', (_req, res) => {
+  res.json({ sucesso: true, secoes: SECOES, marcadores: MARCADORES, textos: TEXTOS_PADRAO, valores: VALORES_PADRAO })
+})
+
 router.put('/', async (req, res) => {
   try {
     if (!_dbOk(res)) return
@@ -100,6 +105,9 @@ router.put('/', async (req, res) => {
     }
     if (req.body.empresa_config && typeof req.body.empresa_config === 'object') {
       auditarEmpresa(req, 'ORGANIZACAO_EDITADA', `org: ${req.body.empresa_config.nomeFantasia || req.body.empresa_config.razaoSocial || ''}`)
+    }
+    if (req.body.textos_proposta_fv && typeof req.body.textos_proposta_fv === 'object') {
+      auditarEmpresa(req, 'TEXTOS_PROPOSTA_EDITADOS', `seções personalizadas: ${Object.keys(req.body.textos_proposta_fv.secoes ?? {}).length}`)
     }
     // Guarda a versão anterior dos dados institucionais quando eles mudam.
     const institucional = (d) => ({

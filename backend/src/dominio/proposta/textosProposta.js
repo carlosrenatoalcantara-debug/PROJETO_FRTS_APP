@@ -26,6 +26,15 @@ export const SECOES = Object.freeze([
   { id: 'plano_opcional', grupo: 'monitoramento', titulo: 'Plano opcional Forte Solar · monitoramento e manutenção' },
 ])
 
+/** Marcadores aceitos nos textos; o editor e a validação usam esta lista. */
+export const MARCADORES = Object.freeze({
+  distribuidora: 'Distribuidora do projeto',
+  entrega: 'Local de entrega do kit',
+  instalacao: 'Local de instalação',
+  pagamento: 'Condição de pagamento (montada a partir dos valores abaixo)',
+  garantia_servico: 'Garantia do serviço de instalação',
+})
+
 export const TEXTOS_PADRAO = Object.freeze({
   kit: 'Os valores dos kits apresentados consideram pagamento à vista, diretamente à distribuidora. Também poderá haver parcelamento no cartão ou financiamento, com os acréscimos financeiros próprios da modalidade escolhida.',
   entrega: 'Local de entrega dos kits: {entrega}. Local de instalação: {instalacao}. Prazos e condições logísticas devem ser confirmados no fechamento de cada alternativa.',
@@ -130,6 +139,10 @@ export function validarTextosProposta(t) {
       if (!ids.has(k)) return erro(`seção desconhecida "${k}".`)
       if (v !== null && typeof v !== 'string') return erro(`seção "${k}" deve ser texto.`)
       if (typeof v === 'string' && v.length > 4000) return erro(`seção "${k}" passa de 4000 caracteres.`)
+      // Marcador que não existe sairia como "—" na proposta: recusa na hora de gravar.
+      for (const m of String(v ?? '').matchAll(/\{(\w+)\}/g)) {
+        if (!(m[1] in MARCADORES)) return erro(`seção "${k}" usa o marcador desconhecido {${m[1]}}.`)
+      }
     }
   }
   if ('pagamento' in t && t.pagamento !== null && textoDoPagamento(t.pagamento) === null) {
@@ -141,4 +154,4 @@ export function validarTextosProposta(t) {
   return { ok: true }
 }
 
-export default { SECOES, TEXTOS_PADRAO, VALORES_PADRAO, textoDoPagamento, resolverTextos, validarTextosProposta }
+export default { SECOES, MARCADORES, TEXTOS_PADRAO, VALORES_PADRAO, textoDoPagamento, resolverTextos, validarTextosProposta }
