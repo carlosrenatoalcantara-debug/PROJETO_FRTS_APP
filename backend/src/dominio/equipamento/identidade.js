@@ -28,7 +28,14 @@ export function fabricanteAusente(f) {
 }
 
 export const chaveModelo = (m) => String(m ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-export const chaveFabricante = (f) => (fabricanteAusente(f) ? null : String(f).toLowerCase().replace(/[^a-z0-9]/g, ''))
+// "SolaX Power" = "SolaX", "Kehua Tech" = "Kehua", "Trina Solar" = "Trina": sufixo corporativo não distingue marca.
+const SUFIXO_EMPRESA = /\b(power|tech|technology|technologies|solar|energy|new energy|electric|co|ltd|limited|inc|corp|corporation|group|gmbh|s\.?a\.?)\b\.?/gi
+export const chaveFabricante = (f) => {
+  if (fabricanteAusente(f)) return null
+  const base = String(f).toLowerCase()
+  const sem = base.replace(SUFIXO_EMPRESA, ' ').replace(/[^a-z0-9]/g, '')
+  return sem.length >= 3 ? sem : base.replace(/[^a-z0-9]/g, '')
+}
 
 const numeros = (chave) => (chave.match(/\d+/g) ?? [])
 
