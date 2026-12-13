@@ -173,14 +173,14 @@ const PERFIS = ['administrador', 'diretor', 'engenheiro', 'tecnico', 'comercial'
   ok(r.join() === '200,200,200,429' && outro.status === 200, `limitarPorIp: 4ª do mesmo IP 429, outro IP passa (${r.join()})`)
 }
 
-// IP real atrás da Vercel: x-vercel-forwarded-for manda; a borda (X-Forwarded-For, x-real-ip) varia.
+// IP real atrás da Vercel: só x-vercel-proxied-for (o -forwarded-for aceita valor do cliente).
 {
   const r = []
-  for (let i = 0; i < 4; i++) r.push((await chamar('GET', '/teste-limite', { ip: `18.230.25.${i}`, headers: { 'x-vercel-forwarded-for': '186.236.214.75', 'x-real-ip': `18.230.25.${i}` } })).status)
-  const vizinho = await chamar('GET', '/teste-limite', { ip: '18.230.25.0', headers: { 'x-vercel-forwarded-for': '186.236.214.76' } })
+  for (let i = 0; i < 4; i++) r.push((await chamar('GET', '/teste-limite', { ip: `18.230.25.${i}`, headers: { 'x-vercel-proxied-for': '186.236.214.75', 'x-vercel-forwarded-for': `1.2.3.${i}`, 'x-real-ip': `18.230.25.${i}` } })).status)
+  const vizinho = await chamar('GET', '/teste-limite', { ip: '18.230.25.0', headers: { 'x-vercel-proxied-for': '186.236.214.76' } })
   const { ipDoCliente } = await import('../../security/ipDoCliente.js')
-  ok(r.join() === '200,200,200,429' && vizinho.status === 200, `limite conta o visitante (x-vercel-forwarded-for), não a borda da Vercel (${r.join()}; vizinho ${vizinho.status})`)
-  ok(ipDoCliente({ headers: { 'x-vercel-forwarded-for': 'lixo', 'x-real-ip': '8.8.8.8' }, ip: '9.9.9.9' }) === '9.9.9.9', 'cabeçalho da Vercel inválido: cai no req.ip (x-real-ip ignorado)')
+  ok(r.join() === '200,200,200,429' && vizinho.status === 200, `limite conta o visitante (x-vercel-proxied-for), não a borda nem o cabeçalho falsificável da Vercel (${r.join()}; vizinho ${vizinho.status})`)
+  ok(ipDoCliente({ headers: { 'x-vercel-proxied-for': 'lixo', 'x-vercel-forwarded-for': '7.7.7.7', 'x-real-ip': '8.8.8.8' }, ip: '9.9.9.9' }) === '9.9.9.9', 'x-vercel-proxied-for inválido: cai no req.ip (os outros são ignorados)')
 }
 
 // Token de proposta.
