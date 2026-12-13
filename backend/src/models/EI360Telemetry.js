@@ -3,9 +3,9 @@ import { EI360_METRICS, EI360_QUALITY, EI360_FLOW_DIRECTIONS } from '../ei360/te
 import { EI360_PROVIDER_KEYS } from '../ei360/connectorRegistry.js'
 
 const ei360TelemetrySchema = new mongoose.Schema({
-  empresa_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', required: true, index: true },
-  ativo_id: { type: mongoose.Schema.Types.ObjectId, ref: 'AtivoEquipamento', required: true, index: true },
-  connection_id: { type: mongoose.Schema.Types.ObjectId, ref: 'EI360Connection', required: true, index: true },
+  empresa_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', required: true },
+  ativo_id: { type: mongoose.Schema.Types.ObjectId, ref: 'AtivoEquipamento', required: true },
+  connection_id: { type: mongoose.Schema.Types.ObjectId, ref: 'EI360Connection', required: true },
   provider: { type: String, enum: EI360_PROVIDER_KEYS, required: true },
   source_record_id: { type: String, required: true, maxlength: 200 },
   metric: { type: String, enum: Object.keys(EI360_METRICS), required: true },
@@ -14,7 +14,7 @@ const ei360TelemetrySchema = new mongoose.Schema({
   unit: { type: String, enum: ['W', 'kW', 'Wh', 'kWh', 'V', 'A', 'state'], required: true },
   flow_direction: { type: String, enum: EI360_FLOW_DIRECTIONS, default: 'none' },
   phase: { type: String, default: null, maxlength: 20 },
-  measured_at: { type: Date, required: true, index: true },
+  measured_at: { type: Date, required: true },
   collected_at: { type: Date, required: true },
   source_timezone: { type: String, default: null, maxlength: 64 },
   period_start: { type: Date, default: null },
