@@ -1,0 +1,193 @@
+
+# EI360-00 — Auditoria Técnica e Arquitetural
+
+**Data:** 2026-12-13  
+**Branch:** feature/ei360  
+**Issue:** [#4](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/issues/4)  
+**Escopo:** auditoria estática; sem implementação, migrations, deploy, merge ou acesso a produção.
+
+## 1. Resumo executivo
+
+A base contém cadastro de empresas, clientes, ativos, beneficiários e faturas, além de helpers de tenancy. Não foi localizada cadeia EI360 funcional para ingestão de telemetria de inversores/medidores, normalização temporal e conciliação auditável de energia/créditos.
+
+Achados principais:
+
+- O modelo de ativos guarda fabricante/modelo e credenciais, mas não inclui tipo medidor nem histórico temporal de leituras.
+- **Risco alto de segredo:** o controller de ativos retorna objeto integral. A atualização copia conectividade diretamente e pode persistir senha Wi-Fi sem cifra e devolvê-la na resposta.
+- O fluxo de faturas é dividido: PDFs sem texto extraível não têm OCR garantido; o parser “universal” documenta fallback OCR que não é chamado no caminho examinado; intake service não está montado no servidor.
+- Beneficiárias armazenam rateio e vigência, mas isso não é ledger de créditos. Não foi encontrada conciliação entre geração, consumo, injeção e compensação.
+- APIs diretas de fabricantes, SolarZ e integração Tuya multi-cliente são opções/decisões documentadas, não conectores comprovados no código.
+- Rotas principais de ativos e fatura inteligente aplicam tenant; o mount da rota legada de fatura não mostra middleware de organização e requer revisão/teste.
+
+**Direção recomendada:** inventariar equipamentos reais e validar direitos/quotas de API e topologia elétrica. Depois, construir adaptadores por fonte, modelo canônico com proveniência e unidade, medições temporais e ledger explicável. Corrigir exposição de segredos antes de inserir credenciais.
+
+## 2. Escopo e método
+
+Lidos integralmente:
+
+- [AGENTS.md](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/AGENTS.md)
+- [README ei360](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/docs/ei360/README.md)
+- [Decisão Smart Life/Tuya](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/docs/ei360/DECISAO-MEDIDORES-SMART-LIFE-TUYA.md)
+- [Decisão SolarZ](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/docs/ei360/DECISAO-SOLARZ-CONECTOR.md)
+
+Inspecionei arquivos no branch remoto feature/ei360 por GitHub. O clone local falhou por erro de resolução DNS para github.com. Não foi possível confirmar o estado local do Git, HEAD integral, instalar dependências ou executar testes. O commit visível nos documentos era c45f168bcc78e516a9e2eba43887a8f03c93a536, sem confirmação de que seja o HEAD integral atual. Nenhum banco, produção, segredo ou dispositivo foi acessado. Testes: **não executados**, não aprovados.
+
+“Não localizado” significa que o componente não foi encontrado nos caminhos/código examinados, não prova inexistência em sistemas externos.
+
+## 3. Matriz de status
+
+| Área | Status | Constatação |
+|---|---|---|
+| Branch e Git | Parcial | Branch remota identificada; clone falhou, sem confirmação do estado local |
+| Tenancy | Parcial | Middleware/helpers existentes; rotas principais aplicam escopo; rota legada requer revisão |
+| Cadastro de inversor | Parcial | Cadastro de ativo existe, sem conector/telemetria comprovados |
+| APIs de fabricantes | Não comprovadas | Nenhum cliente operacional encontrado nos caminhos auditados |
+| SolarZ | Fallback documentado | Código de integração não comprovado; API real precisa validação |
+| Smart Life/Tuya multi-cliente | Hipótese | Sem OAuth/token/DP/ingestão comprovados no código |
+| Medidores diversos | Ausente na cadeia examinada | Tipo e série temporal de medidor não encontrados |
+| OCR/faturas | Parcial | Imagem tem caminhos de visão; PDF escaneado sem fallback consistente |
+| Conciliação/créditos | Não localizada | Sem ledger energético e sem série canônica observada |
+| Segredos | Risco alto | Serialização ampla e caminho de escrita sem proteção uniforme |
+| Testes | Não executados | Sem checkout local reproduzível |
+
+## 4. Evidências e análise
+
+### 4.1 Tenancy e segurança
+
+O servidor monta ativos com RBAC e exigirOrganizacao. Faturas inteligentes também têm escopo organizacional. Middleware deriva empresa do contexto autenticado e falha se estiver ausente. Controllers de ativos, faturas inteligentes e beneficiários usam helpers de tenancy.
+
+A rota legada /api/fatura é montada com permissão CADASTRO, sem exigirOrganizacao visível naquele ponto. Isso não prova vulnerabilidade, pois o controller pode aplicar filtros próprios. É uma lacuna que exige revisar acessos e testar tenant A contra tenant B. A rota de debug de fatura que devolve texto extraído também precisa de controle e proteção.
+
+Evidências:
+- [server.js — mounts](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/server.js#L258)
+- [RBAC middleware](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/middleware/rbacMiddleware.js)
+- [Tenancy helpers](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/dominio/tenancy/index.js)
+- [Beneficiárias controller](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/beneficiariasController.js)
+
+AtivoEquipamento guarda empresa, fabricante/modelo, conectividade com senha Wi-Fi e campos de portal/logger/usuário/senha. Um endpoint específico de monitoramento cifra usuário/senha. Contudo, leitura e atualização do ativo retornam o documento completo; atualização copia conectividade diretamente. Assim, senha Wi-Fi pode passar por escrita sem cifragem e sair na resposta. O helper de descriptografia aceita legado em texto claro, exigindo compatibilidade cuidadosa. Isso é risco no código, não confirmação de exposição de credenciais reais.
+
+- [Modelo AtivoEquipamento](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/models/AtivoEquipamento.js#L49)
+- [Leitura do ativo](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/ativosController.js#L79)
+- [Credenciais de monitoramento](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/ativosController.js#L237)
+- [Atualização do ativo](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/ativosController.js#L422)
+- [Cifragem de ativos](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/services/ativoSeguranca.js)
+- [Serviço de encryption](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/security/encryption.js)
+
+**P0:** revisar allowlist, proteção em todos os writes, respostas/logs e compatibilidade dos dados legados antes de cadastrar segredos de integrações. Segredos devem ficar server-side, vinculados a tenant e provedor, com revogação/rotação e nunca ser devolvidos ao frontend.
+
+### 4.2 APIs diretas dos fabricantes e SolarZ
+
+Nenhum conector operacional de APIs de inversor ou SolarZ foi comprovado nos caminhos auditados. Catálogo e campos de portal são cadastro, não telemetria. A decisão documental favorece API oficial direta e mantém SolarZ como fallback até comparação de cobertura.
+
+| Fonte | Documentação pública localizada | Pendências |
+|---|---|---|
+| SolarEdge | [Portal developer](https://developer.solaredge.com/) descreve API e OAuth 2.0 | Escopos, quota, cobertura e autorização da empresa |
+| Solis | [SolisCloud guide](https://developer.soliscloud.com/guide/) documenta integração e onboarding | Aprovação comercial, região, preço e limites |
+| Deye | [Deye Developer](https://developer.deyecloud.com/) | Acesso, modelos e quotas |
+| GoodWe | [OpenAPI](https://openapi.goodwe.com/) e [documentação](https://community.goodwe.com/static/images/2024-08-20597794.pdf) apontam acesso organizacional SEMS e possível licença de terceiros | Licença, precisão e histórico |
+| Sungrow | [iSolarCloud Developer](https://developer-api.isolarcloud.com/) | Aprovação, plano e API key |
+| Huawei | [Manual OpenAPI de 2019](https://docs.rs/crate/huawei_client/latest/source/docs/Communicate%20with%20FusionSolar%20through%20an%20openAPI%20account.pdf) é histórico | Revalidar limites/documentação atuais |
+| Growatt | [Termos oficiais](https://server.growatt.com/userTerms/termsOfUse_en.html) mencionam plataformas parceiras autorizadas | Processo e dados API atuais não confirmados |
+| Fronius, Hoymiles, Solarman, Kehua | Verificação insuficiente nesta auditoria | Identificar modelos e documentação oficial; Solarman é ecossistema/logger, não fabricante |
+
+As referências comprovam documentação pública, não acesso contratual da Forte Solar. Quotas e preços variam e devem ser validados com os modelos/contas do piloto.
+
+SolarZ documenta usuário de API próprio, permissões comparáveis a colaborador e revogação: [artigo de ajuda](https://monitoramento.ajuda.solarz.com.br/monitoramento/como-utilizar-a-funcionalidade-usuario-de-api-na-s). A entrada de usinas pode depender das credenciais do portal: [acesso inicial](https://monitoramento.ajuda.solarz.com.br/monitoramento/iniciando-o-acesso-ao-solarz). Ainda precisam ser validados schema, métricas, histórico, quotas, custos, SLA, retenção e paridade por conta real. Não confundir API de monitoramento com API comercial/CRM.
+
+**Recomendação:** adaptador por família, todos emitindo contrato comum com fonte, ID externo, timestamp/intervalo, unidade, timezone, qualidade e versão de normalização. Fallback selecionado por ativo e deduplicado para não somar leituras sobrepostas.
+
+### 4.3 Tuya e medidores inteligentes
+
+A decisão Smart Life/Tuya propõe piloto monofásico e não presume DPs universais. Não foram encontrados modelo OAuth/token por cliente, renovação/revogação, mapeamento DP por modelo/firmware, polling ou armazenamento de medidas. Tipo medidor não aparece no enum de ativo.
+
+Tuya publica [Authorization Code](https://developer.tuya.com/en/docs/iot/authorization-code-page-usage?id=Kdkyz44dz6a7r) e requisitos de [Cloud API Key](https://developer.tuya.com/en/docs/developer/apply-cloud-api-key?id=Kff30z8sv62ah). Isso não prova agregação SaaS de contas pessoais independentes no fluxo pretendido.
+
+Recomenda-se separar medidor de inversor e relacionar tenant, cliente/UC, instalação, posição elétrica e vigência. Capacidades devem declarar fase, importação/exportação, potência, energia acumulada, resolução, modelo/firmware e timezone. Validar DP, escala/unidade, consentimento e revogação, perda de conectividade, rollover/reset e comparação com instrumento de referência. Não escolher o piloto sem modelo exato e confirmação da fronteira elétrica.
+
+### 4.4 OCR e interpretação de faturas
+
+Há dois caminhos:
+- O legado usa Gemini Vision e fallback Claude Vision para imagens; PDF segue extração textual e regras. O frontend pode enviar chave Gemini. Rota de debug pode retornar texto extraído.
+- O fluxo inteligente recebe até 25 MB em memória e extrai texto de PDF; PDF sem texto extraível falha. O serviço aceita JSON previamente extraído por Gemini, mas não faz a chamada ao modelo.
+- O parser universal documenta OCR fallback, mas o caminho examinado chama PDFParse e falha sem texto. Tesseract no código para leitura de etiqueta não prova OCR de fatura.
+- Intake service não foi encontrado montado no servidor e usa operações síncronas.
+- Fatura conserva fatos/revisão e hash/nome opcionais; não foi observada versão explícita do parser ou documento original.
+
+Referências:
+- [Mount de rotas](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/server.js#L343)
+- [Fluxo inteligente](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/routes/faturasInteligente.js#L25)
+- [Parser universal](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/importadores/universalBillParser.js#L37)
+- [Serviço de inteligência](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/services/faturaIntelligenceService.js)
+- [Modelo FaturaEnergia](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/models/FaturaEnergia.js)
+- [Controller legado](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/faturaController.js)
+
+Comentário do parser menciona completar meses ausentes por média. Esse valor deve ser rotulado como estimativa e separado da observação real. Recomenda-se pipeline assíncrono, hash, OCR explícito para escaneados, confiança por campo, revisão humana, versão de parser/modelo e storage privado com retenção. Texto integral não deve aparecer em debug de produção.
+
+### 4.5 Conciliação energética
+
+Beneficiárias contêm UC, modalidade, percentual/prioridade e vigência. Faturas contêm consumo e histórico de campos. Não foi localizado ledger de créditos por competência nem série canônica de geração AC, consumo local, importação/exportação, injeção atribuída ou créditos gerados, alocados, consumidos e expirados. Rateio previsto não comprova compensação feita.
+
+Não inferir injeção como geração menos consumo sem validar fronteira dos sensores, intervalos sincronizados, sinal, perdas e cargas não medidas.
+
+Modelo conceitual recomendado:
+1. Medição temporal com tenant/dispositivo/métrica/valor/unidade/intervalo UTC/timezone/fonte/qualidade/ID externo.
+2. Fato de fatura com competência, UC, consumo, injeção, compensação e proveniência por campo.
+3. Política de rateio versionada com vigência, prioridade e aprovação.
+4. Ledger idempotente para crédito, alocação, consumo, expiração, ajuste e estorno. Saldo resulta dos lançamentos.
+5. Execução de conciliação versionada, reproduzível e explicável.
+6. Fila de exceções/revisão humana.
+
+## 5. Arquitetura recomendada
+
+Fabricantes / SolarZ / Tuya / faturas → conectores isolados por fonte → ingestão assíncrona e idempotente → normalização/validação → medições com provenance → fatos de fatura e ledger → conciliação versionada → exceções/revisão humana → APIs tenant-scoped.
+
+Derivar tenant da sessão, nunca do payload. Cifrar segredos server-side e não serializá-los. Preservar origem ao corrigir dados. Separar observações, estimativas e correções. Usar UTC com fuso e competência de origem. Adaptadores devem declarar capacidades, quotas e semântica.
+
+## 6. Riscos
+
+| Prioridade | Risco | Tratamento |
+|---|---|---|
+| P0 | Segredos expostos ou escritos em claro | Revisar writes, respostas, logs, legado e testes antes de novas credenciais |
+| P1 | Isolamento incerto na rota legada de fatura/debug | Revisar consultas e testar entre tenants |
+| P1 | Créditos/saldos não reproduzíveis | Ledger e conciliação por competência com provenance |
+| P1 | APIs com licença, quota ou dados insuficientes | Validar autorização, custo, escopo e histórico |
+| P1 | Tuya multi-cliente não comprovado | Validar consentimento e revogação oficiais |
+| P2 | PDF escaneado sem OCR confiável | Pipeline explícito e revisão humana |
+| P2 | Estimativas confundidas com observações | Rotular e preservar método/origem |
+| P2 | Duplicidade/conflito entre fontes | Idempotência, prioridade e sobreposição |
+
+## 7. PET revisado e estimativas
+
+Dias-pessoa de engenharia, sem espera por fabricantes/homologação; incerteza alta até inventário.
+
+| Fase proposta | Entrega/aceite | DP |
+|---|---|---:|
+| EI360-01 Inventário/contratos | Modelos, portais, topologia, autorização e quotas | 3–5 |
+| EI360-02 Segurança/tenancy | Segredos, rota legada, isolamento e testes | 4–7 |
+| EI360-03 Modelo/ingestão | Medição canônica, conexões, fila, idempotência | 6–10 |
+| EI360-04 Inversor piloto | Um adaptador oficial homologado | 5–10 |
+| EI360-05 SolarZ fallback | API, permissões, custos, histórico e paridade | 4–8 |
+| EI360-06 Medidor/Tuya | Consentimento, DP por modelo e validação física | 6–12 |
+| EI360-07 Faturas/OCR | PDF escaneado, confiança, revisão e proteção documental | 6–10 |
+| EI360-08 Ledger/conciliação | Lançamentos, expiração, algoritmo versionado | 8–14 |
+| EI360-09 Operação | Alertas, runbooks, retenção, carga e rollout | 4–8 |
+
+**Total indicativo: 46–84 dias-pessoa** (9–17 semanas de uma pessoa), antes de prazos externos. Reestimar após EI360-01. Aceite futuro deve cobrir isolamento cross-tenant, ausência de segredos em respostas/logs, replay sem duplicidade, provenance completa, OCR incerto sujeito a revisão, ledger reproduzível e comparação contra portal/distribuidora com tolerâncias acordadas.
+
+## 8. Pendências
+
+1. Inventário do piloto: fabricante, modelo, logger, firmware, portal, cliente e histórico.
+2. Contratos, permissões, custos, quotas e retenção de cada API.
+3. Modelo exato do medidor e fronteira elétrica.
+4. Confirmação Tuya de fluxo SaaS multi-cliente, consentimento e revogação.
+5. Schema, plano, custo, histórico e paridade da API SolarZ.
+6. Fonte autoritativa para divergências entre inversor, medidor, SolarZ e distribuidora.
+7. Regras de compensação/rateio, arredondamento e vigência.
+8. Retenção de documentos/segredos, acesso de suporte e tolerâncias.
+9. Tratar o risco de credenciais antes de ativar integrações.
+
+## 9. Conclusão e estado
+
+Cadastro, tenancy e workflow de faturas podem ser reutilizados com revisão; EI360 ainda precisa do domínio de conexões, telemetria temporal, proveniência e ledger. SolarZ é fallback documentado, não integração validada. Tuya é candidata, sem fluxo multi-cliente comprovado. O risco de segredo merece precedência.
+
+Esta entrega altera somente documentação no branch dedicado. Não houve alteração funcional, migration, deploy, merge ou operação em produção. Testes não foram executados devido à falta de checkout local. **Auditoria concluída; aguardando aprovação explícita.**
