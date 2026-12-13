@@ -12,8 +12,15 @@ import { extrairDatasheetMulti } from '../controllers/datasheetMultiController.j
 
 const router = Router()
 
-router.post('/extrair-datasheet',    uploadDatasheet(), extrairDatasheet)
+// 2026-12-12 — LEITOR ÚNICO: todo tipo (módulo, inversor, carregador, bateria) passa
+// por extrair-multi (Gemini → reservas → leitor de texto). A rota antiga do módulo
+// (que só usava o Claude) agora é um apelido com tipo=modulo.
+router.post('/extrair-datasheet',    uploadDatasheet(), (req, res) => {
+  req.tipoLeitor = req.query?.tipo || 'modulo'
+  return extrairDatasheetMulti(req, res)
+})
 router.post('/extrair-multi',        uploadDatasheet(), extrairDatasheetMulti)  // P0-INV-01C
+void extrairDatasheet
 router.post('/painel',               criarPainelManual)
 router.post('/inversor',             criarInversorManual)
 router.get('/fabricantes-aprendidos', listarFabricantesAprendidos)

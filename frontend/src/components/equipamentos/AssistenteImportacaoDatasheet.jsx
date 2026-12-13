@@ -8,6 +8,7 @@ import {
 } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import CamposAgrupados from './CamposAgrupados'
 import { validarPlausibilidadeInversor } from '@fortesolar/fv-shared/ai/validacao-eletrica-inversor'
+import { motivoDaFalha } from '../../utils/leituraFicha'
 
 const API_URL = ''
 
@@ -63,11 +64,11 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
     try {
       const fd = new FormData()
       fd.append('pdf', file)
-      const res = await fetch(`${API_URL}/api/datasheet/extrair-multi`, { method: 'POST', body: fd })
+      const res = await fetch(`${API_URL}/api/datasheet/extrair-multi?tipo=${encodeURIComponent(tipoEquipamento)}`, { method: 'POST', body: fd })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(json.erro || `Erro ${res.status}`)
       const lista = Array.isArray(json.itens) ? json.itens : []
-      if (lista.length === 0) throw new Error('Nenhum modelo identificado neste datasheet.')
+      if (lista.length === 0) throw new Error(motivoDaFalha(json, res.status))
       setProvider(json.provider)
       setItens(lista)
       setIndice(0)

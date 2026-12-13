@@ -4,6 +4,7 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
 import { aplicarCampo, classificarCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
+import { cadastrosDaLeitura, motivoDaFalha } from '../../utils/leituraFicha'
 
 /** Garantias do módulo vivem no TOPO do documento, não em `especificacoes`. */
 const GARANTIA = { garantia_produto_anos: 'garantia_produto', garantia_performance_anos: 'garantia_performance' }
@@ -104,33 +105,33 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
     atualizarItem(item.id, { status: 'processando' })
 
     try {
-      // 1. Extração
-      const fd = new FormData()
-      fd.append('pdf', item.file)
-      const res = await fetch(`${API_URL}/api/datasheet/extrair-datasheet`, { method: 'POST', body: fd })
+      // 1. Leitura pelo LEITOR ÚNICO (PDF enviado) ou busca na web (sem PDF)
+      let res
+      if (item.busca) {
+        res = await fetch(`${API_URL}/api/datasheet/buscar-na-web`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...item.busca, tipo: 'modulo' }),
+        })
+      } else {
+        const fd = new FormData()
+        fd.append('pdf', item.file)
+        res = await fetch(`${API_URL}/api/datasheet/extrair-multi?tipo=modulo`, { method: 'POST', body: fd })
+      }
       const texto = await res.text()
       let json
       try { json = JSON.parse(texto) } catch {
         throw new Error(`Servidor retornou status ${res.status}`)
       }
-      if (!res.ok) throw new Error(json.erro || `Erro ${res.status}`)
+      const { cadastros, erro, aviso } = cadastrosDaLeitura(json, 'modulo')
+      if (!cadastros.length) throw new Error(erro || motivoDaFalha(json, res.status))
 
-      const dados = json.dados || json
-      const variantes = json.variantes && json.variantes.length > 1 ? json.variantes : null
-      const aviso = json.avisos && json.avisos.length > 0 ? json.avisos[0] : null
-
-      // 2. Persistência: cria novo ou atualiza existente mesclando dados
+      // 2. Persistência: cria novo ou completa existente (dado novo só preenche, nunca apaga)
       const salvarModulo = async (payload) => {
-        // Remove campos nulos/undefined do spec para não sobrescrever dados bons no banco
-        const specLimpo = Object.fromEntries(
-          Object.entries(payload.especificacoes || {}).filter(([, v]) => v != null)
-        )
-
         const params = new URLSearchParams({
           fabricante: payload.fabricante,
           modelo:     payload.modelo,
           tipo:       'modulo',
-          potenciaW:  specLimpo.potencia_wp ?? '',
+          potenciaW:  payload.especificacoes.potencia_wp ?? '',
         })
         const dup = await fetch(`${API_URL}/api/datasheet/verificar-duplicata?${params}`)
         const dupJson = await dup.json()
@@ -140,10 +141,10 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
           const updatePayload = {
             fabricante: payload.fabricante,
             modelo:     payload.modelo,
-            // existente primeiro — novos dados só completam, nunca apagam
-            especificacoes: { ...existente.especificacoes, ...specLimpo },
+            especificacoes: { ...existente.especificacoes, ...payload.especificacoes },
             ...(payload.garantia_produto     ? { garantia_produto:    payload.garantia_produto    } : {}),
             ...(payload.garantia_performance ? { garantia_performance: payload.garantia_performance } : {}),
+            ...(payload.datasheet_url && !existente.datasheet_url ? { datasheet_url: payload.datasheet_url } : {}),
           }
           const r = await fetch(`${API_URL}/api/equipamentos/${existente._id}`, {
             method: 'PUT',
@@ -157,76 +158,21 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
         const r = await fetch(`${API_URL}/api/equipamentos`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, especificacoes: specLimpo }),
+          body: JSON.stringify(payload),
         })
         if (!r.ok) throw new Error('Erro ao salvar no banco')
         return 'criado'
       }
 
-      // Campos mecânicos e garantias são iguais para todas as variantes do mesmo datasheet
-      const especMecanica = {
-        dimensoes:                 dados.dimensoes                 || null,
-        peso_kg:                   dados.peso_kg                   || null,
-        tipo_celula:               dados.tipo_celula               || null,
-        num_celulas:               dados.num_celulas               || null,
-        coef_temp_pmax:            dados.coef_temp_pmax            || null,
-        coef_temp_voc:             dados.coef_temp_voc             || null,
-        coef_temp_isc:             dados.coef_temp_isc             || null,
-        garantia_produto_anos:     dados.garantia_produto_anos     || null,
-        garantia_performance_anos: dados.garantia_performance_anos || null,
-      }
-      // Remove nulos para não poluir o banco
-      Object.keys(especMecanica).forEach(k => { if (especMecanica[k] === null) delete especMecanica[k] })
-
-      const base = {
-        tipo: 'modulo',
-        fabricante: dados.marca || dados.fabricante || 'Desconhecido',
-        preco_sugerido: 0,
-        ...(dados.garantia_produto_anos    ? { garantia_produto:    { value: dados.garantia_produto_anos,    unit: 'anos' } } : {}),
-        ...(dados.garantia_performance_anos ? { garantia_performance: { value: dados.garantia_performance_anos, unit: 'anos' } } : {}),
-      }
-
       let modulosSalvos = 0
       let modulosAtualizados = 0
-
-      const contarResultado = (r) => {
-        if (r === 'criado')    modulosSalvos++
+      for (const c of cadastros) {
+        const r = await salvarModulo(c)
+        if (r === 'criado') modulosSalvos++
         if (r === 'atualizado') modulosAtualizados++
       }
 
-      if (variantes) {
-        for (const v of variantes) {
-          contarResultado(await salvarModulo({
-            ...base,
-            modelo: `${dados.modelo || 'Módulo'}-${v.potenciaW}W`,
-            especificacoes: {
-              potencia_wp: v.potenciaW,
-              voc: v.voc,
-              vmp: v.vmpp,
-              isc: v.isc,
-              imp: v.impp,
-              eficiencia: v.eficiencia,
-              ...especMecanica,
-            },
-          }))
-        }
-      } else {
-        contarResultado(await salvarModulo({
-          ...base,
-          modelo: dados.modelo || 'Módulo',
-          especificacoes: {
-            potencia_wp: dados.potenciaW,
-            voc: dados.voc,
-            vmp: dados.vmpp,
-            isc: dados.isc,
-            imp: dados.impp,
-            eficiencia: dados.eficiencia,
-            ...especMecanica,
-          },
-        }))
-      }
-
-      atualizarItem(item.id, { status: 'salvo', dados, variantes, modulosSalvos, modulosAtualizados, aviso })
+      atualizarItem(item.id, { status: 'salvo', dados: cadastros[0], variantes: cadastros.length > 1 ? cadastros : null, modulosSalvos, modulosAtualizados, aviso })
     } catch (err) {
       console.error('Erro no item', item.nome, err)
       atualizarItem(item.id, { status: 'erro', erro: err.message })

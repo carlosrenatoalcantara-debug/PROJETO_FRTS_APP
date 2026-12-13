@@ -5,6 +5,7 @@ import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
 import { aplicarCampo, classificarCampos, errosDeCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { avisosDoLote } from './resumoLote'
+import { motivoDaFalha } from '../../utils/leituraFicha'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
@@ -107,14 +108,11 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
       // P0-INV-01C: extração MULTI-MODELO via AIOrchestrator (1 PDF → N modelos).
       const res  = await fetch(`${API_URL}/api/datasheet/extrair-multi`, { method: 'POST', body: fd })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(json.erro || `Erro ${res.status}`)
+      if (!res.ok) throw new Error(motivoDaFalha(json, res.status))
 
       const itens = Array.isArray(json.itens) ? json.itens : []
       if (itens.length === 0) {
-        throw new Error(
-          'IMPORTACAO_FALHOU: nenhum modelo identificado no datasheet. ' +
-          'Verifique a qualidade do PDF ou cadastre manualmente.'
-        )
+        throw new Error(motivoDaFalha(json, res.status))
       }
 
       // Revisão opcional: o operador pode desmarcar variantes antes de salvar.

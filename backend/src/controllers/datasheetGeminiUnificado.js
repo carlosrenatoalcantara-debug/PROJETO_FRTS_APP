@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { modelosGemini } from '../ai/geminiModelos.js'
+import { naFilaGemini, ehErroDeCota, esperaPedidaMs } from '../ai/filaGemini.js'
 import fs from 'fs'
 import path from 'path'
 
@@ -353,27 +354,39 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
       }],
     }
 
-    // P0-INV-02-CLOSE: tenta cada modelo candidato; fallback só em erro de MODELO.
-    let response = null
-    let modeloUsado = null
-    let ultimoErroModelo = null
-    for (const nomeModelo of MODELOS_GEMINI) {
-      try {
-        const m = client.getGenerativeModel({ model: nomeModelo })
-        response = await m.generateContent(requestBody)
-        modeloUsado = nomeModelo
-        break
-      } catch (e) {
-        ultimoErroModelo = e
-        const msg = String(e?.message || '')
-        if (/not found|not supported|404|does not exist|unavailable/i.test(msg)) {
-          console.warn(`[Gemini] modelo ${nomeModelo} indisponível — tentando próximo: ${msg}`)
-          continue
+    // Tenta cada modelo candidato. Modelo aposentado, sem capacidade (503) ou com a
+    // cota gratuita esgotada (429 — a cota é POR MODELO) → próximo. Todos em 429:
+    // espera o tempo que o Google pede (máx. 60 s) e tenta a lista mais uma vez.
+    // Credencial/outro erro → propaga. Tudo dentro da fila (uma leitura por vez).
+    const { response, modeloUsado } = await naFilaGemini(async () => {
+      for (let rodada = 0; rodada < 2; rodada++) {
+        let espera = null
+        let ultimo = null
+        for (const nomeModelo of MODELOS_GEMINI) {
+          try {
+            const m = client.getGenerativeModel({ model: nomeModelo })
+            return { response: await m.generateContent(requestBody), modeloUsado: nomeModelo }
+          } catch (e) {
+            ultimo = e
+            const msg = String(e?.message || '')
+            if (ehErroDeCota(e)) {
+              espera = Math.max(espera ?? 0, esperaPedidaMs(e) ?? 30000)
+              console.warn(`[Gemini] modelo ${nomeModelo} sem cota agora — tentando próximo`)
+              continue
+            }
+            if (/not found|not supported|404|does not exist|unavailable|\b503\b|\b500\b|overloaded|high demand/i.test(msg)) {
+              console.warn(`[Gemini] modelo ${nomeModelo} indisponível — tentando próximo: ${msg.slice(0, 120)}`)
+              continue
+            }
+            throw e
+          }
         }
-        throw e // credencial/quota/outro → propaga (vira sucesso:false na cascata)
+        if (espera == null || rodada === 1) throw new Error(`COTA_GEMINI: ${String(ultimo?.message ?? 'sem modelo disponível').slice(0, 200)}`)
+        console.warn(`[Gemini] todos os modelos sem cota — aguardando ${Math.round(Math.min(espera, 60000) / 1000)} s`)
+        await new Promise((r) => setTimeout(r, Math.min(espera, 60000)))
       }
-    }
-    if (!response) throw (ultimoErroModelo || new Error('Nenhum modelo Gemini disponível'))
+      throw new Error('COTA_GEMINI: sem modelo disponível')
+    })
     console.log('[Gemini] modelo usado:', modeloUsado)
 
     // Extrair texto da resposta
@@ -386,7 +399,10 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
       .replace(/```\n?/g, '')
       .trim()
 
-    const dados = JSON.parse(jsonLimpo)
+    let dados
+    try { dados = JSON.parse(jsonLimpo) } catch (e) {
+      throw new Error(`INTERPRETACAO: o Gemini respondeu fora do formato esperado (${e.message.slice(0, 80)})`)
+    }
     console.log('[Parse] JSON extraído com sucesso')
 
     const resultado = {

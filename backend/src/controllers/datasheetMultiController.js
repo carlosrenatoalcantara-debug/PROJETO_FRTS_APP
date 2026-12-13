@@ -12,6 +12,7 @@ import { PDFParse } from 'pdf-parse'
 import { getOrchestrator } from '../ai/index.js'
 import { precisaOCR, extrairTextoOCR } from '../ai/ocr.js'
 import { compactarPdf } from '../ai/compactarPdf.js'
+import { estadoDaLeitura, mensagemDoEstado, ESTADO_LEITURA } from '../dominio/leitura/estadoLeitura.js'
 
 /**
  * PDF → variantes extraídas, pelo pipeline único (texto do PDF → OCR local se
@@ -48,15 +49,26 @@ export async function extrairVariantesDoPdf(pdfBuffer, { tipoEsperado = 'inverso
   const orch = getOrchestrator()
   const pdfIA = await compactarPdf(pdfBuffer)
   const r = await orch.extrairMulti({ pdfBuffer: pdfIA, textoOCR, tipoEsperado, origemTexto })
+  // Estado honesto da leitura (cota ≠ ilegível ≠ sem modelos) — vai junto do resultado.
+  r.estado = estadoDaLeitura(r, textoOCR)
+  r.mensagem = mensagemDoEstado(r.estado)
+  if (r.estado === ESTADO_LEITURA.OK && r.provider === 'internal') {
+    const falhaIA = (r.tentativas ?? []).find((t) => t.provider !== 'internal' && !t.pulado && !t.ok)
+    r.aviso = `Lido só pelo leitor de texto${falhaIA ? ` (a IA não respondeu: ${String(falhaIA.motivo ?? '').slice(0, 80)})` : ''}. Confira os campos.`
+  }
   return { r, textoOCR, origemTexto, orch }
 }
+
+export const TIPOS_LEITOR = Object.freeze(['inversor', 'modulo', 'carregador_ev', 'bateria'])
 
 export async function extrairDatasheetMulti(req, res) {
   try {
     if (!req.file) {
       return res.status(400).json({ ok: false, erro: 'Arquivo PDF não fornecido' })
     }
-    const { r, textoOCR, orch } = await extrairVariantesDoPdf(req.file.buffer, { tipoEsperado: 'inversor' })
+    const pedido = String(req.tipoLeitor ?? req.query?.tipo ?? req.body?.tipo ?? 'inversor')
+    const tipoEsperado = TIPOS_LEITOR.includes(pedido) ? pedido : 'inversor'
+    const { r, textoOCR, orch, origemTexto } = await extrairVariantesDoPdf(req.file.buffer, { tipoEsperado })
     const health = orch.health_snapshot()
 
     // ── P0-AI-01-FINAL: INSTRUMENTAÇÃO ─────────────────────────────────────────
@@ -82,6 +94,9 @@ export async function extrairDatasheetMulti(req, res) {
       itens: r.itens,
       preenchimentoAssistido: r.preenchimentoAssistido,
       tentativas: r.tentativas,
+      estado: r.estado,
+      mensagem: r.mensagem,
+      aviso: r.aviso ?? null,
       // P0-AI-01-FINAL: evidência de runtime exposta na própria resposta
       _diagnostico: {
         provider_vencedor: r.provider,
