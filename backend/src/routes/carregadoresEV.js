@@ -11,6 +11,7 @@ import {
 } from '../controllers/carregadorEVControllerGemini.js' // ✨ Usando Google Gemini (GRATUITO)
 // EV-ALIGN-01: aplica pipeline 8.6.1/8.6.2/8.6.3 ao EV
 import { extrairFabricanteModelo, ehDefaultLixo } from '../utils/catalogo/fabricanteModeloFallback.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const router = Router()
 
@@ -26,7 +27,7 @@ async function _auditarEV(req, acao, alvo, detalhe = null) {
       modulo: 'ev', acao, metodo: 'EVENT',
       path: `carregador:${alvo}${detalhe ? ' ' + String(detalhe).slice(0, 200) : ''}`,
       status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

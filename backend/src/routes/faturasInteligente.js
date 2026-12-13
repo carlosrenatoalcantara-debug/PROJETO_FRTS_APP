@@ -9,6 +9,7 @@ import { CONCESSIONARIAS_SUPORTADAS } from '../utils/fatura/concessionariaDetect
 import { montarFaturaInteligente } from '../services/faturaIntelligenceService.js'
 import { detectarDuplicidade } from '../utils/fatura/faturaValidador.js'
 import { gerarDashboardEnergetico } from '../utils/fatura/analisadorEnergetico.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 /**
  * Rotas /api/faturas — Sprint 8.5 (camada de inteligência sobre faturas).
@@ -40,7 +41,7 @@ async function auditar(req, acao, alvo, detalhe = null) {
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'fv', acao, metodo: 'EVENT',
       path: `fatura:${alvo}${detalhe ? ' ' + String(detalhe).slice(0, 200) : ''}`, status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

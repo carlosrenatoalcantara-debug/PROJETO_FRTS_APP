@@ -25,6 +25,7 @@ import { AtivoEquipamento } from '../models/AtivoEquipamento.js'
 import { agregarAlertas, calcularKPIs, filtrarAlertas, SEVERIDADES, ORIGENS } from '../utils/alertcenter/alertDetectors.js'
 import { diagnosticarFicha } from '../utils/catalogo/fichaTecnicaMap.js'
 import { gerarChecklist } from '../utils/homologacao/homologacaoAssistida.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const router = Router()
 
@@ -109,7 +110,7 @@ async function auditar(req, acao, detalhe = null) {
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'alertcenter', acao, metodo: 'EVENT',
       path: detalhe ? String(detalhe).slice(0, 240) : '', status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

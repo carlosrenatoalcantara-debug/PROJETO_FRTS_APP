@@ -59,6 +59,7 @@ import {
 import { AuditLog } from '../models/AuditLog.js'
 // FV-INFRA-058: origem pública pela fonte única.
 import { urlPublica } from '../config/origens.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 // S8.4 — auditoria de ciclo de vida (reaproveita AuditLog; nunca quebra a request)
 async function auditarCiclo(req, acao, projetoId, detalhe = null) {
@@ -69,7 +70,7 @@ async function auditarCiclo(req, acao, projetoId, detalhe = null) {
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'fv', acao, metodo: 'EVENT',
       path: `projeto:${projetoId}${detalhe ? ' ' + String(detalhe).slice(0, 240) : ''}`, status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }
@@ -1813,7 +1814,7 @@ export const registrarAssinaturaComercial = async (req, res) => {
     const agora = new Date()
 
     // S4.3: trilha auditável — ip, user-agent, hashes, id único
-    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || req.socket?.remoteAddress || null
+    const ip = ipDoCliente(req)
     const user_agent = req.headers['user-agent'] || null
     const assinatura_id = `SIG-${papel.toUpperCase()}-${agora.getTime().toString(36)}`
 
@@ -1956,7 +1957,7 @@ export const criarRevisaoComercial = async (req, res) => {
 function _ipReal(req) {
   const fwd = req.headers['x-forwarded-for'] || ''
   const proxy_chain = fwd ? fwd.split(',').map(s => s.trim()).filter(Boolean) : []
-  const ip_real = req.ip || proxy_chain[0] || req.socket?.remoteAddress || null
+  const ip_real = ipDoCliente(req)   // atrás da Vercel, req.ip é a borda dela
   return { ip_real, forwarded_for: fwd || null, proxy_chain, user_agent: req.headers['user-agent'] || null }
 }
 

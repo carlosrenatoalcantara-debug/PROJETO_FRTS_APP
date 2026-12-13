@@ -9,6 +9,7 @@ import mongoose from 'mongoose'
 import { integrationsMemoryStore } from '../config/integrationsMemoryStore.js'
 import { authenticateToken } from '../security/auth-middleware.js'
 import { ApiKey } from '../models/ApiKey.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const router = express.Router()
 
@@ -145,7 +146,7 @@ router.post('/add-key', authenticateToken, async (req, res, next) => {
         keyId,
         integrationName,
         maskedKey: apiKey.slice(-4).padStart(apiKey.length, '*'),
-        ip: req.ip,
+        ip: ipDoCliente(req),
         userAgent: req.get('user-agent'),
       })
 
@@ -349,7 +350,7 @@ router.get('/keys/:keyId/decrypt', authenticateToken, async (req, res) => {
       // Update last used timestamp and access count
       storedKey.lastUsed = new Date()
       storedKey.accessCount = (storedKey.accessCount || 0) + 1
-      storedKey.lastAccessIp = req.ip
+      storedKey.lastAccessIp = ipDoCliente(req)
       await storedKey.save()
 
       // 📋 Log access
@@ -359,7 +360,7 @@ router.get('/keys/:keyId/decrypt', authenticateToken, async (req, res) => {
         keyId,
         integrationName: storedKey.integrationName,
         maskedKey: decryptedKey.slice(-4).padStart(8, '*'),
-        ip: req.ip,
+        ip: ipDoCliente(req),
       })
 
       // Return decrypted key (only to authenticated user)

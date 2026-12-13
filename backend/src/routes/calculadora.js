@@ -1,6 +1,7 @@
 import express from 'express'
 import { Lead } from '../models/Lead.js'
 import { criarLimitador } from '../services/limiteSolicitacoesSite.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const router = express.Router()
 
@@ -50,7 +51,7 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ erro: 'Consumo deve ser número > 0.' })
     }
 
-    const chave = { ip: req.ip || 'sem-ip', email: email.trim().toLowerCase() }
+    const chave = { ip: ipDoCliente(req), email: email.trim().toLowerCase() }
     const lim = limitadorCalculadora.verificar(chave)
     if (!lim.ok) {
       res.set('Retry-After', String(lim.espera_s))

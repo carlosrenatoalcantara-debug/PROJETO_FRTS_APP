@@ -20,6 +20,7 @@ import { podeDisparar, registrarDisparo } from '../services/mailRateLimit.js'
 
 // FV-INFRA-058: origem pública pela fonte única (resolvida na chamada).
 import { urlPublica } from '../config/origens.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 // Perfis autorizados a disparar reset/convite
 const PERFIS_GESTAO_ACESSO = ['admin', 'administrador', 'diretor']
 
@@ -32,7 +33,7 @@ async function auditarDelta(req, evento, alvo, delta) {
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'configuracoes', acao: evento, metodo: 'EVENT',
       path: `${alvo} ${JSON.stringify(delta).slice(0, 300)}`, status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

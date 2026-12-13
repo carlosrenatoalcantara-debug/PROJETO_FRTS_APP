@@ -6,6 +6,7 @@ import mongoose from 'mongoose'
 import { gerarPDFUnifilarStream } from '../utils/gerarPDFUnifilar.js'
 import { memoryStore } from '../config/memoryStorage.js'
 import { executarCalculosProjetoEV, obterModoOperacao, obterEspecificacaoConector } from '../utils/calculosCarregadorEV.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const usarMemoryStorage = () => mongoose.connection.readyState !== 1
 
@@ -20,7 +21,7 @@ async function _auditarEV(req, acao, alvo, detalhe = null) {
       modulo: 'ev', acao, metodo: 'EVENT',
       path: `${alvo}${detalhe ? ' ' + String(detalhe).slice(0, 200) : ''}`,
       status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

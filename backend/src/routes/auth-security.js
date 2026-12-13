@@ -12,6 +12,7 @@ import { hashToken, gerarToken, enviarEmail } from '../services/mailService.js'
 import { templateReset } from '../services/emailTemplates.js'
 import { urlPublica } from '../config/origens.js'
 import { limitePorChave } from '../security/limitePorChave.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const router = express.Router()
 const jwtService = new JWTService()
@@ -27,7 +28,7 @@ export const falhasPorIp = limitePorChave({ max: 30, janelaMs: QUINZE_MIN })
 const emailNormalizado = (e) => String(e ?? '').trim().toLowerCase()
 function freioLogin(req, res, next) {
   const conta = falhasPorConta.excedeu(emailNormalizado(req.body?.email))
-  const ip = falhasPorIp.excedeu(req.ip || 'sem-ip')
+  const ip = falhasPorIp.excedeu(ipDoCliente(req))
   const bloqueio = !conta.ok ? conta : (!ip.ok ? ip : null)
   if (!bloqueio) return next()
   res.set('Retry-After', String(bloqueio.espera_s))
@@ -53,7 +54,7 @@ router.post('/login', freioLogin, async (req, res, next) => {
       auditLogger.logAuthFailure({
         email: email || 'invalid',
         reason: 'INVALID_INPUT',
-        ip: req.ip,
+        ip: ipDoCliente(req),
         userAgent: req.get('user-agent'),
       })
       return res.status(400).json({
@@ -74,7 +75,7 @@ router.post('/login', freioLogin, async (req, res, next) => {
     // concedia sessão de administrador sem consultar o MongoDB.
     if (mongoose.connection.readyState !== 1) {
       auditLogger.logAuthFailure({
-        email, reason: 'DB_OFFLINE', ip: req.ip, userAgent: req.get('user-agent'),
+        email, reason: 'DB_OFFLINE', ip: ipDoCliente(req), userAgent: req.get('user-agent'),
       })
       return res.status(503).json({
         success: false,
@@ -87,8 +88,8 @@ router.post('/login', freioLogin, async (req, res, next) => {
     // permitiria enumerar usuários. O motivo real vai só para a auditoria.
     const negarCredencial = (reason) => {
       falhasPorConta.registrar(emailNormalizado(email))
-      falhasPorIp.registrar(req.ip || 'sem-ip')
-      auditLogger.logAuthFailure({ email, reason, ip: req.ip, userAgent: req.get('user-agent') })
+      falhasPorIp.registrar(ipDoCliente(req))
+      auditLogger.logAuthFailure({ email, reason, ip: ipDoCliente(req), userAgent: req.get('user-agent') })
       return res.status(401).json({
         success: false,
         error: 'Credenciais inválidas',
@@ -108,7 +109,7 @@ router.post('/login', freioLogin, async (req, res, next) => {
     // código próprio, é mais honesto que entregar uma sessão que não funciona.
     if (user.empresa_id == null) {
       auditLogger.logAuthFailure({
-        email, reason: 'TENANT_AUSENTE', ip: req.ip, userAgent: req.get('user-agent'),
+        email, reason: 'TENANT_AUSENTE', ip: ipDoCliente(req), userAgent: req.get('user-agent'),
       })
       return res.status(403).json({
         success: false,
@@ -136,7 +137,7 @@ router.post('/login', freioLogin, async (req, res, next) => {
       userId: user._id.toString(),
       email: user.email,
       method: 'password',
-      ip: req.ip,
+      ip: ipDoCliente(req),
       userAgent: req.get('user-agent'),
     })
 
@@ -156,7 +157,7 @@ router.post('/login', freioLogin, async (req, res, next) => {
   } catch (error) {
     auditLogger.logError(error, {
       endpoint: '/auth/login',
-      ip: req.ip,
+      ip: ipDoCliente(req),
     })
     next(error)
   }
@@ -241,7 +242,7 @@ router.post('/logout', authenticateToken, (req, res) => {
     userId: req.user.sub,
     email: req.user.email,
     method: 'logout',
-    ip: req.ip,
+    ip: ipDoCliente(req),
   })
 
   res.json({
@@ -265,7 +266,7 @@ router.post('/reset-password', async (req, res) => {
     if (!ValidationService.isValidEmail(email)) {
       return res.status(400).json({ success: false, error: 'Informe um e-mail válido.', code: 'INVALID_INPUT' })
     }
-    const ip = req.ip || 'sem-ip'
+    const ip = ipDoCliente(req)
     const lim = !pedidosResetPorIp.excedeu(ip).ok ? pedidosResetPorIp.excedeu(ip) : pedidosResetPorConta.excedeu(email)
     if (!lim.ok) {
       res.set('Retry-After', String(lim.espera_s))
@@ -311,7 +312,7 @@ router.post('/reset-password', async (req, res) => {
 export const tentativasRedefinirPorIp = limitePorChave({ max: 20, janelaMs: 60 * 60 * 1000 })
 router.post('/redefinir-senha', async (req, res) => {
   try {
-    const ipRedef = req.ip || 'sem-ip'
+    const ipRedef = ipDoCliente(req)
     if (!tentativasRedefinirPorIp.excedeu(ipRedef).ok) {
       return res.status(429).json({ success: false, error: 'Muitas tentativas. Tente mais tarde.', code: 'RATE_LIMIT_EXCEEDED' })
     }
@@ -340,7 +341,7 @@ router.post('/redefinir-senha', async (req, res) => {
     user.ativo = true                // ativa a conta no primeiro acesso (convite)
     await user.save()
 
-    auditLogger.logAuthSuccess({ userId: user._id.toString(), email: user.email, method: 'password_reset_consume', ip: req.ip })
+    auditLogger.logAuthSuccess({ userId: user._id.toString(), email: user.email, method: 'password_reset_consume', ip: ipDoCliente(req) })
     res.json({ success: true, message: 'Senha redefinida com sucesso. Você já pode entrar.' })
   } catch (error) {
     console.error('[AUTH] redefinir-senha:', error.message)

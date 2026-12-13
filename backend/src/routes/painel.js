@@ -10,6 +10,7 @@ import User from '../models/User.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { projetoEstaCongelado } from '@fortesolar/fv-shared/estados/congelamento'
 import { FREEZE_STATUS_TRAVADOS } from '@fortesolar/fv-shared/estados/governanca-freeze'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 /**
  * Painel executivo, health da plataforma e auditoria consultável (S7.3).
@@ -197,7 +198,7 @@ router.post('/evento', async (req, res) => {
     if (!_dbOk(res)) return
     const { acao, modulo = 'documentos', detalhe = null, projeto_id = null } = req.body || {}
     if (!acao) return res.status(400).json({ erro: 'acao é obrigatória' })
-    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null
+    const ip = ipDoCliente(req)
     await AuditLog.create({
       timestamp: new Date(),
       usuario: req.auth?.id || req.auth?.email || 'anonymous',

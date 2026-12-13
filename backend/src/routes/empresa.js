@@ -5,6 +5,7 @@ import { AuditLog } from '../models/AuditLog.js'
 import { validarFvPadroes } from '../dominio/empresa/fvPadroes.js'
 import { validarTextosProposta, SECOES, MARCADORES, TEXTOS_PADRAO, VALORES_PADRAO } from '../dominio/proposta/textosProposta.js'
 import { MATRIZ_RBAC, PERFIS, MODULOS, mesclarMatriz } from '../services/rbac.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 /**
  * Rotas de configuração institucional (S7.1 / S8.3.2) — singleton.
@@ -41,7 +42,7 @@ async function auditarEmpresa(req, acao, detalhe) {
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'configuracoes', acao, metodo: 'EVENT',
       path: String(detalhe).slice(0, 300), status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

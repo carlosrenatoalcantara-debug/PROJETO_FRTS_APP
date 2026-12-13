@@ -31,6 +31,7 @@ import {
 import { composicaoDoProjeto, composicaoSeparada } from '../services/arranjosService.js'
 import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js'
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const router = Router({ mergeParams: true })
 
@@ -60,7 +61,7 @@ async function _auditar(req, acao, projetoId, detalhe = null) {
       modulo: 'homologacao', acao, metodo: 'EVENT',
       path: `projeto:${projetoId}${detalhe ? ' ' + String(detalhe).slice(0, 240) : ''}`,
       status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }

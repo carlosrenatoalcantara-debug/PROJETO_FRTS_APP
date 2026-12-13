@@ -8,6 +8,8 @@
  *   lim.excedeu(chave)  → { ok: true } | { ok: false, espera_s }
  *   lim.registrar(chave); lim.limpar(chave)
  */
+import { ipDoCliente } from './ipDoCliente.js'
+
 export function limitePorChave({ max, janelaMs }, relogio = () => Date.now()) {
   const marcas = new Map()
   const recentes = (chave, agora) => (marcas.get(chave) ?? []).filter((t) => agora - t < janelaMs)
@@ -34,7 +36,7 @@ export function limitePorChave({ max, janelaMs }, relogio = () => Date.now()) {
 export function limitarPorIp({ max, janelaMs, mensagem = 'Muitas requisições. Tente novamente em instantes.' }) {
   const lim = limitePorChave({ max, janelaMs })
   return (req, res, next) => {
-    const chave = req.ip || 'sem-ip'
+    const chave = ipDoCliente(req)
     const r = lim.excedeu(chave)
     if (!r.ok) {
       res.set('Retry-After', String(r.espera_s))

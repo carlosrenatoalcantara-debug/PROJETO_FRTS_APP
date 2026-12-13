@@ -16,6 +16,7 @@ import { validarSolicitacao } from '../dominio/site/solicitacaoSite.js'
 import { limitadorSite } from '../services/limiteSolicitacoesSite.js'
 import { processarSolicitacao } from '../services/solicitacaoSiteService.js'
 import { normalizarOrigem } from '../config/origens.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 const PADRAO = ['https://www.fortesolar.com.br', 'https://fortesolar.com.br']
 
@@ -52,7 +53,7 @@ router.post('/solicitacoes', async (req, res) => {
   // Robô: responde como sucesso e não envia nada.
   if (v.robo) return res.json({ ok: true, equipe_notificada: true, confirmacao_enviada: true })
 
-  const chave = { ip: req.ip || 'sem-ip', email: v.dados.cliente.email || `tel:${v.dados.cliente.telefone}` }
+  const chave = { ip: ipDoCliente(req), email: v.dados.cliente.email || `tel:${v.dados.cliente.telefone}` }
   const lim = limitadorSite.verificar(chave)
   if (!lim.ok) {
     res.set('Retry-After', String(lim.espera_s))

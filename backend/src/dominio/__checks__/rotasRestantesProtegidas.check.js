@@ -173,6 +173,16 @@ const PERFIS = ['administrador', 'diretor', 'engenheiro', 'tecnico', 'comercial'
   ok(r.join() === '200,200,200,429' && outro.status === 200, `limitarPorIp: 4ª do mesmo IP 429, outro IP passa (${r.join()})`)
 }
 
+// IP real atrás da Vercel: x-real-ip manda; a borda (X-Forwarded-For) varia.
+{
+  const r = []
+  for (let i = 0; i < 4; i++) r.push((await chamar('GET', '/teste-limite', { ip: `18.230.25.${i}`, headers: { 'x-real-ip': '186.236.214.75' } })).status)
+  const vizinho = await chamar('GET', '/teste-limite', { ip: '18.230.25.0', headers: { 'x-real-ip': '186.236.214.76' } })
+  const { ipDoCliente } = await import('../../security/ipDoCliente.js')
+  ok(r.join() === '200,200,200,429' && vizinho.status === 200, `limite conta o visitante (x-real-ip), não a borda da Vercel (${r.join()}; vizinho ${vizinho.status})`)
+  ok(ipDoCliente({ headers: { 'x-real-ip': 'lixo' }, ip: '9.9.9.9' }) === '9.9.9.9', 'x-real-ip inválido: cai no req.ip')
+}
+
 // Token de proposta.
 {
   const t = Array.from({ length: 200 }, tokenPublicoAleatorio)

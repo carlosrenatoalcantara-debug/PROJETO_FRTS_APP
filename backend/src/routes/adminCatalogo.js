@@ -37,6 +37,7 @@ import {
   bulkExport,
 } from '../services/bulkOperationsService.js'
 import { BulkOperationLog } from '../models/BulkOperationLog.js'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 // S8.2: status documental do equipamento (COMPLETO/PENDENTE/INCOMPLETO)
 export function statusDocumental(eq) {
@@ -82,7 +83,7 @@ async function _auditCatalogo(req, acao, detalhe) {
       timestamp: new Date(), usuario: req.auth?.id || req.auth?.email || 'anonymous',
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'catalogo', acao, metodo: 'EVENT', path: detalhe || acao, status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }
@@ -916,7 +917,7 @@ router.patch('/equipamento/:id/aprovacao', async (req, res) => {
         timestamp: new Date(), usuario, perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
         modulo: 'catalogo', acao: 'CATALOGO_APROVACAO_ALTERADA', metodo: 'EVENT',
         path: `equip:${eq._id} ${anterior}→${status}${motivo ? ' (' + motivo + ')' : ''}`, status: 200,
-        ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+        ip: ipDoCliente(req),
       })
     } catch { /* silencioso */ }
 

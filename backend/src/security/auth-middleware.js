@@ -4,6 +4,7 @@
  */
 
 import JWTService from './jwt.js';
+import { ipDoCliente } from './ipDoCliente.js'
 
 const jwtService = new JWTService();
 
@@ -195,7 +196,7 @@ export const createRateLimiter = (maxAttempts = 5, windowMs = 15 * 60 * 1000) =>
   const attempts = new Map();
 
   return (req, res, next) => {
-    const ip = req.ip || req.connection.remoteAddress;
+    const ip = ipDoCliente(req);
     const now = Date.now();
 
     if (!attempts.has(ip)) {
@@ -291,7 +292,7 @@ export const auditLogger = (req, res, next) => {
       empresa: req.auth?.empresa_id || null,
       method: req.method,
       path: req.path,
-      ip: req.ip,
+      ip: ipDoCliente(req),
       userAgent: req.get('user-agent'),
       statusCode: res.statusCode,
       duration: duration,

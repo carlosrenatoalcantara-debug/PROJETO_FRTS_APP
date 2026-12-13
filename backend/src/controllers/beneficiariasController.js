@@ -17,6 +17,7 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import { AuditLog } from '../models/AuditLog.js'
 import { validarRateio, calcularSomaRateio, MODALIDADES_GD } from '../utils/beneficiarias/beneficiariaRateio.js'
 import mongoose from 'mongoose'
+import { ipDoCliente } from '../security/ipDoCliente.js'
 
 // ── Auditoria ───────────────────────────────────────────────────────────────
 async function auditar(req, acao, projetoId, detalhe = null) {
@@ -27,7 +28,7 @@ async function auditar(req, acao, projetoId, detalhe = null) {
       perfil: req.auth?.perfil || null, empresa: req.auth?.empresa_id || null,
       modulo: 'fv', acao, metodo: 'EVENT',
       path: `projeto:${projetoId}${detalhe ? ' ' + String(detalhe).slice(0, 200) : ''}`, status: 200,
-      ip: (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || null,
+      ip: ipDoCliente(req),
     })
   } catch { /* silencioso */ }
 }
