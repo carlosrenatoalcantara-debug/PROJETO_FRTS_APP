@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import TemplatesConfig from '../components/configuracoes/TemplatesConfig'
 import PoliticaComercialConfig from '../components/configuracoes/PoliticaComercialConfig'
 import FvPadroesConfig from '../components/configuracoes/FvPadroesConfig'
+import TextosPropostaFvConfig from '../components/configuracoes/TextosPropostaFvConfig'
 import PoliticaComercialFvConfig from '../components/configuracoes/PoliticaComercialFvConfig'
 import Card, { CardHeader, CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -707,6 +708,8 @@ export default function Configuracoes() {
           <PoliticaComercialFvConfig />
           {/* Padrões do módulo FV (eficiência padrão — afeta geração e retorno) */}
           <FvPadroesConfig />
+          {/* FV-ORC-001 — textos fixos da proposta FV de grupo */}
+          <TextosPropostaFvConfig />
           {/* FEATURE-004 — Política Comercial EV */}
           <PoliticaComercialConfig />
         </>
