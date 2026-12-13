@@ -159,3 +159,35 @@ Riscos técnicos incluem diferenças de semântica/unidade entre fabricantes, du
 - **Arquivos removidos na diferença EI360-01:** nenhum.
 - **Main, merge e deploy:** esta execução não alterou a branch `main`, não fez merge e não realizou deploy. Também não executou migrations nem escreveu em banco de produção.
 - **Limite de verificação:** como não houve checkout Git local neste ambiente, a confirmação é baseada nas operações e metadados observados via GitHub para a branch alvo; não foi feita inspeção de estado de working tree local.
+
+## Adendo â€” ValidaÃ§Ã£o final executada em ambiente local
+
+- Data/hora: 2026-12-13 10:49:33 -03:00
+- Branch testada: eature/ei360
+- Commit testado: $testedHead
+- DependÃªncias: restauradas por 
+pm ci usando ackend/package-lock.json.
+- VersÃµes instaladas confirmadas:
+
+`	ext
+forte-solar-backend@1.0.0 C:\Users\Forte Solar\Documents\Codex\EI360-validacao\backend
++-- express@4.22.2
++-- jsonwebtoken@9.0.3
++-- mongodb-memory-server@11.2.0
+`-- mongoose@9.7.3
+
+`
+
+| SuÃ­te | Executados | Aprovados | Reprovados |
+|---|---:|---:|---:|
+| FundaÃ§Ã£o EI360 | 8 | 8 | 0 |
+| IntegraÃ§Ã£o Express/MongoDB | 6 | 6 | 0 |
+| RegressÃ£o de seguranÃ§a de ativos | 5 | 5 | 0 |
+| **Total** | **19** | **19** | **0** |
+
+- Sintaxe: aprovada em 13 arquivos JavaScript/ESM.
+- Express e MongoDB Memory Server: a suÃ­te de integraÃ§Ã£o executou e passou.
+- Ãndices: criaÃ§Ã£o verificada no banco efÃªmero; os trÃªs Ã­ndices de conexÃ£o, os trÃªs Ã­ndices de telemetria e a unicidade da chave de idempotÃªncia foram confirmados.
+- Isolamento, ativo fora do tenant, deduplicaÃ§Ã£o, consulta histÃ³rica e proteÃ§Ã£o de credenciais: cobertos pela suÃ­te de integraÃ§Ã£o/fundaÃ§Ã£o; todos os testes listados acima passaram.
+- LimitaÃ§Ã£o operacional: esta execuÃ§Ã£o nÃ£o acessou banco real, nÃ£o realizou migrations, deploy ou merge.
+- Logs completos da execuÃ§Ã£o: .ei360-validation-logs/ no checkout local.
