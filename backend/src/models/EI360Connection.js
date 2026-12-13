@@ -3,12 +3,12 @@ import { EI360_PROVIDER_KEYS } from '../ei360/connectorRegistry.js'
 import { isEncryptedEi360Secret } from '../services/ei360SecretService.js'
 
 const ei360ConnectionSchema = new mongoose.Schema({
-  empresa_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', required: true, index: true },
-  cliente_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Cliente', default: null, index: true },
-  ativo_id: { type: mongoose.Schema.Types.ObjectId, ref: 'AtivoEquipamento', default: null, index: true },
-  provider: { type: String, enum: EI360_PROVIDER_KEYS, required: true, index: true },
+  empresa_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', required: true },
+  cliente_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Cliente', default: null },
+  ativo_id: { type: mongoose.Schema.Types.ObjectId, ref: 'AtivoEquipamento', default: null },
+  provider: { type: String, enum: EI360_PROVIDER_KEYS, required: true },
   provider_account_ref: { type: String, default: null, maxlength: 200 },
-  status: { type: String, enum: ['pending', 'active', 'revoked', 'error'], default: 'pending', index: true },
+  status: { type: String, enum: ['pending', 'active', 'revoked', 'error'], default: 'pending' },
   scopes: { type: [String], default: [] },
   consent_granted_at: { type: Date, default: null },
   consent_revoked_at: { type: Date, default: null },
@@ -23,7 +23,9 @@ const ei360ConnectionSchema = new mongoose.Schema({
   toObject: { transform: (_doc, ret) => { delete ret.secret_ciphertext; return ret } },
 })
 
-ei360ConnectionSchema.index({ empresa_id: 1, provider: 1, status: 1 })
+ei360ConnectionSchema.index({ empresa_id: 1, provider: 1, status: 1 }, { name: 'ei360_tenant_provider_status' })
+ei360ConnectionSchema.index({ empresa_id: 1, cliente_id: 1, provider: 1, status: 1 }, { name: 'ei360_tenant_client_provider_status' })
+ei360ConnectionSchema.index({ empresa_id: 1, ativo_id: 1, provider: 1, status: 1 }, { name: 'ei360_tenant_asset_provider_status' })
 ei360ConnectionSchema.pre('validate', function validarCifraDeSegredos() {
   if (this.secret_ciphertext && !isEncryptedEi360Secret(this.secret_ciphertext)) {
     this.invalidate('secret_ciphertext', 'Credenciais precisam estar cifradas.')
