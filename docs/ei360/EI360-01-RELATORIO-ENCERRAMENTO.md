@@ -120,10 +120,17 @@ Executados em espelho local da branch, porque o checkout Git não pôde ser obti
 |---|---|
 | `npm run test:ei360:foundation` | Na EI360-01 anterior à revisão: 7 aprovados, 0 falhas. Foi acrescentado um teste para chave criptográfica (a suíte passa a conter 8), mas não foi executada após a revisão por falta de dependências instaladas no espelho local. |
 | `node --test tests/ativos/ativoSeguranca.test.mjs` | 5 testes aprovados, 0 falhas, como regressão do fluxo de segurança de ativos. |
-| `node --check` nos arquivos JS afetados | Sintaxe aprovada nos 11 arquivos JavaScript da alteração. |
-
+| `node --check` nos arquivos JS afetados | Sintaxe aprovada nos 11 arquivos JavaScript da alteração original. |
 | `npm run test:ei360:integration` | Suíte adicionada. Tentativa local parou antes dos testes: não havia dependência `mongoose` instalada no espelho de execução (`ERR_MODULE_NOT_FOUND`). Nenhum caso da suíte foi contado como aprovado. |
 | `node --check` em `integration.test.mjs` | Sintaxe aprovada. |
+
+### Operação — avaliação final
+
+- **Índices:** foram removidos índices escalares redundantes que duplicavam prefixos dos índices compostos. Conexões têm índices por tenant/provedor/estado e por tenant + cliente/ativo; telemetria tem índice único de idempotência e linhas históricas tenant/ativo ou tenant/métrica. Não há unicidade em conexões, permitindo fontes/contas alternativas.
+- **Aplicação de índices:** nenhum índice foi aplicado em banco de produção. `syncIndexes()` aparece apenas na suíte contra MongoDB efêmero e ainda aguarda execução num ambiente com dependências instaladas.
+- **Criptografia:** EI360 falha fechado se `ENCRYPTION_KEY` não for uma string hex válida de 32 bytes. Rotação e recriptografia de registros existentes não estão implementadas.
+- **Logs e falhas:** a aplicação existente registra método/caminho; a ingestão não registra payload ou credenciais e mascara exceções do conector. Falhas de normalização, validação de ativo e persistência não atualizam uniformemente `last_sync_status`; padronizar status/retentativas/observabilidade antes de operar sincronização contínua.
+- **Retenção:** sem política de retenção/expurgo para telemetria.
 
 ### Não executados e limitações
 
