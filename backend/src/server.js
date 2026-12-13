@@ -82,6 +82,7 @@ import rotasPublico from './routes/publico.js'
 import rotasEmpresa from './routes/empresa.js'
 import rotasGestao from './routes/gestao.js'
 import rotasAtivos from './routes/ativos.js'   // P1-ASSET-CORE-01
+import rotasEi360 from './routes/ei360.js'   // EI360-01 foundation
 import rotasPainel from './routes/painel.js'
 import rotasAlertCenter from './routes/alertcenter.js'   // S8.8
 import rotasCatalogoDiagnostico from './routes/catalogoDiagnostico.js'  // CAT-P0-UNIFY
@@ -256,6 +257,7 @@ app.get('/api/minhas-permissoes', async (req, res) => {
 })
 app.use('/api/gestao',       GESTAO, exigirOrganizacao, rotasGestao)    // S7.2
 app.use('/api/ativos',       protegerBloco('fv.engenharia'), exigirOrganizacao, rotasAtivos)    // P1-ASSET-CORE-01 — Gêmeo Digital
+app.use('/api/ei360',        protegerBloco('fv.engenharia'), exigirOrganizacao, rotasEi360)  // EI360-01 — módulo nativo, tenant-scoped
 app.use('/api/painel',       PAINEL, exigirOrganizacao, rotasPainel)    // S7.3 — painel executivo, health, auditoria
 app.use('/api/alertcenter',  PAINEL_FV, exigirOrganizacao, rotasAlertCenter)  // S8.8 — AlertCenter unificado
 app.use('/api/catalogo',     rotasCatalogoDiagnostico)  // CAT-P0-UNIFY — diagnóstico (read-only)
