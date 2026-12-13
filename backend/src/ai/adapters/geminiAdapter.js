@@ -35,7 +35,7 @@ export class GeminiAdapter extends BaseAdapter {
     if (this._extrator) return this._extrator(input, getGoogleKey())
     // Reuso da lógica unificada existente (SSOT — não duplica prompt).
     const { extrairComGemini } = await import('../../controllers/datasheetGeminiUnificado.js')
-    const raw = await extrairComGemini(input?.pdfBuffer, input?.tipoEsperado || 'auto')
+    const raw = await extrairComGemini(input?.pdfBuffer, input?.tipoEsperado || 'auto', { forcarReprocessamento: !!input?.semCache, dicas: input?.dicas || '' })
     return raw?.dados || raw
   }
 

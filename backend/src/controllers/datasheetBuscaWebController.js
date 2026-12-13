@@ -23,7 +23,7 @@ export async function buscarNaWeb(req, res) {
   const equipamento = { tipo, fabricante, modelo, especificacoes: {} }
   const leituras = []   // guarda a leitura completa: a busca devolve só a variante escolhida
   const extrair = async (buf) => {
-    const r = (await extrairVariantesDoPdf(buf, { tipoEsperado: tipo })).r
+    const r = (await extrairVariantesDoPdf(buf, { tipoEsperado: tipo, fabricante })).r
     if (r?.itens?.length) leituras.push(r)
     return r
   }

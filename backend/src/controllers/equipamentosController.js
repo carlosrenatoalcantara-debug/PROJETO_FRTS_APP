@@ -16,6 +16,7 @@ import { gerarComFallback } from '../ai/geminiModelos.js'
 import { normalizarTipo, ehCarregadorEV } from '../utils/catalogo/tipoEquipamento.js'
 import { catalogoFlags } from '../config/catalogoFlags.js'
 import { projetosQueUsam, mensagemEmUso } from '../services/usoEquipamento.js'
+import { registrarCaso } from '../services/leitorAprendizado.js'
 
 const usarMemoryStorage = () => mongoose.connection.readyState !== 1
 
@@ -394,6 +395,12 @@ export const atualizarEquipamento = async (req, res) => {
 
     // .save() dispara pre('save') → processarEquipamento → qualidade recalculada
     await equipamento.save()
+    // Etapa 4: ficha do fabricante aceita pelo operador (painel do AE) = caso do placar do leitor.
+    const urlFicha = equipamento.ficha_fabricante?.fonte?.url
+    if (ficha_fabricante && urlFicha) {
+      registrarCaso(equipamento, { url: urlFicha, sha256: equipamento.ficha_fabricante?.fonte?.sha256 ?? null, origem: 'ae_aprovada' })
+        .catch((e) => console.warn('[equipamentos] caso do placar não registrado:', e?.message))
+    }
 
     console.log('✓ Equipamento atualizado (com qualidade recalculada):', id)
     res.json(equipamento)

@@ -34,7 +34,7 @@ export async function buscarFichaDoEquipamento(req, res) {
       url: texto(req.body?.url),
       variante: texto(req.body?.variante),
       refazer: ['1', 'true', 'sim'].includes(String(req.body?.refazer ?? '').toLowerCase()),
-      extrair: async (buf) => (await extrairVariantesDoPdf(buf, { tipoEsperado: equipamento.tipo })).r,
+      extrair: async (buf) => (await extrairVariantesDoPdf(buf, { tipoEsperado: equipamento.tipo, fabricante: equipamento.fabricante })).r,
     })
     res.json({ ok: true, ...r })
   } catch (err) {

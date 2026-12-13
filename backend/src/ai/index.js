@@ -48,7 +48,9 @@ export function getOrchestrator() {
         },
         gemini: async (input) => {
           const { extrairComGemini } = await import('../controllers/datasheetGeminiUnificado.js')
-          const raw = await extrairComGemini(input.pdfBuffer, input.tipoEsperado || 'auto')
+          const raw = await extrairComGemini(input.pdfBuffer, input.tipoEsperado || 'auto', {
+            forcarReprocessamento: !!input.semCache, dicas: input.dicas || '',
+          })
           // Falha do Gemini deve ser HONESTA: lança para o breaker/health registrarem
           // e a cascata seguir ao próximo provider (em vez de virar identidade nula).
           if (raw && raw.sucesso === false) throw new Error(raw.erro || 'Gemini falhou')

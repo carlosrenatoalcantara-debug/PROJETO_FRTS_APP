@@ -13,6 +13,7 @@ import { getOrchestrator } from '../ai/index.js'
 import { precisaOCR, extrairTextoOCR } from '../ai/ocr.js'
 import { compactarPdf } from '../ai/compactarPdf.js'
 import { estadoDaLeitura, mensagemDoEstado, ESTADO_LEITURA } from '../dominio/leitura/estadoLeitura.js'
+import { dicasParaLeitura } from '../services/leitorAprendizado.js'
 
 /**
  * PDF → variantes extraídas, pelo pipeline único (texto do PDF → OCR local se
@@ -21,7 +22,15 @@ import { estadoDaLeitura, mensagemDoEstado, ESTADO_LEITURA } from '../dominio/le
  *
  * @returns {Promise<{r: object, textoOCR: string, origemTexto: string, orch: object}>}
  */
-export async function extrairVariantesDoPdf(pdfBuffer, { tipoEsperado = 'inversor' } = {}) {
+/**
+ * @param {object} [o]
+ * @param {string} [o.tipoEsperado]
+ * @param {string} [o.fabricante]  conhecido antes da leitura (Safira, AE, busca): habilita as correções conhecidas
+ * @param {boolean} [o.semCache]   relê de verdade (placar)
+ * @param {boolean|null} [o.comDicas]  força ligar/desligar as correções (placar A/B); null = LEITOR_DICAS
+ * @param {string} [o.excluirModelo]  placar: o caso medido não recebe as próprias correções
+ */
+export async function extrairVariantesDoPdf(pdfBuffer, { tipoEsperado = 'inversor', fabricante = null, semCache = false, comDicas = null, excluirModelo = null } = {}) {
   // Extração de TEXTO da camada do PDF (pdf-parse) — alimenta a cascata.
   let textoOCR = ''
   try {
@@ -48,7 +57,9 @@ export async function extrairVariantesDoPdf(pdfBuffer, { tipoEsperado = 'inverso
 
   const orch = getOrchestrator()
   const pdfIA = await compactarPdf(pdfBuffer)
-  const r = await orch.extrairMulti({ pdfBuffer: pdfIA, textoOCR, tipoEsperado, origemTexto })
+  const dicas = await dicasParaLeitura({ tipo: tipoEsperado, fabricante, ligado: comDicas, excluirModelo })
+  const r = await orch.extrairMulti({ pdfBuffer: pdfIA, textoOCR, tipoEsperado, origemTexto, semCache, dicas })
+  if (dicas) r.dicas_usadas = true
   // Estado honesto da leitura (cota ≠ ilegível ≠ sem modelos) — vai junto do resultado.
   r.estado = estadoDaLeitura(r, textoOCR)
   r.mensagem = mensagemDoEstado(r.estado)

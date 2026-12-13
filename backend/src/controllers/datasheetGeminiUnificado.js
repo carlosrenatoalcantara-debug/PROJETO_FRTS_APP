@@ -278,7 +278,9 @@ RETORNE EXATAMENTE ESTE JSON:
  * @param {boolean} [opcoes.forcarReprocessamento]  Ignora cache mesmo se existir
  */
 export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes = {}) {
-  const { arquivo_nome = null, forcarReprocessamento = false } = opcoes
+  const { arquivo_nome = null, dicas = '' } = opcoes
+  // Com correções conhecidas (treino) o resultado é outro: nem lê nem grava o cache.
+  const forcarReprocessamento = !!opcoes.forcarReprocessamento || !!dicas
 
   // ── STEP 1: Compute hash SHA-256 ─────────────────────────────────────────
   let hashPdf = null
@@ -337,7 +339,7 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
 
     // Preparar a chamada para Gemini
     const base64Data = pdfBuffer.toString('base64')
-    const prompt = montarPromptGemini(tipoDocumento)
+    const prompt = montarPromptGemini(tipoDocumento) + (dicas ? `\n\n${dicas}` : '')
 
     const requestBody = {
       contents: [{
@@ -414,7 +416,7 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
     }
 
     // ── STEP 4: Persiste no cache ─────────────────────────────────────────────
-    if (hashPdf) {
+    if (hashPdf && !dicas) {
       salvarCache(hashPdf, resultado, {
         arquivo_nome,
         versao_parser: VERSAO_PARSER,

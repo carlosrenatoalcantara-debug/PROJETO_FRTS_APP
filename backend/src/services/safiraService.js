@@ -18,6 +18,7 @@ import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
+import { registrarCaso } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
 import { ORIGEM_DOCUMENTO } from '../dominio/equipamento/fichaFabricante.js'
@@ -34,9 +35,9 @@ export class ErroSafira extends Error {
   constructor(codigo, mensagem) { super(mensagem); this.codigo = codigo }
 }
 
-async function extrairPadrao(buf, tipo) {
+async function extrairPadrao(buf, tipo, fabricante = null) {
   const { extrairVariantesDoPdf } = await import('../controllers/datasheetMultiController.js')
-  return (await extrairVariantesDoPdf(buf, { tipoEsperado: tipo })).r
+  return (await extrairVariantesDoPdf(buf, { tipoEsperado: tipo, fabricante })).r
 }
 
 /** Rodada em andamento (trava). Rodada parada há mais de 2 h é considerada morta. */
@@ -176,7 +177,7 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoe
       `O cadastro chama o equipamento de "${equipamento.modelo}", sem o código da série. `
       + 'Nenhuma busca identifica a ficha certa assim: corrija o modelo no cadastro (o código da etiqueta ou da nota) e peça à Safira de novo.')
   }
-  const ext = (buf) => extrair(buf, equipamento.tipo)
+  const ext = (buf) => extrair(buf, equipamento.tipo, equipamento.fabricante)
   // 0. ficha da série já achada para um irmão (mesmo PDF lista este modelo).
   const daSerie = urlDaSerie(equipamento, fichas)
   if (daSerie) {
@@ -360,6 +361,11 @@ export async function aprovarProposta(id, campos, por = null, { valores = null, 
     }
   }
   await equipamento.save()
+  // Etapa 4: ficha com link + valores aprovados por uma pessoa = caso do placar do leitor.
+  if (proposta.fonte?.url) {
+    registrarCaso(equipamento, { url: proposta.fonte.url, sha256: proposta.ficha?.fonte?.sha256 ?? null })
+      .catch((e) => console.warn('[safira] caso do placar não registrado:', e?.message))
+  }
 
   proposta.status = STATUS_PROPOSTA.APROVADA
   proposta.decidida_em = new Date()
