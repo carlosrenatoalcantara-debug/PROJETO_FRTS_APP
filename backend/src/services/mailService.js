@@ -156,7 +156,10 @@ export async function enviarEmail({ to, subject, html, text, replyTo = null }) {
   const { status, corpo } = await chamarApi(payload)
   if (status !== 200 && status !== 201) {
     // A mensagem do ZeptoMail entra no erro; o token nunca é registrado.
-    const detalhe = corpo?.data?.message || corpo?.message || `HTTP ${status}`
+    // O ZeptoMail devolve o erro em `error: { code, message, details: [{ code, message }] }`.
+    const e = corpo?.error
+    const det = Array.isArray(e?.details) ? e.details.map((d) => [d?.code, d?.message].filter(Boolean).join(' ')).join('; ') : ''
+    const detalhe = [`HTTP ${status}`, e?.code, e?.message, det, corpo?.data?.message, corpo?.message].filter(Boolean).join(' — ')
     throw new Error(`ZeptoMail recusou o envio: ${detalhe}`)
   }
   return { enviado: true, messageId: corpo?.request_id || null }
