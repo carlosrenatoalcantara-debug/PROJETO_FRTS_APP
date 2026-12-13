@@ -13,7 +13,7 @@ A base contém cadastro de empresas, clientes, ativos, beneficiários e faturas,
 Achados principais:
 
 - O modelo de ativos guarda fabricante/modelo e credenciais, mas não inclui tipo medidor nem histórico temporal de leituras.
-- **Risco alto de segredo:** o controller de ativos retorna objeto integral. A atualização copia conectividade diretamente e pode persistir senha Wi-Fi sem cifra e devolvê-la na resposta.
+- **Risco alto de segredo (P1):** os endpoints gerais de criar/listar/ler/atualizar ativos podem persistir ou devolver conectividade.senha_wifi em claro; o endpoint de comissionamento por QR cifra e mascara esse campo. O código prova comportamento da API, mas não prova exposição de valores reais em produção.
 - O fluxo de faturas é dividido: PDFs sem texto extraível não têm OCR garantido; o parser “universal” documenta fallback OCR que não é chamado no caminho examinado; intake service não está montado no servidor.
 - Beneficiárias armazenam rateio e vigência, mas isso não é ledger de créditos. Não foi encontrada conciliação entre geração, consumo, injeção e compensação.
 - APIs diretas de fabricantes, SolarZ e integração Tuya multi-cliente são opções/decisões documentadas, não conectores comprovados no código.
@@ -47,7 +47,7 @@ Inspecionei arquivos no branch remoto feature/ei360 por GitHub. O clone local fa
 | Medidores diversos | Ausente na cadeia examinada | Tipo e série temporal de medidor não encontrados |
 | OCR/faturas | Parcial | Imagem tem caminhos de visão; PDF escaneado sem fallback consistente |
 | Conciliação/créditos | Não localizada | Sem ledger energético e sem série canônica observada |
-| Segredos | Risco alto | Serialização ampla e caminho de escrita sem proteção uniforme |
+| Segredos | P1 / alto | CRUD geral expõe valor sem máscara; armazenamento depende do caminho de escrita |
 | Testes | Não executados | Sem checkout local reproduzível |
 
 ## 4. Evidências e análise
@@ -147,7 +147,7 @@ Derivar tenant da sessão, nunca do payload. Cifrar segredos server-side e não 
 
 | Prioridade | Risco | Tratamento |
 |---|---|---|
-| P0 | Segredos expostos ou escritos em claro | Revisar writes, respostas, logs, legado e testes antes de novas credenciais |
+| P1 / alto | Senha Wi-Fi pode ser escrita/lida em claro pelos endpoints gerais de ativos | Restringir escrita, mascarar respostas, revisar legado e testar antes de novas credenciais |
 | P1 | Isolamento incerto na rota legada de fatura/debug | Revisar consultas e testar entre tenants |
 | P1 | Créditos/saldos não reproduzíveis | Ledger e conciliação por competência com provenance |
 | P1 | APIs com licença, quota ou dados insuficientes | Validar autorização, custo, escopo e histórico |
@@ -188,6 +188,63 @@ Dias-pessoa de engenharia, sem espera por fabricantes/homologação; incerteza a
 
 ## 9. Conclusão e estado
 
-Cadastro, tenancy e workflow de faturas podem ser reutilizados com revisão; EI360 ainda precisa do domínio de conexões, telemetria temporal, proveniência e ledger. SolarZ é fallback documentado, não integração validada. Tuya é candidata, sem fluxo multi-cliente comprovado. O risco de segredo merece precedência.
+Cadastro, tenancy e workflow de faturas podem ser reutilizados com revisão; EI360 ainda precisa do domínio de conexões, telemetria temporal, proveniência e ledger. SolarZ é fallback documentado, não integração validada. Tuya é candidata, sem fluxo multi-cliente comprovado. O achado de segredo é classificado como alto (P1): há comportamento inseguro comprovado na API, mas não evidência de exposição de senhas reais nem de acesso cross-tenant.
 
 Esta entrega altera somente documentação no branch dedicado. Não houve alteração funcional, migration, deploy, merge ou operação em produção. Testes não foram executados devido à falta de checkout local. **Auditoria concluída; aguardando aprovação explícita.**
+
+
+## 10. Esclarecimento do achado de senha Wi-Fi
+
+Este complemento especifica origem, armazenamento, exposição e fronteira de tenant do achado. Não inclui nem reproduz valores de senha.
+
+### Arquivos, funções e endpoints
+
+O comportamento está em backend/src/controllers/ativosController.js e as rotas são declaradas em backend/src/routes/ativos.js. O grupo é montado em backend/src/server.js sob protegerBloco('fv.engenharia') e exigirOrganizacao.
+
+| Endpoint/função | Comportamento observado |
+|---|---|
+| POST /api/ativos/scan — scanEtiqueta | Recebe texto de QR no corpo ou foto da etiqueta via OCR. O parser pode devolver wifi_senha em campos e o texto normalizado em texto_bruto. Não persiste no banco nesse endpoint. |
+| POST /api/ativos — criarAtivo | Copia o corpo para o modelo e salva; se o corpo contiver conectividade.senha_wifi, este caminho não chama criptografar. A resposta retorna o documento inteiro. |
+| GET /api/ativos/:id — buscarAtivo | Busca com aplicarEscopo, mas responde o ativo integral, incluindo conectividade. |
+| GET /api/ativos/projeto/:id — listarAtivosProjeto | Também devolve documentos integrais e, portanto, pode incluir o campo. |
+| PUT /api/ativos/:id — atualizarAtivo | Atribui conectividade diretamente, salva e responde com ativo.toObject(); não cifra nem mascara o campo. |
+| POST /api/ativos/qr/:qr/comissionar — comissionarPorQr | Recebe wifi_senha, cifra com criptografar antes de persistir e mascara o segredo na resposta/histórico. |
+| GET /api/ativos/qr/:qr — consultarPorQr | Projeta campos permitidos e devolve apenas senha_definida booleana. |
+
+### Origem e significado do campo
+
+O código não identifica a senha como senha do roteador do cliente. A função scanEtiqueta e o serviço etiquetaParser extraem SSID/senha do texto do QR ou OCR de uma etiqueta de equipamento, com rótulos genéricos como PWD, PASSWORD, WIFIKEY e KEY. O nome do modelo é conectividade.senha_wifi. Isso sugere credencial Wi-Fi anunciada pelo equipamento/etiqueta (por exemplo, ponto de acesso local do inversor ou logger), mas o código não consegue provar fabricante, dispositivo nem finalidade concreta. O endpoint geral também aceita payload fornecido pelo chamador; portanto, a origem efetiva depende do dado enviado.
+
+### Banco e forma de armazenamento
+
+Sim: AtivoEquipamento define conectividade.senha_wifi como String persistida no documento MongoDB. Em criarAtivo e atualizarAtivo a atribuição direta não chama criptografar; esses caminhos podem gravar plaintext. O comissionamento por QR é diferente: chama criptografar com AES-256-GCM do EncryptionService e prefixo ENCv1:. O helper de descriptografia conserva compatibilidade com registros legados em texto claro. Não foi consultada a base de dados, portanto não se sabe se há valores reais, quantos registros seriam afetados, nem a forma efetiva dos registros já armazenados.
+
+### Respostas, logs, frontend e arquivos
+
+- **Respostas API:** comprovado no código. criarAtivo retorna doc.toObject(); buscarAtivo e listarAtivosProjeto devolvem os documentos; atualizarAtivo retorna ativo.toObject(). Assim, se o campo estiver presente em claro no documento, ele é transmitido sem máscara. A rota scanEtiqueta também retorna campos extraídos e texto_bruto normalizado; um QR/etiqueta que contenha senha pode expô-la na resposta de análise mesmo sem salvamento.
+- **Logs backend:** não encontrei caminho de log que registre explicitamente o corpo ou o valor da senha. O logger global registra método/caminho; auditLogger registra metadados da requisição, sem body/resposta. Logo, logging da senha não está comprovado.
+- **Frontend:** a auditoria confirmou que o backend envia o campo nos endpoints gerais. Não confirmou, por inspeção integral de todas as telas, se o frontend o renderiza, conserva em storage ou grava em logs. Qualquer consumidor desses endpoints recebe o dado no payload.
+- **Arquivos:** scanEtiqueta processa upload em memória e não o persiste nesse caminho. Não foi comprovado arquivo gerado com a senha. Um documento ativo armazenado no MongoDB é a persistência relevante demonstrada pelo modelo/controller.
+
+### Acesso entre usuários e empresas
+
+O grupo /api/ativos é protegido por permissão do bloco engenharia e exigirOrganizacao. Buscar, listar e atualizar aplicam aplicarEscopo; criar aplica carimbarTenant. Portanto, **não há evidência nos caminhos examinados de que um usuário de outra empresa consiga cruzar o tenant**, desde que o middleware/helper e os dados de tenant estejam corretos. Não foram executados testes cross-tenant nem consultada a base. Dentro da empresa, todo usuário autorizado pelo guard de engenharia que consiga chamar os endpoints pode receber a senha nos payloads. A separação real de papéis dentro desse bloco não foi testada.
+
+### Classificação calibrada
+
+**Gravidade: alta (P1) para confidencialidade, como comportamento inseguro comprovado no código.** A API tem caminhos que aceitam/persistem ou devolvem o campo sem cifra/máscara; a rota scan também pode devolver o segredo reconhecido. **Não é comprovada exposição de valores reais, exploração por usuário não autorizado ou acesso cross-tenant.** A gravidade operacional deve ser confirmada após inventário dos registros e validação dos papéis e dados em ambiente autorizado. A classificação anterior P0 foi excessiva para o que se comprovou e fica substituída por P1/alto.
+
+## 11. Status do monitoramento de inversores
+
+Monitoramento deve ser tratado como **funcionalidade planejada/em andamento parcial e ainda não implementada integralmente**, não como regressão ou falha de funcionalidade existente. Há estruturas iniciais no código:
+- registry de monitoramento no modelo AtivoEquipamento para portal, plant_id, gateway/logger, URL e credenciais;
+- endpoints para salvar/consultar esse registry, com credenciais de monitoramento cifradas e respostas sem o segredo;
+- medições de campo manuais embutidas em ativo;
+- comentários de rota que indicam expressamente ausência de APIs externas/telemetria.
+
+Essas estruturas guardam cadastro e medições manuais; não provam coleta automática de fabricante, SolarZ ou Tuya, sincronização temporal de geração, jobs/retries, histórico de leituras de inversor ou alerta operacional. A ausência desses componentes é lacuna de escopo planejado do EI360, não regressão de comportamento previamente disponível.
+
+Evidências adicionais:
+- [rotas/ativos.js — scan, monitoramento e medições manuais](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/routes/ativos.js)
+- [ativosController.js — scan e comissionamento](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/controllers/ativosController.js#L149)
+- [AtivoEquipamento.js — registry reservado e credenciais](https://github.com/carlosrenatoalcantara-debug/PROJETO_FRTS_APP/blob/feature/ei360/backend/src/models/AtivoEquipamento.js#L86)
