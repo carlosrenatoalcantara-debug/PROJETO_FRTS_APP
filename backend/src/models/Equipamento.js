@@ -1,12 +1,14 @@
 import mongoose from 'mongoose'
 import { processarEquipamento, aplicarResultadoNoDoc } from '../services/catalogoQualidade.js'
+import { normalizarNumerosEspecificacoes, normalizarNumerosNoUpdate } from '../dominio/catalogo/numerosEspecificacoes.js'
 
 /**
  * Equipamento — schema EXISTENTE preservado.
  * S2.6.1 adicionou SOMENTE campos NOVOS opcionais.
  *
  * Garantias:
- *  - especificacoes (Mixed original) NUNCA é modificada
+ *  - especificacoes (Mixed original): o único ajuste é número-em-texto limpo
+ *    ("2") virar número (2) — ver dominio/catalogo/numerosEspecificacoes.js
  *  - todos os campos antigos continuam aceitando os mesmos valores
  *  - novos campos têm defaults null/[]
  *  - hook pre('save') é síncrono, idempotente, e nunca lança erro
@@ -202,6 +204,14 @@ const EquipamentoSchema = new mongoose.Schema(
 // Nota: async style (sem next callback) — compatível com Mongoose 6+/7+/8+/9+
 // O callback-style com `next` tem comportamento inconsistente em Mongoose 9.x + ESM.
 EquipamentoSchema.pre('save', async function preCalcularQualidade() {
+  // Número gravado como texto ("2", "20") vira número antes de tudo — só o
+  // tipo muda, nunca o valor. Texto com informação ("2/2") fica intacto.
+  try {
+    const r = normalizarNumerosEspecificacoes(this.especificacoes)
+    if (r.convertidos.length) { this.especificacoes = r.especificacoes; this.markModified('especificacoes') }
+  } catch (err) {
+    console.warn('[Equipamento.pre(save)] normalização numérica falhou:', err.message)
+  }
   try {
     // Skip se for um doc novo sem dados mínimos (deixa as validações required cuidarem)
     if (!this.tipo || !this.fabricante || !this.modelo) return
@@ -235,6 +245,14 @@ async function reprojetarAposUpdate() {
     console.warn('[Equipamento.post(update)] reprojeção falhou:', err.message)
   }
 }
+function normalizarNumerosAntesDoUpdate() {
+  try { normalizarNumerosNoUpdate(this.getUpdate()) } catch (err) {
+    console.warn('[Equipamento.pre(update)] normalização numérica falhou:', err.message)
+  }
+}
+EquipamentoSchema.pre('findOneAndUpdate', normalizarNumerosAntesDoUpdate)
+EquipamentoSchema.pre('updateOne', normalizarNumerosAntesDoUpdate)
+EquipamentoSchema.pre('updateMany', normalizarNumerosAntesDoUpdate)
 EquipamentoSchema.post('findOneAndUpdate', reprojetarAposUpdate)
 EquipamentoSchema.post('updateOne', reprojetarAposUpdate)
 EquipamentoSchema.post('updateMany', reprojetarAposUpdate)
