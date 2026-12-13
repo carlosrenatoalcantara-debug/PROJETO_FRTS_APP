@@ -64,6 +64,7 @@ const PropostaSchema = new mongoose.Schema({
   fonte: { type: mongoose.Schema.Types.Mixed, default: null },
   variantes: { type: [String], default: [] },
   mensagem: { type: String, default: null },
+  codigo: { type: String, default: null },   // motivo da falha (ErroFicha.codigo)
   criada_em: { type: Date, default: Date.now, index: true },
   decidida_em: { type: Date, default: null },
   decidida_por: { type: String, default: null },

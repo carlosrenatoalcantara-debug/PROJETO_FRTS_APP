@@ -99,10 +99,38 @@ let codSerie = null
 try {
   await buscarFicha({ equipamento: { tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-8K-S2', especificacoes: {} }, soWeb: true,
     extrair: async () => ({ itens: [] }),
-    localizar: async (a) => { buscas.push(a.modelo); return { candidatos: [{ url: 'https://x.example/quebrado.pdf', pdf: true }], buscadores: ['gemini'], indisponiveis: [] } },
+    localizar: async (a) => { buscas.push(a.foco === 'pagina' ? `pagina:${a.modelo}` : a.modelo); return { candidatos: [{ url: 'https://x.example/quebrado.pdf', pdf: true }], buscadores: ['gemini'], indisponiveis: [] } },
     baixarDoc: async () => { throw new Error('404') } })
 } catch (e) { codSerie = e.codigo }
-ok(buscas.length === 2 && buscas[1].startsWith('R5-S2') && codSerie === 'SEM_FICHA', `PDF não baixou: 2ª busca pela série (${buscas})`)
+ok(buscas.length === 3 && buscas[1].startsWith('R5-S2') && buscas[2] === 'pagina:R5-8K-S2', `PDF não baixou: 2ª busca pela série, 3ª pela página do produto (${buscas})`)
+ok(codSerie === 'LINK_INDISPONIVEL', `link quebrado não vira "não achou a ficha" (${codSerie})`)
+
+// PDF baixado mas a IA sem cota → LEITURA_INDISPONIVEL (não "sem ficha")
+let codLeitura = null
+try {
+  await buscarFicha({ equipamento: { tipo: 'modulo', fabricante: 'Trina', modelo: 'TSM-NEG21C.20', especificacoes: {} }, soWeb: true,
+    extrair: async () => ({ itens: [], estado: 'limite_gemini' }),
+    localizar: async () => ({ candidatos: [{ url: 'https://trina.example/f.pdf', pdf: true }], buscadores: ['gemini'], indisponiveis: [] }),
+    baixarDoc: async () => ({ pdf: Buffer.from('%PDF-1.4 ficha'), url: 'https://trina.example/f.pdf' }) })
+} catch (e) { codLeitura = e.codigo }
+ok(codLeitura === 'LEITURA_INDISPONIVEL', `PDF achado + Gemini sem cota → leitura indisponível (${codLeitura})`)
+let codOutro = null
+try {
+  await buscarFicha({ equipamento: { tipo: 'modulo', fabricante: 'Trina', modelo: 'TSM-NEG21C.20', especificacoes: {} }, soWeb: true,
+    extrair: async () => ({ itens: [{ modelo: 'JAM72S30', especificacoes: {} }], estado: 'ok' }),
+    localizar: async () => ({ candidatos: [{ url: 'https://trina.example/f.pdf', pdf: true }], buscadores: ['gemini'], indisponiveis: [] }),
+    baixarDoc: async () => ({ pdf: Buffer.from('%PDF-1.4 outra'), url: 'https://trina.example/f.pdf' }) })
+} catch (e) { codOutro = e.codigo; var msgOutro = e.message }
+ok(codOutro === 'SEM_FICHA' && /nenhum traz o modelo/.test(msgOutro), 'PDF de outro modelo: diz que baixou e não era o modelo')
+
+// resultados da pesquisa de agora vêm antes dos links de memória
+const { ordenarCandidatos, resolverRedirecionamento } = await import('../../services/buscaWebFicha.js')
+const ord = ordenarCandidatos(['https://velho.example/antigo.pdf', 'https://trinasolar.com/produto/neg21c'], { fabricante: 'Trina', frescas: new Set(['https://trinasolar.com/produto/neg21c']) })
+ok(ord[0].url.includes('trinasolar.com/produto') && ord[0].fresca, 'página oficial achada agora > PDF lembrado de terceiro')
+const fakeFetch = async () => ({ headers: { get: (h) => (h === 'location' ? 'https://www.ginverter.com/upload/MID.pdf' : null) } })
+ok(await resolverRedirecionamento('https://vertexaisearch.cloud.google.com/grounding-api-redirect/AbC', { fetchFn: fakeFetch }) === 'https://www.ginverter.com/upload/MID.pdf', 'redirecionamento do Google resolvido para o endereço real')
+ok(await resolverRedirecionamento('https://site.example/a.pdf', { fetchFn: fakeFetch }) === 'https://site.example/a.pdf', 'link comum passa direto')
+ok(await resolverRedirecionamento('https://vertexaisearch.cloud.google.com/x', { fetchFn: async () => { throw new Error('rede') } }) === null, 'falha ao resolver → null (descarta)')
 
 // ── 3c. auditoria de valores preenchidos ──
 const { valoresSuspeitos, pendenciasDoCadastro } = await import('../safira/safira.js')

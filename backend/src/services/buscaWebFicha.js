@@ -15,13 +15,16 @@ import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
 
 const TIMEOUT_MS = 45000
-const MAX_CANDIDATOS = 8
+const MAX_CANDIDATOS = 10
 
-const pergunta = ({ fabricante, modelo }) => [
-  `Encontre a ficha técnica oficial (datasheet em PDF) do equipamento solar "${modelo}" do fabricante "${fabricante || 'desconhecido'}".`,
-  'Prefira o site oficial do fabricante; distribuidores só se o fabricante não publicar.',
-  'Responda SOMENTE com os links diretos dos arquivos PDF encontrados, um por linha, do mais confiável ao menos.',
-  'Se não achar PDF, liste as páginas oficiais do produto. Não invente links.',
+const pergunta = ({ fabricante, modelo, foco }) => foco === 'pagina' ? [
+  `Pesquise no Google a página oficial do produto "${modelo}" no site do fabricante "${fabricante || 'desconhecido'}", onde fica o download da ficha técnica (datasheet).`,
+  'Use os resultados da pesquisa, não a sua memória. Liste os links, um por linha: a página do produto e, se aparecer, o PDF da ficha. Não invente links.',
+].join('\n') : [
+  `Pesquise no Google a ficha técnica (datasheet) do equipamento solar "${modelo}" do fabricante "${fabricante || 'desconhecido'}".`,
+  'Use os resultados da pesquisa, não a sua memória: links lembrados costumam estar desatualizados.',
+  'Liste, um por linha: (1) o link do PDF atual da ficha técnica e (2) a página oficial do produto no site do fabricante.',
+  'Prefira o site oficial do fabricante; distribuidores só se o fabricante não publicar. Não invente links.',
 ].join('\n')
 
 const RE_URL = /https?:\/\/[^\s<>"'`)\]]+/gi
@@ -43,6 +46,24 @@ let geminiSemCotaAte = 0
 /** O buscador não respondeu (cota, crédito, rede) — diferente de "procurou e não achou". */
 export class BuscadorIndisponivel extends Error {
   constructor(nome, motivo) { super(`${nome}: ${motivo}`); this.nome = nome; this.motivo = motivo }
+}
+
+/**
+ * O Google devolve os resultados da pesquisa como link de redirecionamento
+ * (vertexaisearch.cloud.google.com/grounding-api-redirect/...). Segue UM passo
+ * para obter o endereço real; link comum passa direto. null = não resolveu.
+ */
+export async function resolverRedirecionamento(uri, { fetchFn = fetch } = {}) {
+  let host = ''
+  try { host = new URL(uri).hostname } catch { return null }
+  if (!/(^|\.)vertexaisearch\.cloud\.google\.com$/i.test(host)) return uri
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 8000)
+  try {
+    const res = await fetchFn(uri, { redirect: 'manual', signal: ctrl.signal })
+    const destino = res.headers?.get?.('location')
+    return destino ? new URL(destino, uri).toString() : null
+  } catch { return null } finally { clearTimeout(t) }
 }
 
 /** Gemini + Google Search (REST: a ferramenta google_search não depende da versão do SDK). */
@@ -77,7 +98,12 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
       const cand = j?.candidates?.[0]
       const texto = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('\n')
       const fontes = (cand?.groundingMetadata?.groundingChunks ?? []).map((c) => c?.web?.uri).filter(Boolean)
-      return [...(texto.match(RE_URL) ?? []), ...fontes].map(limparUrl)
+      // Os links dos resultados da pesquisa vêm por redirecionamento do Google: resolve para o endereço real.
+      // Eles são o que a pesquisa achou agora; os links do texto vêm da memória do modelo (podem estar mortos).
+      const frescas = (await Promise.all(fontes.map((u) => resolverRedirecionamento(u, { fetchFn })))).filter(Boolean).map(limparUrl)
+      const lista = [...frescas, ...(texto.match(RE_URL) ?? []).map(limparUrl)]
+      lista.frescas = new Set(frescas)
+      return lista
     } catch (e) {
       if (e instanceof BuscadorIndisponivel) throw e
       if (!ehErroDeCapacidade(e)) { console.warn('[busca-ficha] gemini falhou:', e?.message); throw new BuscadorIndisponivel('gemini', String(e?.message ?? e).slice(0, 120)) }
@@ -103,7 +129,7 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
 export async function viaBrave(alvo, { fetchFn = fetch, env = process.env } = {}) {
   const key = String(env.BRAVE_SEARCH_API_KEY ?? '').trim()
   if (!key) return null   // sem chave: pulado (não conta como "procurou e não achou")
-  const q = `${alvo.fabricante ?? ''} ${alvo.modelo ?? ''} datasheet pdf`.replace(/\s+/g, ' ').trim()
+  const q = `${alvo.fabricante ?? ''} ${alvo.modelo ?? ''} ${alvo.foco === 'pagina' ? 'download' : 'datasheet pdf'}`.replace(/\s+/g, ' ').trim()
   const urls = []
   for (const consulta of [q, `${q} filetype:pdf`]) {
     const ctrl = new AbortController()
@@ -125,7 +151,9 @@ export async function viaBrave(alvo, { fetchFn = fetch, env = process.env } = {}
       clearTimeout(t)
     }
   }
-  return urls.map(limparUrl)
+  const lista = urls.map(limparUrl)
+  lista.frescas = new Set(lista)   // busca comum: tudo é resultado de agora
+  return lista
 }
 
 /** ChatGPT + web_search (Responses API da OpenAI). Chave em OPENAI_API_KEY; modelo em OPENAI_BUSCA_MODELO. */
@@ -196,7 +224,7 @@ async function viaClaude(alvo) {
  * Ordena e filtra: só links que o servidor aceita baixar; PDF antes de página;
  * site do fabricante antes de terceiros; sem repetidos.
  */
-export function ordenarCandidatos(urls, { fabricante } = {}) {
+export function ordenarCandidatos(urls, { fabricante, frescas = null } = {}) {
   const marca = String(fabricante ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
   const vistos = new Set()
   const lista = []
@@ -207,7 +235,9 @@ export function ordenarCandidatos(urls, { fabricante } = {}) {
     const host = new URL(v.url).hostname.toLowerCase()
     const pdf = /\.pdf($|[?#])/i.test(v.url)
     const oficial = marca.length >= 3 && host.replace(/[^a-z0-9]/g, '').includes(marca)
-    lista.push({ url: v.url, pdf, oficial, peso: (pdf ? 2 : 0) + (oficial ? 1 : 0) })
+    // "fresca" = veio dos resultados da pesquisa de agora, não da memória do modelo.
+    const fresca = !!frescas && (frescas.has(u) || frescas.has(v.url))
+    lista.push({ url: v.url, pdf, oficial, fresca, peso: (pdf ? 2 : 0) + (oficial ? 1 : 0) + (fresca ? 2 : 0) })
   }
   return lista.sort((a, b) => b.peso - a.peso).slice(0, MAX_CANDIDATOS)
 }
@@ -223,18 +253,20 @@ export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO
   const usados = []
   const indisponiveis = []
   let candidatos = []
+  const frescas = new Set()
   for (const [nome, buscar] of buscadores) {
     let urls = []
     try {
       const r = await buscar(alvo)
       if (r === null) continue   // buscador sem chave configurada
       urls = r ?? []
+      for (const f of urls.frescas ?? []) frescas.add(f)
     } catch (e) {
       if (!(e instanceof BuscadorIndisponivel)) throw e
       indisponiveis.push(e.message)
     }
     usados.push(nome)
-    candidatos = ordenarCandidatos([...candidatos.map((c) => c.url), ...urls], alvo)
+    candidatos = ordenarCandidatos([...candidatos.map((c) => c.url), ...urls], { ...alvo, frescas })
     if (candidatos.some((c) => c.pdf)) break   // achou PDF: não gasta o segundo buscador
   }
   return { candidatos, buscadores: usados, indisponiveis }

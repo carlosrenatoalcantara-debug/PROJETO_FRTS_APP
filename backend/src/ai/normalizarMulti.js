@@ -227,10 +227,16 @@ export function normalizarModulo(raw = {}) {
   }
   const vistos = new Set()
   const itens = []
+  // Nome "próprio" só vale se distinguir a potência. A IA às vezes repete o nome da
+  // família em todas as colunas (Trina NEG21C.20: 6 potências, mesmo nome) — sem
+  // isso, 5 das 6 potências eram descartadas como repetidas.
+  const nomesProprios = variantes.map((v) => (_limpar(v.modelo_variante) || _limpar(v.modelo) || '').toLowerCase())
+  const repetido = (n) => n && nomesProprios.filter((x) => x === n.toLowerCase()).length > 1
   for (const v of variantes) {
     const especificacoes = { ...familia, ..._mapear(v, MODULO_FAMILIA), ..._mapear(v, MODULO_VARIANTE) }
     const p = Number(especificacoes.potencia_wp)
-    const proprio = _limpar(v.modelo_variante) || _limpar(v.modelo)
+    const declarado = _limpar(v.modelo_variante) || _limpar(v.modelo)
+    const proprio = repetido(declarado) ? null : declarado
     const nome = proprio || (variantes.length > 1 && Number.isFinite(p) && p > 0 ? `${modelo ?? ''} ${p}W`.trim() : modelo)
     if (!nome || vistos.has(nome.toLowerCase())) continue
     vistos.add(nome.toLowerCase())

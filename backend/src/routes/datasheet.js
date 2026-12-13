@@ -9,6 +9,7 @@ import {
   diagnosticoIA,
 } from '../controllers/datasheetController.js'
 import { extrairDatasheetMulti } from '../controllers/datasheetMultiController.js'  // P0-INV-01C
+import { buscarNaWeb } from '../controllers/datasheetBuscaWebController.js'
 
 const router = Router()
 
@@ -20,6 +21,8 @@ router.post('/extrair-datasheet',    uploadDatasheet(), (req, res) => {
   return extrairDatasheetMulti(req, res)
 })
 router.post('/extrair-multi',        uploadDatasheet(), extrairDatasheetMulti)  // P0-INV-01C
+// 2026-12-13 — cadastro novo sem PDF: fabricante + modelo → busca, baixa e lê a ficha oficial.
+router.post('/buscar-na-web',        buscarNaWeb)
 void extrairDatasheet
 router.post('/painel',               criarPainelManual)
 router.post('/inversor',             criarInversorManual)

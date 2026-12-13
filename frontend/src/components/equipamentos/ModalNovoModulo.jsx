@@ -3,6 +3,7 @@ import { X, Upload, CheckCircle, AlertCircle, Loader, FileText, Plus } from 'luc
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
+import BuscaWebFicha from './BuscaWebFicha'
 import { aplicarCampo, classificarCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { cadastrosDaLeitura, motivoDaFalha } from '../../utils/leituraFicha'
 
@@ -88,6 +89,14 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
     const novos = criarItens(files)
     if (!novos.length) return
     setFila(prev => [...prev, ...novos])
+    setConcluido(false)
+  }
+
+  function adicionarBusca(busca) {
+    setFila(prev => [...prev, {
+      id: Date.now(), busca, nome: `${busca.fabricante ? busca.fabricante + ' ' : ''}${busca.modelo} (busca na web)`,
+      status: 'pendente', dados: null, variantes: null, modulosSalvos: 0, erro: null,
+    }])
     setConcluido(false)
   }
 
@@ -332,6 +341,8 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
                   disabled={processando}
                 />
               </div>
+
+              <BuscaWebFicha onAdicionar={adicionarBusca} desabilitado={processando} />
 
               {/* Fila de arquivos */}
               {fila.length > 0 && (

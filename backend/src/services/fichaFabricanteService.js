@@ -13,6 +13,7 @@ import {
 } from '../dominio/equipamento/fichaFabricante.js'
 import { localizarFichaNaWeb, pdfsDaPagina } from './buscaWebFicha.js'
 import { createHash } from 'node:crypto'
+import { ESTADOS_TEMPORARIOS, mensagemDoEstado } from '../dominio/leitura/estadoLeitura.js'
 import { montarFichaTexto, dataDoDocumento, FORMATO_FICHA } from '../dominio/equipamento/fichaTexto.js'
 
 const LIMITE_BYTES = 25 * 1024 * 1024
@@ -85,6 +86,8 @@ const MAX_PDFS_WEB = 4          // PDFs baixados por busca (para comparar versõ
 const MAX_EXTRACOES_WEB = 3     // leituras por IA por busca (~1 min cada)
 
 const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+/** Modelo sem a potência (3+ dígitos seguidos): "CS7N-665MB-AG" e "CS7N-MB-AG" → "CS7NMBAG". */
+export const semPotencia = (v) => _chave(String(v ?? '').replace(/\d{3,}(?:[.,]\d+)?\s*W?/gi, ''))
 /** Módulo: a potência do cadastro escolhe a coluna certa da ficha da família. */
 const ctxVariante = (eq) => ({ potenciaWp: eq?.tipo === 'modulo' ? (eq?.especificacoes?.potencia_wp ?? null) : null })
 const sha256 = (b) => createHash('sha256').update(b).digest('hex')
@@ -151,28 +154,61 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
       await baixarFila(r2.candidatos.map((c) => c.url))
     } catch { /* segunda busca é bônus */ }
   }
+  // Os PDFs lembrados pela IA morreram (404) e a série não ajudou: procura a PÁGINA
+  // do produto — ela linka o PDF atual (é o que a pessoa faz no Google).
+  if (!pdfs.length) {
+    try {
+      const r3 = await localizar({ ...alvo, foco: 'pagina' })
+      buscadores.push(...(r3.buscadores ?? []).map((b) => `${b} (página do produto)`))
+      await baixarFila(r3.candidatos.map((c) => c.url))
+    } catch { /* terceira busca é bônus */ }
+  }
   pdfs.sort((a, b) => String(b.data ?? '').localeCompare(String(a.data ?? '')))
 
   const familia = _chave(alvo.modelo).slice(0, 6)
+  // Potência no meio do nome (Canadian CS7N-665MB-AG, Trina TSM-700NEG21C.20): compara sem ela.
+  const semPot = semPotencia(alvo.modelo)
   let adotada = null
   const outras = []
   let reserva = null
   let extracoes = 0
+  const estados = []
+  let leuAlgum = false
   for (const d of pdfs) {
     if (extracoes >= MAX_EXTRACOES_WEB || (adotada && outras.length)) break
     extracoes++
-    const variantes = ((await extrair(d.bytes))?.itens ?? []).filter((v) => v && v.modelo)
+    const lido = await extrair(d.bytes)
+    if (lido?.estado) estados.push(lido.estado)
+    const variantes = (lido?.itens ?? []).filter((v) => v && v.modelo)
     if (!variantes.length) continue
+    leuAlgum = true
     const escolhida = escolherVariante(variantes, alvo.modelo, variante, ctxVariante(equipamento))
     if (escolhida) {
       if (!adotada) adotada = { documento: d, variantes, escolhida }
       else outras.push({ fonte: fonteDe(d), especificacoes: escolhida.especificacoes })
-    } else if (!reserva && familia.length >= 4 && variantes.some((v) => _chave(v.modelo).startsWith(familia))) {
+    } else if (!reserva && ((familia.length >= 4 && variantes.some((v) => _chave(v.modelo).startsWith(familia)))
+      || (semPot.length >= 5 && variantes.some((v) => semPotencia(v.modelo) === semPot)))) {
       reserva = { documento: d, variantes, escolhida: null }
     }
   }
   const r = adotada ?? reserva
   if (r) return { ...r, outras, buscadores }
+  const via = buscadores.join(' + ') || 'indisponível'
+  // Separar os casos: quem lê a falha decide o que fazer (tentar mais tarde × anexar PDF).
+  if (!pdfs.length && tentados.size) {
+    throw new ErroFicha('LINK_INDISPONIVEL',
+      `A busca (${via}) achou ${tentados.size} link(s), mas nenhum entregou o PDF da ficha (link quebrado, bloqueado ou página sem PDF). `
+      + 'Anexe o PDF ou cole o link direto do arquivo.')
+  }
+  if (pdfs.length && !leuAlgum && estados.length && estados.every((e) => ESTADOS_TEMPORARIOS.has(e))) {
+    throw new ErroFicha('LEITURA_INDISPONIVEL',
+      `A ficha foi encontrada e baixada (${pdfs.length} PDF), mas não pôde ser lida agora: ${mensagemDoEstado(estados[0])}`)
+  }
+  if (pdfs.length) {
+    throw new ErroFicha('SEM_FICHA',
+      `A busca (${via}) baixou ${pdfs.length} PDF, mas nenhum traz o modelo ${alvo.modelo}. `
+      + 'Anexe o PDF da ficha deste modelo ou cole o link direto do arquivo.')
+  }
   throw new ErroFicha('SEM_FICHA',
     `A busca na web (${buscadores.join(' + ') || 'indisponível'}) não achou a ficha deste modelo em PDF. `
     + 'Anexe o PDF da ficha do fabricante ou cole o link direto do arquivo.')

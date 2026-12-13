@@ -27,6 +27,9 @@ const INTERVALO_MS = 8000
 /** Nome sem código de série ("Módulo-590W"): nenhuma busca acha a ficha certa. */
 const NOME_GENERICO = /^(m[óo]dulo|painel|placa|inversor)[\s-]*\d+\s*w?p?$/i
 
+/** Busca ou leitura por IA fora do ar: os próximos equipamentos falhariam igual — para a rodada (tenta em 6 h). */
+const PARA_A_RODADA = new Set(['BUSCA_INDISPONIVEL', 'LEITURA_INDISPONIVEL'])
+
 export class ErroSafira extends Error {
   constructor(codigo, mensagem) { super(mensagem); this.codigo = codigo }
 }
@@ -199,16 +202,16 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoe
   } catch (e) {
     if (!(e instanceof ErroFicha)) return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e?.message)
     // SEM_FICHA aqui já inclui a busca na web; só o PDF do cadastro ilegível justifica outra tentativa.
-    if (e.codigo === 'BUSCA_INDISPONIVEL') return { ...propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e.message), _semBusca: true }
-    if (e.codigo !== 'EXTRACAO_VAZIA') return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.SEM_FICHA, e.message)
+    if (PARA_A_RODADA.has(e.codigo)) return { ...propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.ERRO, e.message, e.codigo), _semBusca: true }
+    if (e.codigo !== 'EXTRACAO_VAZIA') return propostaDeFalha(equipamento, lacunas, STATUS_PROPOSTA.SEM_FICHA, e.message, e.codigo)
   }
   try {
     const r = await buscar({ equipamento, soWeb: true, extrair: ext })
     return montarProposta(equipamento, lacunas, r)
   } catch (e) {
-    const indisponivel = e instanceof ErroFicha && e.codigo === 'BUSCA_INDISPONIVEL'
+    const indisponivel = e instanceof ErroFicha && PARA_A_RODADA.has(e.codigo)
     const status = e instanceof ErroFicha && !indisponivel ? STATUS_PROPOSTA.SEM_FICHA : STATUS_PROPOSTA.ERRO
-    return { ...propostaDeFalha(equipamento, lacunas, status, e?.message), ...(indisponivel ? { _semBusca: true } : {}) }
+    return { ...propostaDeFalha(equipamento, lacunas, status, e?.message, e?.codigo ?? null), ...(indisponivel ? { _semBusca: true } : {}) }
   }
 }
 

@@ -312,8 +312,9 @@ export function propostaDeCorrecao(equipamento, lacunas, correcoes) {
 }
 
 /** Proposta de falha (sem ficha / erro), com a mensagem que o operador lê. */
-export function propostaDeFalha(equipamento, lacunas, status, mensagem) {
+export function propostaDeFalha(equipamento, lacunas, status, mensagem, codigo = null) {
   return {
+    codigo,   // por que falhou (LINK_INDISPONIVEL, LEITURA_INDISPONIVEL, ...) — base do placar
     equipamento_id: equipamento._id, tipo: equipamento.tipo,
     fabricante: equipamento.fabricante ?? null, modelo: equipamento.modelo ?? null,
     lacunas, status, campos: [], confere: 0, mensagem: String(mensagem ?? '').slice(0, 500),

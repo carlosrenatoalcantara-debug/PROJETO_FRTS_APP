@@ -40,5 +40,14 @@ ok(ini(2) - fim(1) >= 70 && ini(3) - fim(2) >= 70, 'fila: respeita o intervalo m
 ok(rs[0].value === 1 && rs[1].status === 'rejected' && rs[2].value === 3, 'fila: erro da 2ª não trava a 3ª')
 ok(Date.now() - t0 < 2000, 'fila: não fica presa')
 
+// módulo: IA repete o nome da família em todas as potências → não descarta 5 de 6
+const { normalizarModulo } = await import('../../ai/normalizarMulti.js')
+const trina = normalizarModulo({ fabricante: 'Trina', modelo: 'TSM-NEG21C.20', variantes: [715, 720, 725, 730, 735, 740].map((p) => ({ modelo_variante: 'TSM-NEG21C.20', potencia_w: p })) })
+ok(trina.length === 6 && trina[0].modelo === 'TSM-NEG21C.20 715W', `6 potências com o mesmo nome viram 6 itens (${trina.length})`)
+const proprios = normalizarModulo({ fabricante: 'Trina', modelo: 'X', variantes: [610, 615].map((p) => ({ modelo_variante: `TSM-${p}NEG21C.20`, potencia_w: p })) })
+ok(proprios.map((i) => i.modelo).join() === 'TSM-610NEG21C.20,TSM-615NEG21C.20', 'nome próprio por coluna continua valendo')
+const { semPotencia } = await import('../../services/fichaFabricanteService.js')
+ok(semPotencia('CS7N-665MB-AG') === semPotencia('CS7N-MB-AG') && semPotencia('TSM-700NEG21C.20') === 'TSMNEG21C20', 'modelo sem a potência casa com a ficha da família')
+
 console.log(falhas ? `\nfalhas=${falhas}` : '\nfalhas=0')
 process.exit(falhas ? 1 : 0)

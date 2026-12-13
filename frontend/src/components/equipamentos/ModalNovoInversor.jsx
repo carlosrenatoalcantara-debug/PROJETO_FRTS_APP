@@ -6,6 +6,7 @@ import CamposAgrupados from './CamposAgrupados'
 import { aplicarCampo, classificarCampos, errosDeCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { avisosDoLote } from './resumoLote'
 import { motivoDaFalha } from '../../utils/leituraFicha'
+import BuscaWebFicha from './BuscaWebFicha'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
@@ -89,6 +90,13 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
     setFila(f => f.map(i => i.id === id ? { ...i, ...patch } : i))
   }
 
+  function adicionarBusca(busca) {
+    setFila(f => [...f, { id: `busca-${Date.now()}-${Math.random()}`, busca,
+      nome: `${busca.fabricante ? busca.fabricante + ' ' : ''}${busca.modelo} (busca na web)`,
+      status: 'pendente', dados: null, aviso: null, duplicata: false, erro: null }])
+    setConcluido(false)
+  }
+
   function adicionarArquivos(files) {
     const novos = Array.from(files)
       .filter(f => f.type === 'application/pdf')
@@ -102,11 +110,19 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
   async function processarItem(item) {
     atualizarItem(item.id, { status: 'processando' })
     try {
-      const fd = new FormData()
-      fd.append('pdf', item.file)
-
       // P0-INV-01C: extração MULTI-MODELO via AIOrchestrator (1 PDF → N modelos).
-      const res  = await fetch(`${API_URL}/api/datasheet/extrair-multi`, { method: 'POST', body: fd })
+      // Sem PDF: busca a ficha oficial na web e lê pelo mesmo leitor (mesmo formato de resposta).
+      let res
+      if (item.busca) {
+        res = await fetch(`${API_URL}/api/datasheet/buscar-na-web`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...item.busca, tipo: 'inversor' }),
+        })
+      } else {
+        const fd = new FormData()
+        fd.append('pdf', item.file)
+        res = await fetch(`${API_URL}/api/datasheet/extrair-multi?tipo=inversor`, { method: 'POST', body: fd })
+      }
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(motivoDaFalha(json, res.status))
 
@@ -294,6 +310,8 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
             <input ref={inputRef} type="file" accept=".pdf" multiple className="hidden"
               onChange={e => { adicionarArquivos(e.target.files); e.target.value = '' }} />
           </div>
+
+          <BuscaWebFicha onAdicionar={adicionarBusca} desabilitado={processando} exemplo="MID 20KTL3-X" />
 
           {/* Fila */}
           {fila.length > 0 && (
