@@ -62,6 +62,29 @@ export function campoCerto(p, c) {
   return ORIGENS_CONFIAVEIS.has(origem) && c.situacao === 'novo' && !c.outra_versao_diz && !(p.alertas?.length)
 }
 
+/**
+ * Cor da linha (14/12): verde = garantido; laranja = dúvida (diz o motivo);
+ * vermelho = cadastro errado ou a ficha não trouxe o valor; null = sem motivo
+ * de dúvida, mas a fonte não garante (busca na web).
+ * Diferença > 10 % dos módulos de mesma potência (`c.duvida`, do servidor) é
+ * dúvida — exceto lido de ficha do usuário: a ficha confirma o valor.
+ */
+export function nivelDaLinha(p, c) {
+  if (c?.suspeito || c?.proposto == null || c?.proposto === '') return 'errado'
+  if (campoCerto(p, c)) return 'certo'
+  if (c.duvida || c.outra_versao_diz || c.situacao !== 'novo' || p?.fonte?.origem === 'ficha_da_serie' || p?.alertas?.length) return 'duvida'
+  return null
+}
+const COR_LINHA = { certo: 'bg-emerald-50 text-emerald-800', duvida: 'bg-amber-50 text-amber-900', errado: 'bg-red-50 text-red-800' }
+function motivoDuvida(p, c) {
+  if (c.duvida) return `${c.duvida} — confira na ficha`
+  if (c.outra_versao_diz) return 'versões da ficha discordam'
+  if (p?.fonte?.origem === 'ficha_da_serie') return 'lido da ficha de outro modelo da série'
+  if (c.situacao !== 'novo') return 'cadastro e ficha discordam — qual está certo?'
+  if (p?.alertas?.length) return 'a leitura tem alertas (acima)'
+  return null
+}
+
 function Proposta({ p: original, aoDecidir }) {
   const p = { ...original, campos: (original.campos || []).filter((c) => !CAMPOS_OCULTOS.has(c.key)) }
   // Novo vem marcado; divergente só quando a auditoria já apontou o valor do cadastro como incoerente.
@@ -132,7 +155,7 @@ function Proposta({ p: original, aoDecidir }) {
             </tr></thead>
             <tbody>
               {p.campos.map((c) => (
-                <tr key={c.key} className={`border-t border-slate-100 ${campoCerto(p, c) ? 'bg-emerald-50 text-emerald-800' : ''}`} data-certo={campoCerto(p, c) ? 'sim' : undefined}>
+                <tr key={c.key} className={`border-t border-slate-100 ${COR_LINHA[nivelDaLinha(p, c)] ?? ''}`} data-nivel={nivelDaLinha(p, c) ?? undefined}>
                   {aberta && p.status === 'pendente' && (
                     <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
                   )}
@@ -149,8 +172,17 @@ function Proposta({ p: original, aoDecidir }) {
                   <td>
                     {c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}
                     {campoCerto(p, c) && <div className="text-xs font-medium text-emerald-700">✓ garantido pela {p.fonte?.origem === 'correcao_interna' ? 'correção do próprio cadastro' : 'ficha do fabricante'}</div>}
+                    {nivelDaLinha(p, c) === 'duvida' && motivoDuvida(p, c) && <div className="text-xs font-medium text-amber-800">? {motivoDuvida(p, c)}</div>}
+                    {nivelDaLinha(p, c) === 'certo' && c.duvida && <div className="text-xs text-emerald-700">{c.duvida} — a ficha confirma</div>}
                     {c.suspeito && <div className="text-xs text-red-700">cadastro incoerente: {c.suspeito}</div>}
                   </td>
+                </tr>
+              ))}
+              {!p.novo && faltam.filter((k) => !p.campos.some((c) => c.key === k)).map((k) => (
+                <tr key={`falta-${k}`} className={`border-t border-slate-100 ${COR_LINHA.errado}`} data-nivel="errado">
+                  {aberta && p.status === 'pendente' && <td />}
+                  <td className="py-1">{k}</td><td>—</td><td>—</td>
+                  <td className="text-xs font-medium">falta: a ficha não informa</td>
                 </tr>
               ))}
             </tbody>

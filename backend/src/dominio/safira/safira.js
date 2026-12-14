@@ -146,12 +146,104 @@ export function correcoesInternas(eq) {
   return out
 }
 
+// ── Comparação com equipamentos parecidos (pares), 2026-12-14 ───────────────
+// Módulos da MESMA potência têm Voc/Vmp/Isc/Imp próximos. Se os outros
+// concordam entre si e este difere mais de 10 %, o valor fica em dúvida —
+// exceto quando já foi confirmado pela ficha do fabricante.
+export const CAMPOS_PARES = Object.freeze({ modulo: Object.freeze(['voc', 'vmp', 'isc', 'imp']) })
+export const TOLERANCIA_PARES = 0.10
+const FONTES_CONFIRMADAS = new Set(['safira', 'ficha_fabricante'])
+
+const _mediana = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
+
+/** Equipamentos parecidos com `eq` no catálogo (módulo: mesma potência). */
+export function paresDe(eq, catalogo = [], potencia = null) {
+  if (eq?.tipo !== 'modulo') return []
+  const wp = num(potencia ?? eq?.especificacoes?.potencia_wp)
+  if (!wp) return []
+  const id = eq?._id != null ? String(eq._id) : null
+  return catalogo.filter((o) => o && o.tipo === 'modulo' && o.ativo !== false
+    && (id === null || String(o._id) !== id) && num(o.especificacoes?.potencia_wp) === wp)
+}
+
+/**
+ * Valor comparado com os pares. Referência = maioria (≥ 2) dos pares que
+ * concordam entre si dentro da tolerância — par discordante não é régua.
+ * @returns {{ n, referencia, desvio, fora }|null}
+ */
+export function compararComPares(campo, valor, pares = []) {
+  const v = num(valor)
+  if (!v) return null
+  const xs = pares.map((o) => num(o.especificacoes?.[campo])).filter((x) => x > 0)
+  if (xs.length < 2) return null
+  // Régua = a MAIORIA que concorda entre si (ex.: 2 de 3 próximos); sem maioria, sem régua.
+  const perto = (a, b) => Math.abs(a - b) / b <= TOLERANCIA_PARES
+  let grupo = []
+  for (const x of xs) { const g = xs.filter((y) => perto(y, x)); if (g.length > grupo.length) grupo = g }
+  if (grupo.length < 2 || grupo.length <= xs.length / 2) return null
+  const ref = _mediana(grupo)
+  const desvio = Math.abs(v - ref) / ref
+  return { n: grupo.length, referencia: Math.round(ref * 1000) / 1000, desvio: Math.round(desvio * 1000) / 1000, fora: desvio > TOLERANCIA_PARES }
+}
+
+/** Campo já confirmado pela ficha do fabricante (aprovado pela Safira ou pelo painel da ficha). */
+export function confirmadoPelaFicha(eq, campo) {
+  if (FONTES_CONFIRMADAS.has(eq?.fonte_dados?.[campo]?.fonte)) return true
+  const f = eq?.ficha_fabricante?.especificacoes?.[campo]
+  return f != null && num(f) != null && num(f) === num(eq?.especificacoes?.[campo])
+}
+
+const _pct = (x) => `${Math.round(x * 100)} %`
+
+/**
+ * Campos da proposta com o valor PROPOSTO comparado aos pares: fora da
+ * tolerância → `duvida` (texto). A potência vem da proposta ou do cadastro.
+ */
+export function duvidasDosPares(proposta, catalogo = []) {
+  const campos = CAMPOS_PARES[proposta?.tipo]
+  if (!campos || !Array.isArray(proposta?.campos)) return proposta?.campos ?? []
+  const linhaWp = proposta.campos.find((c) => c.key === 'potencia_wp')
+  const wp = num(linhaWp?.proposto) ?? num(linhaWp?.atual) ?? num(catalogo.find((o) => String(o._id) === String(proposta.equipamento_id))?.especificacoes?.potencia_wp)
+  const pares = paresDe({ tipo: proposta.tipo, _id: proposta.equipamento_id ?? null }, catalogo, wp)
+  const fora = new Map()
+  for (const c of proposta.campos) {
+    if (!campos.includes(c.key)) continue
+    const r = compararComPares(c.key, c.proposto, pares)
+    if (r?.fora) fora.set(c.key, `difere ${_pct(r.desvio)} de ${r.n} módulo(s) de ${wp} W (≈ ${r.referencia})`)
+  }
+  if (fora.size !== 1) return proposta.campos   // ≥ 2 juntos: outro formato de célula
+  return proposta.campos.map((c) => (fora.has(c.key) ? { ...c, duvida: fora.get(c.key) } : c))
+}
+
+/** Valores do CADASTRO fora do que os pares dizem (vira pendência da Safira). */
+export function foraDosPares(eq, catalogo = []) {
+  const campos = CAMPOS_PARES[eq?.tipo]
+  if (!campos) return []
+  const pares = paresDe(eq, catalogo)
+  const out = []
+  for (const k of campos) {
+    if (confirmadoPelaFicha(eq, k)) continue
+    const c = compararComPares(k, eq.especificacoes?.[k], pares)
+    if (c?.fora) out.push({ campo: k, motivo: `${k} ${num(eq.especificacoes[k])} difere ${_pct(c.desvio)} de ${c.n} módulo(s) de ${num(eq.especificacoes.potencia_wp)} W (≈ ${c.referencia})` })
+  }
+  return _soIsolados(out)
+}
+
+/**
+ * Dois ou mais campos fora JUNTOS = outro formato de célula (ex. Risen 210 mm:
+ * 545 W com Voc 38 V / Isc 18 A, contra 49 V / 14 A dos 182 mm) — não é erro.
+ * Erro de digitação ou de leitura atinge um campo isolado.
+ */
+const _soIsolados = (lista) => (lista.length === 1 ? lista : [])
+
 /** O que a Safira tem a fazer neste cadastro (dados faltando, valor suspeito, fabricante ausente). */
-export function pendenciasDoCadastro(eq) {
+export function pendenciasDoCadastro(eq, { catalogo = null } = {}) {
   const base = lacunasDoEquipamento(eq.tipo, eq.especificacoes || {})
   // Dimensão do módulo: fora do motor estrito, mas a homologação precisa da área.
   if (eq.tipo === 'modulo' && !temDimensao(eq)) base.complementares = [...base.complementares, 'dimensoes']
-  const lacunas = { ...base, suspeitos: valoresSuspeitos(eq) }
+  const suspeitos = valoresSuspeitos(eq)
+  if (catalogo) for (const s of foraDosPares(eq, catalogo)) if (!suspeitos.some((x) => x.campo === s.campo)) suspeitos.push(s)
+  const lacunas = { ...base, suspeitos }
   return { lacunas, semFabricante: fabricanteAusente(eq.fabricante), correcoes: correcoesInternas(eq) }
 }
 
@@ -214,7 +306,7 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
     if (!eq || !TIPOS_SAFIRA.includes(eq.tipo) || eq.ativo === false) continue
     const id = String(eq._id)
     if (pedidos && !pedidos.has(id)) continue
-    const pend = pendenciasDoCadastro(eq)
+    const pend = pendenciasDoCadastro(eq, { catalogo: equipamentos })
     if (!temPendencia(pend)) continue
     const { lacunas } = pend
     const ultima = ultimaProposta.get(id)

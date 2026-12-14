@@ -9,7 +9,7 @@
 import { Equipamento } from '../models/Equipamento.js'
 import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from '../models/Safira.js'
 import {
-  escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora,
+  escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora, duvidasDosPares,
   CAMPOS_IDENTIDADE, LIMITE_POR_RODADA,
   alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie, propostaDeCorrecao,
 } from '../dominio/safira/safira.js'
@@ -53,7 +53,7 @@ export async function rodadaEmAndamento() {
 /** Catálogo (sem os PDFs em base64) + última proposta de cada equipamento. */
 async function carregarSelecao() {
   const equipamentos = await Equipamento.find({ tipo: { $in: ['modulo', 'inversor'] } })
-    .select('tipo fabricante modelo ativo especificacoes qualidade.alertas').lean()
+    .select('tipo fabricante modelo ativo especificacoes qualidade.alertas fonte_dados ficha_fabricante.especificacoes').lean()
   const ultimas = await SafiraProposta.aggregate([
     { $sort: { criada_em: -1 } },
     { $group: { _id: '$equipamento_id', status: { $first: '$status' }, criada_em: { $first: '$criada_em' }, origem: { $first: '$fonte.origem' } } },
@@ -219,8 +219,14 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoe
 /** Fila: pendentes e "escolher modelo" primeiro; depois o histórico recente. */
 export async function listarPropostas({ status = null, limite = 100 } = {}) {
   const filtro = status ? { status: { $in: String(status).split(',') } } : {}
-  return SafiraProposta.find(filtro).sort({ criada_em: -1 }).limit(Math.min(Number(limite) || 100, 500))
+  const propostas = await SafiraProposta.find(filtro).sort({ criada_em: -1 }).limit(Math.min(Number(limite) || 100, 500))
     .select('-especificacoes_ficha -ficha').lean()
+  // Valor proposto comparado com equipamentos parecidos (só módulos, só pendentes).
+  if (propostas.some((p) => p.tipo === 'modulo' && p.status === STATUS_PROPOSTA.PENDENTE)) {
+    const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
+    for (const p of propostas) if (p.tipo === 'modulo' && p.status === STATUS_PROPOSTA.PENDENTE) p.campos = duvidasDosPares(p, catalogo)
+  }
+  return propostas
 }
 
 export async function ultimaRodada() {

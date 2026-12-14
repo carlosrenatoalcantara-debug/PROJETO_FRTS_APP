@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Safira, { textoUnificacao, campoCerto } from '../pages/Safira'
+import Safira, { textoUnificacao, campoCerto, nivelDaLinha } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
 
 /** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
@@ -206,5 +206,19 @@ describe('Safira — linhas garantidas (verde)', () => {
     expect(campoCerto({ fonte: { origem: 'ficha_enviada' } }, linha({ outra_versao_diz: { valor: 1 } }))).toBe(false)
     expect(campoCerto({ fonte: { origem: 'ficha_enviada' }, alertas: ['correntes diferentes'] }, linha())).toBe(false)
     expect(campoCerto({ fonte: { origem: 'ficha_enviada' } }, linha({ key: 'modelo' }))).toBe(false)
+  })
+})
+
+describe('Safira — cor da linha', () => {
+  const l = (x = {}) => ({ key: 'voc', situacao: 'novo', proposto: 49.5, ...x })
+  it('verde / laranja / vermelho / neutro', () => {
+    expect(nivelDaLinha({ fonte: { origem: 'ficha_enviada' } }, l())).toBe('certo')
+    expect(nivelDaLinha({ fonte: { origem: 'ficha_enviada' } }, l({ duvida: 'difere 20 %' }))).toBe('certo')
+    expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ duvida: 'difere 20 %' }))).toBe('duvida')
+    expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ situacao: 'diverge' }))).toBe('duvida')
+    expect(nivelDaLinha({ fonte: { origem: 'ficha_da_serie' } }, l())).toBe('duvida')
+    expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ suspeito: 'Vmp ≥ Voc' }))).toBe('errado')
+    expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ proposto: null }))).toBe('errado')
+    expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l())).toBe(null)
   })
 })
