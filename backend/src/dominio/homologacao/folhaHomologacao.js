@@ -574,7 +574,9 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const existeUC = !!motivo && motivo !== 'ligacao_nova'
   // Memorial descritivo da Cosern pede a área ocupada pelos módulos (07/12).
   const areaCampo = { ...ed('area_modulos_m2', 'Área do(s) módulo(s) gerador(es) (m²)', { padrao: num(areaModulosM2), origemPadrao: 'derivado', fmt: (x) => br(x, 1), obrigatorio: true }),
-        nota: num(areaModulosM2) !== null ? 'Dimensões da ficha × quantidade.' : (modulosSemDimensao?.length ? `Falta a dimensão no cadastro de: ${modulosSemDimensao.join(', ')}. Preencha no Catálogo (ex.: 2279x1134x30) e a área se calcula sozinha.` : 'Sem dimensões no cadastro do módulo: informe.') }
+        nota: num(areaModulosM2) === null ? 'Sem quantidade de módulos: informe.'
+          : modulosSemDimensao?.length ? `Estimada com 3 m² por módulo para: ${modulosSemDimensao.join(', ')} (sem dimensão no Catálogo; preencha lá, ex.: 2279x1134x30, para o valor exato).`
+          : 'Dimensões do Catálogo × quantidade.' }
   const BLOCOS = {
     analise: { titulo: 'Análise de acesso', campos: [
       c('an_potencia_disponibilizada', 'Potência disponibilizada (kW)', pDisp !== null ? br(pDisp) : null, 'derivado', !grupoA,

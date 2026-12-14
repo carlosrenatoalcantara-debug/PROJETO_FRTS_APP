@@ -91,6 +91,9 @@ function _potenciaCa(projeto) {
  * Área dos módulos (m²) pelas dimensões do cadastro ("2279x1134x30 mm").
  * `null` se algum modelo não tiver dimensão: não estima.
  */
+/** Área média por módulo (m²) quando o cadastro não tem a dimensão (regra da empresa, 14/12/2026). */
+export const AREA_MEDIA_MODULO_M2 = 3
+
 async function _areaModulos(modulos) {
   if (!modulos.length) return { area: null, semDimensao: [] }
   // Casa pelo id; sem id (digitado à mão), pelo fabricante + modelo do catálogo.
@@ -113,11 +116,12 @@ async function _areaModulos(modulos) {
     const c = Number(esp.comprimento_mm ?? esp.altura_mm), l = Number(esp.largura_mm)
     const dim = x ? [Number(x[1]), Number(x[2])] : (c > 0 && l > 0 ? [c, l] : null)
     const qtd = Number(m.quantidade)
-    if (!dim || !Number.isFinite(qtd) || qtd <= 0) { semDimensao.push([m.marca, m.modelo].filter(Boolean).join(' ') || 'módulo'); continue }
+    if (!Number.isFinite(qtd) || qtd <= 0) return { area: null, semDimensao: [] }
+    if (!dim) { semDimensao.push([m.marca, m.modelo].filter(Boolean).join(' ') || 'módulo'); total += AREA_MEDIA_MODULO_M2 * qtd; continue }
     total += (dim[0] / 1000) * (dim[1] / 1000) * qtd
   }
-  // Não estima: se algum modelo não tem dimensão, não há área (e a folha diz qual).
-  return { area: semDimensao.length ? null : Math.round(total * 10) / 10, semDimensao }
+  // Sem dimensão no cadastro: área média por módulo; a folha diz quais modelos foram estimados.
+  return { area: Math.round(total * 10) / 10, semDimensao }
 }
 
 async function _folha(req) {

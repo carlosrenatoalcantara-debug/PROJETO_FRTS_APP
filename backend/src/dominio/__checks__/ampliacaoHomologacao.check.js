@@ -46,8 +46,10 @@ ok(venda.potencia_ca_kw === 4.5, `proposta/contrato vendem só o novo (4,5 kW; v
   const area = (f) => f.blocos.find((b) => b.chave === 'equipamentos').campos.find((c) => c.chave === 'area_modulos_m2')
   const a1 = area(montarFolha({ dados: { motivo: 'ligacao_nova' }, composicao: comp, areaModulosM2: 112.3 }))
   ok(a1.valor === '112,3' && a1.origem === 'derivado', 'área vem do cadastro × quantidade (origem derivado)')
-  const a2 = area(montarFolha({ dados: { motivo: 'ligacao_nova' }, composicao: comp, areaModulosM2: null, modulosSemDimensao: ['Osda ODA620'] }))
-  ok(a2.valor === null && /Osda ODA620/.test(a2.nota), 'sem dimensão: não estima e nomeia o módulo que falta')
+  ok(/Catálogo × quantidade/.test(a1.nota), 'nota: dimensão do Catálogo')
+  const a2 = area(montarFolha({ dados: { motivo: 'ligacao_nova' }, composicao: comp, areaModulosM2: 120, modulosSemDimensao: ['Osda ODA620'] }))
+  ok(a2.valor === '120,0' || a2.valor === '120', 'sem dimensão: usa a área estimada')
+  ok(/3 m² por módulo para: Osda ODA620/.test(a2.nota), 'nota diz que foi estimada (3 m²/módulo) e qual modelo')
 }
 
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
