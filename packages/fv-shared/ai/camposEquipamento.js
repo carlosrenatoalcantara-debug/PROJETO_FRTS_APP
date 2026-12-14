@@ -226,7 +226,8 @@ export function rotuloEntradas(tipoTopologia) {
 export function classificarCampos(tipo, especificacoes = {}, statusMap = {}, ctx = {}) {
   const topo = especificacoes?.tipo_topologia
   const micro = ctx?.micro === true || String(topo).toUpperCase() === 'MICRO'
-  return obterCamposEditaveis(tipo).filter(c => (micro ? !c.naoMicro || _presente(especificacoes?.[c.key]) : !c.soMicro)).map(campo => {
+  // `compat` (strings_por_mppt): nome antigo de entradas por MPPT — não vira campo duplicado na tela.
+  return obterCamposEditaveis(tipo).filter(c => !c.compat && (micro ? !c.naoMicro || _presente(especificacoes?.[c.key]) : !c.soMicro)).map(campo => {
     let valor = especificacoes?.[campo.key] ?? null
     for (const a of campo.aliases || []) { if (valor == null || valor === '') valor = especificacoes?.[a] ?? null }
     // entradas_por_mppt: exibe array como "3/3"; rótulo muda por topologia.

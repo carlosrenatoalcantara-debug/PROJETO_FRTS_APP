@@ -106,6 +106,7 @@ describe('Importação Assistida — status 🟢/🟡/🔴 e qualidade', () => {
     expect(q.faltantes.length).toBe(q.pendentes)
     // legenda externa existe nos campos
     const campos = classificarCampos('inversor', esp)
-    expect(campos.find(c => c.key === 'strings_por_mppt').info).toMatch(/strings/i)
+    expect(campos.find(c => c.key === 'entradas_por_mppt').info).toMatch(/strings/i)
+    expect(campos.some(c => c.key === 'strings_por_mppt')).toBe(false)   // nome antigo não vira campo duplicado
   })
 })
