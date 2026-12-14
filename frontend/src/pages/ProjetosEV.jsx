@@ -88,8 +88,8 @@ export default function ProjetosEV() {
             <Zap size={18} className="text-blue-600" />
           </div>
           <div>
-            <p className="text-sm text-slate-500">Total de pontos de recarga</p>
-            <p className="font-bold text-slate-900">
+            <p className="text-sm text-brand-muted">Total de pontos de recarga</p>
+            <p className="font-bold text-brand-ink">
               {projetos.reduce((sum, p) => sum + (p.quantidade_pontos || 0), 0)} pontos
             </p>
           </div>
@@ -104,19 +104,19 @@ export default function ProjetosEV() {
 
       <Card>
         <CardHeader>
-          <h2 className="font-semibold text-slate-900">
-            Projetos Elétrico-Veicular <span className="text-slate-400 font-normal text-sm ml-1">({projetos.length})</span>
+          <h2 className="font-semibold text-brand-ink">
+            Projetos Elétrico-Veicular <span className="text-brand-muted font-normal text-sm ml-1">({projetos.length})</span>
           </h2>
         </CardHeader>
         <CardBody className="p-0">
           {carregando ? (
-            <div className="p-6 text-center text-slate-500">
+            <div className="p-6 text-center text-brand-muted">
               Carregando projetos...
             </div>
           ) : erro ? (
             <div className="p-6 text-center">
               <div className="text-amber-600 font-medium mb-1">⚠️ Servidor temporariamente indisponível</div>
-              <div className="text-slate-500 text-sm mb-3">Os projetos serão exibidos assim que a conexão for restabelecida.</div>
+              <div className="text-brand-muted text-sm mb-3">Os projetos serão exibidos assim que a conexão for restabelecida.</div>
               <button
                 onClick={carregarProjetos}
                 className="text-sm text-blue-600 hover:text-blue-800 underline"
@@ -125,7 +125,7 @@ export default function ProjetosEV() {
               </button>
             </div>
           ) : projetos.length === 0 ? (
-            <div className="p-6 text-center text-slate-500">
+            <div className="p-6 text-center text-brand-muted">
               Nenhum projeto criado ainda.{' '}
               <Button
                 variante="fantasma"
@@ -140,13 +140,13 @@ export default function ProjetosEV() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Projeto</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Cliente</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Pontos</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Potência</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Tipo</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <tr className="border-b border-brand-line">
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Projeto</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Cliente</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden md:table-cell">Pontos</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden md:table-cell">Potência</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden lg:table-cell">Tipo</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Status</th>
                     <th className="px-6 py-3" />
                   </tr>
                 </thead>
@@ -157,15 +157,15 @@ export default function ProjetosEV() {
                     const potenciaTotal = p.potencia_total_kw || carregador?.potencia_kw || 0
                     const quantidadePontos = p.quantidade_pontos || p.carregadores?.length || 0
                     return (
-                      <tr key={p._id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-6 py-4 font-medium text-slate-900">{p.nome}</td>
-                        <td className="px-6 py-4 text-slate-600">{
+                      <tr key={p._id} className="hover:bg-brand-cream transition-colors">
+                        <td className="px-6 py-4 font-medium text-brand-ink">{p.nome}</td>
+                        <td className="px-6 py-4 text-brand-muted">{
                           typeof p.clienteId === 'object'
                             ? (p.clienteId?.nome || 'N/A')
                             : (p.clienteId || 'N/A')
                         }</td>
-                        <td className="px-6 py-4 text-slate-600 hidden md:table-cell">{quantidadePontos}</td>
-                        <td className="px-6 py-4 text-slate-600 hidden md:table-cell">{potenciaTotal} kW</td>
+                        <td className="px-6 py-4 text-brand-muted hidden md:table-cell">{quantidadePontos}</td>
+                        <td className="px-6 py-4 text-brand-muted hidden md:table-cell">{potenciaTotal} kW</td>
                         <td className="px-6 py-4 hidden lg:table-cell">
                           <Badge cor={tipoLabel === 'DC' ? 'azul' : 'cinza'}>{tipoLabel}</Badge>
                         </td>
@@ -187,7 +187,7 @@ export default function ProjetosEV() {
                               onClick={() => excluirProjeto(p)}
                               disabled={excluindoId === p._id}
                               title="Excluir projeto"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                              className="p-1.5 rounded-lg text-brand-muted hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
                             >
                               <Trash2 size={16} />
                             </button>

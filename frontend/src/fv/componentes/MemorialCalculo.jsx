@@ -27,17 +27,17 @@ function Selo({ conforme }) {
 
 function Linha({ l }) {
   return (
-    <tr className="border-t border-slate-200 align-top">
-      <td className="py-1.5 pr-3 font-medium text-slate-800">{l.rotulo}</td>
-      <td className="py-1.5 pr-3 text-xs text-slate-600">
+    <tr className="border-t border-brand-line align-top">
+      <td className="py-1.5 pr-3 font-medium text-brand-ink">{l.rotulo}</td>
+      <td className="py-1.5 pr-3 text-xs text-brand-muted">
         {l.formula && <div className="font-mono">{l.formula}</div>}
-        {l.calculo && <div className="font-mono text-slate-500">{l.calculo}</div>}
-        {l.nota && <div className="italic text-slate-500">{l.nota}</div>}
+        {l.calculo && <div className="font-mono text-brand-muted">{l.calculo}</div>}
+        {l.nota && <div className="italic text-brand-muted">{l.nota}</div>}
       </td>
-      <td className="whitespace-nowrap py-1.5 pr-3 text-right font-semibold text-slate-900">
+      <td className="whitespace-nowrap py-1.5 pr-3 text-right font-semibold text-brand-ink">
         {l.valor ?? '—'}{l.unidade ? ` ${l.unidade}` : ''}
       </td>
-      <td className="py-1.5 text-xs text-slate-600">
+      <td className="py-1.5 text-xs text-brand-muted">
         <div className="flex flex-wrap items-center gap-1">{l.criterio && <span>{l.criterio}</span>}<Selo conforme={l.conforme} /></div>
       </td>
     </tr>
@@ -48,7 +48,7 @@ function Tabela({ linhas }) {
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
           <th className="pb-1 pr-3">Grandeza</th><th className="pb-1 pr-3">Cálculo</th>
           <th className="pb-1 pr-3 text-right">Resultado</th><th className="pb-1">Critério</th>
         </tr>
@@ -78,27 +78,27 @@ export default function MemorialCalculo({ projetoId, congelado = null }) {
   const id = m?.identificacao ?? {}
 
   return (
-    <section aria-label="Memorial de cálculo" className="mt-6 rounded border border-slate-300 bg-white p-4 print:border-0 print:p-0">
+    <section aria-label="Memorial de cálculo" className="mt-6 rounded border border-brand-line bg-white p-4 print:border-0 print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-slate-900">Memorial de cálculo</h3>
+        <h3 className="text-base font-semibold text-brand-ink">Memorial de cálculo</h3>
         <div className="flex gap-2 print:hidden">
           {!congelado && (
             <button type="button" className="rounded border border-slate-400 px-3 py-1 text-xs font-medium" onClick={carregar} disabled={carregando}>
               {carregando ? 'Calculando…' : 'Atualizar'}
             </button>
           )}
-          <button type="button" className="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+          <button type="button" className="rounded bg-brand-deep px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
             onClick={() => window.print()} disabled={!m || m.situacao === 'impedido'}>Imprimir</button>
         </div>
       </div>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-brand-muted">
         {congelado
           ? 'Versão congelada: é exatamente o que foi entregue naquele marco, mesmo que o projeto tenha mudado depois.'
           : 'Montado dos dados atuais com o mesmo modelo elétrico do diagrama unifilar — muda quando o projeto muda.'}
       </p>
 
       {erro && <p className="mt-3 text-sm text-red-700" role="alert">{erro}</p>}
-      {carregando && !m && <p className="mt-3 text-sm text-slate-500">Carregando…</p>}
+      {carregando && !m && <p className="mt-3 text-sm text-brand-muted">Carregando…</p>}
 
       {m && (
         <>
@@ -106,37 +106,37 @@ export default function MemorialCalculo({ projetoId, congelado = null }) {
           {m.impedimento && <p className="mt-2 text-sm text-red-800">{m.impedimento.motivo}</p>}
 
           <div className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            <p><span className="text-slate-500">Cliente:</span> {id.cliente ?? '—'}</p>
-            <p><span className="text-slate-500">UC:</span> {id.unidade_consumidora ?? '—'}</p>
-            <p><span className="text-slate-500">Local:</span> {id.local ?? '—'}</p>
-            <p><span className="text-slate-500">Tipo:</span> {id.tipo ?? '—'}{id.topologia ? ` · ${id.topologia}` : ''}</p>
-            <p><span className="text-slate-500">Potência:</span> {fmt(id.potencia_cc_kwp)} kWp · {fmt(id.potencia_ca_kw)} kW</p>
-            <p><span className="text-slate-500">Responsável técnico:</span>{' '}
+            <p><span className="text-brand-muted">Cliente:</span> {id.cliente ?? '—'}</p>
+            <p><span className="text-brand-muted">UC:</span> {id.unidade_consumidora ?? '—'}</p>
+            <p><span className="text-brand-muted">Local:</span> {id.local ?? '—'}</p>
+            <p><span className="text-brand-muted">Tipo:</span> {id.tipo ?? '—'}{id.topologia ? ` · ${id.topologia}` : ''}</p>
+            <p><span className="text-brand-muted">Potência:</span> {fmt(id.potencia_cc_kwp)} kWp · {fmt(id.potencia_ca_kw)} kW</p>
+            <p><span className="text-brand-muted">Responsável técnico:</span>{' '}
               {id.responsavel_tecnico ? `${id.responsavel_tecnico.nome}${id.responsavel_tecnico.registro ? ` — ${id.responsavel_tecnico.registro}` : ''} (${id.responsavel_tecnico.documento})` : 'não cadastrado'}
             </p>
           </div>
 
-          <h4 className="mt-5 text-sm font-semibold text-slate-900">Premissas</h4>
+          <h4 className="mt-5 text-sm font-semibold text-brand-ink">Premissas</h4>
           <Tabela linhas={m.premissas ?? []} />
 
           {(m.secoes ?? []).map((s) => (
             <div key={s.id} className="mt-5 break-inside-avoid">
-              <h4 className="text-sm font-semibold text-slate-900">{s.titulo}</h4>
-              {s.subtitulo && <p className="text-xs text-slate-500">{s.subtitulo}</p>}
+              <h4 className="text-sm font-semibold text-brand-ink">{s.titulo}</h4>
+              {s.subtitulo && <p className="text-xs text-brand-muted">{s.subtitulo}</p>}
               <Tabela linhas={s.linhas} />
             </div>
           ))}
 
           {m.ampliacao?.por_fase?.length > 0 && (
             <div className="mt-5 break-inside-avoid" aria-label="Carga por fase">
-              <h4 className="text-sm font-semibold text-slate-900">Ampliação — corrente por fase</h4>
+              <h4 className="text-sm font-semibold text-brand-ink">Ampliação — corrente por fase</h4>
               <table className="mt-1 text-sm">
-                <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+                <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
                   <th className="pr-6">Fase</th><th className="pr-6 text-right">Existente</th><th className="pr-6 text-right">Novo</th><th className="text-right">Total</th>
                 </tr></thead>
                 <tbody>
                   {m.ampliacao.por_fase.map((f) => (
-                    <tr key={f.fase} className="border-t border-slate-200">
+                    <tr key={f.fase} className="border-t border-brand-line">
                       <td className="pr-6 font-medium">{f.fase}</td>
                       <td className="pr-6 text-right">{fmt(f.existente_a)} A</td>
                       <td className="pr-6 text-right">{fmt(f.novo_a)} A</td>
@@ -149,8 +149,8 @@ export default function MemorialCalculo({ projetoId, congelado = null }) {
           )}
 
           {m.conclusao && (
-            <div className="mt-5 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-              <h4 className="font-semibold text-slate-900">Conclusão</h4>
+            <div className="mt-5 rounded border border-brand-line bg-brand-cream p-3 text-sm">
+              <h4 className="font-semibold text-brand-ink">Conclusão</h4>
               <p className="mt-1">
                 {m.conclusao.conformes} de {m.conclusao.conferidos} critério(s) conferido(s) atendem.
                 {' '}Disjuntor de conexão {m.conclusao.resumo?.disjuntor_ac_a ?? '—'} A, cabo {m.conclusao.resumo?.cabo_ac_mm2 ?? '—'} mm²,

@@ -66,7 +66,7 @@ export default function FormNovaCotacao({ aoCriar }) {
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest"
       >
         Nova cotação
       </button>
@@ -74,50 +74,50 @@ export default function FormNovaCotacao({ aoCriar }) {
   }
 
   return (
-    <form onSubmit={enviar} className="rounded border border-slate-300 bg-white p-4">
-      <h3 className="text-sm font-semibold text-slate-900">Nova cotação</h3>
+    <form onSubmit={enviar} className="rounded border border-brand-line bg-white p-4">
+      <h3 className="text-sm font-semibold text-brand-ink">Nova cotação</h3>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
-          <span className="text-slate-600">Rótulo</span>
+          <span className="text-brand-muted">Rótulo</span>
           <input
             value={rotulo} onChange={(e) => setRotulo(e.target.value)}
             placeholder="Cenário A — string"
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
           />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Tecnologia</span>
+          <span className="text-brand-muted">Tecnologia</span>
           <select
             value={tecnologia} onChange={(e) => setTecnologia(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
           >
             {TECNOLOGIAS.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Consumo (kWh/mês)</span>
+          <span className="text-brand-muted">Consumo (kWh/mês)</span>
           <input type="number" min="0" step="any" value={consumo} onChange={(e) => setConsumo(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1" />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Tarifa (R$/kWh)</span>
+          <span className="text-brand-muted">Tarifa (R$/kWh)</span>
           <input type="number" min="0" step="any" value={tarifa} onChange={(e) => setTarifa(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1" />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">HSP (kWh/m²·dia)</span>
+          <span className="text-brand-muted">HSP (kWh/m²·dia)</span>
           <input type="number" min="0" step="any" value={hsp} onChange={(e) => setHsp(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1" />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Inflação energética (% a.a.)</span>
+          <span className="text-brand-muted">Inflação energética (% a.a.)</span>
           <input
             type="number" min="0" step="any" value={inflacao}
             onChange={(e) => setInflacao(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
           />
-          <span className="mt-1 block text-xs text-slate-500">
+          <span className="mt-1 block text-xs text-brand-muted">
             Inflação energética anual considerada neste cenário. Informe 0% se não
             considerar reajuste.
           </span>
@@ -128,11 +128,11 @@ export default function FormNovaCotacao({ aoCriar }) {
 
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={enviando}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted">
           {enviando ? 'Criando…' : 'Criar cotação'}
         </button>
         <button type="button" onClick={() => { setAberto(false); setErro(null) }}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+          className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
           Cancelar
         </button>
       </div>

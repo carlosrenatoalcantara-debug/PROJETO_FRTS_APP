@@ -82,7 +82,7 @@ export default function EditorTelhadoMapa({ panos = [], onChange, center, bloque
 
   if (!apiLoaded) {
     return (
-      <div className="w-full bg-slate-100 rounded-xl flex items-center justify-center text-slate-500 text-sm" style={{ height: 380 }}>
+      <div className="w-full bg-brand-subtle rounded-xl flex items-center justify-center text-brand-muted text-sm" style={{ height: 380 }}>
         Carregando Google Maps…
       </div>
     )
@@ -92,14 +92,14 @@ export default function EditorTelhadoMapa({ panos = [], onChange, center, bloque
     <div className="space-y-2">
       {/* Toolbar leve */}
       <div className="flex items-center gap-2 flex-wrap">
-        <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
+        <div className="flex items-center gap-1 bg-brand-subtle rounded-lg p-0.5">
           <BotaoModo ativo={modo === 'navegar'} onClick={() => setModo('navegar')} icone={MousePointer} label="Navegar" />
           <BotaoModo ativo={modo === 'desenhar'} onClick={() => setModo('desenhar')} icone={Pencil} label="Desenhar" disabled={bloqueado} />
           <BotaoModo ativo={modo === 'editar'} onClick={() => setModo('editar')} icone={Move} label="Editar" disabled={bloqueado} />
         </div>
         {/* Seleção do pano ativo */}
         <select value={ativo} onChange={(e) => setAtivo(Number(e.target.value))}
-          className="text-xs border border-slate-300 rounded-lg px-2 py-1.5">
+          className="text-xs border border-brand-line rounded-lg px-2 py-1.5">
           {panos.map((p, i) => <option key={p.id || i} value={i}>{p.nome || `Pano ${i + 1}`}</option>)}
         </select>
         {modo === 'desenhar' && !bloqueado && (
@@ -111,11 +111,11 @@ export default function EditorTelhadoMapa({ panos = [], onChange, center, bloque
           </button>
         )}
         {panoAtivo?.poligono?.length >= 3 && (
-          <span className="text-xs text-slate-500 flex items-center gap-1"><Check size={12} className="text-emerald-500" /> {panoAtivo.poligono.length} vértices · {panoAtivo.area_bruta} m²</span>
+          <span className="text-xs text-brand-muted flex items-center gap-1"><Check size={12} className="text-emerald-500" /> {panoAtivo.poligono.length} vértices · {panoAtivo.area_bruta} m²</span>
         )}
       </div>
 
-      <div className="rounded-xl overflow-hidden border border-slate-200" style={{ height: 380 }}>
+      <div className="rounded-xl overflow-hidden border border-brand-line" style={{ height: 380 }}>
         <Map
           defaultCenter={mapCenter}
           defaultZoom={zoom}
@@ -145,7 +145,7 @@ export default function EditorTelhadoMapa({ panos = [], onChange, center, bloque
           ))}
         </Map>
       </div>
-      <p className="text-[11px] text-slate-400">
+      <p className="text-[11px] text-brand-muted">
         Desenhe cada pano clicando os cantos do telhado. Em "Editar", arraste os vértices. A área é recalculada automaticamente.
       </p>
     </div>
@@ -156,7 +156,7 @@ function BotaoModo({ ativo, onClick, icone: Icone, label, disabled }) {
   return (
     <button onClick={onClick} disabled={disabled}
       className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors disabled:opacity-40 ${
-        ativo ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+        ativo ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-brand-ink'
       }`}>
       <Icone size={13} /> {label}
     </button>

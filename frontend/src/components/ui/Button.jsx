@@ -1,8 +1,8 @@
 const variantes = {
   primario:   'bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-500',
-  secundario: 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus:ring-slate-400',
+  secundario: 'bg-white text-brand-ink border border-brand-line hover:bg-brand-cream focus:ring-brand-forest',
   perigo:     'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500',
-  fantasma:   'text-slate-700 hover:bg-slate-100 focus:ring-slate-400',
+  fantasma:   'text-brand-ink hover:bg-brand-subtle focus:ring-brand-forest',
 }
 
 const tamanhos = {

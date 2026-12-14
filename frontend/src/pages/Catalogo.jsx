@@ -28,7 +28,7 @@ function QualidadeBadge({ nivel, pequeno = false }) {
     amarelo:  'bg-amber-100 text-amber-800 border-amber-200',
     laranja:  'bg-orange-100 text-orange-800 border-orange-200',
     vermelho: 'bg-red-100 text-red-800 border-red-200',
-    cinza:    'bg-slate-100 text-slate-600 border-slate-200',
+    cinza:    'bg-brand-subtle text-brand-muted border-brand-line',
   }
   const cls = mapCor[cfg.cor] || mapCor.cinza
   const size = pequeno ? 'text-[10px] px-1.5 py-0.5' : 'text-xs px-2 py-0.5'
@@ -44,7 +44,7 @@ function ScoreBar({ score, showLabel = true }) {
   const pct = Math.max(0, Math.min(100, score ?? 0))
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+      <div className="flex-1 h-1.5 bg-brand-subtle rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${cores.bg}`} style={{ width: `${pct}%` }} />
       </div>
       {showLabel && <span className={`text-xs font-semibold tabular-nums ${cores.text}`}>{pct}</span>}
@@ -93,33 +93,33 @@ function EquipamentoCard({ eq, onDeletar, onReprocessar, selecionado, onToggleSe
           )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-bold text-slate-900 truncate">{eq.fabricante || '—'}</p>
+              <p className="font-bold text-brand-ink truncate">{eq.fabricante || '—'}</p>
               <QualidadeBadge nivel={nivel} pequeno />
             </div>
-            <p className="text-xs text-slate-500 truncate mt-0.5">{eq.modelo}</p>
+            <p className="text-xs text-brand-muted truncate mt-0.5">{eq.modelo}</p>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {onCompletarIA && (
             <button onClick={onCompletarIA} title="Completar com IA (datasheet salvo)"
-              className="text-slate-400 hover:text-violet-600 p-1 rounded">
+              className="text-brand-muted hover:text-violet-600 p-1 rounded">
               <Zap size={13} />
             </button>
           )}
           {onEditar && (
             <button onClick={onEditar} title="Editar ficha técnica"
-              className="text-slate-400 hover:text-emerald-600 p-1 rounded">
+              className="text-brand-muted hover:text-emerald-600 p-1 rounded">
               <Edit2 size={13} />
             </button>
           )}
           {onReprocessar && (
             <button onClick={() => onReprocessar(eq._id)} title="Reprocessar qualidade"
-              className="text-slate-400 hover:text-blue-600 p-1 rounded">
+              className="text-brand-muted hover:text-blue-600 p-1 rounded">
               <RefreshCw size={13} />
             </button>
           )}
           <button onClick={() => onDeletar(eq._id, `${eq.fabricante} ${eq.modelo}`)}
-            className="text-slate-400 hover:text-red-600 p-1 rounded">
+            className="text-brand-muted hover:text-red-600 p-1 rounded">
             <Trash2 size={13} />
           </button>
         </div>
@@ -128,7 +128,7 @@ function EquipamentoCard({ eq, onDeletar, onReprocessar, selecionado, onToggleSe
       <CardBody className="flex-1 space-y-2 text-sm">
         {score !== null && (
           <div>
-            <div className="flex justify-between text-xs text-slate-500 mb-0.5">
+            <div className="flex justify-between text-xs text-brand-muted mb-0.5">
               <span>Qualidade</span>
               {alertasCriticos.length > 0 && (
                 <span className="text-orange-600 font-medium">{alertasCriticos.length} alerta{alertasCriticos.length > 1 ? 's' : ''}</span>
@@ -170,7 +170,7 @@ function EquipamentoCard({ eq, onDeletar, onReprocessar, selecionado, onToggleSe
         {/* S8.6: expansão da ficha técnica COMPLETA (causa raiz do bug "card vazio") */}
         <button
           onClick={() => setExpandido(v => !v)}
-          className="w-full text-left text-xs text-slate-500 hover:text-slate-700 flex items-center gap-1 mt-1"
+          className="w-full text-left text-xs text-brand-muted hover:text-brand-ink flex items-center gap-1 mt-1"
         >
           {expandido ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           {expandido ? 'Ocultar ficha técnica' : 'Ver ficha técnica completa'}
@@ -185,9 +185,9 @@ function EquipamentoCard({ eq, onDeletar, onReprocessar, selecionado, onToggleSe
 function FichaTecnicaExpandida({ eq, alertas }) {
   const ficha = montarFichaTecnica(eq)
   const ap = eq.aprovacao_tecnica?.status || 'aprovado'
-  const corStatus = { rascunho: 'bg-slate-100 text-slate-600', pendente: 'bg-amber-100 text-amber-800', aprovado: 'bg-emerald-100 text-emerald-800', bloqueado: 'bg-red-100 text-red-800' }
+  const corStatus = { rascunho: 'bg-brand-subtle text-brand-muted', pendente: 'bg-amber-100 text-amber-800', aprovado: 'bg-emerald-100 text-emerald-800', bloqueado: 'bg-red-100 text-red-800' }
   return (
-    <div className="mt-2 space-y-3 border-t border-slate-100 pt-2">
+    <div className="mt-2 space-y-3 border-t border-brand-line pt-2">
       <div className="flex items-center justify-between">
         <span className={`text-[10px] font-medium px-2 py-0.5 rounded ${corStatus[ap]}`}>Status técnico: {ap.toUpperCase()}</span>
         {eq.datasheet_original?.hash && (
@@ -196,23 +196,23 @@ function FichaTecnicaExpandida({ eq, alertas }) {
       </div>
       {ficha.grupos.map((g) => (
         <div key={g.titulo}>
-          <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1">{g.titulo}</p>
+          <p className="text-[11px] font-semibold text-brand-muted uppercase tracking-wide mb-1">{g.titulo}</p>
           <div className="grid grid-cols-1 gap-0.5">
-            {(g.campos || []).length === 0 && <p className="text-[11px] text-slate-400">— sem dados —</p>}
+            {(g.campos || []).length === 0 && <p className="text-[11px] text-brand-muted">— sem dados —</p>}
             {(g.campos || []).map((c) => (
               <div key={c.chave || c.tipo || c.rotulo} className="flex items-center justify-between text-[11px] py-0.5 border-b border-slate-50 last:border-0">
-                <span className="text-slate-500 flex items-center gap-1">
+                <span className="text-brand-muted flex items-center gap-1">
                   {c.ausente
                     ? <AlertTriangle size={10} className="text-amber-500" />
                     : <CheckCircle size={10} className="text-emerald-500" />}
                   {c.rotulo}
                 </span>
-                <span className="font-medium text-slate-700 text-right">
+                <span className="font-medium text-brand-ink text-right">
                   {c.ausente
                     ? <span className="text-amber-600">⚠ ausente</span>
                     : <>{String(c.valor)}{c.unidade ? ` ${c.unidade}` : ''}</>}
                   {c.fonte && !c.ausente && (
-                    <span className="text-[9px] text-slate-400 ml-1">· {c.fonte}{c.confianca != null ? ` ${(c.confianca * 100).toFixed(0)}%` : ''}</span>
+                    <span className="text-[9px] text-brand-muted ml-1">· {c.fonte}{c.confianca != null ? ` ${(c.confianca * 100).toFixed(0)}%` : ''}</span>
                   )}
                 </span>
               </div>
@@ -222,7 +222,7 @@ function FichaTecnicaExpandida({ eq, alertas }) {
       ))}
       {alertas?.length > 0 && (
         <div>
-          <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1">Alertas ({alertas.length})</p>
+          <p className="text-[11px] font-semibold text-brand-muted uppercase tracking-wide mb-1">Alertas ({alertas.length})</p>
           <AlertasLista alertas={alertas} />
         </div>
       )}
@@ -233,7 +233,7 @@ function FichaTecnicaExpandida({ eq, alertas }) {
 function SpecRow({ rotulo, valor }) {
   return (
     <div className="flex justify-between">
-      <span className="text-slate-500">{rotulo}:</span>
+      <span className="text-brand-muted">{rotulo}:</span>
       <span className="font-medium">{valor}</span>
     </div>
   )
@@ -245,12 +245,12 @@ function PreviewQualidade({ eq }) {
   const res = validarEquipamento(eq)
   const uso = podeUsarEmProjeto(res.nivel)
   return (
-    <div className="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+    <div className="mt-3 p-3 bg-brand-cream rounded-lg border border-brand-line space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-600">Qualidade prévia</span>
+        <span className="text-xs font-semibold text-brand-muted">Qualidade prévia</span>
         <div className="flex items-center gap-2">
           <QualidadeBadge nivel={res.nivel} />
-          <span className="text-xs text-slate-500">Score {res.score}</span>
+          <span className="text-xs text-brand-muted">Score {res.score}</span>
         </div>
       </div>
       <ScoreBar score={res.score} />
@@ -261,7 +261,7 @@ function PreviewQualidade({ eq }) {
         <AlertasLista alertas={res.alertas.slice(0, 4)} />
       )}
       {res.campos_faltantes.length > 0 && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-brand-muted">
           Faltando: {res.campos_faltantes.slice(0, 5).join(', ')}
           {res.campos_faltantes.length > 5 ? ` (+${res.campos_faltantes.length - 5})` : ''}
         </p>
@@ -337,7 +337,7 @@ function AbaQualidade({ modulos, inversores }) {
     }
   }
 
-  if (carregandoRel) return <div className="p-8 text-center text-slate-500">Carregando relatório de qualidade...</div>
+  if (carregandoRel) return <div className="p-8 text-center text-brand-muted">Carregando relatório de qualidade...</div>
   if (erroRel) return (
     <div className="p-4">
       <div className="text-amber-700 bg-amber-50 border border-amber-200 rounded p-3 text-sm mb-3">
@@ -356,8 +356,8 @@ function AbaQualidade({ modulos, inversores }) {
       {/* Cabeçalho + botão reprocessar */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Dashboard de Qualidade</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-brand-ink">Dashboard de Qualidade</h2>
+          <p className="text-sm text-brand-muted mt-0.5">
             {totais.equipamentos_total} equipamentos analisados
             {totais.sem_qualidade_calculada > 0 && (
               <span className="ml-2 text-amber-600">({totais.sem_qualidade_calculada} sem cálculo)</span>
@@ -366,7 +366,7 @@ function AbaQualidade({ modulos, inversores }) {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={carregarRelatorio} title="Atualizar"
-            className="p-2 text-slate-400 hover:text-slate-700 rounded">
+            className="p-2 text-brand-muted hover:text-brand-ink rounded">
             <RefreshCw size={16} />
           </button>
           <Button
@@ -385,15 +385,15 @@ function AbaQualidade({ modulos, inversores }) {
       </div>
 
       {msgReprocessamento && (
-        <div className="text-sm bg-slate-50 border border-slate-200 rounded px-3 py-2">{msgReprocessamento}</div>
+        <div className="text-sm bg-brand-cream border border-brand-line rounded px-3 py-2">{msgReprocessamento}</div>
       )}
 
       {/* Totais por tipo */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {Object.entries(totais.por_tipo || {}).map(([tipo, total]) => (
-          <div key={tipo} className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
-            <div className="text-2xl font-bold text-slate-800">{total}</div>
-            <div className="text-xs text-slate-500 capitalize mt-0.5">{tipo}</div>
+          <div key={tipo} className="bg-brand-cream border border-brand-line rounded-lg p-3 text-center">
+            <div className="text-2xl font-bold text-brand-ink">{total}</div>
+            <div className="text-xs text-brand-muted capitalize mt-0.5">{tipo}</div>
           </div>
         ))}
       </div>
@@ -427,11 +427,11 @@ function AbaQualidade({ modulos, inversores }) {
                   <div className="w-24 shrink-0">
                     <QualidadeBadge nivel={nivel} />
                   </div>
-                  <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="flex-1 h-2 bg-brand-subtle rounded-full overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: cfg.corHex }} />
                   </div>
-                  <span className="text-xs font-semibold text-slate-700 w-8 text-right">{total}</span>
-                  <span className="text-xs text-slate-400 w-8">{pct}%</span>
+                  <span className="text-xs font-semibold text-brand-ink w-8 text-right">{total}</span>
+                  <span className="text-xs text-brand-muted w-8">{pct}%</span>
                 </div>
               )
             })}
@@ -447,7 +447,7 @@ function AbaQualidade({ modulos, inversores }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-slate-500 border-b border-slate-100">
+                  <tr className="text-xs text-brand-muted border-b border-brand-line">
                     <th className="text-left py-1 pr-4">Tipo</th>
                     <th className="text-right py-1 px-2">Total</th>
                     <th className="text-right py-1 px-2">Score Global</th>
@@ -458,8 +458,8 @@ function AbaQualidade({ modulos, inversores }) {
                 <tbody>
                   {scores.por_tipo.map(s => (
                     <tr key={s.tipo} className="border-b border-slate-50">
-                      <td className="py-1.5 pr-4 font-medium capitalize text-slate-800">{s.tipo}</td>
-                      <td className="py-1.5 px-2 text-right text-slate-600">{s.total}</td>
+                      <td className="py-1.5 pr-4 font-medium capitalize text-brand-ink">{s.tipo}</td>
+                      <td className="py-1.5 px-2 text-right text-brand-muted">{s.total}</td>
                       <ScoreCell v={s.score_global_medio} />
                       <ScoreCell v={s.completude_score_medio} />
                       <ScoreCell v={s.confianca_score_medio} />
@@ -501,8 +501,8 @@ function AbaQualidade({ modulos, inversores }) {
               {invalidos_amostra.map(e => (
                 <div key={e._id} className="flex items-start justify-between gap-2 text-sm border-b border-slate-50 pb-2">
                   <div>
-                    <span className="font-medium text-slate-800">{e.fabricante} {e.modelo}</span>
-                    <span className="ml-2 text-xs text-slate-400 capitalize">{e.tipo}</span>
+                    <span className="font-medium text-brand-ink">{e.fabricante} {e.modelo}</span>
+                    <span className="ml-2 text-xs text-brand-muted capitalize">{e.tipo}</span>
                     {e.codigos_alerta?.length > 0 && (
                       <div className="mt-0.5 flex flex-wrap gap-1">
                         {e.codigos_alerta.map(c => (
@@ -511,7 +511,7 @@ function AbaQualidade({ modulos, inversores }) {
                       </div>
                     )}
                   </div>
-                  <span className="text-xs text-slate-500 shrink-0">Score {e.score_global ?? '—'}</span>
+                  <span className="text-xs text-brand-muted shrink-0">Score {e.score_global ?? '—'}</span>
                 </div>
               ))}
             </div>
@@ -527,7 +527,7 @@ function ScoreGlobal({ label, value }) {
   return (
     <div className="text-center">
       <div className={`text-3xl font-bold ${cores.text}`}>{value ?? '—'}</div>
-      <div className="text-xs text-slate-500 mt-0.5">{label}</div>
+      <div className="text-xs text-brand-muted mt-0.5">{label}</div>
       <div className="mt-1"><ScoreBar score={value} showLabel={false} /></div>
     </div>
   )
@@ -564,7 +564,7 @@ function AbaDuplicatas() {
 
   useEffect(() => { carregar() }, [carregar])
 
-  if (carregando) return <div className="p-8 text-center text-slate-500">Analisando duplicatas...</div>
+  if (carregando) return <div className="p-8 text-center text-brand-muted">Analisando duplicatas...</div>
   if (erro) return (
     <div className="p-4">
       <div className="text-amber-700 bg-amber-50 border border-amber-200 rounded p-3 text-sm mb-3">⚠️ {erro}</div>
@@ -579,12 +579,12 @@ function AbaDuplicatas() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Detecção de Duplicatas</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-brand-ink">Detecção de Duplicatas</h2>
+          <p className="text-sm text-brand-muted mt-0.5">
             {resumo.grupos_exatos} duplicatas exatas · {resumo.grupos_provaveis} prováveis
           </p>
         </div>
-        <button onClick={carregar} title="Atualizar" className="p-2 text-slate-400 hover:text-slate-700 rounded">
+        <button onClick={carregar} title="Atualizar" className="p-2 text-brand-muted hover:text-brand-ink rounded">
           <RefreshCw size={16} />
         </button>
       </div>
@@ -604,7 +604,7 @@ function AbaDuplicatas() {
             Duplicatas Exatas ({duplicatas_exatas.length} grupos)
           </CardHeader>
           <CardBody>
-            <p className="text-xs text-slate-500 mb-3">Mesmo hash tipo|fabricante_norm|modelo_norm — provavelmente cadastros duplicados.</p>
+            <p className="text-xs text-brand-muted mb-3">Mesmo hash tipo|fabricante_norm|modelo_norm — provavelmente cadastros duplicados.</p>
             <div className="space-y-3">
               {duplicatas_exatas.map((g, i) => (
                 <GrupoDuplicata key={i} grupo={g} tipo="exata" />
@@ -622,7 +622,7 @@ function AbaDuplicatas() {
             Prováveis Duplicatas ({duplicatas_provaveis.length} grupos)
           </CardHeader>
           <CardBody>
-            <p className="text-xs text-slate-500 mb-3">Mesmo tipo + fabricante + prefixo de modelo — verificar manualmente.</p>
+            <p className="text-xs text-brand-muted mb-3">Mesmo tipo + fabricante + prefixo de modelo — verificar manualmente.</p>
             <div className="space-y-3">
               {duplicatas_provaveis.map((g, i) => (
                 <GrupoDuplicata key={i} grupo={g} tipo="provavel" />
@@ -652,16 +652,16 @@ function GrupoDuplicata({ grupo, tipo }) {
         {aberto ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button>
       {aberto && (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-brand-line">
           {grupo.docs.map(doc => (
             <div key={doc._id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
               <div>
-                <span className="font-medium text-slate-800">{doc.fabricante} {doc.modelo}</span>
-                <span className="ml-2 text-slate-400 capitalize">{doc.tipo}</span>
+                <span className="font-medium text-brand-ink">{doc.fabricante} {doc.modelo}</span>
+                <span className="ml-2 text-brand-muted capitalize">{doc.tipo}</span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <QualidadeBadge nivel={doc.nivel} pequeno />
-                <span className="text-slate-400">{doc.score ?? '—'}</span>
+                <span className="text-brand-muted">{doc.score ?? '—'}</span>
               </div>
             </div>
           ))}
@@ -1000,7 +1000,7 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
     <div className="space-y-4">
       {/* Cabeçalho */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-xl font-bold text-slate-900">
+        <h2 className="text-xl font-bold text-brand-ink">
           {isMod ? 'Módulos Fotovoltaicos' : 'Inversores'} ({equipamentos.length})
         </h2>
         <Button icone={Plus} onClick={() => setMostraForm(v => !v)}>
@@ -1018,19 +1018,19 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
       {/* Filtros */}
       <div className="flex gap-2 flex-wrap items-center">
         <div className="relative flex-1 min-w-[200px]">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-brand-muted" />
           <input
             type="text"
             placeholder="Buscar fabricante ou modelo..."
             value={busca}
             onChange={e => setBusca(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+            className="w-full pl-8 pr-3 py-1.5 text-sm border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
         </div>
         <select
           value={filtroNivel}
           onChange={e => setFiltroNivel(e.target.value)}
-          className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="text-sm border border-brand-line rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-forest"
         >
           <option value="">Todos os níveis</option>
           {Object.entries(NIVEL_CONFIG).filter(([k]) => k !== 'null').map(([k, v]) => (
@@ -1043,15 +1043,15 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
 
       {/* S8.0: barra de seleção/ações em lote */}
       <div className="flex items-center gap-2 flex-wrap text-sm">
-        <button onClick={selecionarTodos} className="text-slate-600 hover:underline">Selecionar todos ({filtrados.length})</button>
+        <button onClick={selecionarTodos} className="text-brand-muted hover:underline">Selecionar todos ({filtrados.length})</button>
         {idsSelecionados.length > 0 && (
           <>
-            <span className="text-slate-400">·</span>
-            <span className="font-medium text-slate-700">{idsSelecionados.length} selecionado(s)</span>
-            <button onClick={() => acaoLote('reprocessar')} disabled={emLote} className="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded text-xs">Reprocessar</button>
+            <span className="text-brand-muted">·</span>
+            <span className="font-medium text-brand-ink">{idsSelecionados.length} selecionado(s)</span>
+            <button onClick={() => acaoLote('reprocessar')} disabled={emLote} className="px-2 py-1 bg-brand-subtle hover:bg-brand-line rounded text-xs">Reprocessar</button>
             <button onClick={() => acaoLote('validar')} disabled={emLote} className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-xs">Validar</button>
             <button onClick={() => acaoLote('excluir')} disabled={emLote} className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs">Excluir</button>
-            <button onClick={limparSelecao} className="text-slate-400 hover:text-slate-600 text-xs">limpar</button>
+            <button onClick={limparSelecao} className="text-brand-muted hover:text-brand-muted text-xs">limpar</button>
           </>
         )}
       </div>
@@ -1071,7 +1071,7 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
           />
         ))}
         {filtrados.length === 0 && (
-          <div className="col-span-full text-center text-slate-500 py-10">
+          <div className="col-span-full text-center text-brand-muted py-10">
             {busca || filtroNivel ? 'Nenhum resultado para o filtro aplicado.' : `Nenhum ${isMod ? 'módulo' : 'inversor'} cadastrado.`}
           </div>
         )}
@@ -1131,7 +1131,7 @@ export default function Catalogo() {
   useEffect(() => { carregarDados() }, [carregarDados])
 
   if (carregando) {
-    return <div className="p-6 text-center text-slate-500">Carregando catálogo...</div>
+    return <div className="p-6 text-center text-brand-muted">Carregando catálogo...</div>
   }
 
   if (erroCarga) {
@@ -1140,7 +1140,7 @@ export default function Catalogo() {
         <Card>
           <CardBody className="text-center py-12">
             <div className="text-amber-600 font-medium mb-1">⚠️ Servidor temporariamente indisponível</div>
-            <div className="text-slate-500 text-sm mb-3">{erroCarga}</div>
+            <div className="text-brand-muted text-sm mb-3">{erroCarga}</div>
             <button onClick={carregarDados} className="text-sm text-blue-600 hover:text-blue-800 underline">
               Tentar novamente
             </button>
@@ -1159,10 +1159,10 @@ export default function Catalogo() {
 
   return (
     <div className="p-6 space-y-6">
-      <h1 className="text-3xl font-bold text-slate-900">Catálogo de Equipamentos</h1>
+      <h1 className="text-3xl font-bold text-brand-ink">Catálogo de Equipamentos</h1>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
+      <div className="flex gap-1 border-b border-brand-line overflow-x-auto">
         {TABS.map(tab => (
           <button
             key={tab.id}
@@ -1170,7 +1170,7 @@ export default function Catalogo() {
             className={`px-4 py-2 font-medium whitespace-nowrap transition-colors ${
               aba === tab.id
                 ? 'text-orange-600 border-b-2 border-orange-600'
-                : 'text-slate-500 hover:text-slate-700'
+                : 'text-brand-muted hover:text-brand-ink'
             }`}
           >
             {tab.label}

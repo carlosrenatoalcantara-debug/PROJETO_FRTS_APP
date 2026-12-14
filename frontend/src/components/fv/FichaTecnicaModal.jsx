@@ -114,32 +114,32 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onFechar}>
       <div className="bg-white rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         {/* Header + status */}
-        <div className="sticky top-0 bg-white border-b border-slate-200 p-4 flex items-start justify-between">
+        <div className="sticky top-0 bg-white border-b border-brand-line p-4 flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">{equipamento.fabricante} {equipamento.modelo}</h2>
+            <h2 className="text-lg font-bold text-brand-ink">{equipamento.fabricante} {equipamento.modelo}</h2>
             <div className="flex gap-3 mt-1 text-xs flex-wrap">
               <span>Comercial: <strong className={nivel === 'validado' || nivel === 'utilizavel' ? 'text-emerald-600' : 'text-amber-600'}>{nivelCfg.label}</strong></span>
               <span>Engenharia: {eng.utilizavel ? <strong className="text-emerald-600">Liberado ✓</strong> : <strong className="text-red-600">Falta {eng.faltando.join(', ')}</strong>}</span>
               <span>Homologação: {homolog?.completo ? <strong className="text-emerald-600">✓</strong> : <strong className="text-amber-600">pendente</strong>}</span>
             </div>
           </div>
-          <button onClick={onFechar} className="text-slate-400 hover:text-slate-700"><X size={20} /></button>
+          <button onClick={onFechar} className="text-brand-muted hover:text-brand-ink"><X size={20} /></button>
         </div>
 
         <div className="p-4 space-y-4">
           {Object.entries(grupos).map(([grupo, campos]) => (
             <div key={grupo}>
-              <p className="text-sm font-semibold text-slate-700 mb-2">{grupo}</p>
+              <p className="text-sm font-semibold text-brand-ink mb-2">{grupo}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {campos.map(([k, label]) => {
                   const fonte = fonteDados[k]?.fonte
                   const conf = fonteDados[k]?.confianca
                   return (
                     <div key={k} className="flex items-center gap-2">
-                      <label className="text-xs text-slate-500 w-32 shrink-0">{label}</label>
+                      <label className="text-xs text-brand-muted w-32 shrink-0">{label}</label>
                       <input value={form[k] ?? ''} onChange={e => set(k, e.target.value)}
-                        className="flex-1 px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                      {fonte && <span className={`text-[10px] px-1.5 py-0.5 rounded ${FONTE_COR[fonte] || 'bg-slate-100 text-slate-500'}`} title={conf ? `${Math.round(conf * 100)}%` : ''}>{fonte}</span>}
+                        className="flex-1 px-2 py-1 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                      {fonte && <span className={`text-[10px] px-1.5 py-0.5 rounded ${FONTE_COR[fonte] || 'bg-brand-subtle text-brand-muted'}`} title={conf ? `${Math.round(conf * 100)}%` : ''}>{fonte}</span>}
                       <BadgeEngenharia payload={payloadEng} chave={k} />
                     </div>
                   )
@@ -149,13 +149,13 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
           ))}
 
           {/* Documentos técnicos */}
-          <div className="border-t border-slate-100 pt-3">
-            <p className="text-sm font-semibold text-slate-700 mb-2">Documentos técnicos ({(equipamento.documentos_tecnicos || []).length})</p>
+          <div className="border-t border-brand-line pt-3">
+            <p className="text-sm font-semibold text-brand-ink mb-2">Documentos técnicos ({(equipamento.documentos_tecnicos || []).length})</p>
             <div className="flex flex-wrap gap-2 items-center">
               {(equipamento.documentos_tecnicos || []).map((d, i) => (
-                <span key={i} className="text-xs bg-slate-100 rounded px-2 py-0.5">{d.tipo}: {d.nome}</span>
+                <span key={i} className="text-xs bg-brand-subtle rounded px-2 py-0.5">{d.tipo}: {d.nome}</span>
               ))}
-              <select id="tipoDocSel" className="text-xs border border-slate-300 rounded px-1.5 py-1">
+              <select id="tipoDocSel" className="text-xs border border-brand-muted rounded px-1.5 py-1">
                 {['datasheet', 'manual', 'inmetro', 'iec', 'declaracao', 'garantia'].map(t => <option key={t} value={t}>{t}</option>)}
               </select>
               <input ref={fileRef} type="file" className="hidden" onChange={e => uploadDoc(document.getElementById('tipoDocSel').value, e.target.files?.[0])} />
@@ -165,8 +165,8 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
         </div>
 
         {/* Footer */}
-        <div className="sticky bottom-0 bg-white border-t border-slate-200 p-4 flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-xs text-slate-500">{msg}</span>
+        <div className="sticky bottom-0 bg-white border-t border-brand-line p-4 flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs text-brand-muted">{msg}</span>
           <div className="flex gap-2">
             <button onClick={completarIA} className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-100 hover:bg-violet-200 text-violet-700 rounded-lg text-sm font-medium"><Zap size={14} /> Completar com IA</button>
             <button onClick={salvar} disabled={salvando} className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium"><Save size={14} /> Salvar</button>

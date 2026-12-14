@@ -5,7 +5,7 @@ import Button from '../../ui/Button'
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
 const STATUS_CORES = {
-  rascunho: 'bg-slate-100 text-slate-700',
+  rascunho: 'bg-brand-subtle text-brand-ink',
   enviado: 'bg-blue-100 text-blue-700',
   analise: 'bg-yellow-100 text-yellow-700',
   aprovado: 'bg-green-100 text-green-700',
@@ -94,7 +94,7 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
   }
 
   if (carregando) {
-    return <div className="text-center py-8 text-slate-500">Carregando checklist...</div>
+    return <div className="text-center py-8 text-brand-muted">Carregando checklist...</div>
   }
 
   if (!checklist) {
@@ -108,19 +108,19 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
   return (
     <div className="space-y-4">
       {/* Status */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4">
+      <div className="bg-white border border-brand-line rounded-lg p-4">
         <div className="flex items-center justify-between mb-3">
-          <h4 className="font-semibold text-slate-900">Status da Homologação</h4>
+          <h4 className="font-semibold text-brand-ink">Status da Homologação</h4>
           <span className={`px-3 py-1 rounded-full text-xs font-semibold ${STATUS_CORES[status]}`}>
             {STATUS_LABELS[status]}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-slate-50 p-3 rounded">
-            <p className="text-xs text-slate-600">Documentos Preparados</p>
-            <p className="text-2xl font-bold text-slate-900">{docsConcluidos}/{totalDocs}</p>
-            <p className="text-xs text-slate-500 mt-1">{percentualConcluido}% concluído</p>
+          <div className="bg-brand-cream p-3 rounded">
+            <p className="text-xs text-brand-muted">Documentos Preparados</p>
+            <p className="text-2xl font-bold text-brand-ink">{docsConcluidos}/{totalDocs}</p>
+            <p className="text-xs text-brand-muted mt-1">{percentualConcluido}% concluído</p>
           </div>
           <div className="bg-blue-50 p-3 rounded">
             <p className="text-xs text-blue-600">Concessionária</p>
@@ -131,27 +131,27 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
 
         {/* Barra de Progresso */}
         <div className="mt-4">
-          <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div className="h-2 bg-brand-subtle rounded-full overflow-hidden">
             <div
               className="h-full bg-green-500 transition-all"
               style={{ width: `${percentualConcluido}%` }}
             />
           </div>
-          <p className="text-xs text-slate-500 mt-2">{percentualConcluido}% de conclusão</p>
+          <p className="text-xs text-brand-muted mt-2">{percentualConcluido}% de conclusão</p>
         </div>
       </div>
 
       {/* Lista de Documentos */}
-      <div className="bg-white border border-slate-200 rounded-lg divide-y">
-        <div className="p-4 bg-slate-50">
-          <h4 className="font-semibold text-slate-900">Documentos Necessários</h4>
-          <p className="text-xs text-slate-600 mt-1">Marque cada documento conforme prepara</p>
+      <div className="bg-white border border-brand-line rounded-lg divide-y">
+        <div className="p-4 bg-brand-cream">
+          <h4 className="font-semibold text-brand-ink">Documentos Necessários</h4>
+          <p className="text-xs text-brand-muted mt-1">Marque cada documento conforme prepara</p>
         </div>
 
         {checklist.documentos.map((doc, idx) => (
           <div
             key={idx}
-            className="p-4 flex items-start gap-3 hover:bg-slate-50 cursor-pointer transition-colors"
+            className="p-4 flex items-start gap-3 hover:bg-brand-cream cursor-pointer transition-colors"
             onClick={() => toggleDocumento(idx)}
           >
             <div className="mt-1">
@@ -162,10 +162,10 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
               )}
             </div>
             <div className="flex-1">
-              <p className={`font-medium ${doc.concluido ? 'text-slate-500 line-through' : 'text-slate-900'}`}>
+              <p className={`font-medium ${doc.concluido ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
                 {doc.documento}
               </p>
-              <p className="text-xs text-slate-600 mt-1">{doc.descricao}</p>
+              <p className="text-xs text-brand-muted mt-1">{doc.descricao}</p>
             </div>
             {doc.obrigatorio && (
               <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded font-semibold">
@@ -177,14 +177,14 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
       </div>
 
       {/* Seletor de Status */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4">
-        <label className="block text-sm font-semibold text-slate-900 mb-2">
+      <div className="bg-white border border-brand-line rounded-lg p-4">
+        <label className="block text-sm font-semibold text-brand-ink mb-2">
           Status Atual do Processo
         </label>
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
         >
           <option value="rascunho">Rascunho - Documentos em preparação</option>
           <option value="enviado">Enviado - Documentos enviados à concessionária</option>
@@ -195,8 +195,8 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
       </div>
 
       {/* Campo de Observações */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4">
-        <label className="block text-sm font-semibold text-slate-900 mb-2">
+      <div className="bg-white border border-brand-line rounded-lg p-4">
+        <label className="block text-sm font-semibold text-brand-ink mb-2">
           Observações
         </label>
         <textarea
@@ -204,7 +204,7 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
           onChange={(e) => setObservacoes(e.target.value)}
           placeholder="Ex: Aguardando retorno da análise. Contato: 85 98765-4321"
           rows={3}
-          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
       </div>
 

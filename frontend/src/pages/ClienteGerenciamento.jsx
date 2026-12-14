@@ -190,7 +190,7 @@ export default function ClienteGerenciamento() {
     }
   }
 
-  if (carregando) return <div className="p-4 text-center text-slate-500">Carregando...</div>
+  if (carregando) return <div className="p-4 text-center text-brand-muted">Carregando...</div>
   if (!cliente) return <div className="p-4 text-center text-red-600">Cliente não encontrado</div>
 
   return (
@@ -199,39 +199,39 @@ export default function ClienteGerenciamento() {
       <div className="flex items-center gap-4">
         <button
           onClick={() => navigate('/clientes')}
-          className="p-2 rounded-lg hover:bg-slate-100"
+          className="p-2 rounded-lg hover:bg-brand-subtle"
         >
-          <ArrowLeft size={20} className="text-slate-600" />
+          <ArrowLeft size={20} className="text-brand-muted" />
         </button>
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">{cliente.nome}</h1>
-          <p className="text-sm text-slate-500">{cliente.email}</p>
+          <h1 className="text-3xl font-bold text-brand-ink">{cliente.nome}</h1>
+          <p className="text-sm text-brand-muted">{cliente.email}</p>
         </div>
       </div>
 
       {/* SEÇÃO: DADOS DO CLIENTE */}
       <Card>
         <CardHeader
-          className="cursor-pointer flex items-center justify-between hover:bg-slate-50"
+          className="cursor-pointer flex items-center justify-between hover:bg-brand-cream"
           onClick={() => toggleExpandido('dados')}
         >
-          <h2 className="font-semibold text-slate-900">Dados do cliente</h2>
+          <h2 className="font-semibold text-brand-ink">Dados do cliente</h2>
           {expandidos.dados ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
         </CardHeader>
         {expandidos.dados && (
           <CardBody className="space-y-3">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-xs text-slate-500">CPF/CNPJ</p>
-                <p className="font-medium text-slate-900">{cliente.cpf_cnpj || '—'}</p>
+                <p className="text-xs text-brand-muted">CPF/CNPJ</p>
+                <p className="font-medium text-brand-ink">{cliente.cpf_cnpj || '—'}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Telefone</p>
-                <p className="font-medium text-slate-900">{cliente.telefone || '—'}</p>
+                <p className="text-xs text-brand-muted">Telefone</p>
+                <p className="font-medium text-brand-ink">{cliente.telefone || '—'}</p>
               </div>
               <div className="col-span-2">
-                <p className="text-xs text-slate-500">Endereço</p>
-                <p className="font-medium text-slate-900">{cliente.endereco_completo || cliente.cidade || '—'}</p>
+                <p className="text-xs text-brand-muted">Endereço</p>
+                <p className="font-medium text-brand-ink">{cliente.endereco_completo || cliente.cidade || '—'}</p>
               </div>
             </div>
             <Button variante="secundario" tamanho="sm" icone={Edit2} onClick={abrirModalEdicao}>
@@ -244,10 +244,10 @@ export default function ClienteGerenciamento() {
       {/* SEÇÃO: CONTAS DE ENERGIA */}
       <Card>
         <CardHeader
-          className="cursor-pointer flex items-center justify-between hover:bg-slate-50"
+          className="cursor-pointer flex items-center justify-between hover:bg-brand-cream"
           onClick={() => toggleExpandido('contas')}
         >
-          <h2 className="font-semibold text-slate-900">Contas de Energia</h2>
+          <h2 className="font-semibold text-brand-ink">Contas de Energia</h2>
           <div className="flex items-center gap-2">
             <label className="cursor-pointer">
               <input
@@ -282,32 +282,32 @@ export default function ClienteGerenciamento() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               className={`border-2 border-dashed rounded-lg p-8 text-center transition ${
-                dragAtivo ? 'border-blue-500 bg-blue-50' : 'border-slate-200'
+                dragAtivo ? 'border-blue-500 bg-blue-50' : 'border-brand-line'
               }`}
             >
-              <Upload size={32} className="mx-auto text-slate-400 mb-2" />
-              <p className="text-sm text-slate-600">Arraste a conta (PDF ou imagem) aqui ou use o botão Anexar. Só os dados lidos ficam guardados — o arquivo não.</p>
+              <Upload size={32} className="mx-auto text-brand-muted mb-2" />
+              <p className="text-sm text-brand-muted">Arraste a conta (PDF ou imagem) aqui ou use o botão Anexar. Só os dados lidos ficam guardados — o arquivo não.</p>
             </div>
 
             {erroConta && <p role="alert" className="text-sm text-red-600">{erroConta}</p>}
 
             {contas.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhuma conta anexada</p>
+              <p className="text-sm text-brand-muted">Nenhuma conta anexada</p>
             ) : (
               <div className="space-y-2">
                 {contas.map(conta => (
-                  <div key={conta._id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <div key={conta._id} className="flex items-center justify-between p-3 bg-brand-cream rounded-lg">
                     <div>
                       {conta.tem_dados ? (
-                        <p className="font-medium text-slate-900">
+                        <p className="font-medium text-brand-ink">
                           {conta.nome}{conta.distribuidora ? ` · ${conta.distribuidora}` : ''}
                         </p>
                       ) : (
-                        <button type="button" onClick={() => abrirConta(conta)} className="font-medium text-slate-900 hover:underline text-left">
+                        <button type="button" onClick={() => abrirConta(conta)} className="font-medium text-brand-ink hover:underline text-left">
                           {conta.nome}
                         </button>
                       )}
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-brand-muted">
                         {new Date(conta.createdAt).toLocaleDateString('pt-BR')}
                         {conta.tem_dados ? ' · dados extraídos' : ' · arquivo original (anterior)'}
                       </p>
@@ -336,10 +336,10 @@ export default function ClienteGerenciamento() {
       {/* SEÇÃO: PROJETOS FV */}
       <Card>
         <CardHeader
-          className="cursor-pointer flex items-center justify-between hover:bg-slate-50"
+          className="cursor-pointer flex items-center justify-between hover:bg-brand-cream"
           onClick={() => toggleExpandido('projetosFV')}
         >
-          <h2 className="font-semibold text-slate-900">Projetos FV ({projetosFV.length})</h2>
+          <h2 className="font-semibold text-brand-ink">Projetos FV ({projetosFV.length})</h2>
           <div className="flex items-center gap-2">
             <Button icone={Plus} tamanho="sm" onClick={(e) => {
               e.stopPropagation()
@@ -366,12 +366,12 @@ export default function ClienteGerenciamento() {
               </div>
             )}
             {projetosFV.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhum projeto FV criado</p>
+              <p className="text-sm text-brand-muted">Nenhum projeto FV criado</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100">
+                    <tr className="border-b border-brand-line">
                       <th className="text-left px-4 py-2">Nome</th>
                       <th className="text-left px-4 py-2">Data</th>
                       <th className="text-left px-4 py-2">Status</th>
@@ -382,19 +382,19 @@ export default function ClienteGerenciamento() {
                     {projetosFV.map(p => (
                       <tr
                         key={p._id}
-                        className="border-b hover:bg-slate-50 cursor-pointer"
+                        className="border-b hover:bg-brand-cream cursor-pointer"
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate(`/fv/projetos/${p._id}`)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/fv/projetos/${p._id}`) } }}
                       >
-                        <td className="px-4 py-2 font-medium text-slate-900">{p.nome}</td>
-                        <td className="px-4 py-2 text-slate-600">{new Date(p.createdAt).toLocaleDateString('pt-BR')}</td>
+                        <td className="px-4 py-2 font-medium text-brand-ink">{p.nome}</td>
+                        <td className="px-4 py-2 text-brand-muted">{new Date(p.createdAt).toLocaleDateString('pt-BR')}</td>
                         <td className="px-4 py-2">
                           <Badge cor="verde">{p.status || 'rascunho'}</Badge>
                         </td>
                         <td className="px-4 py-2 text-right whitespace-nowrap">
-                          <button type="button" className="mr-2 text-xs font-medium text-slate-700 underline"
+                          <button type="button" className="mr-2 text-xs font-medium text-brand-ink underline"
                             onClick={(e) => { e.stopPropagation(); navigate(`/fv/projetos/${p._id}`) }}>Ver / editar</button>
                           {/* Ampliação: projeto NOVO "Ampliação - …" com o sistema atual como existente
                               (congelado); o original fica intacto para consulta. */}
@@ -424,10 +424,10 @@ export default function ClienteGerenciamento() {
       {/* SEÇÃO: PROJETOS EV */}
       <Card>
         <CardHeader
-          className="cursor-pointer flex items-center justify-between hover:bg-slate-50"
+          className="cursor-pointer flex items-center justify-between hover:bg-brand-cream"
           onClick={() => toggleExpandido('projetosEV')}
         >
-          <h2 className="font-semibold text-slate-900">Projetos EV ({projetosEV.length})</h2>
+          <h2 className="font-semibold text-brand-ink">Projetos EV ({projetosEV.length})</h2>
           <div className="flex items-center gap-2">
             <Button icone={Plus} tamanho="sm" onClick={(e) => {
               e.stopPropagation()
@@ -441,12 +441,12 @@ export default function ClienteGerenciamento() {
         {expandidos.projetosEV && (
           <CardBody>
             {projetosEV.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhum projeto EV criado</p>
+              <p className="text-sm text-brand-muted">Nenhum projeto EV criado</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100">
+                    <tr className="border-b border-brand-line">
                       <th className="text-left px-4 py-2">Nome</th>
                       <th className="text-left px-4 py-2">Data</th>
                       <th className="text-left px-4 py-2">Status</th>
@@ -456,14 +456,14 @@ export default function ClienteGerenciamento() {
                     {projetosEV.map(p => (
                       <tr
                         key={p._id}
-                        className="border-b hover:bg-slate-50 cursor-pointer"
+                        className="border-b hover:bg-brand-cream cursor-pointer"
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate(`/projetos-ev/${p._id}`)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/projetos-ev/${p._id}`) } }}
                       >
-                        <td className="px-4 py-2 font-medium text-slate-900">{p.nome}</td>
-                        <td className="px-4 py-2 text-slate-600">{new Date(p.createdAt).toLocaleDateString('pt-BR')}</td>
+                        <td className="px-4 py-2 font-medium text-brand-ink">{p.nome}</td>
+                        <td className="px-4 py-2 text-brand-muted">{new Date(p.createdAt).toLocaleDateString('pt-BR')}</td>
                         <td className="px-4 py-2">
                           <Badge cor="amarelo">{p.status || 'rascunho'}</Badge>
                         </td>
@@ -482,12 +482,12 @@ export default function ClienteGerenciamento() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-md">
             <CardHeader className="flex items-center justify-between">
-              <h2 className="font-semibold text-slate-900">Atualizar cliente</h2>
+              <h2 className="font-semibold text-brand-ink">Atualizar cliente</h2>
               <button
                 onClick={fecharModal}
-                className="p-1 rounded hover:bg-slate-100"
+                className="p-1 rounded hover:bg-brand-subtle"
               >
-                <X size={20} className="text-slate-600" />
+                <X size={20} className="text-brand-muted" />
               </button>
             </CardHeader>
             <CardBody className="space-y-4">

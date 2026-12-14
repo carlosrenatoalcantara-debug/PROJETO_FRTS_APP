@@ -48,8 +48,13 @@ export default function Sidebar() {
       : it)
     .filter(it => !it.submenu || it.submenu.length > 0)
 
-  const corBg     = empresa.corSecundaria || '#0f172a'
-  const corAtivo  = empresa.corPrimaria   || '#f97316'
+  // A navegação é a moldura do produto, então assume a identidade Forte Solar
+  // (brand.deep no fundo, brand.forest no item ativo, pela classe .ativo em
+  // index.css). A empresa continua podendo trocar o fundo por `corSecundaria`,
+  // e sua cor aparece como um traço à esquerda do item ativo e no selo do
+  // logotipo — assim marca e empresa convivem em vez de disputar o mesmo bloco.
+  const corBg     = empresa.corSecundaria || '#24533f'
+  const corTenant = empresa.corPrimaria   || '#f97316'
 
   return (
     <aside
@@ -67,7 +72,7 @@ export default function Sidebar() {
         ) : (
           <div
             className="flex items-center justify-center w-9 h-9 rounded-lg shrink-0"
-            style={{ backgroundColor: corAtivo }}
+            style={{ backgroundColor: corTenant }}
           >
             <Sun size={20} className="text-white" />
           </div>
@@ -116,9 +121,6 @@ export default function Sidebar() {
                         className={({ isActive }) =>
                           `sidebar-link text-sm ${isActive ? 'ativo' : ''}`
                         }
-                        style={({ isActive }) =>
-                          isActive ? { backgroundColor: corAtivo, color: 'white' } : undefined
-                        }
                       >
                         <span className="truncate">{subRotulo}</span>
                       </NavLink>
@@ -137,9 +139,6 @@ export default function Sidebar() {
               end={caminho === '/projetos-fv'}
               className={({ isActive }) =>
                 `sidebar-link ${isActive ? 'ativo' : ''} ${recolhida ? 'justify-center' : ''}`
-              }
-              style={({ isActive }) =>
-                isActive ? { backgroundColor: corAtivo, color: 'white' } : undefined
               }
             >
               <Icone size={18} className="shrink-0" />

@@ -86,7 +86,7 @@ export default function DocumentCenter({ projeto }) {
       ],
     },
     {
-      titulo: 'Empresa', icone: Building2, cor: 'text-slate-600',
+      titulo: 'Empresa', icone: Building2, cor: 'text-brand-muted',
       docs: (empresa?.uploads?.documentos || []).map((d, i) => ({
         nome: d.nome || `Documento ${i + 1}`, tipo: 'Anexo', rev: '—', status: 'CONGELADO', data: '—', hash: null,
         acao: d.dados ? { label: 'Abrir', onClick: () => { window.open(d.dados, '_blank'); evento('visualizacao', 'doc_empresa') }, icone: ExternalLink } : null,
@@ -102,19 +102,19 @@ export default function DocumentCenter({ projeto }) {
         <CardHeader className="flex items-center gap-2">
           <FileText size={16} className="text-indigo-600" /> Central de Documentos
           <Badge cor={STATUS_DOC[status].cor}>{STATUS_DOC[status].label}</Badge>
-          <span className="text-xs text-slate-400 font-mono ml-1">Rev {rev}</span>
+          <span className="text-xs text-brand-muted font-mono ml-1">Rev {rev}</span>
         </CardHeader>
         <CardBody className="space-y-5">
           {grupos.map((g) => (
             <div key={g.titulo}>
-              <p className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5"><g.icone size={15} className={g.cor} /> {g.titulo}</p>
+              <p className="text-sm font-semibold text-brand-ink mb-2 flex items-center gap-1.5"><g.icone size={15} className={g.cor} /> {g.titulo}</p>
               {g.docs.length === 0 ? (
-                <p className="text-xs text-slate-400 pl-1">Nenhum documento.</p>
+                <p className="text-xs text-brand-muted pl-1">Nenhum documento.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-xs text-slate-400 border-b border-slate-100">
+                      <tr className="text-xs text-brand-muted border-b border-brand-line">
                         <th className="text-left py-1 pr-3">Documento</th>
                         <th className="text-left py-1 pr-3">Tipo</th>
                         <th className="text-left py-1 pr-3">Rev</th>
@@ -127,12 +127,12 @@ export default function DocumentCenter({ projeto }) {
                     <tbody>
                       {g.docs.map((d, i) => (
                         <tr key={i} className="border-b border-slate-50">
-                          <td className="py-1.5 pr-3 text-slate-700 font-medium">{d.nome}</td>
-                          <td className="py-1.5 pr-3 text-slate-500">{d.tipo}</td>
-                          <td className="py-1.5 pr-3 text-slate-500">{d.rev}</td>
+                          <td className="py-1.5 pr-3 text-brand-ink font-medium">{d.nome}</td>
+                          <td className="py-1.5 pr-3 text-brand-muted">{d.tipo}</td>
+                          <td className="py-1.5 pr-3 text-brand-muted">{d.rev}</td>
                           <td className="py-1.5 pr-3"><Badge cor={STATUS_DOC[d.status]?.cor || 'cinza'}>{STATUS_DOC[d.status]?.label || d.status}</Badge></td>
-                          <td className="py-1.5 pr-3 text-slate-500">{d.data}</td>
-                          <td className="py-1.5 pr-3 font-mono text-[11px] text-slate-400">{d.hash ? String(d.hash).slice(0, 10) : '—'}</td>
+                          <td className="py-1.5 pr-3 text-brand-muted">{d.data}</td>
+                          <td className="py-1.5 pr-3 font-mono text-[11px] text-brand-muted">{d.hash ? String(d.hash).slice(0, 10) : '—'}</td>
                           <td className="py-1.5 text-right">
                             {d.acao && (
                               <button onClick={d.acao.onClick} className="inline-flex items-center gap-1 text-indigo-600 hover:underline text-xs">
@@ -154,16 +154,16 @@ export default function DocumentCenter({ projeto }) {
       {/* Histórico do documento (timeline única) */}
       {timeline.length > 0 && (
         <Card>
-          <CardHeader className="flex items-center gap-2"><Clock size={15} className="text-slate-500" /> Histórico</CardHeader>
+          <CardHeader className="flex items-center gap-2"><Clock size={15} className="text-brand-muted" /> Histórico</CardHeader>
           <CardBody>
             <div className="space-y-1.5">
               {timeline.map((h, i) => {
                 const tc = getHistoricoTipoConfig(h.tipo)
                 return (
-                  <div key={i} className="text-xs text-slate-600 flex items-start gap-2">
+                  <div key={i} className="text-xs text-brand-muted flex items-start gap-2">
                     <span>{tc.icon}</span>
                     <span className="flex-1">{h.descricao || tc.label}</span>
-                    {h.timestamp && <span className="text-slate-400">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+                    {h.timestamp && <span className="text-brand-muted">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
                   </div>
                 )
               })}

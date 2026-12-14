@@ -67,10 +67,10 @@ export default function KitDaOpcao({ opcao, className = '' }) {
   if (!cabecalho.length && !itens.length) return null
   return (
     <div data-testid="kit-da-opcao" className={`text-sm ${className}`}>
-      {cabecalho.length > 0 && <p className="text-slate-800">{cabecalho.join(' · ')}</p>}
+      {cabecalho.length > 0 && <p className="text-brand-ink">{cabecalho.join(' · ')}</p>}
       {energia && <p className="text-xs text-emerald-800" data-testid="energia-da-opcao">{energia}</p>}
       {itens.length > 0 ? (
-        <ul className="mt-1 space-y-0.5 text-xs text-slate-600">
+        <ul className="mt-1 space-y-0.5 text-xs text-brand-muted">
           {itens.map((t) => <li key={t}>{t}</li>)}
         </ul>
       ) : (

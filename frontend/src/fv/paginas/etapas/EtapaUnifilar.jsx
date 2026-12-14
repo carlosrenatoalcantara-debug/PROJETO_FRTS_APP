@@ -92,16 +92,16 @@ export default function EtapaUnifilar() {
     <section className="mx-auto max-w-5xl p-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Diagrama Unifilar</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-lg font-semibold text-brand-ink">Diagrama Unifilar</h2>
+          <p className="text-sm text-brand-muted">
             Gerado pelo motor canônico a partir dos dados do projeto.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {especificacoes?.protecao_cc && (
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-brand-ink">
               Proteção CC
-              <select aria-label="Proteção CC" className="rounded border border-slate-300 px-2 py-1 text-sm"
+              <select aria-label="Proteção CC" className="rounded border border-brand-muted px-2 py-1 text-sm"
                 value={especificacoes.protecao_cc} disabled={carregando}
                 onChange={(e) => gerar({ protecao_cc: e.target.value })}>
                 <option value="integrada">Integrada ao inversor</option>
@@ -120,8 +120,8 @@ export default function EtapaUnifilar() {
 
       {/* ── Fonte exibida: atual × snapshot ─────────────────────────────────── */}
       {temSnapshot && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-white p-3">
-          <span className="text-sm text-slate-600">Exibindo:</span>
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded border border-brand-line bg-white p-3">
+          <span className="text-sm text-brand-muted">Exibindo:</span>
           {[
             ['atual', 'Dados atuais'],
             ['snapshot', 'Snapshot congelado'],
@@ -132,13 +132,13 @@ export default function EtapaUnifilar() {
               onClick={() => setExibindo(chave)}
               className={`rounded px-3 py-1 text-sm ${
                 exibindo === chave
-                  ? 'bg-slate-900 text-white'
-                  : 'border border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+                  ? 'bg-brand-deep text-white'
+                  : 'border border-brand-line text-brand-ink hover:bg-brand-cream'}`}
             >
               {rotulo}
             </button>
           ))}
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-brand-muted">
             {mostrandoSnapshot
               ? `Congelado em ${snapshot.criado_em ? new Date(snapshot.criado_em).toLocaleDateString('pt-BR') : '—'}${snapshot.versao ? ` · versão ${snapshot.versao}` : ''}`
               : 'O snapshot pode divergir dos dados atuais — são fatos diferentes.'}
@@ -189,26 +189,26 @@ export default function EtapaUnifilar() {
 
       {/* ── Especificações (números do servidor, sem recálculo) ─────────────── */}
       {!mostrandoSnapshot && especificacoes && (
-        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-brand-line bg-brand-subtle sm:grid-cols-4">
           {(topologiaMicro ? ESPECIFICACOES_MICRO : ESPECIFICACOES).map(([chave, rotulo, unidade]) => (
             <div key={chave} className="bg-white p-3">
-              <p className="text-xs text-slate-500">{rotulo}</p>
-              <p className="text-sm font-semibold text-slate-900">
+              <p className="text-xs text-brand-muted">{rotulo}</p>
+              <p className="text-sm font-semibold text-brand-ink">
                 {especificacoes[chave] ?? '—'}{unidade && ` ${unidade}`}
               </p>
             </div>
           ))}
           {especificacoes.dps && (
             <div className="bg-white p-3 sm:col-span-2">
-              <p className="text-xs text-slate-500">DPS DC</p>
-              <p className="text-sm font-semibold text-slate-900">
+              <p className="text-xs text-brand-muted">DPS DC</p>
+              <p className="text-sm font-semibold text-brand-ink">
                 {especificacoes.dps.modelo} · {especificacoes.dps.nivel}
               </p>
             </div>
           )}
           <div className="bg-white p-3 sm:col-span-2">
-            <p className="text-xs text-slate-500">Fases</p>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-xs text-brand-muted">Fases</p>
+            <p className="text-sm font-semibold text-brand-ink">
               {especificacoes.fases ? `${especificacoes.fases}Ø` : '—'}
             </p>
           </div>
@@ -231,7 +231,7 @@ export default function EtapaUnifilar() {
 
       {/* ── Diagrama ────────────────────────────────────────────────────────── */}
       {carregando && !svgExibido && (
-        <p className="mt-6 text-sm text-slate-500">Gerando diagrama…</p>
+        <p className="mt-6 text-sm text-brand-muted">Gerando diagrama…</p>
       )}
 
       {/* ── Recusa do domínio (FV-DOM-056) ──────────────────────────────────
@@ -287,9 +287,9 @@ export default function EtapaUnifilar() {
       )}
 
       {!carregando && !svgExibido && !erro && !impedimento && (
-        <div className="mt-6 rounded border-2 border-dashed border-slate-300 p-10 text-center">
-          <p className="text-sm text-slate-600">Nenhum diagrama disponível.</p>
-          <p className="mt-1 text-xs text-slate-500">
+        <div className="mt-6 rounded border-2 border-dashed border-brand-line p-10 text-center">
+          <p className="text-sm text-brand-muted">Nenhum diagrama disponível.</p>
+          <p className="mt-1 text-xs text-brand-muted">
             Use “Regerar” para solicitar o desenho ao servidor.
           </p>
         </div>
@@ -298,12 +298,12 @@ export default function EtapaUnifilar() {
       {svgExibido && (
         <figure className="mt-6">
           <div
-            className="overflow-auto rounded border border-slate-200 bg-slate-50 p-4"
+            className="overflow-auto rounded border border-brand-line bg-brand-cream p-4"
             // O SVG vem do domínio, não de entrada de usuário. Renderizar como
             // marcação é o que permite o clique nos ativos (gêmeo digital).
             dangerouslySetInnerHTML={{ __html: svgExibido }}
           />
-          <figcaption className="mt-2 text-xs text-slate-500">
+          <figcaption className="mt-2 text-xs text-brand-muted">
             {mostrandoSnapshot
               ? 'Snapshot congelado — não reflete alterações posteriores do projeto.'
               : `Origem: ${origem ?? '—'} · desenhado com os dados atuais do projeto.`}
@@ -317,23 +317,23 @@ export default function EtapaUnifilar() {
           <button
             type="button"
             onClick={() => setDetalhes((v) => !v)}
-            className="text-sm text-slate-600 underline hover:text-slate-900"
+            className="text-sm text-brand-muted underline hover:text-brand-ink"
           >
             {detalhes ? 'Ocultar' : 'Ver'} de onde veio cada dado
           </button>
           {detalhes && (
             <table className="mt-3 w-full border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                <tr className="border-b border-brand-line text-left text-xs uppercase text-brand-muted">
                   <th className="py-2">Dado</th>
                   <th className="py-2">Campo de origem</th>
                 </tr>
               </thead>
               <tbody>
                 {Object.entries(proveniencia).map(([campo, fonte]) => (
-                  <tr key={campo} className="border-b border-slate-100">
-                    <td className="py-2 text-slate-700">{CAMPO[campo] ?? campo}</td>
-                    <td className="py-2 font-mono text-xs text-slate-600">
+                  <tr key={campo} className="border-b border-brand-line">
+                    <td className="py-2 text-brand-ink">{CAMPO[campo] ?? campo}</td>
+                    <td className="py-2 font-mono text-xs text-brand-muted">
                       {fonte ?? <span className="text-amber-700">ausente — valor padrão do motor</span>}
                     </td>
                   </tr>

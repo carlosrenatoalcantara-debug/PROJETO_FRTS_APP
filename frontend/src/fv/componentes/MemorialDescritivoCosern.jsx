@@ -113,25 +113,25 @@ export default function MemorialDescritivoCosern({ projetoId }) {
   }
 
   return (
-    <section className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Memorial descritivo">
+    <section className="mt-6 rounded border border-brand-line bg-white p-4" aria-label="Memorial descritivo">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Memorial descritivo (modelo Cosern)</h3>
-          <p className="text-xs text-slate-500">Preenchido com a folha acima. Mudou a folha? Atualize.</p>
+          <h3 className="text-sm font-semibold text-brand-ink">Memorial descritivo (modelo Cosern)</h3>
+          <p className="text-xs text-brand-muted">Preenchido com a folha acima. Mudou a folha? Atualize.</p>
         </div>
         <div className="flex gap-2 text-xs">
           <button type="button" className="underline" onClick={carregar}>atualizar</button>
           {m && <button type="button" className="underline" onClick={() => setAberto((x) => !x)}>{aberto ? 'ocultar' : 'ver documento'}</button>}
-          {m && <button type="button" className="rounded bg-slate-900 px-2 py-1 font-medium text-white" onClick={imprimir}>Imprimir / PDF</button>}
+          {m && <button type="button" className="rounded bg-brand-deep px-2 py-1 font-medium text-white" onClick={imprimir}>Imprimir / PDF</button>}
         </div>
       </div>
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
-      {!m && !erro && <p className="mt-2 text-sm text-slate-500">Carregando…</p>}
+      {!m && !erro && <p className="mt-2 text-sm text-brand-muted">Carregando…</p>}
       {m && (m.completo
         ? <p className="mt-2 text-xs text-emerald-700">Completo.</p>
         : <p className="mt-2 text-xs text-amber-800">Faltando: {m.lacunas.join(', ')}.</p>)}
       {m && (
-        <div ref={ref} className={aberto ? 'mt-3 rounded border border-slate-200 p-6' : 'hidden'}>
+        <div ref={ref} className={aberto ? 'mt-3 rounded border border-brand-line p-6' : 'hidden'}>
           <Documento m={m} />
         </div>
       )}

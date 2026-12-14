@@ -117,15 +117,15 @@ export default function Calculadora() {
 
   if (etapa === 1) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 py-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-brand-cream to-brand-subtle py-12 px-4">
         <div className="max-w-2xl mx-auto">
           {/* Header */}
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-3 mb-4">
-              <Sun className="text-orange-500" size={32} />
-              <h1 className="text-4xl font-bold text-slate-900">Calculadora Solar</h1>
+              <Sun className="text-brand-sun" size={32} />
+              <h1 className="text-4xl font-bold text-brand-ink">Calculadora Solar</h1>
             </div>
-            <p className="text-lg text-slate-600">
+            <p className="text-lg text-brand-muted">
               Descubra quanto você pode economizar com energia solar
             </p>
           </div>
@@ -136,50 +136,50 @@ export default function Calculadora() {
 
               {/* Dados Pessoais */}
               <div>
-                <h3 className="text-lg font-semibold text-slate-900 mb-4">Seus Dados</h3>
+                <h3 className="text-lg font-semibold text-brand-ink mb-4">Seus Dados</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Nome</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Nome</label>
                     <input
                       type="text"
                       value={form.nome}
                       onChange={(e) => setForm({ ...form, nome: e.target.value })}
                       placeholder="Seu nome completo"
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     />
                     {erros.nome && <p className="text-red-500 text-xs mt-1">{erros.nome}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Email</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Email</label>
                     <input
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                       placeholder="seu@email.com"
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     />
                     {erros.email && <p className="text-red-500 text-xs mt-1">{erros.email}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Telefone</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Telefone</label>
                     <input
                       type="tel"
                       value={form.telefone}
                       onChange={(e) => setForm({ ...form, telefone: e.target.value })}
                       placeholder="(84) 99999-9999"
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     />
                     {erros.telefone && <p className="text-red-500 text-xs mt-1">{erros.telefone}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Cidade</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Cidade</label>
                     <select
                       value={form.cidade}
                       onChange={(e) => setForm({ ...form, cidade: e.target.value })}
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     >
                       <option value="natal">Natal, RN</option>
                       <option value="rio-de-janeiro">Rio de Janeiro, RJ</option>
@@ -197,7 +197,7 @@ export default function Calculadora() {
 
               {/* Consumo */}
               <div className="border-t pt-6">
-                <h3 className="text-lg font-semibold text-slate-900 mb-4">Consumo de Energia</h3>
+                <h3 className="text-lg font-semibold text-brand-ink mb-4">Consumo de Energia</h3>
 
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
                   <p className="text-sm text-blue-800">
@@ -211,8 +211,8 @@ export default function Calculadora() {
                     onClick={() => setForm({ ...form, tipoConsumo: 'kwh' })}
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
                       form.tipoConsumo === 'kwh'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                        ? 'bg-brand-forest text-white'
+                        : 'bg-brand-subtle text-brand-ink hover:bg-brand-line'
                     }`}
                   >
                     kWh/mês
@@ -221,8 +221,8 @@ export default function Calculadora() {
                     onClick={() => setForm({ ...form, tipoConsumo: 'reais' })}
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
                       form.tipoConsumo === 'reais'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                        ? 'bg-brand-forest text-white'
+                        : 'bg-brand-subtle text-brand-ink hover:bg-brand-line'
                     }`}
                   >
                     R$/mês
@@ -230,17 +230,17 @@ export default function Calculadora() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
+                  <label className="block text-sm font-medium text-brand-ink mb-2">
                     {form.tipoConsumo === 'kwh' ? 'Consumo Mensal (kWh)' : 'Conta Mensal (R$)'}
                   </label>
                   <div className="relative">
-                    <Zap className="absolute left-3 top-3 text-slate-400" size={20} />
+                    <Zap className="absolute left-3 top-3 text-brand-muted" size={20} />
                     <input
                       type="number"
                       value={form.consumoMedio}
                       onChange={(e) => setForm({ ...form, consumoMedio: e.target.value })}
                       placeholder={form.tipoConsumo === 'kwh' ? 'Ex: 250' : 'Ex: 200'}
-                      className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
+                      className="w-full pl-10 pr-4 py-3 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent text-lg"
                     />
                   </div>
                   {erros.consumoMedio && <p className="text-red-500 text-xs mt-1">{erros.consumoMedio}</p>}
@@ -250,7 +250,7 @@ export default function Calculadora() {
               {/* Botão */}
               <Button
                 onClick={calcular}
-                className="w-full bg-gradient-to-r from-blue-600 to-orange-500 text-white font-semibold py-4 rounded-lg text-lg hover:shadow-lg transition-all"
+                className="w-full bg-gradient-to-r from-brand-sun to-brand-sunHover text-brand-sunInk font-semibold py-4 rounded-lg text-lg hover:shadow-lg transition-all"
               >
                 Calcular Economia 🔆
               </Button>
@@ -266,7 +266,7 @@ export default function Calculadora() {
   // ─────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-green-50 py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-cream to-brand-subtle py-12 px-4">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
@@ -274,10 +274,10 @@ export default function Calculadora() {
             <TrendingDown size={20} />
             <span className="font-semibold">Resultado da Simulação</span>
           </div>
-          <h1 className="text-4xl font-bold text-slate-900 mb-2">
+          <h1 className="text-4xl font-bold text-brand-ink mb-2">
             Você pode economizar <span className="text-green-600">R$ {parseFloat(resultado.economiaAnual).toLocaleString('pt-BR')}</span> por ano!
           </h1>
-          <p className="text-lg text-slate-600">
+          <p className="text-lg text-brand-muted">
             Em 25 anos: <strong className="text-green-600">R$ {parseFloat(resultado.economia25anos).toLocaleString('pt-BR')}</strong>
           </p>
         </div>
@@ -287,10 +287,10 @@ export default function Calculadora() {
           {/* Sistema */}
           <Card className="bg-white shadow-lg">
             <CardBody className="text-center">
-              <Sun className="mx-auto text-orange-500 mb-3" size={32} />
-              <p className="text-slate-600 text-sm mb-2">Sistema Necessário</p>
-              <p className="text-4xl font-bold text-slate-900">{resultado.sistemaKwp} kWp</p>
-              <p className="text-xs text-slate-500 mt-2">~{Math.round(resultado.sistemaKwp / 0.4)} painéis de 400W</p>
+              <Sun className="mx-auto text-brand-sun mb-3" size={32} />
+              <p className="text-brand-muted text-sm mb-2">Sistema Necessário</p>
+              <p className="text-4xl font-bold text-brand-ink">{resultado.sistemaKwp} kWp</p>
+              <p className="text-xs text-brand-muted mt-2">~{Math.round(resultado.sistemaKwp / 0.4)} painéis de 400W</p>
             </CardBody>
           </Card>
 
@@ -298,9 +298,9 @@ export default function Calculadora() {
           <Card className="bg-white shadow-lg">
             <CardBody className="text-center">
               <DollarSign className="mx-auto text-green-600 mb-3" size={32} />
-              <p className="text-slate-600 text-sm mb-2">Economia Mensal</p>
-              <p className="text-4xl font-bold text-slate-900">R$ {parseFloat(resultado.economiaMensal).toLocaleString('pt-BR')}</p>
-              <p className="text-xs text-slate-500 mt-2">em sua conta de energia</p>
+              <p className="text-brand-muted text-sm mb-2">Economia Mensal</p>
+              <p className="text-4xl font-bold text-brand-ink">R$ {parseFloat(resultado.economiaMensal).toLocaleString('pt-BR')}</p>
+              <p className="text-xs text-brand-muted mt-2">em sua conta de energia</p>
             </CardBody>
           </Card>
 
@@ -308,9 +308,9 @@ export default function Calculadora() {
           <Card className="bg-white shadow-lg">
             <CardBody className="text-center">
               <MapPin className="mx-auto text-green-600 mb-3" size={32} />
-              <p className="text-slate-600 text-sm mb-2">Classificação GDII</p>
-              <p className="text-2xl font-bold text-slate-900">{resultado.statusGDII}</p>
-              <p className="text-xs text-slate-500 mt-2">{parseFloat(resultado.sistemaKwp) <= 4 ? '≤ 4 kWp' : '> 4 kWp'}</p>
+              <p className="text-brand-muted text-sm mb-2">Classificação GDII</p>
+              <p className="text-2xl font-bold text-brand-ink">{resultado.statusGDII}</p>
+              <p className="text-xs text-brand-muted mt-2">{parseFloat(resultado.sistemaKwp) <= 4 ? '≤ 4 kWp' : '> 4 kWp'}</p>
             </CardBody>
           </Card>
 
@@ -318,9 +318,9 @@ export default function Calculadora() {
           <Card className="bg-white shadow-lg">
             <CardBody className="text-center">
               <Zap className="mx-auto text-yellow-600 mb-3" size={32} />
-              <p className="text-slate-600 text-sm mb-2">Consumo Diário</p>
-              <p className="text-4xl font-bold text-slate-900">{resultado.consumoDiario} kWh</p>
-              <p className="text-xs text-slate-500 mt-2">por dia</p>
+              <p className="text-brand-muted text-sm mb-2">Consumo Diário</p>
+              <p className="text-4xl font-bold text-brand-ink">{resultado.consumoDiario} kWh</p>
+              <p className="text-xs text-brand-muted mt-2">por dia</p>
             </CardBody>
           </Card>
         </div>
@@ -352,7 +352,7 @@ export default function Calculadora() {
           </Button>
           <Button
             onClick={() => window.location.href = 'https://www.fortesolar.com.br'}
-            className="flex-1 bg-gradient-to-r from-blue-600 to-orange-500 text-white py-3"
+            className="flex-1 bg-gradient-to-r from-brand-sun to-brand-sunHover text-brand-sunInk py-3"
           >
             Voltar ao Site
           </Button>

@@ -184,12 +184,12 @@ export default function LayoutTelhado({ projetoId, onSave }) {
   return (
     <div className="space-y-4">
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <h3 className="font-semibold text-slate-900 mb-3">Localizacao e Desenho do Telhado</h3>
+        <h3 className="font-semibold text-brand-ink mb-3">Localizacao e Desenho do Telhado</h3>
 
         <LoadScript googleMapsApiKey={API_KEY} libraries={['places']}>
           <div className="space-y-3">
             <div>
-              <label className="text-sm font-semibold text-slate-700 block mb-1">Endereco</label>
+              <label className="text-sm font-semibold text-brand-ink block mb-1">Endereco</label>
               <div className="flex gap-2">
                 <StandaloneSearchBox
                   onLoad={ref => (searchBoxRef.current = ref)}
@@ -203,14 +203,14 @@ export default function LayoutTelhado({ projetoId, onSave }) {
                       setEndereco(e.target.value)
                       setAvisoGeocoding('')
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
                   />
                 </StandaloneSearchBox>
                 <button
                   type="button"
                   onClick={regeocodificarEndereco}
                   disabled={geocodificando}
-                  className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-slate-300 text-sm font-medium whitespace-nowrap"
+                  className="px-3 py-2 bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover disabled:bg-brand-subtle text-sm font-medium whitespace-nowrap"
                 >
                   {geocodificando ? 'Buscando...' : 'Regeocodificar'}
                 </button>
@@ -268,13 +268,13 @@ export default function LayoutTelhado({ projetoId, onSave }) {
             </GoogleMap>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="bg-white p-3 rounded border border-slate-200">
-                <p className="text-slate-500">Pontos desenhados</p>
-                <p className="text-xl font-bold text-slate-900">{pontos.length}</p>
+              <div className="bg-white p-3 rounded border border-brand-line">
+                <p className="text-brand-muted">Pontos desenhados</p>
+                <p className="text-xl font-bold text-brand-ink">{pontos.length}</p>
               </div>
-              <div className="bg-white p-3 rounded border border-slate-200">
-                <p className="text-slate-500">Area estimada</p>
-                <p className="text-xl font-bold text-slate-900">{areaTelhado} m2</p>
+              <div className="bg-white p-3 rounded border border-brand-line">
+                <p className="text-brand-muted">Area estimada</p>
+                <p className="text-xl font-bold text-brand-ink">{areaTelhado} m2</p>
               </div>
             </div>
 
@@ -283,7 +283,7 @@ export default function LayoutTelhado({ projetoId, onSave }) {
                 <>
                   <button
                     onClick={() => setDesenhando(true)}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 font-medium"
+                    className="flex-1 px-4 py-2 bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover flex items-center justify-center gap-2 font-medium"
                   >
                     <Plus size={18} /> Iniciar Desenho
                   </button>

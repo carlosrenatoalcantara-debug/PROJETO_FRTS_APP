@@ -26,7 +26,7 @@ export default function BadgeEngenharia({ payload, chave, mostrarBotao = true })
   const podeCorrigir = mostrarBotao && item.substituivel && podeSubstituir(perfil)
   return (
     <span className="inline-flex items-center gap-1" title={tip} data-status={item.status}>
-      <span className={`text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap ${COR[b.cor] || 'bg-slate-100 text-slate-500'}`}>
+      <span className={`text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap ${COR[b.cor] || 'bg-brand-subtle text-brand-muted'}`}>
         {b.emoji} {b.label}
       </span>
       {podeCorrigir && (
@@ -34,7 +34,7 @@ export default function BadgeEngenharia({ payload, chave, mostrarBotao = true })
           type="button"
           disabled
           title="Correção manual — disponível em breve (não implementado)"
-          className="text-[10px] px-1.5 py-0.5 rounded border border-slate-300 text-slate-400 opacity-50 cursor-not-allowed"
+          className="text-[10px] px-1.5 py-0.5 rounded border border-brand-line text-brand-muted opacity-50 cursor-not-allowed"
         >
           Corrigir Valor
         </button>

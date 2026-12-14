@@ -59,12 +59,12 @@ export default function ModalBeneficiaria({ onAdicionarBeneficiaria, onClose, be
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-md">
         <div className="flex items-center justify-between mb-6 px-6 pt-6">
-          <h2 className="text-lg font-semibold text-slate-900">Adicionar Beneficiária</h2>
+          <h2 className="text-lg font-semibold text-brand-ink">Adicionar Beneficiária</h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+            className="p-2 hover:bg-brand-subtle rounded-lg transition-colors"
           >
-            <X size={20} className="text-slate-600" />
+            <X size={20} className="text-brand-muted" />
           </button>
         </div>
 
@@ -77,11 +77,11 @@ export default function ModalBeneficiaria({ onAdicionarBeneficiaria, onClose, be
           />
 
           <div>
-            <label className="text-sm font-medium text-slate-700 block mb-2">Tipo de Rateio</label>
+            <label className="text-sm font-medium text-brand-ink block mb-2">Tipo de Rateio</label>
             <select
               value={tipoRateio}
               onChange={(e) => setTipoRateio(e.target.value)}
-              className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
             >
               <option value="percentual">Percentual (%)</option>
               <option value="fixed">Valor Fixo (R$)</option>
@@ -106,9 +106,9 @@ export default function ModalBeneficiaria({ onAdicionarBeneficiaria, onClose, be
           {/* Resumo de percentuais se aplicável */}
           {tipoRateio === 'percentual' && beneficiarias.length > 0 && (
             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-              <p className="text-xs text-slate-600">Rateio Atual:</p>
+              <p className="text-xs text-brand-muted">Rateio Atual:</p>
               {beneficiarias.map((b, idx) => (
-                <p key={idx} className="text-xs text-slate-700">
+                <p key={idx} className="text-xs text-brand-ink">
                   • {b.contaContrato}: {b.valor}%
                 </p>
               ))}

@@ -432,21 +432,21 @@ function WizardInterno() {
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Novo Projeto Fotovoltaico</h1>
-          <p className="text-sm text-slate-500 mt-0.5 flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-brand-ink">Novo Projeto Fotovoltaico</h1>
+          <p className="text-sm text-brand-muted mt-0.5 flex items-center gap-2">
             <span>
               <strong>{GRUPOS.find(g => g.chave === progressoGrupos(state.etapa).find(x => x.status === 'ativo')?.chave)?.rotulo || rotuloEtapa(state.etapa)}</strong>
               {' · '}{rotuloEtapa(state.etapa)}
             </span>
             {state.dadosCliente?.nomeCliente && (
-              <span className="text-slate-400">· {state.dadosCliente.nomeCliente}</span>
+              <span className="text-brand-muted">· {state.dadosCliente.nomeCliente}</span>
             )}
             {/* S2.8: indicador de persistência */}
             {state.projetoId
               ? <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
                   <Cloud size={11} /> Salvo
                 </span>
-              : <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+              : <span className="inline-flex items-center gap-1 text-xs text-brand-muted">
                   <CloudOff size={11} /> Não salvo
                 </span>
             }
@@ -454,7 +454,7 @@ function WizardInterno() {
         </div>
         <button
           onClick={fechar}
-          className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+          className="p-2 rounded-lg text-brand-muted hover:text-brand-ink hover:bg-brand-subtle transition-colors shrink-0"
           title="Cancelar e voltar"
         >
           <X size={20} />
@@ -462,7 +462,7 @@ function WizardInterno() {
       </div>
 
       {/* FASE 1: progresso por macro-etapa (4) — funil enxuto, mapeamento centralizado */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 py-4 shadow-sm overflow-x-auto">
+      <div className="bg-white border border-brand-line rounded-xl px-4 py-4 shadow-sm overflow-x-auto">
         <nav className="flex items-center gap-0" aria-label="Progresso">
           {progressoGrupos(state.etapa).map((g, idx, arr) => {
             const clicavel = g.status === 'concluido'
@@ -477,7 +477,7 @@ function WizardInterno() {
                       'w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-150',
                       g.status === 'concluido' ? 'bg-emerald-500 text-white cursor-pointer hover:bg-emerald-600 hover:scale-105' : '',
                       g.status === 'ativo'     ? 'text-white ring-2 ring-offset-2' : '',
-                      g.status === 'futuro'    ? 'bg-slate-200 text-slate-400 cursor-default' : '',
+                      g.status === 'futuro'    ? 'bg-brand-subtle text-brand-muted cursor-default' : '',
                     ].filter(Boolean).join(' ')}
                     style={g.status === 'ativo' ? { backgroundColor: 'var(--cor-primaria, #f97316)', '--tw-ring-color': 'var(--cor-primaria, #f97316)' } : undefined}
                   >
@@ -488,7 +488,7 @@ function WizardInterno() {
                       'text-[11px] font-medium whitespace-nowrap text-center leading-tight',
                       g.status === 'ativo'     ? 'font-semibold' : '',
                       g.status === 'concluido' ? 'text-emerald-600' : '',
-                      g.status === 'futuro'    ? 'text-slate-400' : '',
+                      g.status === 'futuro'    ? 'text-brand-muted' : '',
                     ].filter(Boolean).join(' ')}
                     style={g.status === 'ativo' ? { color: 'var(--cor-primaria, #f97316)' } : undefined}
                   >
@@ -508,7 +508,7 @@ function WizardInterno() {
       </div>
 
       {/* Conteúdo da etapa */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+      <div className="bg-white border border-brand-line rounded-xl p-6 shadow-sm">
         <EtapaAtual />
       </div>
 

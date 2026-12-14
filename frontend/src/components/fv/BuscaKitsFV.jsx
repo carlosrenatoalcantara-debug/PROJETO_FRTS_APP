@@ -339,7 +339,7 @@ export default function BuscaKitsFV() {
               value={busca}
               onChange={onChangeBusca}
               placeholder='Ex: "5kWp canadian bifacial" ou "300kWh/mês deye"'
-              className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent"
             />
           </div>
           <p className="text-xs text-gray-400 mt-1">
@@ -358,7 +358,7 @@ export default function BuscaKitsFV() {
               onChange={onChangePotencia}
               min="0.5" max="10000" step="0.5"
               placeholder="Ex: 5.5"
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
           </div>
           <div>
@@ -371,7 +371,7 @@ export default function BuscaKitsFV() {
               onChange={onChangeConsumo}
               min="50" max="100000" step="10"
               placeholder="Ex: 350"
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
           </div>
         </div>
@@ -379,7 +379,7 @@ export default function BuscaKitsFV() {
         <button
           type="submit"
           disabled={carregando}
-          className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
+          className="w-full flex items-center justify-center gap-2 bg-brand-forest hover:bg-brand-forestHover disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
         >
           {carregando ? (
             <><Loader2 className="w-4 h-4 animate-spin" /> Analisando catálogo...</>

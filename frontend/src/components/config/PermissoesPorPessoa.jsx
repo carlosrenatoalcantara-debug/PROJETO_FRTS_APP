@@ -20,7 +20,7 @@ const ABAS = [
 ]
 const COR = {
   administrar: 'bg-emerald-50 text-emerald-800', aprovar: 'bg-blue-50 text-blue-800',
-  editar: 'bg-amber-50 text-amber-800', visualizar: 'bg-slate-50 text-slate-700', nenhum: 'bg-red-50 text-red-500',
+  editar: 'bg-amber-50 text-amber-800', visualizar: 'bg-brand-cream text-brand-ink', nenhum: 'bg-red-50 text-red-500',
 }
 
 const rotuloDoNivel = (bloco, nivel) => bloco.rotuloNivel?.[nivel] ?? ROTULO_NIVEL[nivel] ?? nivel
@@ -45,7 +45,7 @@ export default function PermissoesPorPessoa() {
   const blocos = useMemo(() => (dados ? blocosDaAba(dados.blocos, aba) : []), [dados, aba])
 
   if (erro && !dados) return <p role="alert" className="text-sm text-red-700">{erro}</p>
-  if (!dados) return <p className="text-sm text-slate-500"><Loader2 size={14} className="inline animate-spin" /> Carregando…</p>
+  if (!dados) return <p className="text-sm text-brand-muted"><Loader2 size={14} className="inline animate-spin" /> Carregando…</p>
 
   const atual = (p) => rascunho[p._id] ?? p.efetivas
   const alterado = (p) => !!rascunho[p._id]
@@ -70,16 +70,16 @@ export default function PermissoesPorPessoa() {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-brand-muted">
         Cada pessoa começa com o padrão do perfil; o que você muda vale só para ela (marcado com •).
         Conceder um nível inclui os anteriores. <strong>Financeiro</strong> é um só para FV e EV.
       </p>
 
-      <div className="flex gap-1 border-b border-slate-200" role="tablist">
+      <div className="flex gap-1 border-b border-brand-line" role="tablist">
         {ABAS.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
             className={`px-3 py-1.5 text-sm font-medium border-b-2 ${aba === a.id
-              ? 'text-indigo-600 border-indigo-600' : 'text-slate-500 border-transparent hover:text-slate-700'}`}>
+              ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-brand-ink'}`}>
             {a.rotulo}
           </button>
         ))}
@@ -88,13 +88,13 @@ export default function PermissoesPorPessoa() {
       <div className="overflow-x-auto">
         <table className="w-full text-xs" data-testid="matriz-permissoes">
           <thead>
-            <tr className="text-slate-500 border-b border-slate-100 align-bottom">
+            <tr className="text-brand-muted border-b border-brand-line align-bottom">
               <th className="text-left py-1.5 pr-2">Pessoa</th>
               {blocos.map((b) => (
                 <th key={b.chave} className={`py-1.5 px-1 text-left font-medium ${b.chave === 'financeiro' ? 'text-indigo-700' : ''}`}>
                   {b.rotulo}
-                  {b.emBreve && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-normal">em breve</span>}
-                  {b.chave === 'financeiro' && <span className="block text-[10px] font-normal text-slate-400">FV e EV</span>}
+                  {b.emBreve && <span className="ml-1 rounded bg-brand-subtle px-1 text-[10px] font-normal">em breve</span>}
+                  {b.chave === 'financeiro' && <span className="block text-[10px] font-normal text-brand-muted">FV e EV</span>}
                 </th>
               ))}
               <th className="py-1.5 px-1" />
@@ -106,8 +106,8 @@ export default function PermissoesPorPessoa() {
               return (
                 <tr key={p._id} className={`border-b border-slate-50 ${p.ativo ? '' : 'opacity-50'}`}>
                   <td className="py-1.5 pr-2 whitespace-nowrap">
-                    <span className="font-medium text-slate-800">{p.nome}</span>
-                    <span className="block text-[10px] text-slate-400">
+                    <span className="font-medium text-brand-ink">{p.nome}</span>
+                    <span className="block text-[10px] text-brand-muted">
                       {LABEL_PERFIL[normalizarPerfil(p.perfil)] ?? p.perfil}{p.ativo ? '' : ' · inativo'}
                     </span>
                   </td>
@@ -120,7 +120,7 @@ export default function PermissoesPorPessoa() {
                           <span className="sr-only">{`${p.nome} — ${b.rotulo}`}</span>
                           <select value={n} onChange={(e) => mudar(p, b.chave, e.target.value)}
                             title={ajuste ? `Ajuste desta pessoa (padrão do perfil: ${rotuloDoNivel(b, p.padrao[b.chave])})` : 'Padrão do perfil'}
-                            className={`rounded border px-1 py-0.5 text-[11px] ${COR[n]} ${ajuste ? 'border-indigo-400' : 'border-slate-200'}`}>
+                            className={`rounded border px-1 py-0.5 text-[11px] ${COR[n]} ${ajuste ? 'border-indigo-400' : 'border-brand-line'}`}>
                             {b.niveis.map((nv) => <option key={nv} value={nv}>{rotuloDoNivel(b, nv)}</option>)}
                           </select>
                           {ajuste && <span className="text-indigo-600" aria-label="ajuste">•</span>}
@@ -134,7 +134,7 @@ export default function PermissoesPorPessoa() {
                       <Save size={12} /> Salvar
                     </button>
                     <button type="button" onClick={() => padrao(p)} title="Voltar ao padrão do perfil"
-                      className="ml-1 inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700">
+                      className="ml-1 inline-flex items-center gap-1 text-[11px] text-brand-muted hover:text-brand-ink">
                       <RotateCcw size={12} /> Padrão
                     </button>
                   </td>

@@ -126,7 +126,7 @@ export default function SecaoPreco() {
   const [erroAcao, setErroAcao] = useState(null)
 
   if (carregando || orcamentos.carregando || cotacoes.carregando) {
-    return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+    return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   }
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
   if (!projeto) return null
@@ -182,15 +182,15 @@ export default function SecaoPreco() {
   const linhas = preco?.linhas ?? []
   const memoria = preco?.memoria ?? null
   const pctPolitica = politica?.pacote_pct ?? null
-  const entrada = 'mt-1 w-full rounded border border-slate-300 px-2 py-1'
+  const entrada = 'mt-1 w-full rounded border border-brand-muted px-2 py-1'
 
   return (
     <section className="py-4">
-      <h3 className="text-base font-semibold text-slate-900">Preço</h3>
-      <p className="mt-1 text-sm text-slate-500">
+      <h3 className="text-base font-semibold text-brand-ink">Preço</h3>
+      <p className="mt-1 text-sm text-brand-muted">
         Digite o valor do kit da cotação do distribuidor. Estrutura, mão de obra, material,
         impostos, comissão e o % Forte Solar vêm de{' '}
-        <Link to="/configuracoes" className="underline hover:text-slate-800">Configurações</Link>.
+        <Link to="/configuracoes" className="underline hover:text-brand-ink">Configurações</Link>.
       </p>
       <ResumoOpcao className="mt-3 block" />
 
@@ -203,28 +203,28 @@ export default function SecaoPreco() {
 
       <fieldset disabled={!podeEditar} className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="text-sm">
-          <span className="text-slate-600">Distribuidor</span>
+          <span className="text-brand-muted">Distribuidor</span>
           <input aria-label="Distribuidor" value={fornecedor ?? ''} className={entrada}
             onChange={(e) => editar('fornecedor', e.target.value)} />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Valor do kit (R$)</span>
+          <span className="text-brand-muted">Valor do kit (R$)</span>
           <input aria-label="Valor do kit" inputMode="decimal" value={valorKit}
             onChange={(e) => editar('kit', e.target.value)} className={`${entrada} text-lg font-semibold`} />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">% Forte Solar nesta opção</span>
+          <span className="text-brand-muted">% Forte Solar nesta opção</span>
           <input aria-label="% Forte Solar nesta opção" inputMode="decimal" value={pctTexto}
             placeholder={pctPolitica === null ? 'não configurado' : `${pctPolitica} (padrão)`}
             onChange={(e) => editar('pct', e.target.value)} className={entrada} />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Desconto (sobre a parte Forte Solar)</span>
+          <span className="text-brand-muted">Desconto (sobre a parte Forte Solar)</span>
           <input aria-label="Desconto" value={descontoTexto} placeholder="ex.: 10% ou 500"
             onChange={(e) => editar('desconto', e.target.value)} className={entrada} />
         </label>
         {temComissao && (
-          <label className="flex items-end gap-2 pb-1.5 text-sm text-slate-700">
+          <label className="flex items-end gap-2 pb-1.5 text-sm text-brand-ink">
             <input type="checkbox" aria-label="Comissão" checked={comissaoAtiva}
               onChange={(e) => editar('comissao', e.target.checked)} className="h-4 w-4" />
             Comissão de venda ({pctTxt(politica.comissao_pct)})
@@ -232,8 +232,8 @@ export default function SecaoPreco() {
         )}
       </fieldset>
       <fieldset disabled={!podeEditar} className="mt-4" data-testid="custos-extras">
-        <legend className="text-sm font-medium text-slate-700">Custos extras desta opção</legend>
-        <p className="text-xs text-slate-500">
+        <legend className="text-sm font-medium text-brand-ink">Custos extras desta opção</legend>
+        <p className="text-xs text-brand-muted">
           Só deste projeto, somados aos de Configurações. Entram no preço do cliente (na linha Forte Solar)
           sem alterar o lucro. Ex.: estrutura à parte, madeira, mão de obra terceirizada, deslocamento, hospedagem.
         </p>
@@ -257,7 +257,7 @@ export default function SecaoPreco() {
                     onChange={(e) => mudar('valor', e.target.value)} className={`${entrada} ${ruim ? 'border-red-400' : ''}`} />
                   <button type="button" aria-label={`Remover custo extra ${i + 1}`}
                     onClick={() => mudarExtras((ls) => ls.filter((_, j) => j !== i))}
-                    className="rounded border border-slate-300 px-2 py-1 text-sm text-red-700 hover:bg-red-50">
+                    className="rounded border border-brand-line px-2 py-1 text-sm text-red-700 hover:bg-red-50">
                     Remover
                   </button>
                 </li>
@@ -266,7 +266,7 @@ export default function SecaoPreco() {
           </ul>
         )}
         <button type="button" onClick={() => mudarExtras((ls) => [...ls, { descricao: '', base: 'fixo', valor: '' }])}
-          className="mt-2 rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-50">
+          className="mt-2 rounded border border-brand-line px-3 py-1 text-sm hover:bg-brand-cream">
           + Adicionar custo
         </button>
       </fieldset>
@@ -275,7 +275,7 @@ export default function SecaoPreco() {
           Custo extra incompleto: informe descrição e um valor válido (em % use menos de 100).
         </p>
       )}
-      {!podeEditar && <p className="mt-2 text-xs text-slate-500">Somente leitura: seu acesso ao Comercial é de visualização.</p>}
+      {!podeEditar && <p className="mt-2 text-xs text-brand-muted">Somente leitura: seu acesso ao Comercial é de visualização.</p>}
       {pctInvalido && <p role="alert" className="mt-2 text-xs text-red-600">% Forte Solar inválido.</p>}
       {descontoInvalido && (
         <p role="alert" className="mt-2 text-xs text-red-600">Desconto inválido: use “10%” ou um valor em R$ (ex.: 500).</p>
@@ -283,21 +283,21 @@ export default function SecaoPreco() {
 
       {/* Visão do operador: inclui comissão e desconto. O cliente vê kit, estrutura,
           Forte Solar (com a comissão embutida), desconto e total. */}
-      <dl className="mt-4 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm" data-testid="linhas-preco">
+      <dl className="mt-4 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm" data-testid="linhas-preco">
         {politica === null && (
-          <div className="px-4 py-2 text-xs text-slate-500">Carregando preço e custos de Configurações…</div>
+          <div className="px-4 py-2 text-xs text-brand-muted">Carregando preço e custos de Configurações…</div>
         )}
         {linhas.filter((l) => podeEditar || l.categoria !== 'comissao').map((l) => (
           <div key={l.categoria} className="flex justify-between gap-4 px-4 py-2">
-            <dt className={l.categoria === 'comissao' ? 'text-slate-500' : 'text-slate-600'}>
+            <dt className={l.categoria === 'comissao' ? 'text-brand-muted' : 'text-brand-muted'}>
               {l.descricao}{l.categoria === 'comissao' && <span className="ml-1 text-xs">(interno)</span>}
             </dt>
-            <dd className={`tabular-nums ${l.categoria === 'desconto' ? 'text-red-700' : 'text-slate-900'}`}>{reais(l.valor_r)}</dd>
+            <dd className={`tabular-nums ${l.categoria === 'desconto' ? 'text-red-700' : 'text-brand-ink'}`}>{reais(l.valor_r)}</dd>
           </div>
         ))}
-        <div className="flex justify-between gap-4 bg-slate-50 px-4 py-3">
-          <dt className="font-semibold text-slate-900">Total</dt>
-          <dd className="text-lg font-semibold tabular-nums text-slate-900" data-testid="total-preco">
+        <div className="flex justify-between gap-4 bg-brand-cream px-4 py-3">
+          <dt className="font-semibold text-brand-ink">Total</dt>
+          <dd className="text-lg font-semibold tabular-nums text-brand-ink" data-testid="total-preco">
             {reais(preco?.total_r)}
           </dd>
         </div>
@@ -306,7 +306,7 @@ export default function SecaoPreco() {
 
       {/* Só para o operador: de onde saiu o valor Forte Solar */}
       {veCusto && memoria && memoria.modo_pacote && (
-        <details className="mt-2 text-xs text-slate-600">
+        <details className="mt-2 text-xs text-brand-muted">
           <summary className="cursor-pointer select-none">Como o valor Forte Solar foi calculado (interno)</summary>
           <ul className="mt-1 space-y-0.5 pl-4">
             <li>{memoria.quantidade_modulos ?? '—'} módulos · estrutura {memoria.tipo_estrutura ?? '—'} ({reais(memoria.extra_estrutura_r_por_modulo)}/módulo)</li>
@@ -331,11 +331,11 @@ export default function SecaoPreco() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {podeEditar && <button type="button" onClick={salvar} disabled={!podeSalvar}
-          className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted">
           {salvando ? 'Salvando…' : 'Salvar orçamento'}
         </button>}
         {vigente && (
-          <span className="text-xs text-slate-500" data-testid="estado-orcamento">
+          <span className="text-xs text-brand-muted" data-testid="estado-orcamento">
             {vigente.estado === 'APROVADO' ? 'Aprovado' : vigente.estado === 'EMITIDO' ? 'Emitido ao cliente' : 'Rascunho salvo'}
             {totalSalvo !== null && ` · ${reais(totalSalvo)}`}
             {alterado && ' · há alterações não salvas'}

@@ -69,7 +69,7 @@ function CorrenteDoCandidato({ avaliacao }) {
     <li className={
       status === 'incompativel' ? 'text-red-700'
         : status === 'atencao' ? 'text-amber-700'
-          : status === 'nao_avaliado' ? 'text-slate-500' : 'text-emerald-700'}
+          : status === 'nao_avaliado' ? 'text-brand-muted' : 'text-emerald-700'}
     >
       <span className="font-medium">
         {status === 'incompativel' ? '❌' : status === 'atencao' ? '⚠' : status === 'nao_avaliado' ? '—' : '✓'}
@@ -88,7 +88,7 @@ function CorrenteDoCandidato({ avaliacao }) {
         operacao.status, operacao.motivo)}
       {linha('Corrente de curto-circuito (Isc)', curto.isc_operacao, curto.limite_a,
         curto.status, curto.motivo)}
-      <li className="text-slate-500">
+      <li className="text-brand-muted">
         <span className="font-medium">Corrente de projeto (NBR 16690 §5.2):</span>{' '}
         {projeto.isc_total} A = Isc × {projeto.fator}
         {projeto.acima_do_trabalho
@@ -523,23 +523,23 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   // No caminho string ela já vive dentro de um <section> com a mesma largura.
   const secaoPreliminar = ({ topo = false } = {}) => (
     <section className={topo ? 'mx-auto max-w-3xl px-6 pt-6' : 'mt-6'}>
-      <h3 className="text-sm font-semibold text-slate-900">Configuração elétrica preliminar</h3>
-      <p className="mt-1 text-xs text-slate-500">
+      <h3 className="text-sm font-semibold text-brand-ink">Configuração elétrica preliminar</h3>
+      <p className="mt-1 text-xs text-brand-muted">
         Definida antes do inversor — é ela que dirá, na próxima etapa, quais
         inversores são compatíveis. Não descreve MPPT nem entradas: isso depende
         do inversor e continua abaixo.
       </p>
 
-      <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-slate-50 p-3">
+      <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-brand-line bg-brand-cream p-3">
         {/* Botões de opção (2026-11-22). Otimizador e híbrido/BESS aparecem,
             mas desabilitados: o motor de compatibilidade só avalia string e
             micro — oferecer a opção sem regra seria aprovar sem verificar. */}
         <fieldset aria-label="Tipo de topologia" className="text-sm">
-          <legend className="text-slate-600">Tipo de topologia</legend>
+          <legend className="text-brand-muted">Tipo de topologia</legend>
           <div className="mt-1 flex flex-wrap gap-3">
             {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR].map(([v, r, semMotor]) => (
               <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
-                className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-slate-800'}`}>
+                className={`flex items-center gap-1 ${semMotor ? 'text-brand-muted' : 'text-brand-ink'}`}>
                 <input
                   type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
                   checked={prelimEditada.tipo === v}
@@ -554,21 +554,21 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
         {prelimEditada.tipo === 'string' && (
           <>
             <label className="text-sm">
-              <span className="block text-slate-600">Módulos por string</span>
+              <span className="block text-brand-muted">Módulos por string</span>
               <input
                 aria-label="Módulos por string" type="number" min="1"
                 value={prelimEditada.modulos_por_string ?? ''}
                 onChange={(e) => editarPrelim('modulos_por_string', e.target.value)}
-                className="mt-1 w-32 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-32 rounded border border-brand-line px-2 py-1"
               />
             </label>
             <label className="text-sm">
-              <span className="block text-slate-600">Quantidade de strings</span>
+              <span className="block text-brand-muted">Quantidade de strings</span>
               <input
                 aria-label="Quantidade de strings" type="number" min="1"
                 value={prelimEditada.quantidade_strings ?? ''}
                 onChange={(e) => editarPrelim('quantidade_strings', e.target.value)}
-                className="mt-1 w-32 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-32 rounded border border-brand-line px-2 py-1"
               />
             </label>
           </>
@@ -576,23 +576,23 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
         <button
           type="button" onClick={salvarPreliminar} disabled={salvandoPrelim}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           {salvandoPrelim ? 'Salvando…' : 'Salvar configuração'}
         </button>
         {prelimSalva && <span className="text-xs text-emerald-700">Configuração salva.</span>}
       </div>
 
-      <dl className="mt-3 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
+      <dl className="mt-3 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
         <div className="flex gap-2 px-4 py-2">
-          <dt className="w-48 shrink-0 text-slate-500">Fases da instalação</dt>
-          <dd className="flex-1 text-slate-900">
+          <dt className="w-48 shrink-0 text-brand-muted">Fases da instalação</dt>
+          <dd className="flex-1 text-brand-ink">
             {prelimEditada.fases ?? <span className="text-amber-700">não informada — etapa Projeto</span>}
           </dd>
         </div>
         <div className="flex gap-2 px-4 py-2">
-          <dt className="w-48 shrink-0 text-slate-500">Módulos na composição</dt>
-          <dd className="flex-1 text-slate-900">
+          <dt className="w-48 shrink-0 text-brand-muted">Módulos na composição</dt>
+          <dd className="flex-1 text-brand-ink">
             {prelimEditada.total_modulos ?? <span className="text-amber-700">nenhum — etapa Equipamentos</span>}
             {coerenciaPrelim.declarado !== null && (
               <span className={`ml-2 text-xs ${coerenciaPrelim.diferenca === 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
@@ -611,7 +611,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
         </p>
       )}
       {preliminarCompleta(prelimEditada) && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-brand-muted">
           Configuração completa — os inversores compatíveis são consultados
           sozinhos e aparecem logo abaixo.
         </p>
@@ -629,8 +629,8 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
    */
   const secaoInversor = () => (
     <section className="mt-6">
-      <h3 className="text-sm font-semibold text-slate-900">Inversor</h3>
-      <p className="mt-1 text-xs text-slate-500">
+      <h3 className="text-sm font-semibold text-brand-ink">Inversor</h3>
+      <p className="mt-1 text-xs text-brand-muted">
         Os modelos abaixo são os que o motor elétrico aprovou para a configuração
         acima. Trocar a configuração exige consultar de novo.
       </p>
@@ -639,7 +639,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
         <p className={`mt-2 rounded border px-3 py-2 text-xs ${
           inversorAindaCompativel === false
             ? 'border-red-300 bg-red-50 text-red-800'
-            : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+            : 'border-brand-line bg-brand-cream text-brand-ink'}`}>
           Inversor no projeto: <strong>{inversorSel.marca} {inversorSel.modelo}</strong>
           {inversorAindaCompativel === false && ' — NÃO é compatível com a configuração atual. Escolha outro abaixo.'}
           {inversorAindaCompativel === true && ' — compatível com a configuração atual.'}
@@ -647,10 +647,10 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-slate-50 p-3">
+      <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-brand-line bg-brand-cream p-3">
         <button
           type="button" onClick={consultarCompativeis} disabled={!podeConsultar || consultando}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           {consultando ? 'Consultando…' : 'Consultar inversores compatíveis'}
         </button>
@@ -680,31 +680,31 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
       {compatAtual?.ok && compatAtual.compativeis.length > 0 && (
         <>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-brand-muted">
             {compatAtual.compativeis.length} de {compatAtual.avaliados} inversores do
             catálogo atendem. Critério: {compatAtual.criterio === 'tecnologia_e_fase'
               ? 'tecnologia e fase — o envelope elétrico do microinversor é avaliado na distribuição por entradas'
               : 'avaliação elétrica preliminar pelo motor canônico'}.
           </p>
-          <div className="mt-2 flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-slate-50 p-3">
+          <div className="mt-2 flex flex-wrap items-end gap-3 rounded border border-brand-line bg-brand-cream p-3">
             <label className="text-sm">
-              <span className="block text-slate-600">Marca do inversor</span>
+              <span className="block text-brand-muted">Marca do inversor</span>
               <select
                 aria-label="Marca do inversor compatível" value={marcaInv}
                 onChange={(e) => { setMarcaInv(e.target.value); setModeloInv(''); setInvSalvo(false) }}
-                className="mt-1 w-56 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-56 rounded border border-brand-line px-2 py-1"
               >
                 <option value="">selecione a marca ({marcasCompativeis.length})</option>
                 {marcasCompativeis.map(([m, n]) => <option key={m} value={m}>{m} ({n})</option>)}
               </select>
             </label>
             <label className="text-sm">
-              <span className="block text-slate-600">Modelo</span>
+              <span className="block text-brand-muted">Modelo</span>
               <select
                 aria-label="Modelo do inversor compatível" value={modeloInv}
                 disabled={marcaInv === ''}
                 onChange={(e) => { setModeloInv(e.target.value); setInvSalvo(false) }}
-                className="mt-1 w-80 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+                className="mt-1 w-80 rounded border border-brand-line px-2 py-1 disabled:bg-brand-subtle"
               >
                 <option value="">{marcaInv === '' ? 'escolha a marca primeiro' : 'não selecionado'}</option>
                 {modelosCompativeis.map((c) => (
@@ -713,17 +713,17 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
               </select>
             </label>
             <label className="text-sm">
-              <span className="block text-slate-600">Quantidade</span>
+              <span className="block text-brand-muted">Quantidade</span>
               <input
                 aria-label="Quantidade de inversores" type="number" min="1" step="1"
                 value={qtdInv} onChange={(e) => { setQtdInv(e.target.value); setInvSalvo(false) }}
-                className="mt-1 w-24 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-24 rounded border border-brand-line px-2 py-1"
               />
             </label>
             <button
               type="button" onClick={salvarInversor}
               disabled={!modeloInv || salvandoInv || quantidade(qtdInv) === null}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {salvandoInv ? 'Salvando…' : 'Usar este inversor'}
             </button>
@@ -740,9 +740,9 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                 aria-label="Classificação de corrente do candidato"
                 className={`mt-2 rounded border px-3 py-2 ${
                   escolhido.status === 'atencao'
-                    ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}`}
+                    ? 'border-amber-300 bg-amber-50' : 'border-brand-line bg-white'}`}
               >
-                <p className="text-xs font-medium text-slate-700">
+                <p className="text-xs font-medium text-brand-ink">
                   {escolhido.status === 'atencao' ? '⚠ Atenção' : '✓ Dentro dos limites avaliáveis'}
                 </p>
                 <CorrenteDoCandidato avaliacao={escolhido.avaliacao_corrente} />
@@ -796,16 +796,16 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   }
 
   // Caminho STRING — os mesmos guards de sempre, na mesma ordem.
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+  if (!projeto) return <p className="p-6 text-sm text-brand-muted">Projeto não encontrado.</p>
 
   const faltaEquip = !painelSel || !inversorSel
 
   return (
     <section className="mx-auto max-w-3xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">{naComposicao ? 'MPPT e strings' : 'Topologia MPPT'}</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="text-lg font-semibold text-brand-ink">{naComposicao ? 'MPPT e strings' : 'Topologia MPPT'}</h2>
+      <p className="mt-1 text-sm text-brand-muted">
         A distribuição das strings é sua. O sistema sugere um ponto de partida e
         valida contra os limites do inversor — não decide o arranjo.
       </p>
@@ -815,7 +815,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
       {erroCatalogo && <p role="alert" className="mt-4 text-sm text-red-600">Catálogo indisponível: {erroCatalogo}</p>}
 
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
+      <dl className="mt-6 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
         {[
           ['Módulo', painelSel ? `${painelSel.marca ?? '—'} ${painelSel.modelo ?? ''}` : null, 'Equipamentos'],
           ['Inversor', inversorSel?.modelo ? `${inversorSel.marca ?? '—'} ${inversorSel.modelo}` : null, 'Equipamentos'],
@@ -828,8 +828,8 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             'Dados técnicos'],
         ].map(([k, v, origem]) => (
           <div key={k} className="flex gap-2 px-4 py-2">
-            <dt className="w-48 shrink-0 text-slate-500">{k}</dt>
-            <dd className="flex-1 text-slate-900">
+            <dt className="w-48 shrink-0 text-brand-muted">{k}</dt>
+            <dd className="flex-1 text-brand-ink">
               {v ?? <span className="text-amber-700">não informado — etapa {origem}</span>}
             </dd>
           </div>
@@ -837,7 +837,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       </dl>
 
       {(modelosNaComposicao > 1 || inversoresNaComposicao > 1 || unidadesDeInversor > 1) && (
-        <p className="mt-3 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <p className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
           A composição tem
           {modelosNaComposicao > 1 && ` ${modelosNaComposicao} modelos de módulo`}
           {modelosNaComposicao > 1 && (inversoresNaComposicao > 1 || unidadesDeInversor > 1) && ' e'}
@@ -864,12 +864,12 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       ) : (
         <>
           {sugestao && (
-            <div className="mt-6 flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            <div className="mt-6 flex flex-wrap items-center gap-2 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs">
               {sugestao.topologia ? (
                 <>
-                  <span className="text-slate-700">Sugestão: <strong>{sugestao.rotulo}</strong></span>
+                  <span className="text-brand-ink">Sugestão: <strong>{sugestao.rotulo}</strong></span>
                   <button type="button" onClick={usarSugestao}
-                    className="rounded border border-slate-400 px-2 py-1 text-slate-800 hover:bg-white">
+                    className="rounded border border-slate-400 px-2 py-1 text-brand-ink hover:bg-white">
                     Usar sugestão
                   </button>
                   {sugestao.lacunas.length > 0 && (
@@ -891,56 +891,56 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
               const erroMppt = diags.some(bloqueante)
               return (
                 <div key={i} className={`rounded border-2 bg-white p-4 ${
-                  erroMppt ? 'border-red-300' : mpptUtilizado(mppt) ? 'border-slate-300' : 'border-slate-200'}`}>
+                  erroMppt ? 'border-red-300' : mpptUtilizado(mppt) ? 'border-brand-line' : 'border-brand-line'}`}>
                   <div className="flex items-center justify-between">
                     {/* A1: o separador não é decoração. Sem ele, "MPPT 1" seguido
                         de "12 módulo(s)" é lido como "MPPT 112" — só a margem CSS
                         separava os dois números. */}
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-brand-ink">
                       MPPT {i + 1}
-                      <span className="ml-2 font-normal text-slate-500">
+                      <span className="ml-2 font-normal text-brand-muted">
                         {' · '}{totalDoMppt(mppt)} módulo(s)
                         {!mpptUtilizado(mppt) && ' — livre'}
                       </span>
                     </h3>
                     <button type="button" onClick={() => removerMppt(i)}
-                      className="text-xs text-slate-500 hover:text-red-600">remover MPPT</button>
+                      className="text-xs text-brand-muted hover:text-red-600">remover MPPT</button>
                   </div>
 
                   {(mppt.entradas ?? []).map((entrada, ei) => (
-                    <div key={ei} className="mt-3 rounded bg-slate-50 p-3">
+                    <div key={ei} className="mt-3 rounded bg-brand-cream p-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-slate-600">Entrada {ei + 1}</span>
+                        <span className="text-xs font-medium text-brand-muted">Entrada {ei + 1}</span>
                         <div className="flex gap-2">
                           <button type="button" onClick={() => addString(i, ei)}
-                            className="text-xs text-slate-700 underline">+ string</button>
+                            className="text-xs text-brand-ink underline">+ string</button>
                           <button type="button" onClick={() => removerEntrada(i, ei)}
-                            className="text-xs text-slate-500 hover:text-red-600">remover entrada</button>
+                            className="text-xs text-brand-muted hover:text-red-600">remover entrada</button>
                         </div>
                       </div>
                       {(entrada.strings ?? []).length === 0 && (
-                        <p className="mt-2 text-xs text-slate-400">nenhuma string nesta entrada</p>
+                        <p className="mt-2 text-xs text-brand-muted">nenhuma string nesta entrada</p>
                       )}
                       {(entrada.strings ?? []).map((s, si) => (
                         <div key={si} className="mt-2 flex items-center gap-2">
-                          <label className="text-xs text-slate-600">
+                          <label className="text-xs text-brand-muted">
                             String {si + 1} — módulos
                             <input
                               aria-label={`MPPT ${i + 1} entrada ${ei + 1} string ${si + 1} módulos`}
                               type="number" min="0" step="1" value={s.modulos}
                               onChange={(ev) => setModulos(i, ei, si, ev.target.value)}
-                              className="ml-2 w-24 rounded border border-slate-300 px-2 py-1"
+                              className="ml-2 w-24 rounded border border-brand-line px-2 py-1"
                             />
                           </label>
                           <button type="button" onClick={() => removerString(i, ei, si)}
-                            className="text-xs text-slate-500 hover:text-red-600">remover</button>
+                            className="text-xs text-brand-muted hover:text-red-600">remover</button>
                         </div>
                       ))}
                     </div>
                   ))}
 
                   <button type="button" onClick={() => addEntrada(i)}
-                    className="mt-3 text-xs text-slate-700 underline">+ entrada física</button>
+                    className="mt-3 text-xs text-brand-ink underline">+ entrada física</button>
 
                   {(() => {
                     // Veredito por MPPT — antes, arranjo todo certo não mostrava nada.
@@ -952,10 +952,10 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                         <p className={`font-semibold ${res.compativel && !erroMppt ? 'text-emerald-800' : 'text-red-800'}`}>
                           {res.compativel && !erroMppt ? '✓ Compatível' : '⛔ Incompatível'}
                         </p>
-                        <ul className="mt-1 space-y-0.5 text-slate-700">
+                        <ul className="mt-1 space-y-0.5 text-brand-ink">
                           {res.linhas.map((ln) => (
                             <li key={ln.rotulo}>
-                              {ln.ok === true ? '✓' : ln.ok === false ? '⛔' : '·'} <span className="text-slate-500">{ln.rotulo}:</span> {ln.texto}
+                              {ln.ok === true ? '✓' : ln.ok === false ? '⛔' : '·'} <span className="text-brand-muted">{ln.rotulo}:</span> {ln.texto}
                             </li>
                           ))}
                         </ul>
@@ -978,17 +978,17 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
           </div>
 
           <button type="button" onClick={addMppt}
-            className="mt-4 rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+            className="mt-4 rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
             + MPPT
           </button>
 
-          <dl className="mt-6 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
+          <dl className="mt-6 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
             <div className="flex gap-2 px-4 py-2">
-              <dt className="w-48 shrink-0 text-slate-500">Total distribuído</dt>
-              <dd className="text-slate-900">{distribuido} módulo(s)</dd>
+              <dt className="w-48 shrink-0 text-brand-muted">Total distribuído</dt>
+              <dd className="text-brand-ink">{distribuido} módulo(s)</dd>
             </div>
             <div className="flex gap-2 px-4 py-2">
-              <dt className="w-48 shrink-0 text-slate-500">Não distribuídos</dt>
+              <dt className="w-48 shrink-0 text-brand-muted">Não distribuídos</dt>
               <dd className={restantes === null ? 'text-amber-700' : restantes === 0 ? 'text-emerald-700' : 'text-amber-700'}>
                 {restantes === null
                   ? 'quantidade total não informada — etapa Dimensionamento'
@@ -1014,7 +1014,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             )
           })()}
           {desigual && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-brand-muted">
               MPPTs com quantidades diferentes: cada MPPT é validado por si (tensão e corrente).
             </p>
           )}
@@ -1023,14 +1023,14 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             <button
               type="button" onClick={validar}
               disabled={validando || lacunas.length > 0 || distribuido === 0}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {validando ? 'Validando…' : 'Validar arranjo'}
             </button>
             <button
               type="button" onClick={salvar}
               disabled={salvando || !validado || temBloqueio}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {salvando ? 'Salvando…' : 'Salvar topologia'}
             </button>

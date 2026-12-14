@@ -61,7 +61,7 @@ export default function Homologacao({ projetoId, projeto, cliente }) {
       </div>
 
       {/* Sub-abas (scroll horizontal no mobile) */}
-      <div className="border-b border-slate-200">
+      <div className="border-b border-brand-line">
         <div className="flex gap-1 overflow-x-auto">
           {abas.map((aba) => {
             const Icon = aba.icone
@@ -73,7 +73,7 @@ export default function Homologacao({ projetoId, projeto, cliente }) {
                 className={`px-3 sm:px-4 py-3 border-b-2 font-medium text-sm whitespace-nowrap flex items-center gap-2 transition-colors ${
                   isActive
                     ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                    : 'border-transparent text-brand-muted hover:text-brand-ink'
                 }`}
               >
                 <Icon size={17} />

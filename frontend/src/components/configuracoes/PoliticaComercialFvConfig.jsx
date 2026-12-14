@@ -24,21 +24,21 @@ import {
 } from '../../fv/politicaComercial'
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-const caixa = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm tabular-nums '
-  + 'focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500'
+const caixa = 'w-full rounded-md border border-brand-line bg-white px-2 py-1 text-sm tabular-nums '
+  + 'focus:border-brand-forest focus:outline-none focus:ring-1 focus:ring-brand-forest'
 
 /** Caixa com unidade dentro (à direita, ou à esquerda para "R$"). */
 function Caixa({ rotulo, valor, onChange, sufixo, prefixo, placeholder }) {
   return (
     <span className="relative block">
       {prefixo && (
-        <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[11px] text-slate-400">{prefixo}</span>
+        <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[11px] text-brand-muted">{prefixo}</span>
       )}
       <input aria-label={rotulo} inputMode="decimal" value={valor} placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={`${caixa} ${sufixo ? 'pr-14' : ''} ${prefixo ? 'pl-7' : ''}`} />
       {sufixo && (
-        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[11px] text-slate-400">{sufixo}</span>
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[11px] text-brand-muted">{sufixo}</span>
       )}
     </span>
   )
@@ -48,10 +48,10 @@ function Caixa({ rotulo, valor, onChange, sufixo, prefixo, placeholder }) {
 function Campo({ rotulo, ajuda, sufixo, valor, onChange }) {
   return (
     <label className="block min-w-0 text-xs">
-      <span className="flex items-center gap-1 font-medium text-slate-600">
+      <span className="flex items-center gap-1 font-medium text-brand-muted">
         <span className="truncate">{rotulo}</span>
         {ajuda && (
-          <span title={ajuda} className="shrink-0 cursor-help text-slate-400 hover:text-slate-600">
+          <span title={ajuda} className="shrink-0 cursor-help text-brand-muted hover:text-brand-muted">
             <Info size={12} aria-hidden="true" />
             <span className="sr-only">{ajuda}</span>
           </span>
@@ -67,11 +67,11 @@ function Campo({ rotulo, ajuda, sufixo, valor, onChange }) {
 /** Seção: cabeçalho de uma linha (título · nota · ação), conteúdo logo abaixo. */
 function Bloco({ titulo, nota, acao, children }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+    <section className="rounded-lg border border-brand-line bg-brand-cream/60 p-3">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <h3 className="text-sm font-semibold text-slate-800">
+        <h3 className="text-sm font-semibold text-brand-ink">
           {titulo}
-          {nota && <span className="ml-2 text-xs font-normal text-slate-500">{nota}</span>}
+          {nota && <span className="ml-2 text-xs font-normal text-brand-muted">{nota}</span>}
         </h3>
         {acao}
       </header>
@@ -110,8 +110,8 @@ export default function PoliticaComercialFvConfig() {
   if (!form) {
     return (
       <Card>
-        <CardHeader className="!py-3"><h2 className="font-semibold text-slate-900">Orçamento FV — preço e custos</h2></CardHeader>
-        <CardBody className="!py-3"><p className="text-sm text-slate-500">Carregando…</p></CardBody>
+        <CardHeader className="!py-3"><h2 className="font-semibold text-brand-ink">Orçamento FV — preço e custos</h2></CardHeader>
+        <CardBody className="!py-3"><p className="text-sm text-brand-muted">Carregando…</p></CardBody>
       </Card>
     )
   }
@@ -147,8 +147,8 @@ export default function PoliticaComercialFvConfig() {
   return (
     <Card>
       <CardHeader className="!py-3">
-        <h2 className="font-semibold text-slate-900">Orçamento FV — preço e custos</h2>
-        <p className="text-xs text-slate-500">
+        <h2 className="font-semibold text-brand-ink">Orçamento FV — preço e custos</h2>
+        <p className="text-xs text-brand-muted">
           O operador digita só o valor do kit; o resto sai daqui. O cliente vê o total, nunca %, comissão ou lucro.
         </p>
       </CardHeader>
@@ -185,21 +185,21 @@ export default function PoliticaComercialFvConfig() {
           acao={(
             <button type="button"
               onClick={() => mudar('custos', [...form.custos, { descricao: '', base: 'fixo', valor: '' }])}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-100">
+              className="inline-flex items-center gap-1 rounded-md border border-brand-line bg-white px-2 py-0.5 text-xs text-brand-ink hover:bg-brand-subtle">
               <Plus size={13} /> Adicionar custo
             </button>
           )}>
           {form.custos.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhum custo. Ex.: mão de obra, material CA, viagem, hospedagem.</p>
+            <p className="text-xs text-brand-muted">Nenhum custo. Ex.: mão de obra, material CA, viagem, hospedagem.</p>
           ) : (
-            <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
+            <ul className="divide-y divide-brand-line overflow-hidden rounded-md border border-brand-line bg-white">
               {form.custos.map((c, i) => (
                 <li key={i} className="grid grid-cols-[1fr_auto] items-center gap-2 px-2 py-1.5 sm:grid-cols-[minmax(0,1fr)_12rem_8rem_auto]">
                   <input aria-label={`Descrição do custo ${i + 1}`} value={c.descricao} placeholder="Descrição"
                     onChange={(e) => mudarCusto(i, 'descricao', e.target.value)} className={caixa} />
                   <button type="button" aria-label={`Remover custo ${i + 1}`}
                     onClick={() => mudar('custos', form.custos.filter((_, n) => n !== i))}
-                    className="justify-self-end p-1 text-slate-400 hover:text-red-600 sm:order-last">
+                    className="justify-self-end p-1 text-brand-muted hover:text-red-600 sm:order-last">
                     <Trash2 size={15} />
                   </button>
                   <select aria-label={`Base do custo ${i + 1}`} value={c.base}
@@ -218,10 +218,10 @@ export default function PoliticaComercialFvConfig() {
         {/* 3 · Extra de estrutura */}
         <Bloco titulo="Extra de estrutura" nota="R$ por módulo · vazio = sem acréscimo"
           acao={(
-            <label className="flex items-center gap-2 text-xs text-slate-600">
+            <label className="flex items-center gap-2 text-xs text-brand-muted">
               Quem paga
               <select aria-label="Pagador do extra" value={form.pagador} onChange={(e) => mudar('pagador', e.target.value)}
-                className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs">
+                className="rounded-md border border-brand-line bg-white px-2 py-0.5 text-xs">
                 <option value="">— escolha —</option>
                 {PAGADORES.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
               </select>
@@ -230,7 +230,7 @@ export default function PoliticaComercialFvConfig() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {TIPOS_ESTRUTURA.filter((t) => t.valor !== 'Outro').map((t) => (
               <label key={t.valor} className="block min-w-0 text-xs">
-                <span className="block truncate font-medium text-slate-600" title={t.valor}>{t.valor}</span>
+                <span className="block truncate font-medium text-brand-muted" title={t.valor}>{t.valor}</span>
                 <span className="mt-1 block">
                   <Caixa rotulo={`Extra ${t.valor}`} prefixo="R$" valor={form.extra[t.valor] ?? ''}
                     onChange={(v) => mudarExtra(t.valor, v)} />
@@ -253,13 +253,13 @@ export default function PoliticaComercialFvConfig() {
               const s = simulacao.find((x) => x.n === i + 1)
               const exemplo = s ? `${i + 1} × ${MOEDA.format(s.parcela_r)} = ${MOEDA.format(s.total_r)}` : null
               return (
-                <div key={i} className="rounded-md border border-slate-200 bg-white p-1.5 text-xs">
-                  <span className="font-semibold text-slate-700">{i + 1}x</span>
+                <div key={i} className="rounded-md border border-brand-line bg-white p-1.5 text-xs">
+                  <span className="font-semibold text-brand-ink">{i + 1}x</span>
                   <span className="mt-1 block">
                     <Caixa rotulo={`Acréscimo cartão ${i + 1}x`} sufixo="%" valor={form.cartaoAcrescimos[i] ?? ''}
                       onChange={(v) => mudarAcrescimo(i, v)} />
                   </span>
-                  <span className="mt-1 block text-[11px] leading-tight tabular-nums text-slate-500" title={exemplo ?? undefined}>
+                  <span className="mt-1 block text-[11px] leading-tight tabular-nums text-brand-muted" title={exemplo ?? undefined}>
                     {s ? (
                       <>
                         <span className="block truncate">parcela {MOEDA.format(s.parcela_r)}</span>
@@ -304,7 +304,7 @@ export default function PoliticaComercialFvConfig() {
           </ul>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-slate-500" data-testid="estado-politica">
+          <p className="text-xs text-brand-muted" data-testid="estado-politica">
             {alterado
               ? <span className="font-medium text-amber-700">Há alterações não salvas neste quadro.</span>
               : salvo ? <span className="text-emerald-700">Tudo salvo no sistema.</span>

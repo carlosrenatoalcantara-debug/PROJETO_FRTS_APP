@@ -54,13 +54,13 @@ export default function ComparadorRevisoes({ governanca, onEvento }) {
   if (revisoes.length < 2) {
     return (
       <Card>
-        <CardHeader className="flex items-center gap-2"><GitCompare size={16} className="text-slate-500" /> Comparar Revisões</CardHeader>
-        <CardBody><p className="text-sm text-slate-500">É necessário ao menos uma revisão congelada além do estado atual para comparar. Congele o projeto e crie uma revisão para habilitar.</p></CardBody>
+        <CardHeader className="flex items-center gap-2"><GitCompare size={16} className="text-brand-muted" /> Comparar Revisões</CardHeader>
+        <CardBody><p className="text-sm text-brand-muted">É necessário ao menos uma revisão congelada além do estado atual para comparar. Congele o projeto e crie uma revisão para habilitar.</p></CardBody>
       </Card>
     )
   }
 
-  const sel = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
+  const sel = 'px-2 py-1.5 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
   const fmt = (v) => v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 
   return (
@@ -69,38 +69,38 @@ export default function ComparadorRevisoes({ governanca, onEvento }) {
       <CardBody>
         <div className="flex items-end gap-3 flex-wrap mb-4">
           <div>
-            <label className="text-xs text-slate-500 block mb-0.5">Origem</label>
+            <label className="text-xs text-brand-muted block mb-0.5">Origem</label>
             <select className={sel} value={idA} onChange={(e) => setIdA(e.target.value)}>
               {revisoes.map((r) => <option key={r.id} value={r.id}>{r.rev}</option>)}
             </select>
           </div>
-          <span className="text-slate-400 pb-1.5">→</span>
+          <span className="text-brand-muted pb-1.5">→</span>
           <div>
-            <label className="text-xs text-slate-500 block mb-0.5">Destino</label>
+            <label className="text-xs text-brand-muted block mb-0.5">Destino</label>
             <select className={sel} value={idB} onChange={(e) => setIdB(e.target.value)}>
               {revisoes.map((r) => <option key={r.id} value={r.id}>{r.rev}</option>)}
             </select>
           </div>
           {resultado && (
-            <span className="text-xs text-slate-500 pb-1.5">
+            <span className="text-xs text-brand-muted pb-1.5">
               {resultado.totalAlteracoes === 0 ? 'Sem diferenças' : `${resultado.totalAlteracoes} alteração(ões)`}
             </span>
           )}
         </div>
 
         {/* Legenda */}
-        <div className="flex gap-3 text-xs text-slate-500 mb-3">
+        <div className="flex gap-3 text-xs text-brand-muted mb-3">
           <span>✓ igual</span><span className="text-amber-700">⚠ alterado</span>
           <span className="text-emerald-700">+ adicionado</span><span className="text-red-700">− removido</span>
         </div>
 
         {resultado?.secoes.map((sec) => (
           <div key={sec.secao} className="mb-4">
-            <p className="text-sm font-semibold text-slate-700 mb-1.5">{sec.label}</p>
+            <p className="text-sm font-semibold text-brand-ink mb-1.5">{sec.label}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-slate-400 border-b border-slate-100">
+                  <tr className="text-xs text-brand-muted border-b border-brand-line">
                     <th className="text-left py-1 pr-3 w-6"></th>
                     <th className="text-left py-1 pr-3">Campo</th>
                     <th className="text-left py-1 pr-3">{A?.rev}</th>
@@ -113,9 +113,9 @@ export default function ComparadorRevisoes({ governanca, onEvento }) {
                     return (
                       <tr key={i} className={`border-b border-slate-50 ${s.bg}`}>
                         <td className={`py-1.5 pr-2 font-bold ${s.cor}`}>{s.icone}</td>
-                        <td className="py-1.5 pr-3 text-slate-600">{l.campo}</td>
-                        <td className="py-1.5 pr-3 text-slate-500">{fmt(l.de)}</td>
-                        <td className={`py-1.5 pr-3 font-medium ${l.status === 'alterado' ? 'text-amber-800' : 'text-slate-800'}`}>{fmt(l.para)}</td>
+                        <td className="py-1.5 pr-3 text-brand-muted">{l.campo}</td>
+                        <td className="py-1.5 pr-3 text-brand-muted">{fmt(l.de)}</td>
+                        <td className={`py-1.5 pr-3 font-medium ${l.status === 'alterado' ? 'text-amber-800' : 'text-brand-ink'}`}>{fmt(l.para)}</td>
                       </tr>
                     )
                   })}

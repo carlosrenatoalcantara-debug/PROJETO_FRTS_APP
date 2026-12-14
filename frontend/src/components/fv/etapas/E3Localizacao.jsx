@@ -98,15 +98,15 @@ export default function E3Localizacao() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Localização do Cliente</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Localização do Cliente</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Pesquise o endereço para obter as coordenadas geográficas automaticamente.
         </p>
       </div>
 
       {/* Busca */}
       <div className="space-y-2">
-        <label className="text-sm font-medium text-slate-700">Endereço completo</label>
+        <label className="text-sm font-medium text-brand-ink">Endereço completo</label>
         <div className="flex gap-2">
           <input
             type="text"
@@ -114,8 +114,8 @@ export default function E3Localizacao() {
             value={loc.endereco}
             onChange={e => { set('endereco', e.target.value); set('lat', null); set('lon', null) }}
             onKeyDown={e => e.key === 'Enter' && buscarEndereco()}
-            className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300
-                       focus:outline-none focus:ring-2 focus:ring-primary-400"
+            className="flex-1 px-3 py-2 text-sm rounded-lg border border-brand-line
+                       focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
           <Button
             icone={Search}
@@ -145,13 +145,13 @@ export default function E3Localizacao() {
           <div className="flex items-start gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
             <CheckCircle size={18} className="text-emerald-600 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-900">{loc.cidadeEstado}</p>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">{loc.endereco}</p>
+              <p className="text-sm font-semibold text-brand-ink">{loc.cidadeEstado}</p>
+              <p className="text-xs text-brand-muted mt-0.5 truncate">{loc.endereco}</p>
               <div className="flex gap-4 mt-2">
-                <span className="text-xs bg-white border border-slate-200 px-2 py-1 rounded font-mono">
+                <span className="text-xs bg-white border border-brand-line px-2 py-1 rounded font-mono">
                   Lat: {loc.lat.toFixed(6)}
                 </span>
-                <span className="text-xs bg-white border border-slate-200 px-2 py-1 rounded font-mono">
+                <span className="text-xs bg-white border border-brand-line px-2 py-1 rounded font-mono">
                   Lon: {loc.lon.toFixed(6)}
                 </span>
               </div>
@@ -168,7 +168,7 @@ export default function E3Localizacao() {
 
           {/* Lat/lon manual override */}
           <details className="text-sm">
-            <summary className="cursor-pointer text-slate-500 hover:text-slate-700">
+            <summary className="cursor-pointer text-brand-muted hover:text-brand-ink">
               Ajustar coordenadas manualmente
             </summary>
             <div className="grid grid-cols-2 gap-3 mt-3">

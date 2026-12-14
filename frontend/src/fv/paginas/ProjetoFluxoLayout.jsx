@@ -62,9 +62,9 @@ export function OpcoesDoGrupo({ projetoId, grupoId }) {
             <Link key={o._id} to={rotaNaOpcao(pathname, projetoId, o._id)}
               aria-current={ehAtual ? 'page' : undefined}
               className={`rounded-full border px-2.5 py-0.5 ${
-                ehAtual ? 'border-slate-900 bg-slate-900 text-white'
+                ehAtual ? 'border-slate-900 bg-brand-deep text-white'
                   : ehAceita ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                    : 'border-brand-line bg-white text-brand-ink hover:bg-brand-cream'}`}>
               {o.opcao_rotulo ?? o.nome}{ehAceita ? ' ✓ aceita' : ''}
             </Link>
           )
@@ -86,13 +86,13 @@ export function OpcoesDoGrupo({ projetoId, grupoId }) {
 
 function Cabecalho() {
   const { projeto, carregando, erro, projetoId } = useProjeto()
-  if (carregando) return <p className="p-4 text-sm text-slate-500">Carregando projeto…</p>
+  if (carregando) return <p className="p-4 text-sm text-brand-muted">Carregando projeto…</p>
   if (erro) return <p className="p-4 text-sm text-red-600">Erro ao carregar o projeto: {erro}</p>
   return (
     <>
       <header className="px-4 pt-4">
-        <h1 className="text-xl font-semibold text-slate-900">{projeto?.nome || 'Projeto FV'}</h1>
-        <p className="text-xs text-slate-500">
+        <h1 className="text-xl font-semibold text-brand-ink">{projeto?.nome || 'Projeto FV'}</h1>
+        <p className="text-xs text-brand-muted">
           {projeto?.clienteId?.nome || 'Sem cliente vinculado'}
         </p>
       </header>
@@ -106,7 +106,7 @@ export default function ProjetoFluxoLayout() {
   const { id } = useParams()
   return (
     <FvProviders projetoId={id}>
-      <div className="min-h-full bg-slate-50">
+      <div className="min-h-full bg-brand-cream">
         {/* 2026-12-05: menu em abas, fixo no topo, acima do nome do cliente. */}
         <FluxoNav projetoId={id} />
         <Cabecalho />

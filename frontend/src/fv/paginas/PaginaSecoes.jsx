@@ -28,11 +28,11 @@ function PaginaSecoes({ secoes, foco = null, atalhos = [] }) {
 
   return (
     <div className="pb-10">
-      <nav aria-label="Seções da página" className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur">
+      <nav aria-label="Seções da página" className="sticky top-0 z-10 border-b border-brand-line bg-brand-cream/95 backdrop-blur">
         <ul className="mx-auto flex max-w-3xl flex-wrap gap-2 px-6 py-2 text-xs">
           {[...secoes, ...atalhos].map((s) => (
             <li key={s.chave}>
-              <a href={`#secao-${s.chave}`} className="rounded px-2 py-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
+              <a href={`#secao-${s.chave}`} className="rounded px-2 py-1 text-brand-muted hover:bg-brand-line hover:text-brand-ink">
                 {s.rotulo}
               </a>
             </li>
@@ -40,7 +40,7 @@ function PaginaSecoes({ secoes, foco = null, atalhos = [] }) {
         </ul>
       </nav>
       {secoes.map(({ chave, Componente }, i) => (
-        <div key={chave} id={`secao-${chave}`} className={`scroll-mt-12 ${i > 0 ? 'border-t border-slate-200' : ''}`}>
+        <div key={chave} id={`secao-${chave}`} className={`scroll-mt-12 ${i > 0 ? 'border-t border-brand-line' : ''}`}>
           <Componente />
         </div>
       ))}
@@ -76,8 +76,8 @@ const FOCO_ORCAMENTO = { cotacao: 'dimensionamento' }
 const FormularioDaOpcao = () => (
   <>
     <EtapaEquipamentos embutida />
-    <div id="secao-mppt" className="scroll-mt-12 border-t border-slate-100"><EtapaMppt naComposicao /></div>
-    <div id="secao-orcamentos" className="scroll-mt-12 border-t border-slate-100"><SecaoPreco /></div>
+    <div id="secao-mppt" className="scroll-mt-12 border-t border-brand-line"><EtapaMppt naComposicao /></div>
+    <div id="secao-orcamentos" className="scroll-mt-12 border-t border-brand-line"><SecaoPreco /></div>
   </>
 )
 const Opcoes = () => <OpcoesDoOrcamento formulario={<FormularioDaOpcao />} />

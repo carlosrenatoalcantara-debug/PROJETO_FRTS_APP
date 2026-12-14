@@ -43,8 +43,8 @@ export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar
         <section aria-label="Repetidos no catálogo" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-800">Repetidos no catálogo (AE)</h2>
-              <p className="text-xs text-slate-500">Mesmo modelo com grafia diferente, fabricante ausente ou erro de digitação. Nada é apagado sozinho.</p>
+              <h2 className="text-sm font-semibold text-brand-ink">Repetidos no catálogo (AE)</h2>
+              <p className="text-xs text-brand-muted">Mesmo modelo com grafia diferente, fabricante ausente ou erro de digitação. Nada é apagado sozinho.</p>
             </div>
             <Button variante="secundario" onClick={verificar} disabled={estado === 'lendo'}>
               {estado === 'lendo' ? <><Loader2 size={14} className="mr-1.5 inline animate-spin" />Verificando…</> : <><Copy size={14} className="mr-1.5 inline" />Verificar repetidos</>}
@@ -53,21 +53,21 @@ export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar
           {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
           {estado === 'pronto' && grupos.length === 0 && <p className="text-sm text-emerald-700">Nenhum repetido encontrado.</p>}
           {grupos.map((g) => (
-            <div key={g.manter} className="rounded border border-slate-200 p-3" data-relacao={g.relacao}>
-              <p className="text-xs font-medium text-slate-600">{RELACAO[g.relacao] ?? g.relacao}</p>
+            <div key={g.manter} className="rounded border border-brand-line p-3" data-relacao={g.relacao}>
+              <p className="text-xs font-medium text-brand-muted">{RELACAO[g.relacao] ?? g.relacao}</p>
               <ul className="mt-2 space-y-1.5">
                 {g.itens.map((i) => {
                   const s = SUGESTAO[i.sugestao]
                   return (
                     <li key={i._id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="text-slate-800">
+                      <span className="text-brand-ink">
                         <strong>{i.modelo}</strong> · {i.fabricante_ausente ? <em className="text-red-700">fabricante ausente ({i.fabricante})</em> : i.fabricante}
-                        <span className="text-xs text-slate-500"> · {i.completude} campos{i.tem_ficha ? ' · ficha guardada' : ''}{i.em_uso ? ` · em ${i.em_uso} projeto(s)` : ''}</span>
+                        <span className="text-xs text-brand-muted"> · {i.completude} campos{i.tem_ficha ? ' · ficha guardada' : ''}{i.em_uso ? ` · em ${i.em_uso} projeto(s)` : ''}</span>
                       </span>
                       <span className="flex items-center gap-2">
                         <span className={`rounded px-1.5 py-0.5 text-xs ${s?.cor ?? ''}`}>{s?.texto ?? i.sugestao}</span>
                         {i.sugestao === 'manter' && (
-                          <button type="button" className="text-xs underline text-slate-700" onClick={() => aoEditar?.(i._id)}>editar / ficha</button>
+                          <button type="button" className="text-xs underline text-brand-ink" onClick={() => aoEditar?.(i._id)}>editar / ficha</button>
                         )}
                         {i.sugestao !== 'manter' && aoUnificar && (
                           <button type="button" className="text-xs underline text-violet-800" onClick={() => aoUnificar(g.manter, i)}>unificar no que fica</button>

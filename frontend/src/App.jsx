@@ -49,7 +49,7 @@ import { rotasFv } from './fv/rotas'
  * era baixado inteiro antes da primeira tela; agora cada página vem quando é
  * aberta. Login e Layout seguem no pacote inicial.
  */
-const carregando = <p className="p-6 text-sm text-slate-500">Carregando…</p>
+const carregando = <p className="p-6 text-sm text-brand-muted">Carregando…</p>
 const P = (Pagina) => <Suspense fallback={carregando}><Pagina /></Suspense>
 
 export default function App() {

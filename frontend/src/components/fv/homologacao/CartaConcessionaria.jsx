@@ -50,7 +50,7 @@ export default function CartaConcessionaria({ projetoId, projeto, cliente }) {
     <div className="space-y-4">
       {!carta ? (
         <div className="bg-green-50 border border-green-200 rounded-lg p-6 space-y-4">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-brand-ink">
             Gere a carta oficial para enviar à concessionária (${projeto?.concessionaria || 'N/A'})
             solicitando a análise técnica do seu sistema fotovoltaico.
           </p>
@@ -65,7 +65,7 @@ export default function CartaConcessionaria({ projetoId, projeto, cliente }) {
       ) : (
         <>
           {/* Texto da Carta */}
-          <div className="border border-slate-200 rounded-lg bg-white p-6 overflow-auto max-h-96 font-mono text-sm text-slate-700">
+          <div className="border border-brand-line rounded-lg bg-white p-6 overflow-auto max-h-96 font-mono text-sm text-brand-ink">
             <pre className="whitespace-pre-wrap">{carta}</pre>
           </div>
 

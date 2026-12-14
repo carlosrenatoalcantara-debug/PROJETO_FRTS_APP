@@ -20,27 +20,27 @@ export default function BuscaWebFicha({ onAdicionar, desabilitado = false, exemp
   }
 
   return (
-    <form onSubmit={adicionar} className="border border-slate-200 rounded-xl p-4 space-y-2" data-testid="busca-web-ficha">
-      <p className="text-sm font-semibold text-slate-700">Sem o PDF? Buscar a ficha na web</p>
+    <form onSubmit={adicionar} className="border border-brand-line rounded-xl p-4 space-y-2" data-testid="busca-web-ficha">
+      <p className="text-sm font-semibold text-brand-ink">Sem o PDF? Buscar a ficha na web</p>
       <div className="flex flex-wrap gap-2">
         <input
           type="text" placeholder="Fabricante" value={fabricante} disabled={desabilitado}
           onChange={(e) => setFabricante(e.target.value)}
-          className="flex-1 min-w-[8rem] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="flex-1 min-w-[8rem] px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
         <input
           type="text" placeholder={`Modelo * (ex.: ${exemplo})`} value={modelo} disabled={desabilitado}
           onChange={(e) => setModelo(e.target.value)}
-          className="flex-[2] min-w-[10rem] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="flex-[2] min-w-[10rem] px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
         <button
           type="submit" disabled={!valido || desabilitado}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-brand-forest text-white hover:bg-brand-forestHover disabled:opacity-40"
         >
           <Search size={14} /> Buscar na web
         </button>
       </div>
-      <p className="text-xs text-slate-400">Pesquisa a ficha oficial, baixa e lê. Entra na fila abaixo; confira os dados antes de usar.</p>
+      <p className="text-xs text-brand-muted">Pesquisa a ficha oficial, baixa e lê. Entra na fila abaixo; confira os dados antes de usar.</p>
     </form>
   )
 }

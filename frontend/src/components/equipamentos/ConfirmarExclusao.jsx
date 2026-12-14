@@ -28,8 +28,8 @@ export default function ConfirmarExclusao({ equipamento, onFechar, onExcluido })
   return (
     <div role="dialog" aria-label="Confirmar exclusão" className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-md p-5">
-        <h2 className="font-bold text-slate-900">Excluir equipamento?</h2>
-        <p className="mt-2 text-sm text-slate-600">
+        <h2 className="font-bold text-brand-ink">Excluir equipamento?</h2>
+        <p className="mt-2 text-sm text-brand-muted">
           {equipamento.fabricante} — {equipamento.modelo}. A exclusão não pode ser desfeita.
         </p>
         {erro && <p role="alert" className="mt-3 text-sm text-red-600">{erro}</p>}

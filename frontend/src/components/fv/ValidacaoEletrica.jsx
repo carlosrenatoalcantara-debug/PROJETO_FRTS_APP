@@ -38,7 +38,7 @@ export default function ValidacaoEletrica({ validacao, stringsConfig }) {
             }
           </span>
         </div>
-        <ChevronDown size={16} className={`transition-transform ${aberta ? 'rotate-180' : ''} text-slate-500`} />
+        <ChevronDown size={16} className={`transition-transform ${aberta ? 'rotate-180' : ''} text-brand-muted`} />
       </button>
 
       {aberta && (
@@ -64,24 +64,24 @@ export default function ValidacaoEletrica({ validacao, stringsConfig }) {
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {stringsConfig && <>
                 <div className="bg-white/60 rounded-lg px-3 py-2">
-                  <p className="text-xs text-slate-500">Painéis/string</p>
-                  <p className="font-bold text-slate-900">{stringsConfig.paineisPorString}</p>
+                  <p className="text-xs text-brand-muted">Painéis/string</p>
+                  <p className="font-bold text-brand-ink">{stringsConfig.paineisPorString}</p>
                 </div>
                 <div className="bg-white/60 rounded-lg px-3 py-2">
-                  <p className="text-xs text-slate-500">Total strings</p>
-                  <p className="font-bold text-slate-900">{stringsConfig.totalStrings}</p>
+                  <p className="text-xs text-brand-muted">Total strings</p>
+                  <p className="font-bold text-brand-ink">{stringsConfig.totalStrings}</p>
                 </div>
               </>}
               {det.vocFrio && (
                 <div className="bg-white/60 rounded-lg px-3 py-2">
-                  <p className="text-xs text-slate-500">Voc frio</p>
-                  <p className="font-bold text-slate-900">{det.vocFrio} V</p>
+                  <p className="text-xs text-brand-muted">Voc frio</p>
+                  <p className="font-bold text-brand-ink">{det.vocFrio} V</p>
                 </div>
               )}
               {det.oversizing && (
                 <div className="bg-white/60 rounded-lg px-3 py-2">
-                  <p className="text-xs text-slate-500">Oversizing DC/AC</p>
-                  <p className="font-bold text-slate-900">{det.oversizing}%</p>
+                  <p className="text-xs text-brand-muted">Oversizing DC/AC</p>
+                  <p className="font-bold text-brand-ink">{det.oversizing}%</p>
                 </div>
               )}
             </div>
@@ -90,12 +90,12 @@ export default function ValidacaoEletrica({ validacao, stringsConfig }) {
           {/* Layout de strings */}
           {stringsConfig?.distribuicaoMPPT?.length > 0 && (
             <div className="mt-2">
-              <p className="text-xs font-semibold text-slate-600 uppercase mb-2">Distribuição por MPPT</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase mb-2">Distribuição por MPPT</p>
               <div className="flex flex-wrap gap-2">
                 {stringsConfig.distribuicaoMPPT.map(m => (
                   <div key={m.mppt} className="flex items-center gap-2 bg-white/70 rounded-lg px-3 py-1.5 text-sm">
-                    <span className="font-semibold text-slate-700">MPPT {m.mppt}</span>
-                    <span className="text-slate-500">{m.strings} string(s) × {stringsConfig.paineisPorString} painéis = {m.paineis} módulos</span>
+                    <span className="font-semibold text-brand-ink">MPPT {m.mppt}</span>
+                    <span className="text-brand-muted">{m.strings} string(s) × {stringsConfig.paineisPorString} painéis = {m.paineis} módulos</span>
                   </div>
                 ))}
               </div>

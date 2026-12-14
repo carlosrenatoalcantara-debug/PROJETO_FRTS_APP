@@ -26,7 +26,7 @@ export default function EtapaBeneficiarias() {
   // `modalidade_gd` é persistida como id; o rótulo legível vem da própria resposta.
   const rotuloModalidade = (id) => modalidades.find((m) => m.id === id)?.label ?? id
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
 
   const status = RATEIO[rateio?.status] ?? RATEIO.incompleto
@@ -34,8 +34,8 @@ export default function EtapaBeneficiarias() {
   return (
     <section className="mx-auto max-w-3xl p-6">
       <header>
-        <h2 className="text-lg font-semibold text-slate-900">Beneficiárias</h2>
-        <p className="text-sm text-slate-500">
+        <h2 className="text-lg font-semibold text-brand-ink">Beneficiárias</h2>
+        <p className="text-sm text-brand-muted">
           {total} unidade(s) · {ativas} ativa(s)
         </p>
       </header>
@@ -58,14 +58,14 @@ export default function EtapaBeneficiarias() {
       </div>
 
       {total === 0 ? (
-        <p className="mt-6 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-brand-muted">
           Nenhuma unidade beneficiária cadastrada.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
           {lista.map((b) => (
             <li key={b._id} className={`rounded border bg-white p-4 ${
-              b.ativa === false ? 'border-slate-200 opacity-60' : 'border-slate-200'}`}>
+              b.ativa === false ? 'border-brand-line opacity-60' : 'border-brand-line'}`}>
               {editandoId === b._id ? (
                 <FormNovaBeneficiaria
                   beneficiaria={b}
@@ -75,23 +75,23 @@ export default function EtapaBeneficiarias() {
               ) : (
                 <>
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="font-medium text-slate-900">{b.contaContrato}</p>
-                    <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                    <p className="font-medium text-brand-ink">{b.contaContrato}</p>
+                    <span className="shrink-0 rounded bg-brand-subtle px-2 py-0.5 text-xs font-medium text-brand-ink">
                       {b.tipoRateio === 'percentual' ? `${b.valor}%` : `${b.valor} kWh`}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <p className="mt-1 text-sm text-brand-muted">
                     {b.titular || 'Sem titular'}
                     {b.concessionaria ? ` · ${b.concessionaria}` : ''}
                     {b.modalidade_gd ? ` · ${rotuloModalidade(b.modalidade_gd)}` : ''}
                   </p>
-                  {b.ativa === false && <p className="mt-1 text-xs text-slate-500">Inativa</p>}
+                  {b.ativa === false && <p className="mt-1 text-xs text-brand-muted">Inativa</p>}
 
                   <div className="mt-3 flex gap-2">
                     <button
                       type="button"
                       onClick={() => setEditandoId(b._id)}
-                      className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                      className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
                     >
                       Editar
                     </button>

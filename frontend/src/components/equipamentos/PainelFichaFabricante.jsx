@@ -6,7 +6,7 @@ import { compararComFicha, SITUACAO } from './fichaFabricante'
 const ROTULO = { [SITUACAO.NOVO]: 'novo', [SITUACAO.CONFERE]: 'confere', [SITUACAO.DIVERGE]: 'diverge' }
 const COR = {
   [SITUACAO.NOVO]: 'bg-emerald-50 text-emerald-700',
-  [SITUACAO.CONFERE]: 'bg-slate-100 text-slate-600',
+  [SITUACAO.CONFERE]: 'bg-brand-subtle text-brand-muted',
   [SITUACAO.DIVERGE]: 'bg-amber-50 text-amber-800',
 }
 const ORIGEM = {
@@ -79,29 +79,29 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
   const marcados = linhas.filter((l) => l.marcado && l.situacao !== SITUACAO.CONFERE).length
 
   return (
-    <section aria-label="Ficha do fabricante" className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50/60">
+    <section aria-label="Ficha do fabricante" className="border border-brand-line rounded-lg p-4 space-y-3 bg-brand-cream/60">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-800">Ficha do fabricante (AE)</h3>
-        <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => { setAberto(false); setEstado('ocioso') }}>Fechar</button>
+        <h3 className="text-sm font-semibold text-brand-ink">Ficha do fabricante (AE)</h3>
+        <button type="button" className="text-xs text-brand-muted hover:underline" onClick={() => { setAberto(false); setEstado('ocioso') }}>Fechar</button>
       </div>
 
       {estado === 'lendo' && (
-        <p className="text-sm text-slate-600 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Procurando e lendo a ficha (cadastro, site do fabricante, Google)… pode levar até 2 minutos.</p>
+        <p className="text-sm text-brand-muted flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Procurando e lendo a ficha (cadastro, site do fabricante, Google)… pode levar até 2 minutos.</p>
       )}
 
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
 
       {estado === 'pedeArquivo' && (
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-slate-600">
+          <label className="block text-xs font-medium text-brand-muted">
             PDF da ficha técnica
             <input type="file" accept="application/pdf" aria-label="PDF da ficha técnica"
               onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="mt-1 block w-full text-sm" />
           </label>
-          <label className="block text-xs font-medium text-slate-600">
+          <label className="block text-xs font-medium text-brand-muted">
             ou link direto do PDF
             <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/datasheet.pdf"
-              className="mt-1 px-3 py-2 border border-slate-300 rounded-lg text-sm w-full" />
+              className="mt-1 px-3 py-2 border border-brand-line rounded-lg text-sm w-full" />
           </label>
           <Button onClick={() => buscar()} disabled={!arquivo && !url.trim()}>Ler ficha</Button>
         </div>
@@ -109,7 +109,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
 
       {estado === 'escolhe' && resp && (
         <div className="space-y-2">
-          <p className="text-sm text-slate-700">{resp.motivo}</p>
+          <p className="text-sm text-brand-ink">{resp.motivo}</p>
           <div className="flex flex-wrap gap-2">
             {resp.variantes.map((v) => (
               <Button key={v} variante="secundario" onClick={() => buscar(v)}>{v}</Button>
@@ -120,7 +120,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
 
       {estado === 'lista' && resp && (
         <div className="space-y-2">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-brand-muted">
             Modelo na ficha: <strong>{resp.modelo_ficha}</strong> · fonte: {ORIGEM[resp.origem] ?? resp.origem}
             {resp.url && <> · <a href={resp.url} target="_blank" rel="noreferrer" className="underline">abrir</a></>}
             {resp.ficha?.fonte?.data_documento && <> · ficha de {resp.ficha.fonte.data_documento}</>}
@@ -138,12 +138,12 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
             </div>
           ))}
           {linhas.length === 0
-            ? <p className="text-sm text-slate-600">A ficha não trouxe nenhum campo deste cadastro.</p>
+            ? <p className="text-sm text-brand-muted">A ficha não trouxe nenhum campo deste cadastro.</p>
             : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-slate-500">
+                    <tr className="text-left text-xs text-brand-muted">
                       <th className="py-1 pr-2 w-8"><span className="sr-only">Aceitar</span></th>
                       <th className="py-1 pr-2">Campo</th><th className="py-1 pr-2">Cadastro</th>
                       <th className="py-1 pr-2">Ficha</th><th className="py-1" />
@@ -151,16 +151,16 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
                   </thead>
                   <tbody>
                     {linhas.map((l, i) => (
-                      <tr key={l.campo.key} className="border-t border-slate-200" data-situacao={l.situacao}>
+                      <tr key={l.campo.key} className="border-t border-brand-line" data-situacao={l.situacao}>
                         <td className="py-1.5 pr-2">
                           {l.situacao !== SITUACAO.CONFERE && (
                             <input type="checkbox" aria-label={`Aceitar ${l.campo.label}`} checked={l.marcado}
                               onChange={(e) => setLinhas((ls) => ls.map((x, j) => (j === i ? { ...x, marcado: e.target.checked } : x)))} />
                           )}
                         </td>
-                        <td className="py-1.5 pr-2 text-slate-700">{l.campo.label}</td>
-                        <td className="py-1.5 pr-2 tabular-nums text-slate-500">{mostrar(l.atual)}</td>
-                        <td className="py-1.5 pr-2 tabular-nums font-medium text-slate-900">{mostrar(l.proposto)}</td>
+                        <td className="py-1.5 pr-2 text-brand-ink">{l.campo.label}</td>
+                        <td className="py-1.5 pr-2 tabular-nums text-brand-muted">{mostrar(l.atual)}</td>
+                        <td className="py-1.5 pr-2 tabular-nums font-medium text-brand-ink">{mostrar(l.proposto)}</td>
                         <td className="py-1.5"><span className={`px-1.5 py-0.5 rounded text-xs ${COR[l.situacao]}`}>{ROTULO[l.situacao]}</span></td>
                       </tr>
                     ))}
@@ -169,7 +169,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
               </div>
             )}
           <div className="flex items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-slate-500">Divergências vêm desmarcadas. A ficha em texto e os campos marcados só são gravados no Salvar.</p>
+            <p className="text-xs text-brand-muted">Divergências vêm desmarcadas. A ficha em texto e os campos marcados só são gravados no Salvar.</p>
             <Button onClick={aplicar} disabled={!marcados && !(resp.ficha && resp.origem !== 'ficha_guardada')}>
               {marcados ? `Aplicar ${marcados} ao formulário` : 'Guardar só a ficha'}
             </Button>

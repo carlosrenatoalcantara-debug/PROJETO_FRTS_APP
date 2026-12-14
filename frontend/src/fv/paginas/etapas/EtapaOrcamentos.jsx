@@ -13,16 +13,16 @@ import ResumoOpcao from '../../componentes/ResumoOpcao'
 export default function EtapaOrcamentos() {
   const { vigente, aprovado, historico, total, acoes, carregando, erro } = useOrcamentos()
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
 
   if (total === 0) {
     return (
       <section className="mx-auto max-w-3xl p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Orçamentos</h2>
+        <h2 className="text-lg font-semibold text-brand-ink">Orçamentos</h2>
         {/* FV-UX-030: identifica a opção que este orçamento vai precificar. */}
         <ResumoOpcao className="mt-3 block" />
-        <p className="mt-4 text-sm text-slate-500">
+        <p className="mt-4 text-sm text-brand-muted">
           Nenhum orçamento registrado. Ele deriva de uma cotação (M-1).
         </p>
         <div className="mt-4"><FormNovoOrcamento /></div>
@@ -36,8 +36,8 @@ export default function EtapaOrcamentos() {
     <section className="mx-auto max-w-3xl p-6">
       <header className="flex items-baseline justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Orçamentos</h2>
-          <p className="text-sm text-slate-500">{total} no total · histórico preservado</p>
+          <h2 className="text-lg font-semibold text-brand-ink">Orçamentos</h2>
+          <p className="text-sm text-brand-muted">{total} no total · histórico preservado</p>
         </div>
         <FormNovoOrcamento />
       </header>
@@ -47,7 +47,7 @@ export default function EtapaOrcamentos() {
 
       {vigente && (
         <>
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">Vigente</h3>
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-brand-muted">Vigente</h3>
           <div className="mt-2">
             <CartaoOrcamento
               orcamento={vigente}
@@ -60,14 +60,14 @@ export default function EtapaOrcamentos() {
 
       {aprovadoSeparado && (
         <>
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">Aprovado</h3>
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-brand-muted">Aprovado</h3>
           <div className="mt-2"><CartaoOrcamento orcamento={aprovado} destaque="aprovado" /></div>
         </>
       )}
 
       {historico.length > 0 && (
         <>
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-brand-muted">
             Histórico ({historico.length})
           </h3>
           <div className="mt-2 space-y-3">

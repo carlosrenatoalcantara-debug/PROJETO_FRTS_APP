@@ -20,10 +20,10 @@ const numero = (v, sufixo = '') => (v == null ? '—' : `${v}${sufixo}`)
 
 function Indicador({ titulo, valor, sub, destaque }) {
   return (
-    <div className={`rounded border p-4 ${destaque ? 'border-slate-900 bg-slate-50' : 'border-slate-200 bg-white'}`}>
-      <p className="text-xs uppercase tracking-wide text-slate-500">{titulo}</p>
-      <p className={`mt-1 text-xl font-semibold ${valor === '—' ? 'text-slate-400' : 'text-slate-900'}`}>{valor}</p>
-      {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
+    <div className={`rounded border p-4 ${destaque ? 'border-slate-900 bg-brand-cream' : 'border-brand-line bg-white'}`}>
+      <p className="text-xs uppercase tracking-wide text-brand-muted">{titulo}</p>
+      <p className={`mt-1 text-xl font-semibold ${valor === '—' ? 'text-brand-muted' : 'text-brand-ink'}`}>{valor}</p>
+      {sub && <p className="mt-0.5 text-xs text-brand-muted">{sub}</p>}
     </div>
   )
 }
@@ -58,15 +58,15 @@ export default function EtapaFinanceiro() {
   const [verFluxo, setVerFluxo] = useState(false)
 
   if (carregando && !contrato) {
-    return <p className="p-6 text-sm text-slate-500">Calculando…</p>
+    return <p className="p-6 text-sm text-brand-muted">Calculando…</p>
   }
 
   return (
     <section className="mx-auto max-w-5xl p-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Financeiro</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-lg font-semibold text-brand-ink">Financeiro</h2>
+          <p className="text-sm text-brand-muted">
             Contrato financeiro canônico — calculado sobre os dados atuais do projeto.
           </p>
         </div>
@@ -138,15 +138,15 @@ export default function EtapaFinanceiro() {
       )}
 
       {/* ── Estado atual, não congelado ─────────────────────────────────────── */}
-      <p className="mt-4 text-xs text-slate-500">
+      <p className="mt-4 text-xs text-brand-muted">
         Resultado do <strong>estado atual</strong> do projeto. Este endpoint não devolve
         valores congelados — a baseline contratual é outro fato, exibido na etapa Baseline.
       </p>
 
       {/* ── Premissas e versões ─────────────────────────────────────────────── */}
       {premissas && (
-        <div className="mt-6 rounded border border-slate-200 bg-white p-4">
-          <h3 className="text-sm font-semibold text-slate-900">Premissas usadas</h3>
+        <div className="mt-6 rounded border border-brand-line bg-white p-4">
+          <h3 className="text-sm font-semibold text-brand-ink">Premissas usadas</h3>
           <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {[
               ['Taxa de desconto (TMA)', premissas.taxa_desconto_aa_pct == null ? '—'
@@ -159,13 +159,13 @@ export default function EtapaFinanceiro() {
               ['Horizonte', numero(premissas.horizonte_anos, ' anos')],
               ['Tarifa', premissas.tarifa_kwh == null ? '—' : `R$ ${premissas.tarifa_kwh}/kWh`],
             ].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 border-b border-slate-100 pb-1">
-                <dt className="text-slate-600">{k}</dt>
-                <dd className={`font-medium ${v === '—' || String(v).startsWith('não') ? 'text-slate-400' : 'text-slate-900'}`}>{v}</dd>
+              <div key={k} className="flex justify-between gap-4 border-b border-brand-line pb-1">
+                <dt className="text-brand-muted">{k}</dt>
+                <dd className={`font-medium ${v === '—' || String(v).startsWith('não') ? 'text-brand-muted' : 'text-brand-ink'}`}>{v}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-brand-muted">
             Contrato {contratoVersao ?? '—'} · premissas {premissasVersao ?? '—'}
             {calculadoEm && ` · calculado em ${new Date(calculadoEm).toLocaleString('pt-BR')}`}
           </p>
@@ -174,7 +174,7 @@ export default function EtapaFinanceiro() {
 
       {/* ── Regulatório (D5 pendente) ───────────────────────────────────────── */}
       {regulatorio && regulatorio.aplicavel === false && (
-        <p className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+        <p className="mt-3 rounded border border-brand-line bg-brand-cream p-3 text-xs text-brand-muted">
           Cenário regulatório (Lei 14.300) não aplicado: <code>{regulatorio.motivo}</code>.
           O contrato não escolhe cenário oficial enquanto a decisão não existir.
         </p>
@@ -186,23 +186,23 @@ export default function EtapaFinanceiro() {
           <button
             type="button"
             onClick={() => setDetalhes((v) => !v)}
-            className="text-sm text-slate-600 underline hover:text-slate-900"
+            className="text-sm text-brand-muted underline hover:text-brand-ink"
           >
             {detalhes ? 'Ocultar' : 'Ver'} de onde veio cada dado
           </button>
           {detalhes && (
             <table className="mt-3 w-full border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                <tr className="border-b border-brand-line text-left text-xs uppercase text-brand-muted">
                   <th className="py-2">Dado</th>
                   <th className="py-2">Campo de origem</th>
                 </tr>
               </thead>
               <tbody>
                 {Object.entries(proveniencia).map(([campo, fonte]) => (
-                  <tr key={campo} className="border-b border-slate-100">
-                    <td className="py-2 text-slate-700">{CAMPO[campo] ?? campo}</td>
-                    <td className="py-2 font-mono text-xs text-slate-600">
+                  <tr key={campo} className="border-b border-brand-line">
+                    <td className="py-2 text-brand-ink">{CAMPO[campo] ?? campo}</td>
+                    <td className="py-2 font-mono text-xs text-brand-muted">
                       {fonte ?? <span className="text-amber-700">ausente</span>}
                     </td>
                   </tr>
@@ -219,7 +219,7 @@ export default function EtapaFinanceiro() {
           <button
             type="button"
             onClick={() => setVerFluxo((v) => !v)}
-            className="text-sm text-slate-600 underline hover:text-slate-900"
+            className="text-sm text-brand-muted underline hover:text-brand-ink"
           >
             {verFluxo ? 'Ocultar' : 'Ver'} fluxo de caixa ({fluxoCaixa.length} anos)
           </button>
@@ -227,7 +227,7 @@ export default function EtapaFinanceiro() {
             <div className="mt-3 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                  <tr className="border-b border-brand-line text-left text-xs uppercase text-brand-muted">
                     <th className="py-2">Ano</th>
                     <th className="py-2 text-right">Economia</th>
                     <th className="py-2 text-right">Valor presente</th>
@@ -235,10 +235,10 @@ export default function EtapaFinanceiro() {
                 </thead>
                 <tbody>
                   {fluxoCaixa.map((l) => (
-                    <tr key={l.ano} className="border-b border-slate-100">
-                      <td className="py-1.5 text-slate-700">{l.ano}</td>
-                      <td className="py-1.5 text-right text-slate-900">{moeda(l.economia_r)}</td>
-                      <td className="py-1.5 text-right text-slate-600">{moeda(l.valor_presente_r)}</td>
+                    <tr key={l.ano} className="border-b border-brand-line">
+                      <td className="py-1.5 text-brand-ink">{l.ano}</td>
+                      <td className="py-1.5 text-right text-brand-ink">{moeda(l.economia_r)}</td>
+                      <td className="py-1.5 text-right text-brand-muted">{moeda(l.valor_presente_r)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -249,7 +249,7 @@ export default function EtapaFinanceiro() {
       )}
 
       {entradas && (
-        <p className="mt-6 text-xs text-slate-500">
+        <p className="mt-6 text-xs text-brand-muted">
           Entradas: investimento {moeda(entradas.investimento_r)} ·
           geração {numero(entradas.geracao_anual_kwh, ' kWh/ano')} ·
           potência {numero(entradas.potencia_wp, ' Wp')}

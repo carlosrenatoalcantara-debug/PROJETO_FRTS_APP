@@ -18,8 +18,8 @@ const ROTULO_STATUS = {
 }
 const COR_STATUS = {
   pendente: 'bg-amber-50 text-amber-800', escolher_modelo: 'bg-orange-50 text-orange-800',
-  sem_ficha: 'bg-slate-100 text-slate-600', sem_novidade: 'bg-slate-100 text-slate-600',
-  aprovada: 'bg-emerald-50 text-emerald-700', rejeitada: 'bg-slate-100 text-slate-500', erro: 'bg-red-50 text-red-700',
+  sem_ficha: 'bg-brand-subtle text-brand-muted', sem_novidade: 'bg-brand-subtle text-brand-muted',
+  aprovada: 'bg-emerald-50 text-emerald-700', rejeitada: 'bg-brand-subtle text-brand-muted', erro: 'bg-red-50 text-red-700',
 }
 const ORIGEM = {
   busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
@@ -73,12 +73,12 @@ function Proposta({ p, aoDecidir }) {
             {p.novo && editavel ? (
               <div className="flex flex-wrap gap-2">
                 <input aria-label="Fabricante" placeholder="Fabricante" value={identidade.fabricante}
-                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="rounded border border-brand-line px-2 py-1 text-sm font-semibold" />
                 <input aria-label="Modelo" placeholder="Modelo" value={identidade.modelo}
-                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="rounded border border-brand-line px-2 py-1 text-sm font-semibold" />
               </div>
-            ) : <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>}
-            <div className="text-xs text-slate-500">
+            ) : <div className="font-semibold text-brand-ink">{p.fabricante} {p.modelo}</div>}
+            <div className="text-xs text-brand-muted">
               {p.tipo === 'modulo' ? 'Módulo' : 'Inversor'}
               {p.novo ? ' · novo no catálogo' : ` · faltava: ${faltam.join(', ') || '—'}`} · {p.fonte?.origem === 'ficha_enviada' ? 'lido' : 'pesquisado'} em {dataHora(p.criada_em)}
               {p.fonte?.arquivo ? ` · ${p.fonte.arquivo}` : ''}
@@ -92,23 +92,23 @@ function Proposta({ p, aoDecidir }) {
             <ExternalLink size={12} /> Ficha {ORIGEM[p.fonte.origem] ?? ''}{p.fonte.modelo_ficha ? ` — modelo na ficha: ${p.fonte.modelo_ficha}` : ''}: {p.fonte.url}
           </a>
         )}
-        {p.mensagem && <p className="text-sm text-slate-700">{p.mensagem}</p>}
+        {p.mensagem && <p className="text-sm text-brand-ink">{p.mensagem}</p>}
         {p.alertas?.length > 0 && (
           <ul className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" aria-label="Conferir na ficha">
             {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
           </ul>
         )}
-        {editavel && <p className="text-xs text-slate-500">Leitura errada? Corrija o valor na coluna “Na ficha” antes de aprovar.</p>}
+        {editavel && <p className="text-xs text-brand-muted">Leitura errada? Corrija o valor na coluna “Na ficha” antes de aprovar.</p>}
 
         {p.campos.length > 0 && (
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-slate-500">
+            <thead><tr className="text-left text-xs text-brand-muted">
               {aberta && p.status === 'pendente' && <th className="w-8" />}
               <th>Campo</th><th>No cadastro</th><th>Na ficha</th><th>Situação</th>
             </tr></thead>
             <tbody>
               {p.campos.map((c) => (
-                <tr key={c.key} className="border-t border-slate-100">
+                <tr key={c.key} className="border-t border-brand-line">
                   {aberta && p.status === 'pendente' && (
                     <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
                   )}
@@ -116,7 +116,7 @@ function Proposta({ p, aoDecidir }) {
                   <td>{mostrar(c.atual)}</td>
                   <td className="font-medium">
                     {editavel
-                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-slate-300 px-1 py-0.5 text-sm"
+                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-brand-muted px-1 py-0.5 text-sm"
                           value={c.key in valores ? valores[c.key] : paraTexto(c.proposto)}
                           onChange={(e) => setValores((v) => ({ ...v, [c.key]: e.target.value }))} />
                       : mostrar(c.proposto)}
@@ -174,13 +174,13 @@ export function EnviarFicha({ aoTerminar }) {
   return (
     <Card>
       <CardBody className="space-y-2">
-        <h2 className="font-semibold text-slate-800">Cadastrar por ficha</h2>
-        <p className="text-sm text-slate-600">
+        <h2 className="font-semibold text-brand-ink">Cadastrar por ficha</h2>
+        <p className="text-sm text-brand-muted">
           O leitor do cadastro não colocou o equipamento na lista? Envie a ficha (PDF) aqui. A Safira lê cada modelo, aponta o que
           precisa conferir e monta a proposta. O catálogo só muda quando você aprova.
         </p>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
+          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded border border-brand-line px-2 py-1">
             <option value="inversor">Inversor / microinversor</option>
             <option value="modulo">Módulo</option>
           </select>
@@ -189,7 +189,7 @@ export function EnviarFicha({ aoTerminar }) {
             {lendo ? 'Lendo a ficha (até 1 min)…' : 'Ler ficha'}
           </Button>
         </div>
-        {msg && <p className="text-sm text-slate-700" role="status">{msg}</p>}
+        {msg && <p className="text-sm text-brand-ink" role="status">{msg}</p>}
       </CardBody>
     </Card>
   )
@@ -229,13 +229,13 @@ function Duplicatas() {
   const editar = (tipo) => (id) => navigate(`/equipamentos/${tipo === 'modulo' ? 'modulos' : 'inversores'}?editar=${id}`)
   return (
     <div className="space-y-3">
-      <h2 className="font-semibold text-slate-800">Integridade do catálogo: cadastros repetidos</h2>
-      <p className="text-sm text-slate-600">
+      <h2 className="font-semibold text-brand-ink">Integridade do catálogo: cadastros repetidos</h2>
+      <p className="text-sm text-brand-muted">
         O mesmo equipamento cadastrado duas vezes (ou com erro de digitação no modelo) confunde a escolha no projeto e o
         formulário da concessionária. "Unificar" passa para o cadastro que fica o que lhe falta, troca a referência nos
         projetos e apaga o repetido — você vê o resumo antes de confirmar.
       </p>
-      {aviso && <p className="text-sm text-slate-700" role="status">{aviso}</p>}
+      {aviso && <p className="text-sm text-brand-ink" role="status">{aviso}</p>}
       <PainelRepetidos tipo="modulo" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('modulo')} />
       <PainelRepetidos tipo="inversor" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('inversor')} />
     </div>
@@ -283,8 +283,8 @@ export default function Safira() {
     <div className="space-y-4 max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><Sparkles size={22} /> Safira</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-2xl font-bold text-brand-ink flex items-center gap-2"><Sparkles size={22} /> Safira</h1>
+          <p className="text-sm text-brand-muted">
             Cuida da integridade do catálogo de módulos e inversores: pesquisa a ficha do fabricante (Gemini com Google e Claude
             com busca na web), lê o PDF e propõe os dados que faltam e a marca e o modelo como o fabricante escreve — o que vai
             no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Nada muda no catálogo sem a sua aprovação.
@@ -300,7 +300,7 @@ export default function Safira() {
       </div>
 
       {r && (
-        <div className="text-sm text-slate-600">
+        <div className="text-sm text-brand-muted">
           {estado.rodando
             ? `Pesquisando: ${r.processados ?? 0} de ${r.alvos ?? '?'} equipamento(s). Cada um leva de 1 a 3 minutos.`
             : `Última pesquisa: ${dataHora(r.terminada_em ?? r.iniciada_em)} (${r.gatilho === 'agendada' ? 'automática' : 'manual'}) — ${r.processados ?? 0} equipamento(s).${r.erro ? ` Erro: ${r.erro}` : ''}`}
@@ -310,8 +310,8 @@ export default function Safira() {
 
       <EnviarFicha aoTerminar={carregar} />
 
-      <h2 className="font-semibold text-slate-800">Para você decidir ({abertas.length})</h2>
-      {abertas.length === 0 && <p className="text-sm text-slate-500">Nenhuma proposta aguardando.</p>}
+      <h2 className="font-semibold text-brand-ink">Para você decidir ({abertas.length})</h2>
+      {abertas.length === 0 && <p className="text-sm text-brand-muted">Nenhuma proposta aguardando.</p>}
       {abertas.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
 
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setVerHistorico((v) => !v)}>

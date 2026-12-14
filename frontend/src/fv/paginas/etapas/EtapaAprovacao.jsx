@@ -19,14 +19,14 @@ import BotaoAcao from '../../componentes/BotaoAcao'
 function Casca({ embutida, children }) {
   return embutida
     ? (
-      <div className="mt-6 rounded border border-slate-200 bg-white p-4" data-testid="aprovacao-embutida">
-        <h3 className="text-sm font-semibold text-slate-900">Aprovação do orçamento desta opção</h3>
+      <div className="mt-6 rounded border border-brand-line bg-white p-4" data-testid="aprovacao-embutida">
+        <h3 className="text-sm font-semibold text-brand-ink">Aprovação do orçamento desta opção</h3>
         {children}
       </div>
     )
     : (
       <section className="mx-auto max-w-2xl p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Aprovação</h2>
+        <h2 className="text-lg font-semibold text-brand-ink">Aprovação</h2>
         {children}
       </section>
     )
@@ -37,9 +37,9 @@ export default function EtapaAprovacao({ embutida = false, aoMudar = null }) {
   const { temBaseline, baselineIntegra, motivoDe, recarregar: recarregarContrato, carregando: cC, erro: eC } = useContrato()
 
 
-  if (cO || cC) return <Casca embutida={embutida}><p className="mt-2 text-sm text-slate-500">Carregando…</p></Casca>
+  if (cO || cC) return <Casca embutida={embutida}><p className="mt-2 text-sm text-brand-muted">Carregando…</p></Casca>
   if (eO || eC) return <Casca embutida={embutida}><p className="mt-2 text-sm text-red-600">{eO || eC}</p></Casca>
-  if (!vigente) return <Casca embutida={embutida}><p className="mt-2 text-sm text-slate-500">Nenhum orçamento para aprovar.</p></Casca>
+  if (!vigente) return <Casca embutida={embutida}><p className="mt-2 text-sm text-brand-muted">Nenhum orçamento para aprovar.</p></Casca>
 
   /** Aprovar muda também Baseline e Gate — os dois precisam recarregar. */
   const aprovar = async () => {
@@ -65,16 +65,16 @@ export default function EtapaAprovacao({ embutida = false, aoMudar = null }) {
   return (
     <Casca embutida={embutida}>
       {embutida ? (
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-brand-muted">
           Orçamento: <strong>{ROTULO[estado] ?? estado ?? '—'}</strong>
           {temBaseline && ` · Baseline ${baselineIntegra === true ? 'íntegra' : 'gerada'}`}
         </p>
       ) : (
         <ol className="mt-4 space-y-2">
           {passos.map(([rotulo, feito]) => (
-            <li key={rotulo} className="flex items-center gap-3 rounded border border-slate-200 bg-white px-4 py-2 text-sm">
+            <li key={rotulo} className="flex items-center gap-3 rounded border border-brand-line bg-white px-4 py-2 text-sm">
               <span aria-hidden className={feito ? 'text-emerald-600' : 'text-slate-300'}>{feito ? '●' : '○'}</span>
-              <span className={feito ? 'text-slate-900' : 'text-slate-500'}>{rotulo}</span>
+              <span className={feito ? 'text-brand-ink' : 'text-brand-muted'}>{rotulo}</span>
             </li>
           ))}
         </ol>
@@ -104,7 +104,7 @@ export default function EtapaAprovacao({ embutida = false, aoMudar = null }) {
       </div>
 
       {motivoDe('engenharia') && (
-        <p className="mt-4 text-xs text-slate-500">
+        <p className="mt-4 text-xs text-brand-muted">
           Gate: <code className="font-mono">{motivoDe('engenharia')}</code>
         </p>
       )}

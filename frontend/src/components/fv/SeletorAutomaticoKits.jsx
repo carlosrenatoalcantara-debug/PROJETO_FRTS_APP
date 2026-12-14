@@ -41,7 +41,7 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
   if (carregando) {
     return (
       <div className="p-8 text-center">
-        <p className="text-slate-600">Analisando opções de kits...</p>
+        <p className="text-brand-muted">Analisando opções de kits...</p>
         <div className="flex gap-1 justify-center mt-4">
           <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
           <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
@@ -58,8 +58,8 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Seleção Automática de Kits</h2>
-        <p className="text-sm text-slate-500 mt-1">Sistema recomenda 3 opções otimizadas</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Seleção Automática de Kits</h2>
+        <p className="text-sm text-brand-muted mt-1">Sistema recomenda 3 opções otimizadas</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -69,16 +69,16 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
             className={`cursor-pointer transition-all border-2 ${
               selecionado === kit.tag
                 ? 'border-blue-500 bg-blue-50'
-                : 'border-slate-200 hover:border-blue-300'
+                : 'border-brand-line hover:border-blue-300'
             }`}
             onClick={() => handleSelecionarKit(kit)}
           >
             <CardHeader className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900">{kit.nome}</h3>
+                <h3 className="font-bold text-brand-ink">{kit.nome}</h3>
                 {selecionado === kit.tag && <Check size={20} className="text-green-600" />}
               </div>
-              <p className="text-xs text-slate-500">{kit.subtitulo}</p>
+              <p className="text-xs text-brand-muted">{kit.subtitulo}</p>
             </CardHeader>
 
             <CardBody className="space-y-4">
@@ -91,26 +91,26 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
 
               {/* Equipamentos */}
               <div className="space-y-2 text-xs">
-                <div className="p-2 bg-slate-50 rounded">
-                  <p className="text-slate-600">Painéis</p>
-                  <p className="font-semibold text-slate-900">{kit.paineis.quantidade} × {kit.paineis.modelo}</p>
-                  <p className="text-slate-500">R$ {kit.paineis.precoUnitario.toLocaleString('pt-BR')}/un</p>
+                <div className="p-2 bg-brand-cream rounded">
+                  <p className="text-brand-muted">Painéis</p>
+                  <p className="font-semibold text-brand-ink">{kit.paineis.quantidade} × {kit.paineis.modelo}</p>
+                  <p className="text-brand-muted">R$ {kit.paineis.precoUnitario.toLocaleString('pt-BR')}/un</p>
                 </div>
 
-                <div className="p-2 bg-slate-50 rounded">
-                  <p className="text-slate-600">Inversor</p>
-                  <p className="font-semibold text-slate-900">{kit.inversor.modelo}</p>
-                  <p className="text-slate-500">R$ {kit.inversor.precoUnitario.toLocaleString('pt-BR')}</p>
+                <div className="p-2 bg-brand-cream rounded">
+                  <p className="text-brand-muted">Inversor</p>
+                  <p className="font-semibold text-brand-ink">{kit.inversor.modelo}</p>
+                  <p className="text-brand-muted">R$ {kit.inversor.precoUnitario.toLocaleString('pt-BR')}</p>
                 </div>
               </div>
 
               {/* Preço */}
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <p className="text-xs text-slate-600">Preço Total do Kit</p>
+                <p className="text-xs text-brand-muted">Preço Total do Kit</p>
                 <p className="text-2xl font-bold text-blue-600">
                   R$ {kit.precoTotal.toLocaleString('pt-BR')}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-brand-muted mt-1">
                   R$ {kit.precoUnitariokWp}/kW
                 </p>
               </div>
@@ -118,11 +118,11 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
               {/* Payback */}
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-2 bg-emerald-50 border border-emerald-200 rounded">
-                  <p className="text-slate-600">Payback</p>
+                  <p className="text-brand-muted">Payback</p>
                   <p className="font-bold text-emerald-700">{kit.payback} anos</p>
                 </div>
                 <div className="p-2 bg-emerald-50 border border-emerald-200 rounded">
-                  <p className="text-slate-600">Economia/ano</p>
+                  <p className="text-brand-muted">Economia/ano</p>
                   <p className="font-bold text-emerald-700">R$ 15k</p>
                 </div>
               </div>
@@ -154,15 +154,15 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
             <div className="space-y-2 text-sm">
               {orcamentos[selecionado]?.itens.map((item, i) => (
                 <div key={i} className="flex justify-between items-center p-2 border-b last:border-0">
-                  <span className="text-slate-700">{item.descricao}</span>
+                  <span className="text-brand-ink">{item.descricao}</span>
                   <div className="text-right">
                     <p className="font-semibold">R$ {item.valor.toLocaleString('pt-BR')}</p>
-                    <p className="text-xs text-slate-500">{item.percentual}%</p>
+                    <p className="text-xs text-brand-muted">{item.percentual}%</p>
                   </div>
                 </div>
               ))}
 
-              <div className="mt-4 p-4 bg-slate-900 text-white rounded">
+              <div className="mt-4 p-4 bg-brand-deep text-white rounded">
                 <p className="text-sm opacity-75">TOTAL COM MARGEM</p>
                 <p className="text-3xl font-bold">
                   R$ {orcamentos[selecionado]?.total.toLocaleString('pt-BR')}

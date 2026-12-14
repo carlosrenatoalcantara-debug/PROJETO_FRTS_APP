@@ -64,30 +64,30 @@ export default function PoliticaComercialConfig() {
   }
 
   const chk = (checked, onChange, label) => (
-    <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+    <label className="flex items-center gap-2 text-sm text-brand-ink cursor-pointer">
       <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} className="accent-blue-600" />{label}
     </label>
   )
   const pct = (label, val, onChange) => (
-    <div><label className="block text-xs text-slate-500 mb-1">{label}</label>
+    <div><label className="block text-xs text-brand-muted mb-1">{label}</label>
       <input type="number" value={val} onChange={(e) => onChange(Number(e.target.value) || 0)}
-        className="w-full border border-slate-300 rounded px-2 py-1.5 text-sm text-right" /></div>
+        className="w-full border border-brand-line rounded px-2 py-1.5 text-sm text-right" /></div>
   )
 
   return (
     <Card>
       <CardHeader className="flex items-center gap-2">
         <DollarSign size={18} className="text-emerald-600" />
-        <h2 className="font-semibold text-slate-900">Política Comercial EV</h2>
+        <h2 className="font-semibold text-brand-ink">Política Comercial EV</h2>
       </CardHeader>
       <CardBody className="space-y-5">
-        {carregando ? <p className="text-sm text-slate-500">Carregando…</p> : (<>
+        {carregando ? <p className="text-sm text-brand-muted">Carregando…</p> : (<>
           {/* Perfis */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500 uppercase">Perfis</span>
+            <span className="text-xs font-semibold text-brand-muted uppercase">Perfis</span>
             {perfis.map((x, i) => (
               <button key={i} onClick={() => setIdx(i)}
-                className={`text-xs px-2.5 py-1 rounded-full border ${i === idx ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-300'}`}>
+                className={`text-xs px-2.5 py-1 rounded-full border ${i === idx ? 'bg-brand-forest text-white border-brand-forest' : 'bg-white text-brand-muted border-brand-line'}`}>
                 {x.nome}
               </button>
             ))}
@@ -95,14 +95,14 @@ export default function PoliticaComercialConfig() {
           </div>
 
           <div>
-            <label className="block text-xs text-slate-500 mb-1">Nome do perfil</label>
+            <label className="block text-xs text-brand-muted mb-1">Nome do perfil</label>
             <input value={p.nome} onChange={(e) => patch({ nome: e.target.value })}
-              className="w-full max-w-xs border border-slate-300 rounded px-3 py-1.5 text-sm" />
+              className="w-full max-w-xs border border-brand-line rounded px-3 py-1.5 text-sm" />
           </div>
 
           {/* MARGEM por categoria */}
           <div>
-            <p className="text-sm font-semibold text-slate-700 mb-2">Margem</p>
+            <p className="text-sm font-semibold text-brand-ink mb-2">Margem</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
                 {chk(p.margem.aplicar_materiais, (v) => patchMargem({ aplicar_materiais: v }), 'Aplicar em Materiais')}
@@ -121,17 +121,17 @@ export default function PoliticaComercialConfig() {
 
           {/* IMPOSTOS */}
           <div className="max-w-xs">
-            <p className="text-sm font-semibold text-slate-700 mb-2">Impostos</p>
+            <p className="text-sm font-semibold text-brand-ink mb-2">Impostos</p>
             {pct('Percentual padrão (%)', p.impostos_pct, (v) => patch({ impostos_pct: v }))}
           </div>
 
           {/* APRESENTAÇÃO */}
           <div>
-            <p className="text-sm font-semibold text-slate-700 mb-2">Apresentação</p>
+            <p className="text-sm font-semibold text-brand-ink mb-2">Apresentação</p>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Modo padrão da proposta</label>
+              <label className="block text-xs text-brand-muted mb-1">Modo padrão da proposta</label>
               <select value={p.modo_apresentacao} onChange={(e) => patch({ modo_apresentacao: e.target.value })}
-                className="border border-slate-300 rounded px-2 py-1.5 text-sm bg-white mb-3">
+                className="border border-brand-line rounded px-2 py-1.5 text-sm bg-white mb-3">
                 {Object.keys(MODOS_APRESENTACAO).map((m) => <option key={m} value={m}>{MODO_LABEL[m]}</option>)}
               </select>
             </div>

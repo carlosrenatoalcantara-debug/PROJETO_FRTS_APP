@@ -68,21 +68,21 @@ export default function E6Area() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Validação de Área</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Validação de Área</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Informe a área disponível no telhado para verificar se comporta os{' '}
           <strong>{dim.numPaineis} painéis</strong> calculados.
         </p>
       </div>
 
       {/* Card área necessária */}
-      <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-4">
-        <div className="text-center px-4 border-r border-slate-200">
-          <p className="text-xs text-slate-500">Área necessária</p>
-          <p className="text-2xl font-bold text-slate-900">{dim.areaMinima} <span className="text-sm font-normal">m²</span></p>
-          <p className="text-xs text-slate-400">{dim.numPaineis} painéis × 2 m²</p>
+      <div className="p-4 bg-brand-cream border border-brand-line rounded-xl flex items-center gap-4">
+        <div className="text-center px-4 border-r border-brand-line">
+          <p className="text-xs text-brand-muted">Área necessária</p>
+          <p className="text-2xl font-bold text-brand-ink">{dim.areaMinima} <span className="text-sm font-normal">m²</span></p>
+          <p className="text-xs text-brand-muted">{dim.numPaineis} painéis × 2 m²</p>
         </div>
-        <div className="text-sm text-slate-600 space-y-1">
+        <div className="text-sm text-brand-muted space-y-1">
           <p>• Considera painéis de <strong>{dim.potenciaPainelW} W</strong></p>
           <p>• Área mínima por painel: <strong>2,0 m²</strong></p>
           <p>• Recomendado: adicionar 20% de folga</p>
@@ -118,7 +118,7 @@ export default function E6Area() {
             onChange={e => set('inclinacao', e.target.value)}
             className="pt-1"
           />
-          <div className="flex justify-between text-xs text-slate-400 mt-1">
+          <div className="flex justify-between text-xs text-brand-muted mt-1">
             <span>0° (plano)</span><span>45°</span>
           </div>
         </div>
@@ -127,8 +127,8 @@ export default function E6Area() {
       {/* Google Maps — pino de localização */}
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <Map size={18} className="text-slate-600" />
-          <p className="text-sm font-semibold text-slate-700">Localização (satélite)</p>
+          <Map size={18} className="text-brand-muted" />
+          <p className="text-sm font-semibold text-brand-ink">Localização (satélite)</p>
         </div>
         <MapaTelhado
           onAreaCalculada={(areaM2) => { if (panos.length === 0) set('areaDisponivel', String(areaM2)) }}
@@ -139,7 +139,7 @@ export default function E6Area() {
       </div>
 
       {/* S6: Planejador geoespacial multi-pano */}
-      <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
+      <div className="p-4 bg-white border border-brand-line rounded-xl space-y-3">
         <PlanejadorTelhado panos={panos} onChange={setPanos} painel={painelSel} />
         {/* S6.1: desenho real dos polígonos no satélite */}
         {panos.length > 0 && (

@@ -19,7 +19,7 @@ import { rotuloDaOpcao, rotuloDoGate, situacaoDaOpcao } from '../propostas'
 const TOM = {
   ok: 'bg-emerald-100 text-emerald-800',
   bloqueado: 'bg-amber-100 text-amber-800',
-  neutro: 'bg-slate-100 text-slate-600',
+  neutro: 'bg-brand-subtle text-brand-muted',
 }
 
 const TOPOLOGIA = { micro: 'Microinversor', string: 'String', hibrido: 'Híbrido', otimizador: 'Otimizador' }
@@ -27,8 +27,8 @@ const TOPOLOGIA = { micro: 'Microinversor', string: 'String', hibrido: 'Híbrido
 function Campo({ rotulo, children }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] uppercase tracking-wide text-slate-400">{rotulo}</dt>
-      <dd className="truncate text-xs text-slate-700">{children}</dd>
+      <dt className="text-[10px] uppercase tracking-wide text-brand-muted">{rotulo}</dt>
+      <dd className="truncate text-xs text-brand-ink">{children}</dd>
     </div>
   )
 }
@@ -52,13 +52,13 @@ export default function CartaoProposta({ proposta }) {
     (detalhe?.opcoes ?? []).find((o) => String(o._id) === String(id)) ?? null
 
   return (
-    <li className="rounded border border-slate-300 bg-white">
-      <div className="flex items-baseline justify-between gap-3 border-b border-slate-200 px-4 py-3">
+    <li className="rounded border border-brand-line bg-white">
+      <div className="flex items-baseline justify-between gap-3 border-b border-brand-line px-4 py-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900">
+          <p className="truncate text-sm font-semibold text-brand-ink">
             Proposta — {proposta.cliente || 'Sem cliente'}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-brand-muted">
             {proposta.total} opção(ões)
             {proposta.aceita
               ? ` · aceita: ${rotuloDaOpcao(proposta.aceita)}`
@@ -78,7 +78,7 @@ export default function CartaoProposta({ proposta }) {
         </p>
       )}
 
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-brand-line">
         {proposta.opcoes.map((o) => {
           const s = situacaoDaOpcao(o, detalheDe(o._id))
           const gate = rotuloDoGate(s.gate)
@@ -87,12 +87,12 @@ export default function CartaoProposta({ proposta }) {
           return (
             <li key={o._id} className={s.escolhida ? 'bg-emerald-50' : undefined}>
               {/* Item 10: entrar direto na opção, no fluxo canônico. */}
-              <Link to={`/fv/projetos/${o._id}`} className="block px-4 py-3 hover:bg-slate-50">
+              <Link to={`/fv/projetos/${o._id}`} className="block px-4 py-3 hover:bg-brand-cream">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="truncate text-sm font-medium text-slate-900">
+                  <p className="truncate text-sm font-medium text-brand-ink">
                     {rotuloDaOpcao(o)}
                     {s.topologia && (
-                      <span className="ml-2 font-normal text-slate-500">
+                      <span className="ml-2 font-normal text-brand-muted">
                         · {TOPOLOGIA[s.topologia] ?? s.topologia}
                       </span>
                     )}
@@ -103,7 +103,7 @@ export default function CartaoProposta({ proposta }) {
                     </span>
                   )}
                   {naoEscolhida && (
-                    <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    <span className="shrink-0 rounded bg-brand-subtle px-2 py-0.5 text-[11px] font-medium text-brand-muted">
                       não escolhida
                     </span>
                   )}
@@ -122,7 +122,7 @@ export default function CartaoProposta({ proposta }) {
                     {s.baseline === undefined ? '—' : (s.baseline ? 'congelada' : 'sem baseline')}
                   </Campo>
                   <div className="min-w-0">
-                    <dt className="text-[10px] uppercase tracking-wide text-slate-400">Gate</dt>
+                    <dt className="text-[10px] uppercase tracking-wide text-brand-muted">Gate</dt>
                     <dd>
                       <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] ${TOM[gate.tom]}`}>
                         {gate.texto}

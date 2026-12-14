@@ -78,8 +78,8 @@ export function stringsDoProjeto(projeto) {
 function Numero({ rotulo, valor, unidade = '', destaque = false }) {
   return (
     <div className="text-center">
-      <p className="text-sm text-slate-600">{rotulo}</p>
-      <p className={`text-2xl font-bold ${destaque ? 'text-blue-600' : 'text-slate-700'}`}>
+      <p className="text-sm text-brand-muted">{rotulo}</p>
+      <p className={`text-2xl font-bold ${destaque ? 'text-blue-600' : 'text-brand-ink'}`}>
         {valor === null || valor === undefined ? '—' : `${valor}${unidade}`}
       </p>
     </div>
@@ -101,7 +101,7 @@ export default function ResumoNecessidadeComposicao({ projeto, ehMicro = false }
     <div className="space-y-3">
       {composicao ? (
         <div>
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+          <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-2">
             Sistema configurado
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -134,8 +134,8 @@ export default function ResumoNecessidadeComposicao({ projeto, ehMicro = false }
       )}
 
       {necessidade && (
-        <div className="border-t border-slate-200 pt-3">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+        <div className="border-t border-brand-line pt-3">
+          <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-2">
             Necessidade estimada <span className="normal-case font-normal">(pelo consumo)</span>
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -145,7 +145,7 @@ export default function ResumoNecessidadeComposicao({ projeto, ehMicro = false }
           {composicao && necessidade.potencia_kwp !== null
             && composicao.potencia_kwp !== null
             && composicao.potencia_kwp !== necessidade.potencia_kwp && (
-            <p className="text-[11px] text-slate-500 mt-2">
+            <p className="text-[11px] text-brand-muted mt-2">
               O sistema configurado difere da necessidade estimada. Isso é
               esperado: a composição depende do módulo disponível, do inversor e
               da decisão comercial.

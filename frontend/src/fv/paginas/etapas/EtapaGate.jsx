@@ -15,23 +15,23 @@ export default function FaixaLiberacao() {
 
   return (
     <div aria-label="Liberação" className={`mt-6 rounded border px-3 py-2 text-sm ${
-      bloqueadas.length ? 'border-slate-200 bg-white' : 'border-emerald-200 bg-emerald-50'}`}>
+      bloqueadas.length ? 'border-brand-line bg-white' : 'border-emerald-200 bg-emerald-50'}`}>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Liberado</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">Liberado</span>
         {entradas.map(([chave, f]) => (
-          <span key={chave} className={f.liberado ? 'font-medium text-emerald-800' : 'text-slate-500'}>
+          <span key={chave} className={f.liberado ? 'font-medium text-emerald-800' : 'text-brand-muted'}>
             {f.liberado ? '✓' : '✕'} {NOME[chave] ?? chave}
           </span>
         ))}
         {!gateAutoritativo && <span className="text-xs text-amber-700">(não confirmado pelo servidor)</span>}
       </p>
       {bloqueadas.map(([chave, f]) => (
-        <p key={chave} className="mt-0.5 text-xs text-slate-500">
+        <p key={chave} className="mt-0.5 text-xs text-brand-muted">
           {NOME[chave] ?? chave}: {f.mensagem ?? f.motivo ?? 'bloqueada'}
         </p>
       ))}
       {bloqueadas.some(([chave]) => chave !== 'obra') && (
-        <p className="mt-0.5 text-xs text-slate-500">Abre com o acordo aprovado (orçamento aceito e congelado).</p>
+        <p className="mt-0.5 text-xs text-brand-muted">Abre com o acordo aprovado (orçamento aceito e congelado).</p>
       )}
     </div>
   )

@@ -21,9 +21,9 @@ function normEquip(eq) {
 
 function LinhaEquip({ rotulo, valor }) {
   return (
-    <div className="flex justify-between py-1.5 border-b border-slate-100 last:border-0">
-      <span className="text-xs text-slate-500 uppercase tracking-wide">{rotulo}</span>
-      <span className="text-sm font-medium text-slate-900">{valor ?? '—'}</span>
+    <div className="flex justify-between py-1.5 border-b border-brand-line last:border-0">
+      <span className="text-xs text-brand-muted uppercase tracking-wide">{rotulo}</span>
+      <span className="text-sm font-medium text-brand-ink">{valor ?? '—'}</span>
     </div>
   )
 }
@@ -31,14 +31,14 @@ function LinhaEquip({ rotulo, valor }) {
 function CardEquip({ titulo, icone: Icone, eq, unidadePotencia }) {
   const n = normEquip(eq)
   return (
-    <div className="border border-slate-200 rounded-lg bg-white">
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50 rounded-t-lg">
+    <div className="border border-brand-line rounded-lg bg-white">
+      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-brand-line bg-brand-cream rounded-t-lg">
         <Icone size={16} className="text-indigo-600" />
-        <h4 className="text-sm font-semibold text-slate-800">{titulo}</h4>
+        <h4 className="text-sm font-semibold text-brand-ink">{titulo}</h4>
       </div>
       <div className="px-4 py-1">
         {!n ? (
-          <p className="py-3 text-sm text-slate-400">Não informado.</p>
+          <p className="py-3 text-sm text-brand-muted">Não informado.</p>
         ) : (
           <>
             <LinhaEquip rotulo="Fabricante" valor={n.fabricante} />
@@ -78,7 +78,7 @@ export default function CentralEquipamentos({ projeto }) {
 
       {arranjosExtra.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Arranjos adicionais</p>
+          <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide">Arranjos adicionais</p>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {arranjosExtra.map((a, i) => (
               <div key={i} className="space-y-2">
@@ -91,16 +91,16 @@ export default function CentralEquipamentos({ projeto }) {
       )}
 
       {adicionais.length > 0 && (
-        <div className="border border-slate-200 rounded-lg bg-white">
-          <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50 rounded-t-lg">
+        <div className="border border-brand-line rounded-lg bg-white">
+          <div className="flex items-center gap-2 px-4 py-2.5 border-b border-brand-line bg-brand-cream rounded-t-lg">
             <Package size={16} className="text-indigo-600" />
-            <h4 className="text-sm font-semibold text-slate-800">Itens adicionais</h4>
+            <h4 className="text-sm font-semibold text-brand-ink">Itens adicionais</h4>
           </div>
-          <div className="px-4 py-2 divide-y divide-slate-100">
+          <div className="px-4 py-2 divide-y divide-brand-line">
             {adicionais.map((item, i) => (
               <div key={i} className="flex justify-between py-1.5 text-sm">
-                <span className="text-slate-700">{item.descricao || '—'}</span>
-                <span className="text-slate-500">{item.quantidade ?? '—'}×</span>
+                <span className="text-brand-ink">{item.descricao || '—'}</span>
+                <span className="text-brand-muted">{item.quantidade ?? '—'}×</span>
               </div>
             ))}
           </div>

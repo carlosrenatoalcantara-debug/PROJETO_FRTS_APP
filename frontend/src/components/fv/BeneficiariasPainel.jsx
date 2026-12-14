@@ -21,7 +21,7 @@ import { parsearTextoExcel, validarRateio, normalizarParaCem, MODALIDADES_GD } f
  */
 
 const API = ''
-const inp = 'px-2 py-1 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 w-full'
+const inp = 'px-2 py-1 border border-brand-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full'
 
 // Badge para modo percentual
 function RateioBadge({ rateio }) {
@@ -218,11 +218,11 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <Users size={18} className="text-indigo-600" />
-          <h3 className="font-semibold text-slate-900">Beneficiárias GD</h3>
-          {lista.length > 0 && <span className="text-xs text-slate-400">({lista.length} UC{lista.length > 1 ? 's' : ''})</span>}
+          <h3 className="font-semibold text-brand-ink">Beneficiárias GD</h3>
+          {lista.length > 0 && <span className="text-xs text-brand-muted">({lista.length} UC{lista.length > 1 ? 's' : ''})</span>}
           {/* Modo ativo (read-only quando lista tem itens) */}
           {lista.length > 0 && (
-            <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
+            <span className="text-xs text-brand-muted bg-brand-subtle px-2 py-0.5 rounded">
               {MODO_LABEL[modoRateio]}
             </span>
           )}
@@ -236,11 +236,11 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
           {!somenteLeitura && (
             <>
               <button onClick={() => setModoImport(modoImport === 'colar' ? null : 'colar')}
-                className="flex items-center gap-1 text-xs px-2.5 py-1.5 border border-slate-300 rounded hover:bg-slate-50 text-slate-600">
+                className="flex items-center gap-1 text-xs px-2.5 py-1.5 border border-brand-line rounded hover:bg-brand-cream text-brand-muted">
                 <ClipboardList size={13} /> Colar Excel
               </button>
               <button onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1 text-xs px-2.5 py-1.5 border border-slate-300 rounded hover:bg-slate-50 text-slate-600">
+                className="flex items-center gap-1 text-xs px-2.5 py-1.5 border border-brand-line rounded hover:bg-brand-cream text-brand-muted">
                 <Upload size={13} /> Importar CSV
               </button>
               <input ref={fileRef} type="file" accept=".csv,.txt,.tsv" className="hidden" onChange={onFileChange} />
@@ -251,10 +251,10 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
 
       {/* Seletor de modo — visível somente quando lista vazia */}
       {!somenteLeitura && lista.length === 0 && (
-        <div className="flex items-center gap-4 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg">
-          <span className="text-xs font-medium text-slate-600">Tipo de rateio:</span>
+        <div className="flex items-center gap-4 px-3 py-2.5 bg-brand-cream border border-brand-line rounded-lg">
+          <span className="text-xs font-medium text-brand-muted">Tipo de rateio:</span>
           {['percentual', 'prioridade'].map(modo => (
-            <label key={modo} className="flex items-center gap-1.5 cursor-pointer text-sm text-slate-700">
+            <label key={modo} className="flex items-center gap-1.5 cursor-pointer text-sm text-brand-ink">
               <input
                 type="radio" name="tipoRateioGlobal" value={modo}
                 checked={tipoRateioGlobal === modo}
@@ -265,7 +265,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
             </label>
           ))}
           {isPrioridade && (
-            <span className="text-xs text-slate-400 ml-2">
+            <span className="text-xs text-brand-muted ml-2">
               Cada UC recebe uma posição de prioridade (1 = maior prioridade).
             </span>
           )}
@@ -283,9 +283,9 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
       {modoImport === 'colar' && (
         <Card className="border-indigo-200 bg-indigo-50">
           <CardBody className="space-y-2">
-            <p className="text-xs text-slate-600">Cole a tabela copiada do Excel. Colunas detectadas automaticamente: UC, Titular, CPF/CNPJ, Concessionária, Percentual.</p>
-            <p className="text-[11px] text-slate-400">Exemplo: <code>UC;Titular;Percentual</code> / <code>123456;Empresa A;40</code></p>
-            <textarea className="w-full h-32 px-2 py-1.5 border border-slate-300 rounded text-xs font-mono resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            <p className="text-xs text-brand-muted">Cole a tabela copiada do Excel. Colunas detectadas automaticamente: UC, Titular, CPF/CNPJ, Concessionária, Percentual.</p>
+            <p className="text-[11px] text-brand-muted">Exemplo: <code>UC;Titular;Percentual</code> / <code>123456;Empresa A;40</code></p>
+            <textarea className="w-full h-32 px-2 py-1.5 border border-brand-muted rounded text-xs font-mono resize-none focus:outline-none focus:ring-2 focus:ring-brand-forest"
               value={textoColado} onChange={e => setTextoColado(e.target.value)}
               placeholder="Cole aqui o conteúdo copiado do Excel..." />
             <div className="flex gap-2">
@@ -294,7 +294,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
                 Pré-visualizar
               </button>
               <button onClick={() => { setModoImport(null); setTextoColado(''); setPreview(null) }}
-                className="px-3 py-1.5 text-slate-600 hover:text-slate-800 text-xs">
+                className="px-3 py-1.5 text-brand-muted hover:text-brand-ink text-xs">
                 Cancelar
               </button>
             </div>
@@ -306,7 +306,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
       {preview && (
         <Card className="border-amber-200 bg-amber-50">
           <CardHeader>
-            <h4 className="text-sm font-semibold text-slate-900">Pré-visualização — {preview.linhas.length} linha(s)</h4>
+            <h4 className="text-sm font-semibold text-brand-ink">Pré-visualização — {preview.linhas.length} linha(s)</h4>
           </CardHeader>
           <CardBody className="space-y-3">
             <RateioBadge rateio={validarRateio(preview.linhas)} />
@@ -316,7 +316,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-slate-500 border-b border-slate-200">
+                  <tr className="text-brand-muted border-b border-brand-line">
                     {['UC', 'Titular', 'CPF/CNPJ', 'Concessionária', '%'].map(h => (
                       <th key={h} className="text-left px-2 py-1">{h}</th>
                     ))}
@@ -324,10 +324,10 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
                 </thead>
                 <tbody>
                   {preview.linhas.map((l, i) => (
-                    <tr key={i} className="border-b border-slate-100">
+                    <tr key={i} className="border-b border-brand-line">
                       <td className="px-2 py-1 font-mono">{l.contaContrato}</td>
                       <td className="px-2 py-1">{l.titular || '—'}</td>
-                      <td className="px-2 py-1 font-mono text-slate-500">{l.cpf_cnpj || '—'}</td>
+                      <td className="px-2 py-1 font-mono text-brand-muted">{l.cpf_cnpj || '—'}</td>
                       <td className="px-2 py-1">{l.concessionaria || '—'}</td>
                       <td className="px-2 py-1 font-semibold">{l.valor}%</td>
                     </tr>
@@ -344,7 +344,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
                 className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-medium">
                 Acrescentar
               </button>
-              <button onClick={() => setPreview(null)} className="px-3 py-1.5 text-slate-600 hover:text-slate-800 text-xs">Cancelar</button>
+              <button onClick={() => setPreview(null)} className="px-3 py-1.5 text-brand-muted hover:text-brand-ink text-xs">Cancelar</button>
             </div>
           </CardBody>
         </Card>
@@ -354,7 +354,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-xs text-slate-500 border-b border-slate-100">
+            <tr className="text-xs text-brand-muted border-b border-brand-line">
               {['UC / Conta', 'Titular', 'CPF/CNPJ', 'Concessionária', isPrioridade ? 'Prioridade' : '% Rateio', 'Ativa', ''].map(h => (
                 <th key={h} className="text-left py-1.5 px-2">{h}</th>
               ))}
@@ -365,19 +365,19 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
               const emEd = editandoId === b._id
               return (
                 <tr key={b._id} className={`border-b border-slate-50 ${b.ativa === false ? 'opacity-50' : ''}`}>
-                  <td className="py-1 px-2 font-mono text-slate-700 whitespace-nowrap">
+                  <td className="py-1 px-2 font-mono text-brand-ink whitespace-nowrap">
                     {emEd ? cInput('contaContrato') : b.contaContrato}
                   </td>
-                  <td className="py-1 px-2 text-slate-700">
+                  <td className="py-1 px-2 text-brand-ink">
                     {emEd ? cInput('titular') : (b.titular || '—')}
                   </td>
-                  <td className="py-1 px-2 font-mono text-slate-500 text-xs">
+                  <td className="py-1 px-2 font-mono text-brand-muted text-xs">
                     {emEd ? cInput('cpf_cnpj') : (b.cpf_cnpj || '—')}
                   </td>
-                  <td className="py-1 px-2 text-slate-600">
+                  <td className="py-1 px-2 text-brand-muted">
                     {emEd ? cInput('concessionaria') : (b.concessionaria || '—')}
                   </td>
-                  <td className="py-1 px-2 font-semibold text-slate-900 whitespace-nowrap">
+                  <td className="py-1 px-2 font-semibold text-brand-ink whitespace-nowrap">
                     {emEd ? (
                       <input
                         type="number"
@@ -396,7 +396,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
                     {emEd ? (
                       <input type="checkbox" checked={editForm.ativa !== false} onChange={e => setEditForm(f => ({ ...f, ativa: e.target.checked }))} />
                     ) : (
-                      <span className={`text-xs ${b.ativa !== false ? 'text-emerald-600' : 'text-slate-400'}`}>
+                      <span className={`text-xs ${b.ativa !== false ? 'text-emerald-600' : 'text-brand-muted'}`}>
                         {b.ativa !== false ? '●' : '○'}
                       </span>
                     )}
@@ -406,15 +406,15 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
                       emEd ? (
                         <div className="flex items-center gap-1">
                           <button onClick={salvarEdicao} className="text-emerald-600 hover:text-emerald-700"><Check size={14} /></button>
-                          <button onClick={cancelarEdicao} className="text-slate-400 hover:text-slate-600"><X size={14} /></button>
+                          <button onClick={cancelarEdicao} className="text-brand-muted hover:text-brand-muted"><X size={14} /></button>
                         </div>
                       ) : (
                         <div className="flex items-center gap-1">
-                          <button onClick={() => iniciarEdicao(b)} className="text-slate-400 hover:text-indigo-600" title="Editar"><Pencil size={13} /></button>
+                          <button onClick={() => iniciarEdicao(b)} className="text-brand-muted hover:text-indigo-600" title="Editar"><Pencil size={13} /></button>
                           {b.historico?.length > 0 && (
-                            <button onClick={() => setModalHistorico(b)} className="text-slate-400 hover:text-slate-700" title="Histórico"><Clock size={13} /></button>
+                            <button onClick={() => setModalHistorico(b)} className="text-brand-muted hover:text-brand-ink" title="Histórico"><Clock size={13} /></button>
                           )}
-                          <button onClick={() => remover(b)} className="text-slate-400 hover:text-red-600" title="Remover"><Trash2 size={13} /></button>
+                          <button onClick={() => remover(b)} className="text-brand-muted hover:text-red-600" title="Remover"><Trash2 size={13} /></button>
                         </div>
                       )
                     )}
@@ -423,7 +423,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
               )
             })}
             {lista.length === 0 && !loading && (
-              <tr><td colSpan={7} className="py-4 text-center text-slate-400 text-sm">Nenhuma beneficiária cadastrada.</td></tr>
+              <tr><td colSpan={7} className="py-4 text-center text-brand-muted text-sm">Nenhuma beneficiária cadastrada.</td></tr>
             )}
           </tbody>
         </table>
@@ -431,9 +431,9 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
 
       {/* Formulário de nova beneficiária */}
       {!somenteLeitura && (
-        <form onSubmit={adicionar} className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+        <form onSubmit={adicionar} className="flex flex-wrap items-end gap-2 border-t border-brand-line pt-3">
           <div>
-            <label className="text-[11px] text-slate-500 block mb-0.5">UC / Conta *</label>
+            <label className="text-[11px] text-brand-muted block mb-0.5">UC / Conta *</label>
             <input
               className={inp + ' w-32'}
               value={novoForm.contaContrato}
@@ -442,7 +442,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
             />
           </div>
           <div>
-            <label className="text-[11px] text-slate-500 block mb-0.5">Titular</label>
+            <label className="text-[11px] text-brand-muted block mb-0.5">Titular</label>
             <input
               className={inp + ' w-36'}
               value={novoForm.titular}
@@ -451,7 +451,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
             />
           </div>
           <div>
-            <label className="text-[11px] text-slate-500 block mb-0.5">CPF/CNPJ</label>
+            <label className="text-[11px] text-brand-muted block mb-0.5">CPF/CNPJ</label>
             <input
               className={inp + ' w-32'}
               value={novoForm.cpf_cnpj}
@@ -460,7 +460,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
             />
           </div>
           <div>
-            <label className="text-[11px] text-slate-500 block mb-0.5">Concessionária</label>
+            <label className="text-[11px] text-brand-muted block mb-0.5">Concessionária</label>
             <input
               className={inp + ' w-28'}
               value={novoForm.concessionaria}
@@ -469,7 +469,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
             />
           </div>
           <div>
-            <label className="text-[11px] text-slate-500 block mb-0.5">
+            <label className="text-[11px] text-brand-muted block mb-0.5">
               {isPrioridade ? 'Prioridade *' : '% Rateio *'}
             </label>
             {isPrioridade ? (
@@ -500,16 +500,16 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
       {modalHistorico && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setModalHistorico(null)}>
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-              <h4 className="font-semibold text-slate-900">Histórico — UC {modalHistorico.contaContrato}</h4>
-              <button onClick={() => setModalHistorico(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+            <div className="flex items-center justify-between px-5 py-3 border-b border-brand-line">
+              <h4 className="font-semibold text-brand-ink">Histórico — UC {modalHistorico.contaContrato}</h4>
+              <button onClick={() => setModalHistorico(null)} className="text-brand-muted hover:text-brand-muted"><X size={18} /></button>
             </div>
             <div className="p-4 space-y-2 max-h-80 overflow-y-auto">
               {(modalHistorico.historico || []).map((h, i) => (
                 <div key={i} className="text-xs border-l-2 border-indigo-200 pl-3 py-1">
-                  <p className="font-medium text-slate-700 uppercase tracking-wide">{h.acao || '—'}</p>
-                  <p className="text-slate-500">{h.por} · {h.em ? new Date(h.em).toLocaleString('pt-BR') : '—'}</p>
-                  {h.antes && <p className="text-slate-400">antes: {JSON.stringify(h.antes).slice(0, 80)}</p>}
+                  <p className="font-medium text-brand-ink uppercase tracking-wide">{h.acao || '—'}</p>
+                  <p className="text-brand-muted">{h.por} · {h.em ? new Date(h.em).toLocaleString('pt-BR') : '—'}</p>
+                  {h.antes && <p className="text-brand-muted">antes: {JSON.stringify(h.antes).slice(0, 80)}</p>}
                 </div>
               ))}
             </div>

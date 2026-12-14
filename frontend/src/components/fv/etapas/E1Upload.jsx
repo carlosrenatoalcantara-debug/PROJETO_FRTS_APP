@@ -120,8 +120,8 @@ export default function E1Upload() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Dados do Projeto</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Dados do Projeto</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Identifique o projeto e, opcionalmente, anexe a fatura de energia para referência.
         </p>
       </div>
@@ -157,8 +157,8 @@ export default function E1Upload() {
 
       {/* Upload da fatura */}
       <div>
-        <p className="text-sm font-medium text-slate-700 mb-2">
-          Fatura de energia <span className="text-slate-400 font-normal">(opcional)</span>
+        <p className="text-sm font-medium text-brand-ink mb-2">
+          Fatura de energia <span className="text-brand-muted font-normal">(opcional)</span>
         </p>
         <Dropzone
           arquivo={state.arquivo}

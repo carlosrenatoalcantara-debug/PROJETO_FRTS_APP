@@ -62,10 +62,10 @@ function ModalBeneficiaria({ beneficiaria, onClose, onSalvo, carregandoExterno }
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="flex items-center justify-between">
-          <h3 className="font-semibold text-slate-900">
+          <h3 className="font-semibold text-brand-ink">
             {beneficiaria ? 'Editar' : 'Nova'} Beneficiária
           </h3>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">✕</button>
+          <button onClick={onClose} className="text-brand-muted hover:text-brand-ink">✕</button>
         </CardHeader>
         <CardBody>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -79,12 +79,12 @@ function ModalBeneficiaria({ beneficiaria, onClose, onSalvo, carregandoExterno }
             />
 
             <div>
-              <label className="text-sm font-medium text-slate-700 block mb-2">Tipo de Rateio *</label>
+              <label className="text-sm font-medium text-brand-ink block mb-2">Tipo de Rateio *</label>
               <div className="space-y-2">
                 {['percentual', 'prioridade'].map(tipo => (
                   <label
                     key={tipo}
-                    className="flex items-center gap-2 p-2 border border-slate-300 rounded cursor-pointer hover:bg-slate-50"
+                    className="flex items-center gap-2 p-2 border border-brand-line rounded cursor-pointer hover:bg-brand-cream"
                     style={{ borderColor: formData.tipoRateio === tipo ? '#3b82f6' : undefined }}
                   >
                     <input
@@ -233,9 +233,9 @@ export default function E2BBeneficiarias() {
       <div>
         <div className="flex items-center gap-2 mb-1">
           <Users size={24} className="text-blue-600" />
-          <h2 className="text-lg font-semibold text-slate-900">Unidades Beneficiárias</h2>
+          <h2 className="text-lg font-semibold text-brand-ink">Unidades Beneficiárias</h2>
         </div>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-brand-muted mt-1">
           Geração Distribuída: adicione outras unidades consumidoras que receberão a energia gerada.
         </p>
         {!projetoId && (
@@ -248,18 +248,18 @@ export default function E2BBeneficiarias() {
       {/* Resumo */}
       {beneficiarias.length > 0 && (
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm font-medium text-slate-700">
+          <p className="text-sm font-medium text-brand-ink">
             Beneficiárias registradas: {beneficiarias.length}
           </p>
           {somaPercentuais > 0 && (
             <div className="mt-2 flex items-center gap-2">
-              <div className="flex-1 bg-slate-200 rounded-full h-2">
+              <div className="flex-1 bg-brand-subtle rounded-full h-2">
                 <div
                   className="bg-blue-500 h-2 rounded-full transition-all"
                   style={{ width: `${Math.min(somaPercentuais, 100)}%` }}
                 />
               </div>
-              <span className="text-sm font-semibold text-slate-900">{somaPercentuais}%</span>
+              <span className="text-sm font-semibold text-brand-ink">{somaPercentuais}%</span>
               {somaPercentuais > 100 && (
                 <span className="text-xs text-red-600 font-medium">excede 100%!</span>
               )}
@@ -277,14 +277,14 @@ export default function E2BBeneficiarias() {
       {/* Tabela */}
       <Card>
         <CardHeader className="flex items-center justify-between">
-          <h3 className="font-semibold text-slate-900">Unidades Beneficiárias</h3>
+          <h3 className="font-semibold text-brand-ink">Unidades Beneficiárias</h3>
           <Button icone={Plus} tamanho="sm" onClick={abrirModalNova}>
             Adicionar
           </Button>
         </CardHeader>
         <CardBody>
           {beneficiarias.length === 0 ? (
-            <div className="text-center py-8 text-slate-500">
+            <div className="text-center py-8 text-brand-muted">
               <p className="text-sm">Nenhuma beneficiária adicionada</p>
               <p className="text-xs mt-1">Clique em "Adicionar" para começar</p>
             </div>
@@ -292,33 +292,33 @@ export default function E2BBeneficiarias() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500">Conta/Contrato</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500">Tipo</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500">Valor</th>
+                  <tr className="border-b border-brand-line">
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-brand-muted">Conta/Contrato</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-brand-muted">Tipo</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-brand-muted">Valor</th>
                     <th className="px-4 py-3" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {beneficiarias.map((b) => (
-                    <tr key={b._id || b.localId} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-4 py-3 font-mono text-slate-900">{b.contaContrato}</td>
+                    <tr key={b._id || b.localId} className="hover:bg-brand-cream transition-colors">
+                      <td className="px-4 py-3 font-mono text-brand-ink">{b.contaContrato}</td>
                       <td className="px-4 py-3">
                         <Badge cor={b.tipoRateio === 'percentual' ? 'azul' : 'laranja'}>
                           {b.tipoRateio === 'percentual' ? 'Percentual' : 'Prioridade'}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-900">
+                      <td className="px-4 py-3 font-medium text-brand-ink">
                         {b.tipoRateio === 'percentual' ? `${b.valor}%` : `#${b.valor}`}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex gap-2 justify-end">
                           <button
                             onClick={() => abrirModalEditar(b)}
-                            className="p-1 rounded hover:bg-slate-200"
+                            className="p-1 rounded hover:bg-brand-line"
                             title="Editar"
                           >
-                            <Edit2 size={16} className="text-slate-600" />
+                            <Edit2 size={16} className="text-brand-muted" />
                           </button>
                           <button
                             onClick={() => deletarBeneficiaria(b)}

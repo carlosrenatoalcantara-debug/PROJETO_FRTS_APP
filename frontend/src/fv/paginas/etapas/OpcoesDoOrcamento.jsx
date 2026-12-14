@@ -82,8 +82,8 @@ export default function OpcoesDoOrcamento({ formulario }) {
 
   return (
     <section className="mx-auto max-w-3xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Equipamentos</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="text-lg font-semibold text-brand-ink">Equipamentos</h2>
+      <p className="mt-1 text-sm text-brand-muted">
         Uma opção por kit. Abra a opção para escolher topologia, inversor, módulos,
         estrutura e preço; fechada, ela mostra o resumo.
       </p>
@@ -96,18 +96,18 @@ export default function OpcoesDoOrcamento({ formulario }) {
           const alternar = () => (atual ? setAberta((a) => !a) : navegar(`/fv/projetos/${o._id}/orcamentos`))
           return (
             <li key={o._id}
-              className={`rounded border bg-white ${atual ? 'border-slate-900' : 'border-slate-200'}`}>
+              className={`rounded border bg-white ${atual ? 'border-slate-900' : 'border-brand-line'}`}>
               <div className="flex items-start gap-3 p-4">
                 <button type="button" onClick={alternar} aria-expanded={expandida}
                   aria-label={`${expandida ? 'Fechar' : 'Abrir'} ${rotulo}`}
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-700 hover:bg-slate-50">
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-brand-line text-brand-ink hover:bg-brand-cream">
                   <span aria-hidden className={`inline-block transition-transform ${expandida ? 'rotate-180' : ''}`}>▾</span>
                 </button>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <button type="button" onClick={alternar} className="text-left font-medium text-slate-900 hover:underline">
+                    <button type="button" onClick={alternar} className="text-left font-medium text-brand-ink hover:underline">
                       {rotulo}
-                      {atual && <span className="ml-1 text-xs font-normal text-slate-500">(em edição)</span>}
+                      {atual && <span className="ml-1 text-xs font-normal text-brand-muted">(em edição)</span>}
                       {o.proposta_aceite?.aceita && (
                         <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-medium text-white">aceita</span>
                       )}
@@ -120,12 +120,12 @@ export default function OpcoesDoOrcamento({ formulario }) {
                     )}
                   </div>
                   {o.semGrupo
-                    ? (!expandida && <p className="mt-1 text-xs text-slate-500">Abra para montar o kit.</p>)
+                    ? (!expandida && <p className="mt-1 text-xs text-brand-muted">Abra para montar o kit.</p>)
                     : <KitDaOpcao opcao={o} className="mt-1" />}
                 </div>
               </div>
               {expandida && (
-                <div className="border-t border-slate-200 px-4 pb-4" data-testid="formulario-da-opcao">
+                <div className="border-t border-brand-line px-4 pb-4" data-testid="formulario-da-opcao">
                   {formulario}
                 </div>
               )}
@@ -147,7 +147,7 @@ export default function OpcoesDoOrcamento({ formulario }) {
               {excluindo.ocupado ? 'Excluindo…' : 'Excluir opção'}
             </button>
             <button type="button" onClick={() => setExcluindo(null)} disabled={excluindo.ocupado}
-              className="rounded border border-slate-300 bg-white px-3 py-1 text-slate-800 hover:bg-slate-50">
+              className="rounded border border-brand-line bg-white px-3 py-1 text-brand-ink hover:bg-brand-cream">
               Cancelar
             </button>
           </div>
@@ -157,10 +157,10 @@ export default function OpcoesDoOrcamento({ formulario }) {
 
       <div className="mt-4">
         <button type="button" onClick={novaOpcao} disabled={criando}
-          className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50 disabled:text-slate-400">
+          className="rounded border border-brand-line bg-white px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream disabled:text-brand-muted">
           {criando ? 'Criando…' : '+ Nova opção'}
         </button>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-brand-muted">
           Outro kit para o mesmo cliente: a necessidade vem junto; você escolhe os equipamentos e o preço.
         </p>
       </div>

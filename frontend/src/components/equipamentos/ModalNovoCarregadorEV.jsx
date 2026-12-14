@@ -19,7 +19,7 @@ function tipoCarregadorDe(plug, fases) {
 
 function statusIcon(item) {
   const s = typeof item === 'string' ? item : item?.status
-  if (s === 'pendente')    return <FileText size={16} className="text-slate-400" />
+  if (s === 'pendente')    return <FileText size={16} className="text-brand-muted" />
   if (s === 'processando') return <Loader size={16} className="text-blue-500 animate-spin" />
   if (s === 'salvo')       return item?.aviso
     ? <AlertCircle size={16} className="text-amber-500" />
@@ -29,7 +29,7 @@ function statusIcon(item) {
 }
 
 function statusLabel(item) {
-  if (item.status === 'pendente')    return <span className="text-xs text-slate-400">Aguardando…</span>
+  if (item.status === 'pendente')    return <span className="text-xs text-brand-muted">Aguardando…</span>
   if (item.status === 'processando') return <span className="text-xs text-blue-600">Lendo datasheet…</span>
   if (item.status === 'salvo') {
     const acao = item.atualizado ? 'atualizado' : 'cadastrado'
@@ -215,11 +215,11 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
               <Zap size={20} className="text-amber-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Importar Carregadores EV</h2>
-              <p className="text-xs text-slate-500">Claude extrai todos os dados para o unifilar</p>
+              <h2 className="text-xl font-bold text-brand-ink">Importar Carregadores EV</h2>
+              <p className="text-xs text-brand-muted">Claude extrai todos os dados para o unifilar</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded">
+          <button onClick={onClose} className="p-1 hover:bg-brand-subtle rounded">
             <X size={20} />
           </button>
         </div>
@@ -261,19 +261,19 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
                 </Campo>
                 <Campo label="Qtd. conectores"><input type="number" min="1" value={form.qtd_conectores} onChange={e => setF('qtd_conectores', e.target.value)} className={inp} /></Campo>
                 <Campo label="IP (opcional)"><input value={form.grau_protecao_ip} onChange={e => setF('grau_protecao_ip', e.target.value)} placeholder="IP54" className={inp} /></Campo>
-                <label className="flex items-center gap-2 text-sm text-slate-700 col-span-2">
+                <label className="flex items-center gap-2 text-sm text-brand-ink col-span-2">
                   <input type="checkbox" checked={form.ocpp} onChange={e => setF('ocpp', e.target.checked)} className="accent-blue-600" /> OCPP (comunicação)
                 </label>
               </div>
 
               {/* Dados Avançados (colapsado) */}
-              <div className="border border-slate-200 rounded-lg">
-                <button type="button" onClick={() => setAvancado(v => !v)} className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <div className="border border-brand-line rounded-lg">
+                <button type="button" onClick={() => setAvancado(v => !v)} className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-brand-muted hover:bg-brand-cream">
                   Dados Avançados (opcional — não afeta dimensionamento)
                   {avancado ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </button>
                 {avancado && (
-                  <div className="grid grid-cols-2 gap-3 p-3 border-t border-slate-100">
+                  <div className="grid grid-cols-2 gap-3 p-3 border-t border-brand-line">
                     <Campo label="Corrente nominal (A)"><input type="number" value={form.corrente_entrada_a || ''} onChange={e => setF('corrente_entrada_a', e.target.value)} className={inp} /></Campo>
                     <Campo label="Peso (kg)"><input type="number" value={form.peso_kg || ''} onChange={e => setF('peso_kg', e.target.value)} className={inp} /></Campo>
                     <Campo label="Dimensões (mm)"><input value={form.dimensoes_mm || ''} onChange={e => setF('dimensoes_mm', e.target.value)} placeholder="AxLxP" className={inp} /></Campo>
@@ -310,16 +310,16 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
             onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
             onClick={() => !processando && inputRef.current?.click()}
             className={`border-2 border-dashed rounded-xl p-10 text-center transition-all cursor-pointer select-none
-              ${arrastando ? 'border-amber-500 bg-amber-50 scale-[1.02]' : 'border-slate-300 hover:border-amber-400 hover:bg-slate-50'}
+              ${arrastando ? 'border-amber-500 bg-amber-50 scale-[1.02]' : 'border-brand-line hover:border-amber-400 hover:bg-brand-cream'}
               ${processando ? 'opacity-50 pointer-events-none' : ''}`}
           >
-            <div className={`inline-flex p-4 rounded-full mb-3 ${arrastando ? 'bg-amber-100' : 'bg-slate-100'}`}>
-              <Upload size={32} className={arrastando ? 'text-amber-600' : 'text-slate-500'} />
+            <div className={`inline-flex p-4 rounded-full mb-3 ${arrastando ? 'bg-amber-100' : 'bg-brand-subtle'}`}>
+              <Upload size={32} className={arrastando ? 'text-amber-600' : 'text-brand-muted'} />
             </div>
-            <p className="font-semibold text-slate-700">
+            <p className="font-semibold text-brand-ink">
               {arrastando ? 'Solte os datasheets aqui' : 'Arraste os datasheets de carregadores EV'}
             </p>
-            <p className="text-sm text-slate-500 mt-1">ou clique para selecionar • PDF • múltiplos aceitos</p>
+            <p className="text-sm text-brand-muted mt-1">ou clique para selecionar • PDF • múltiplos aceitos</p>
             <input ref={inputRef} type="file" accept=".pdf" multiple className="hidden"
               onChange={e => { adicionarArquivos(e.target.files); e.target.value = '' }} />
           </div>
@@ -327,7 +327,7 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
           {/* Fila */}
           {fila.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Fila de processamento</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide">Fila de processamento</p>
               <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
                 {fila.map(item => (
                   <div key={item.id}
@@ -335,11 +335,11 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
                       ${item.status === 'salvo' && !item.duplicata ? 'bg-emerald-50 border-emerald-200'
                       : item.status === 'erro'                     ? 'bg-red-50 border-red-200'
                       : item.status === 'processando'              ? 'bg-blue-50 border-blue-200'
-                      : item.duplicata                             ? 'bg-slate-50 border-slate-200'
-                      : 'bg-white border-slate-200'}`}
+                      : item.duplicata                             ? 'bg-brand-cream border-brand-line'
+                      : 'bg-white border-brand-line'}`}
                   >
                     <div className="shrink-0">{statusIcon(item)}</div>
-                    <span className="flex-1 truncate font-medium text-slate-700">{item.nome}</span>
+                    <span className="flex-1 truncate font-medium text-brand-ink">{item.nome}</span>
                     <div className="shrink-0 text-right">{statusLabel(item)}</div>
                   </div>
                 ))}
@@ -349,9 +349,9 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
 
           {/* Resumo pós-processamento */}
           {concluido && (
-            <div className="bg-slate-50 rounded-xl p-4 space-y-1 text-sm">
+            <div className="bg-brand-cream rounded-xl p-4 space-y-1 text-sm">
               {totalSalvos   > 0 && <p className="text-emerald-700">✓ {totalSalvos} carregador{totalSalvos > 1 ? 'es' : ''} cadastrado{totalSalvos > 1 ? 's' : ''}</p>}
-              {totalIgnorados > 0 && <p className="text-slate-500">— {totalIgnorados} já existia{totalIgnorados > 1 ? 'm' : ''} no sistema</p>}
+              {totalIgnorados > 0 && <p className="text-brand-muted">— {totalIgnorados} já existia{totalIgnorados > 1 ? 'm' : ''} no sistema</p>}
               {totalErros    > 0 && <p className="text-red-600">✗ {totalErros} com erro — verifique e tente novamente</p>}
             </div>
           )}
@@ -360,7 +360,7 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
 
         {/* Footer */}
         <div className="p-6 border-t shrink-0 flex items-center justify-between gap-4">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-brand-muted">
             {modo === 'manual' ? 'Cadastro manual — sem PDF'
               : fila.length === 0 ? 'Nenhum arquivo selecionado'
               : `${fila.length} arquivo${fila.length > 1 ? 's' : ''} na fila`}
@@ -381,11 +381,11 @@ export default function ModalNovoCarregadorEV({ arquivosIniciais = [], onClose, 
 }
 
 // ── Helpers do cadastro manual ──────────────────────────────────────────────
-const inp = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
+const inp = 'w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 function Campo({ label, children }) {
   return (
     <label className="block">
-      <span className="text-xs font-medium text-slate-600 block mb-1">{label}</span>
+      <span className="text-xs font-medium text-brand-muted block mb-1">{label}</span>
       {children}
     </label>
   )

@@ -97,9 +97,9 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
         <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4">
           <div className="flex items-center gap-3 mb-4">
             <AlertTriangle size={22} className="text-red-500 shrink-0" />
-            <h3 className="font-bold text-slate-900 text-lg">Confirmar operação</h3>
+            <h3 className="font-bold text-brand-ink text-lg">Confirmar operação</h3>
           </div>
-          <p className="text-slate-700 text-sm mb-6">
+          <p className="text-brand-ink text-sm mb-6">
             {isDelete
               ? <>Tem certeza que deseja <strong>excluir definitivamente {count} {tipoPlural}</strong>? Esta ação não pode ser desfeita.</>
               : <>Confirmar <strong>{confirmacao.label.toLowerCase()}</strong> de {count} {tipoPlural}?</>
@@ -108,14 +108,14 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
           <div className="flex gap-3">
             <button
               onClick={() => setConfirmacao(null)}
-              className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
+              className="flex-1 px-4 py-2 rounded-lg border border-brand-line text-brand-ink text-sm font-medium hover:bg-brand-cream"
             >
               Cancelar
             </button>
             <button
               onClick={() => executarAcao(confirmacao.acao, confirmacao.body)}
               disabled={executando}
-              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center justify-center gap-2 ${isDelete ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} disabled:opacity-50`}
+              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center justify-center gap-2 ${isDelete ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-forest hover:bg-brand-forestHover'} disabled:opacity-50`}
             >
               {executando && <Loader size={14} className="animate-spin" />}
               {isDelete ? 'Excluir definitivamente' : confirmacao.label}
@@ -130,7 +130,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-3xl px-4">
-      <div className="bg-slate-900 text-white rounded-2xl shadow-2xl px-5 py-3 flex items-center gap-3 flex-wrap">
+      <div className="bg-brand-deep text-white rounded-2xl shadow-2xl px-5 py-3 flex items-center gap-3 flex-wrap">
 
         {/* Contador */}
         <span className="font-semibold text-sm shrink-0">
@@ -154,28 +154,28 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
               label="Validar"
               onClick={() => setConfirmacao({ acao: 'validate', label: 'Validar' })}
               disabled={executando}
-              cor="text-emerald-400 hover:bg-slate-700"
+              cor="text-emerald-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={RefreshCw}
               label="Recalcular Score"
               onClick={() => setConfirmacao({ acao: 'recalculate-score', label: 'Recalcular Score' })}
               disabled={executando}
-              cor="text-sky-400 hover:bg-slate-700"
+              cor="text-sky-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={Tag}
               label="Alterar Status"
               onClick={() => setConfirmacao({ acao: 'status', label: 'Alterar Status', body: { novo_status: 'aprovado' } })}
               disabled={executando}
-              cor="text-amber-400 hover:bg-slate-700"
+              cor="text-amber-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={Download}
               label="Exportar"
               onClick={handleExportar}
               disabled={executando}
-              cor="text-violet-400 hover:bg-slate-700"
+              cor="text-violet-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={Trash2}
@@ -190,7 +190,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
         {/* Cancelar seleção */}
         <button
           onClick={onClear}
-          className="ml-auto p-1.5 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white shrink-0"
+          className="ml-auto p-1.5 hover:bg-brand-forest rounded-lg text-brand-muted hover:text-white shrink-0"
           title="Cancelar seleção"
         >
           <X size={16} />

@@ -28,12 +28,12 @@ export default function PropostaPublica() {
     return () => { vivo = false }
   }, [token])
 
-  if (carregando) return <Centro><p className="text-slate-500">Carregando proposta…</p></Centro>
+  if (carregando) return <Centro><p className="text-brand-muted">Carregando proposta…</p></Centro>
   if (erro) return (
     <Centro>
       <AlertTriangle size={40} className="text-amber-500 mx-auto mb-3" />
-      <p className="text-slate-700 font-medium">{erro}</p>
-      <p className="text-slate-400 text-sm mt-1">Verifique o link com quem o enviou.</p>
+      <p className="text-brand-ink font-medium">{erro}</p>
+      <p className="text-brand-muted text-sm mt-1">Verifique o link com quem o enviou.</p>
     </Centro>
   )
   if (!dados) return null
@@ -50,7 +50,7 @@ export default function PropostaPublica() {
   const roi = vc.roi_pct ?? financeiro.roi_pct ?? null
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4">
+    <div className="min-h-screen bg-brand-cream py-8 px-4">
       <div className="max-w-2xl mx-auto space-y-5">
         {/* Cabeçalho institucional (S7.1) */}
         <div className="flex items-center justify-between">
@@ -59,8 +59,8 @@ export default function PropostaPublica() {
               ? <img src={dados.empresa.logo} alt={dados.empresa.nome_fantasia || 'Empresa'} className="h-10 w-auto max-w-[120px] object-contain" />
               : <div className="p-2 rounded-lg bg-amber-100"><Sun size={20} className="text-amber-600" /></div>}
             <div>
-              <h1 className="text-xl font-bold text-slate-900">{dados.empresa?.nome_fantasia || 'Proposta de Energia Solar'}</h1>
-              <p className="text-sm text-slate-500">{dados.projeto_nome}{dados.cliente?.nome ? ` · ${dados.cliente.nome}` : ''}</p>
+              <h1 className="text-xl font-bold text-brand-ink">{dados.empresa?.nome_fantasia || 'Proposta de Energia Solar'}</h1>
+              <p className="text-sm text-brand-muted">{dados.projeto_nome}{dados.cliente?.nome ? ` · ${dados.cliente.nome}` : ''}</p>
             </div>
           </div>
           <span className="text-xs text-emerald-700 flex items-center gap-1"><Lock size={12} /> Versão congelada</span>
@@ -75,8 +75,8 @@ export default function PropostaPublica() {
         </div>
 
         {/* Metadados de versão */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-1.5">
-          <p className="text-xs font-semibold text-slate-500 uppercase">Validade e versão</p>
+        <div className="bg-white border border-brand-line rounded-xl p-4 text-sm space-y-1.5">
+          <p className="text-xs font-semibold text-brand-muted uppercase">Validade e versão</p>
           <Linha rotulo="Cenário" valor={dados.cenario_id || 'Padrão'} />
           <Linha rotulo="Revisão" valor={dados.revisao || 'A'} />
           {dados.validade && <Linha rotulo="Válida até" valor={new Date(dados.validade).toLocaleDateString('pt-BR')} />}
@@ -84,13 +84,13 @@ export default function PropostaPublica() {
         </div>
 
         {(dados.tecnico || dados.vendedor) && (
-          <div className="bg-white border border-slate-200 rounded-xl p-4 text-sm grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="bg-white border border-brand-line rounded-xl p-4 text-sm grid grid-cols-1 sm:grid-cols-2 gap-2">
             {dados.tecnico && <Linha rotulo="Responsável Técnico" valor={`${dados.tecnico.nome}${dados.tecnico.registro ? ' · ' + dados.tecnico.registro : ''}`} />}
             {dados.vendedor && <Linha rotulo="Consultor" valor={dados.vendedor.nome} />}
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-xs text-slate-400 justify-center">
+        <div className="flex items-center gap-2 text-xs text-brand-muted justify-center">
           <CheckCircle size={13} className="text-emerald-500" />
           Documento somente leitura, gerado a partir de uma versão congelada e auditável.
         </div>
@@ -100,17 +100,17 @@ export default function PropostaPublica() {
 }
 
 function Centro({ children }) {
-  return <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4"><div className="text-center max-w-sm">{children}</div></div>
+  return <div className="min-h-screen bg-brand-cream flex items-center justify-center px-4"><div className="text-center max-w-sm">{children}</div></div>
 }
 function Card({ titulo, valor, sub, destaque }) {
   return (
-    <div className={`rounded-xl p-4 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
-      <p className="text-xs text-slate-500">{titulo}</p>
-      <p className={`text-lg font-bold ${destaque ? 'text-emerald-700' : 'text-slate-900'}`}>{valor}</p>
-      {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+    <div className={`rounded-xl p-4 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-brand-line'}`}>
+      <p className="text-xs text-brand-muted">{titulo}</p>
+      <p className={`text-lg font-bold ${destaque ? 'text-emerald-700' : 'text-brand-ink'}`}>{valor}</p>
+      {sub && <p className="text-xs text-brand-muted mt-0.5">{sub}</p>}
     </div>
   )
 }
 function Linha({ rotulo, valor }) {
-  return <div className="flex justify-between"><span className="text-slate-500">{rotulo}</span><span className="font-medium text-slate-800">{valor}</span></div>
+  return <div className="flex justify-between"><span className="text-brand-muted">{rotulo}</span><span className="font-medium text-brand-ink">{valor}</span></div>
 }

@@ -49,10 +49,10 @@ export default function PastaClienteOneDrive({ projetoId }) {
   }
 
   return (
-    <div className="mt-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm" aria-label="Pasta do cliente no OneDrive">
-      <span className="text-[11px] uppercase tracking-wide text-slate-500">Pasta do projeto no OneDrive (dentro de “3 - Projetos”)</span>
-      <p className="break-all font-mono text-[13px] text-slate-900">{partes.join(' › ')}</p>
-      <p className="text-xs text-slate-500">{plano.gravado ? 'Caminho gravado no projeto.' : 'Ainda não criada: o caminho é gravado no projeto ao criar.'}</p>
+    <div className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-sm" aria-label="Pasta do cliente no OneDrive">
+      <span className="text-[11px] uppercase tracking-wide text-brand-muted">Pasta do projeto no OneDrive (dentro de “3 - Projetos”)</span>
+      <p className="break-all font-mono text-[13px] text-brand-ink">{partes.join(' › ')}</p>
+      <p className="text-xs text-brand-muted">{plano.gravado ? 'Caminho gravado no projeto.' : 'Ainda não criada: o caminho é gravado no projeto ao criar.'}</p>
       {!plano.solicitacao && <p className="text-xs text-amber-800">Sem nº de protocolo: cria só até a concessionária.</p>}
       <div className="mt-1 flex flex-wrap items-center gap-2">
         {suportado ? (
@@ -60,8 +60,8 @@ export default function PastaClienteOneDrive({ projetoId }) {
             className="rounded bg-orange-700 px-3 py-1 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-50">
             Criar pastas
           </button>
-        ) : <span className="text-xs text-slate-500">Abra no Chrome ou no Edge para criar as pastas.</span>}
-        {msg && <span className="text-xs text-slate-600" role="status">{msg}</span>}
+        ) : <span className="text-xs text-brand-muted">Abra no Chrome ou no Edge para criar as pastas.</span>}
+        {msg && <span className="text-xs text-brand-muted" role="status">{msg}</span>}
       </div>
       {plano.gravado && <EnviarDocumentos projetoId={projetoId} />}
     </div>

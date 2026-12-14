@@ -232,17 +232,17 @@ export default function GerenciadorArranjos() {
     return (
       <div className="grid grid-cols-[1fr_1fr_64px_28px] gap-1.5 items-center">
         <select disabled={ro} value={linha.fabricante || ''} onChange={(e) => escolherFab(i, campo, j, e.target.value)}
-          className="text-xs px-2 py-1.5 rounded border border-slate-300 bg-white">
+          className="text-xs px-2 py-1.5 rounded border border-brand-line bg-white">
           <option value="">{carregando ? '…' : 'Fabricante'}</option>
           {fabs.map(f => <option key={f} value={f}>{f}</option>)}
         </select>
         <select disabled={ro || !linha.fabricante} value={idSel} onChange={(e) => escolherModelo(i, campo, j, e.target.value)}
-          className="text-xs px-2 py-1.5 rounded border border-slate-300 bg-white disabled:bg-slate-50">
+          className="text-xs px-2 py-1.5 rounded border border-brand-line bg-white disabled:bg-brand-cream">
           <option value="">Modelo</option>
           {modelos.map(m => <option key={m._id} value={m._id}>{m.modelo} · {campo === 'paineis' ? `${potW(m) || '?'}W` : `${potKW(m) || '?'}kW`}</option>)}
         </select>
         <input disabled={ro} type="number" min="0" value={linha.quantidade ?? ''} onChange={(e) => setQtd(i, campo, j, e.target.value)}
-          className="text-xs px-2 py-1.5 rounded border border-slate-300 bg-white text-center" placeholder="Qtd" />
+          className="text-xs px-2 py-1.5 rounded border border-brand-line bg-white text-center" placeholder="Qtd" />
         {!ro && <button type="button" onClick={() => delLinha(i, campo, j)} className="p-1 text-red-400 hover:bg-red-50 rounded" aria-label="Remover"><Trash2 size={13} /></button>}
       </div>
     )
@@ -252,13 +252,13 @@ export default function GerenciadorArranjos() {
     <section className="border border-emerald-200 rounded-xl bg-emerald-50 p-4 space-y-4">
       <div className="flex items-center gap-2 flex-wrap">
         <Layers size={18} className="text-emerald-600" />
-        <h3 className="font-semibold text-slate-900">Arranjos do Sistema</h3>
+        <h3 className="font-semibold text-brand-ink">Arranjos do Sistema</h3>
         <span className="text-[10px] text-emerald-600 font-bold tracking-widest bg-emerald-100 border border-emerald-200 rounded-full px-2 py-0.5">MULTIARRANJO</span>
         {tipoProjeto === 'ampliacao' && <span className="text-[10px] text-amber-700 font-bold bg-amber-100 border border-amber-200 rounded-full px-2 py-0.5">AMPLIAÇÃO</span>}
       </div>
-      <p className="text-xs text-slate-500">Cada arranjo tem seus próprios módulos e inversores (marcas/modelos diferentes). Seleção Fabricante → Modelo.</p>
+      <p className="text-xs text-brand-muted">Cada arranjo tem seus próprios módulos e inversores (marcas/modelos diferentes). Seleção Fabricante → Modelo.</p>
 
-      {arranjos.length === 0 && <p className="text-xs text-slate-400 italic">Nenhum arranjo. Clique em "Novo arranjo".</p>}
+      {arranjos.length === 0 && <p className="text-xs text-brand-muted italic">Nenhum arranjo. Clique em "Novo arranjo".</p>}
 
       {/* P0-E7-UX-CLEANUP-01 (BUG-01): o Arranjo A primário NÃO é renderizado aqui
           (vive na seção principal do E7). Filtra defensivamente preservando o índice real. */}
@@ -267,14 +267,14 @@ export default function GerenciadorArranjos() {
         .map(({ a, i }) => {
         const ro = !!a.somente_leitura
         return (
-          <div key={a.id || i} className={['rounded-lg border p-3 space-y-3', ro ? 'border-slate-300 bg-slate-100' : 'border-emerald-300 bg-white'].join(' ')}>
+          <div key={a.id || i} className={['rounded-lg border p-3 space-y-3', ro ? 'border-brand-line bg-brand-subtle' : 'border-emerald-300 bg-white'].join(' ')}>
             <div className="flex items-center justify-between gap-2">
               <input disabled={ro} value={a.rotulo || `Arranjo ${i + 1}`} onChange={(e) => patch(i, { rotulo: e.target.value })}
-                className="text-sm font-bold text-slate-800 bg-transparent border-b border-transparent focus:border-emerald-300 outline-none" />
+                className="text-sm font-bold text-brand-ink bg-transparent border-b border-transparent focus:border-brand-forest outline-none" />
               <div className="flex items-center gap-1">
-                {ro && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-200 border border-slate-300 rounded-full px-2 py-0.5"><Lock size={10} /> Existente</span>}
+                {ro && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-muted bg-brand-subtle border border-brand-line rounded-full px-2 py-0.5"><Lock size={10} /> Existente</span>}
                 {!ro && <>
-                  <button type="button" onClick={() => dupArranjo(i)} className="p-1 text-slate-400 hover:bg-slate-100 rounded" title="Duplicar arranjo"><Copy size={14} /></button>
+                  <button type="button" onClick={() => dupArranjo(i)} className="p-1 text-brand-muted hover:bg-brand-subtle rounded" title="Duplicar arranjo"><Copy size={14} /></button>
                   <button type="button" onClick={() => delArranjo(i)} className="p-1 text-red-500 hover:bg-red-50 rounded" title="Excluir arranjo"><Trash2 size={14} /></button>
                 </>}
               </div>
@@ -282,18 +282,18 @@ export default function GerenciadorArranjos() {
 
             {/* Módulos */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-600"><Sun size={12} className="text-amber-500" /> Módulos</div>
+              <div className="flex items-center gap-1 text-xs font-semibold text-brand-muted"><Sun size={12} className="text-amber-500" /> Módulos</div>
               {linhas(a, 'paineis').map((l, j) => <LinhaEquip key={j} i={i} campo="paineis" j={j} linha={l} ro={ro} />)}
               {!ro && <button type="button" onClick={() => addLinha(i, 'paineis')} className="text-xs text-emerald-700 font-medium flex items-center gap-1"><Plus size={12} /> Adicionar módulo</button>}
             </div>
 
             {/* Arquitetura FV (obrigatória) — Fase 2 */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-600"><Zap size={12} className="text-violet-500" /> Arquitetura FV</div>
+              <div className="flex items-center gap-1 text-xs font-semibold text-brand-muted"><Zap size={12} className="text-violet-500" /> Arquitetura FV</div>
               <div className="flex flex-wrap gap-2">
                 {ARQUITETURAS.map(arq => (
                   <label key={arq.id} className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors ${
-                    (a.topologia || 'string') === arq.id ? 'border-violet-500 bg-violet-50 text-violet-700 font-medium' : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                    (a.topologia || 'string') === arq.id ? 'border-violet-500 bg-violet-50 text-violet-700 font-medium' : 'border-brand-line text-brand-muted hover:border-brand-line'
                   }`}>
                     <input type="radio" name={`arq-${i}`} value={arq.id} disabled={ro}
                       checked={(a.topologia || 'string') === arq.id}
@@ -306,21 +306,21 @@ export default function GerenciadorArranjos() {
 
             {/* Inversores */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-600"><Zap size={12} className="text-blue-500" /> Inversores</div>
+              <div className="flex items-center gap-1 text-xs font-semibold text-brand-muted"><Zap size={12} className="text-blue-500" /> Inversores</div>
               {linhas(a, 'inversores').map((l, j) => <LinhaEquip key={j} i={i} campo="inversores" j={j} linha={l} ro={ro} />)}
               {!ro && <button type="button" onClick={() => addLinha(i, 'inversores')} className="text-xs text-emerald-700 font-medium flex items-center gap-1"><Plus size={12} /> Adicionar inversor</button>}
             </div>
 
             {/* Estrutura */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-600">
-                <Layers size={12} className="text-slate-500" /> Estrutura
+              <div className="flex items-center gap-1 text-xs font-semibold text-brand-muted">
+                <Layers size={12} className="text-brand-muted" /> Estrutura
               </div>
               <select
                 disabled={ro}
                 value={a.estrutura || ''}
                 onChange={(e) => patch(i, { estrutura: e.target.value || null })}
-                className="w-full text-xs px-2 py-1.5 rounded border border-slate-300 bg-white disabled:bg-slate-50"
+                className="w-full text-xs px-2 py-1.5 rounded border border-brand-line bg-white disabled:bg-brand-cream"
               >
                 <option value="">Selecionar tipo...</option>
                 {TIPOS_ESTRUTURA.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
@@ -330,7 +330,7 @@ export default function GerenciadorArranjos() {
             {/* Fornecedor / Distribuidor + Orçamento (Fase 3/4) */}
             {!ro && (
               <div className="space-y-1.5">
-                <div className="flex items-center gap-1 text-xs font-semibold text-slate-600">
+                <div className="flex items-center gap-1 text-xs font-semibold text-brand-muted">
                   <Package size={12} className="text-violet-500" /> Fornecedor / Distribuidor
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -339,7 +339,7 @@ export default function GerenciadorArranjos() {
                     value={a.fornecedor?.nome || ''}
                     onChange={(e) => setFornecedor(i, { nome: e.target.value })}
                     placeholder="Ex: Aldo, Genyx, SolarZ…"
-                    className="text-xs px-2 py-1.5 rounded border border-slate-300 bg-white"
+                    className="text-xs px-2 py-1.5 rounded border border-brand-line bg-white"
                   />
                   <datalist id={`distribuidores-${i}`}>
                     {DISTRIBUIDORES.map(d => <option key={d} value={d} />)}
@@ -348,14 +348,14 @@ export default function GerenciadorArranjos() {
                     value={a.fornecedor?.contato || ''}
                     onChange={(e) => setFornecedor(i, { contato: e.target.value })}
                     placeholder="Contato (opcional)"
-                    className="text-xs px-2 py-1.5 rounded border border-slate-300 bg-white"
+                    className="text-xs px-2 py-1.5 rounded border border-brand-line bg-white"
                   />
                 </div>
                 <input
                   value={a.fornecedor?.observacoes || ''}
                   onChange={(e) => setFornecedor(i, { observacoes: e.target.value })}
                   placeholder="Observações (opcional)"
-                  className="w-full text-xs px-2 py-1.5 rounded border border-slate-300 bg-white"
+                  className="w-full text-xs px-2 py-1.5 rounded border border-brand-line bg-white"
                 />
                 {/* Upload de orçamento original (PDF/XLSX/imagem) — apenas armazena */}
                 <div className="flex items-center gap-2">
@@ -365,7 +365,7 @@ export default function GerenciadorArranjos() {
                       onChange={(e) => { anexarOrcamento(i, e.target.files?.[0]); e.target.value = '' }} />
                   </label>
                   {a.orcamento_distribuidor?.nome && (
-                    <span className="text-[11px] text-slate-600 flex items-center gap-1">
+                    <span className="text-[11px] text-brand-muted flex items-center gap-1">
                       <FileText size={11} className="text-violet-500" />
                       {a.orcamento_distribuidor.nome} ({a.orcamento_distribuidor.tipo})
                       <button type="button" onClick={() => patch(i, { orcamento_distribuidor: null })}
@@ -379,13 +379,13 @@ export default function GerenciadorArranjos() {
             {/* Orientação / Inclinação (UX) */}
             {!ro && (
               <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs text-slate-600">Orientação
-                  <select value={a.orientacao || 'Norte'} onChange={(e) => patch(i, { orientacao: e.target.value })} className="mt-0.5 w-full text-xs px-2 py-1.5 rounded border border-slate-300 bg-white">
+                <label className="text-xs text-brand-muted">Orientação
+                  <select value={a.orientacao || 'Norte'} onChange={(e) => patch(i, { orientacao: e.target.value })} className="mt-0.5 w-full text-xs px-2 py-1.5 rounded border border-brand-line bg-white">
                     {['Norte', 'Nordeste', 'Noroeste', 'Leste', 'Oeste', 'Sul'].map(o => <option key={o}>{o}</option>)}
                   </select>
                 </label>
-                <label className="text-xs text-slate-600">Inclinação (°)
-                  <input type="number" min="0" max="90" value={a.inclinacao ?? ''} onChange={(e) => patch(i, { inclinacao: e.target.value })} className="mt-0.5 w-full text-xs px-2 py-1.5 rounded border border-slate-300 bg-white" placeholder="ex.: 15" />
+                <label className="text-xs text-brand-muted">Inclinação (°)
+                  <input type="number" min="0" max="90" value={a.inclinacao ?? ''} onChange={(e) => patch(i, { inclinacao: e.target.value })} className="mt-0.5 w-full text-xs px-2 py-1.5 rounded border border-brand-line bg-white" placeholder="ex.: 15" />
                 </label>
               </div>
             )}
@@ -395,11 +395,11 @@ export default function GerenciadorArranjos() {
 
             {/* Configuração elétrica (topologia detalhada) — POR ÚLTIMO (BUG-03 ordem) */}
             {!ro && (a.inversores || []).length > 0 && (
-              <div className="space-y-1.5 border-t border-slate-100 pt-2">
-                <div className="flex items-center gap-1 text-xs font-semibold text-slate-600"><Zap size={12} className="text-blue-500" /> Configuração Elétrica</div>
+              <div className="space-y-1.5 border-t border-brand-line pt-2">
+                <div className="flex items-center gap-1 text-xs font-semibold text-brand-muted"><Zap size={12} className="text-blue-500" /> Configuração Elétrica</div>
                 <button type="button" onClick={() => toggleDetalhe(i)}
                   className={`text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
-                    detalhados[i] ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-700 border-blue-300 hover:bg-blue-50'
+                    detalhados[i] ? 'bg-brand-forest text-white border-brand-forest' : 'bg-white text-blue-700 border-blue-300 hover:bg-blue-50'
                   }`}>
                   {detalhados[i] ? '▾ Topologia detalhada deste arranjo' : '▸ Topologia detalhada (entradas/strings) deste arranjo'}
                 </button>

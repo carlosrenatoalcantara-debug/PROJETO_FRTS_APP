@@ -127,28 +127,28 @@ export default function EtapaHomologacao() {
     }
   }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!fase) return <p className="p-6 text-sm text-slate-500">Fase não disponível.</p>
+  if (!fase) return <p className="p-6 text-sm text-brand-muted">Fase não disponível.</p>
 
   const atual = estado?.status ?? null
   const concluidos = documentos.filter((d) => d.concluido).length
 
   return (
     <section className="mx-auto max-w-5xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Homologação</h2>
+      <h2 className="text-lg font-semibold text-brand-ink">Homologação</h2>
 
       <div className={`mt-4 rounded border p-4 text-sm ${
-        fase.liberada ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-        <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-slate-700'}>
+        fase.liberada ? 'border-emerald-200 bg-emerald-50' : 'border-brand-line bg-white'}`}>
+        <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-brand-ink'}>
           {fase.liberada ? 'Liberada: acordo aprovado' : 'Aguardando o acordo aprovado (aceite)'}
         </p>
         {fase.motivo_bloqueio && (
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-brand-muted">
             Motivo: <code className="font-mono">{fase.motivo_bloqueio}</code>
           </p>
         )}
-        <p className="mt-2 text-xs text-slate-500">Corre junto com o contrato; não espera a assinatura.</p>
+        <p className="mt-2 text-xs text-brand-muted">Corre junto com o contrato; não espera a assinatura.</p>
       </div>
 
       {erroAcao && (
@@ -160,10 +160,10 @@ export default function EtapaHomologacao() {
       <FolhaHomologacao projetoId={id} />
       <MemorialDescritivoCosern projetoId={id} />
 
-      <div className="mt-6 rounded border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-800">Processo na concessionária</h3>
+      <div className="mt-6 rounded border border-brand-line bg-white p-4">
+        <h3 className="text-sm font-semibold text-brand-ink">Processo na concessionária</h3>
         {carregandoDados ? (
-          <p className="mt-2 text-xs text-slate-500">Carregando…</p>
+          <p className="mt-2 text-xs text-brand-muted">Carregando…</p>
         ) : (
           <>
             {/* Linha de etapas: verde = já passou, laranja = atual, cinza = falta.
@@ -174,12 +174,12 @@ export default function EtapaHomologacao() {
                 const situacao = idxAtual < 0 || i > idxAtual ? 'falta' : i === idxAtual ? 'atual' : 'feito'
                 const cor = { feito: 'bg-emerald-500 border-emerald-500 text-white',
                   atual: 'bg-orange-500 border-orange-500 text-white ring-4 ring-orange-100',
-                  falta: 'bg-white border-slate-300 text-slate-400' }[situacao]
+                  falta: 'bg-white border-brand-line text-brand-muted' }[situacao]
                 return (
                   <li key={valor} className="relative flex flex-1 flex-col items-center">
                     {i > 0 && (
                       <span aria-hidden className={`absolute right-1/2 top-3.5 h-0.5 w-full ${
-                        situacao === 'falta' ? 'bg-slate-200' : 'bg-emerald-400'}`} />
+                        situacao === 'falta' ? 'bg-brand-subtle' : 'bg-emerald-400'}`} />
                     )}
                     <button type="button" onClick={() => mudarEstado(valor)}
                       disabled={!fase.liberada || valor === atual}
@@ -190,14 +190,14 @@ export default function EtapaHomologacao() {
                       {situacao === 'feito' ? '✓' : i + 1}
                     </button>
                     <span className={`mt-1.5 text-center text-xs ${situacao === 'atual' ? 'font-semibold text-orange-700'
-                      : situacao === 'feito' ? 'text-emerald-700' : 'text-slate-500'}`}>{rotulo}</span>
+                      : situacao === 'feito' ? 'text-emerald-700' : 'text-brand-muted'}`}>{rotulo}</span>
                   </li>
                 )
               })}
             </ol>
-            {!atual && <p className="mt-3 text-xs text-slate-500">Nenhuma etapa registrada ainda.</p>}
+            {!atual && <p className="mt-3 text-xs text-brand-muted">Nenhuma etapa registrada ainda.</p>}
             {!fase.liberada && (
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-brand-muted">
                 O Gate bloqueia o avanço. A consulta acima continua disponível.
               </p>
             )}
@@ -205,10 +205,10 @@ export default function EtapaHomologacao() {
         )}
       </div>
 
-      <div className="mt-4 rounded border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-800">Protocolo na concessionária</h3>
+      <div className="mt-4 rounded border border-brand-line bg-white p-4">
+        <h3 className="text-sm font-semibold text-brand-ink">Protocolo na concessionária</h3>
         {carregandoDados ? (
-          <p className="mt-2 text-xs text-slate-500">Carregando…</p>
+          <p className="mt-2 text-xs text-brand-muted">Carregando…</p>
         ) : (
           <>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -218,20 +218,20 @@ export default function EtapaHomologacao() {
                 onChange={(e) => { setProtocolo(e.target.value); setEditandoProtocolo(true) }}
                 disabled={!fase.liberada}
                 placeholder="Número devolvido pela concessionária"
-                className="min-w-[16rem] flex-1 rounded border border-slate-300 px-3 py-1.5 text-sm
-                  disabled:bg-slate-50 disabled:text-slate-400"
+                className="min-w-[16rem] flex-1 rounded border border-brand-line px-3 py-1.5 text-sm
+                  disabled:bg-brand-cream disabled:text-brand-muted"
               />
               <button
                 type="button"
                 onClick={salvarProtocolo}
                 disabled={!fase.liberada || !editandoProtocolo}
-                className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white
-                  hover:bg-slate-700 disabled:bg-slate-400"
+                className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
+                  hover:bg-brand-forest disabled:bg-brand-muted"
               >
                 Registrar
               </button>
             </div>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-brand-muted">
               {estado?.numero_protocolo
                 ? `Protocolado como ${estado.numero_protocolo}`
                   + (estado.protocolo_atualizado_em
@@ -247,18 +247,18 @@ export default function EtapaHomologacao() {
 
       <ParecerDeAcesso projetoId={id} liberado={fase.liberada} />
 
-      <div className="mt-4 rounded border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-800">
+      <div className="mt-4 rounded border border-brand-line bg-white p-4">
+        <h3 className="text-sm font-semibold text-brand-ink">
           Documentos{documentos.length > 0 && (
-            <span className="ml-2 font-normal text-slate-500">
+            <span className="ml-2 font-normal text-brand-muted">
               {concluidos}/{documentos.length}
             </span>
           )}
         </h3>
         {carregandoDados ? (
-          <p className="mt-2 text-xs text-slate-500">Carregando…</p>
+          <p className="mt-2 text-xs text-brand-muted">Carregando…</p>
         ) : documentos.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-brand-muted">
             Nenhum checklist gravado para este projeto.
           </p>
         ) : (
@@ -273,12 +273,12 @@ export default function EtapaHomologacao() {
                   onChange={() => alternarDocumento(i)}
                 />
                 <span>
-                  <span className={d.concluido ? 'text-slate-500 line-through' : 'text-slate-700'}>
+                  <span className={d.concluido ? 'text-brand-muted line-through' : 'text-brand-ink'}>
                     {/* O servidor nomeia o item em `documento`. */}
                     {d.documento ?? d.nome ?? d.id}
                   </span>
                   {d.obrigatorio && <span className="ml-1 text-xs text-amber-700">obrigatório</span>}
-                  {d.descricao && <span className="block text-xs text-slate-500">{d.descricao}</span>}
+                  {d.descricao && <span className="block text-xs text-brand-muted">{d.descricao}</span>}
                 </span>
               </li>
             ))}
@@ -286,7 +286,7 @@ export default function EtapaHomologacao() {
         )}
       </div>
 
-      <p className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+      <p className="mt-4 rounded border border-brand-line bg-brand-cream p-3 text-xs text-brand-muted">
         Conclusão da fase não rastreável: nenhum agregado registra o encerramento.
         Previsto para {fase.sprint_responsavel}.
       </p>

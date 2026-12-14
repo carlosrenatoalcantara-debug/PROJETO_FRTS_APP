@@ -216,12 +216,12 @@ export default function ProjetosFVDetalhes() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-3xl font-bold text-slate-900">{projeto.clienteId?.nome || projeto.nome}</h1>
+            <h1 className="text-3xl font-bold text-brand-ink">{projeto.clienteId?.nome || projeto.nome}</h1>
             {cfgGov && <Badge cor={cfgGov.cor}>{cfgGov.label}</Badge>}
             {cfgCom && <Badge cor={cfgCom.cor}>{cfgCom.label}</Badge>}
             {cfgCrm && <Badge cor={cfgCrm.cor}>{cfgCrm.label}</Badge>}
           </div>
-          <p className="text-slate-600 mt-1">{projeto.endereco}</p>
+          <p className="text-brand-muted mt-1">{projeto.endereco}</p>
         </div>
         <Button
           icone={Edit2}
@@ -232,7 +232,7 @@ export default function ProjetosFVDetalhes() {
         </Button>
       </div>
 
-      <div className="border-b border-slate-200">
+      <div className="border-b border-brand-line">
         <div className="flex gap-1 overflow-x-auto">
           {abas.map((aba) => {
             const Icone = aba.icone
@@ -243,7 +243,7 @@ export default function ProjetosFVDetalhes() {
                 className={`flex items-center gap-2 px-4 py-3 font-medium whitespace-nowrap border-b-2 transition-colors ${
                   abaAtiva === aba.id
                     ? 'text-blue-600 border-blue-600'
-                    : 'text-slate-600 border-transparent hover:text-slate-900'
+                    : 'text-brand-muted border-transparent hover:text-brand-ink'
                 }`}
               >
                 <Icone size={18} />
@@ -324,19 +324,19 @@ export default function ProjetosFVDetalhes() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-2xl w-full h-[90vh] max-w-6xl flex flex-col">
             {/* Header do Modal */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-slate-900">Editor de Diagrama Técnico</h2>
+            <div className="flex items-center justify-between p-4 border-b border-brand-line">
+              <h2 className="text-xl font-bold text-brand-ink">Editor de Diagrama Técnico</h2>
               <button
                 onClick={fecharEditorDiagrama}
-                className="p-1 hover:bg-slate-100 rounded-lg transition-colors"
+                className="p-1 hover:bg-brand-subtle rounded-lg transition-colors"
                 title="Fechar editor"
               >
-                <X size={24} className="text-slate-600" />
+                <X size={24} className="text-brand-muted" />
               </button>
             </div>
 
             {/* Conteúdo do Modal */}
-            <div className="flex-1 overflow-hidden bg-slate-50">
+            <div className="flex-1 overflow-hidden bg-brand-cream">
               <InteractiveDiagram
                 calculos={projeto?.calculos_nbr ?? {
                   corrente_projeto_a: 32.5,
@@ -364,7 +364,7 @@ export default function ProjetosFVDetalhes() {
             </div>
 
             {/* Footer do Modal */}
-            <div className="flex items-center justify-between p-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between p-4 border-t border-brand-line bg-brand-cream">
               <div className="flex gap-2">
                 <Button
                   variante="fantasma"
@@ -451,7 +451,7 @@ function EquipeProjeto({ projeto, onAtualizar }) {
     patch(campo, id)
   }
 
-  const sel = 'w-full px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500'
+  const sel = 'w-full px-2 py-1.5 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
   const optLabel = (t) => {
     const { vencido, acimaLimite } = avaliarTecnico(t)
     let s = `${t.nome}${t.registro ? ` (${t.tipo_registro} ${t.registro})` : ''}`
@@ -470,7 +470,7 @@ function EquipeProjeto({ projeto, onAtualizar }) {
       <CardBody>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="text-xs text-slate-500 block mb-1">Vendedor</label>
+            <label className="text-xs text-brand-muted block mb-1">Vendedor</label>
             <select className={sel} disabled={salvando} value={projeto.vendedor_id?._id || projeto.vendedor_id || ''} onChange={e => patch('vendedor_id', e.target.value)}>
               <option value="">—</option>
               {apenasAtivos(vendedores).map(v => <option key={v._id} value={v._id}>{v.nome}</option>)}
@@ -478,7 +478,7 @@ function EquipeProjeto({ projeto, onAtualizar }) {
           </div>
           {['tecnico_principal_id', 'tecnico_secundario_id'].map((campo, i) => (
             <div key={campo}>
-              <label className="text-xs text-slate-500 block mb-1">{i === 0 ? 'Técnico principal' : 'Técnico secundário'}</label>
+              <label className="text-xs text-brand-muted block mb-1">{i === 0 ? 'Técnico principal' : 'Técnico secundário'}</label>
               <select className={sel} disabled={salvando}
                 value={projeto[campo]?._id || projeto[campo] || ''}
                 onChange={e => selecionarTecnico(campo, e.target.value)}>
@@ -491,7 +491,7 @@ function EquipeProjeto({ projeto, onAtualizar }) {
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400 mt-2">
+        <p className="text-[11px] text-brand-muted mt-2">
           RT acima do limite só pode ser atribuído por Admin/Diretor com justificativa (auditada). Registro vencido bloqueia a seleção.
         </p>
       </CardBody>
@@ -525,20 +525,20 @@ function AbaResumo({ projeto }) {
         <CardBody>
           <div className="grid grid-cols-2 gap-6">
             <div>
-              <p className="text-sm text-slate-600">Cliente</p>
-              <p className="font-semibold text-slate-900">{projeto.clienteId?.nome || projeto.nome}</p>
+              <p className="text-sm text-brand-muted">Cliente</p>
+              <p className="font-semibold text-brand-ink">{projeto.clienteId?.nome || projeto.nome}</p>
             </div>
             <div>
-              <p className="text-sm text-slate-600">Endereço</p>
-              <p className="font-semibold text-slate-900">{projeto.endereco}</p>
+              <p className="text-sm text-brand-muted">Endereço</p>
+              <p className="font-semibold text-brand-ink">{projeto.endereco}</p>
             </div>
             <div>
-              <p className="text-sm text-slate-600">Status</p>
-              <p className="font-semibold text-slate-900">{projeto.status || 'Ativo'}</p>
+              <p className="text-sm text-brand-muted">Status</p>
+              <p className="font-semibold text-brand-ink">{projeto.status || 'Ativo'}</p>
             </div>
             <div>
-              <p className="text-sm text-slate-600">Data Criação</p>
-              <p className="font-semibold text-slate-900">{formatarDataSegura(projeto.dataCriacao ?? projeto.createdAt)}</p>
+              <p className="text-sm text-brand-muted">Data Criação</p>
+              <p className="font-semibold text-brand-ink">{formatarDataSegura(projeto.dataCriacao ?? projeto.createdAt)}</p>
             </div>
           </div>
         </CardBody>
@@ -575,18 +575,18 @@ function AbaLayout({ projeto }) {
           <>
             {geo && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                <div className="text-center p-3 bg-slate-50 rounded"><p className="text-xs text-slate-500">Área útil</p><p className="text-xl font-bold text-slate-800">{geo.area_util_total} m²</p></div>
-                <div className="text-center p-3 bg-emerald-50 rounded"><p className="text-xs text-slate-500">Capacidade</p><p className="text-xl font-bold text-emerald-700">{geo.max_modulos_total}</p></div>
-                <div className="text-center p-3 bg-slate-50 rounded"><p className="text-xs text-slate-500">Panos</p><p className="text-xl font-bold text-slate-800">{geo.total_panos}</p></div>
-                <div className="text-center p-3 bg-slate-50 rounded"><p className="text-xs text-slate-500">Fator geração</p><p className="text-xl font-bold text-slate-800">{geo.fator_geracao_medio}</p></div>
+                <div className="text-center p-3 bg-brand-cream rounded"><p className="text-xs text-brand-muted">Área útil</p><p className="text-xl font-bold text-brand-ink">{geo.area_util_total} m²</p></div>
+                <div className="text-center p-3 bg-emerald-50 rounded"><p className="text-xs text-brand-muted">Capacidade</p><p className="text-xl font-bold text-emerald-700">{geo.max_modulos_total}</p></div>
+                <div className="text-center p-3 bg-brand-cream rounded"><p className="text-xs text-brand-muted">Panos</p><p className="text-xl font-bold text-brand-ink">{geo.total_panos}</p></div>
+                <div className="text-center p-3 bg-brand-cream rounded"><p className="text-xs text-brand-muted">Fator geração</p><p className="text-xl font-bold text-brand-ink">{geo.fator_geracao_medio}</p></div>
               </div>
             )}
             <PlanejadorTelhado panos={panos} onChange={() => {}} bloqueado />
             {panos.some(p => p.layout_preview) && (
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {panos.filter(p => p.layout_preview).map((p, i) => (
-                  <div key={i} className="border border-slate-200 rounded-lg p-2">
-                    <p className="text-xs font-semibold text-slate-600 mb-1">{p.nome}</p>
+                  <div key={i} className="border border-brand-line rounded-lg p-2">
+                    <p className="text-xs font-semibold text-brand-muted mb-1">{p.nome}</p>
                     <PreviewLayoutPano pano={p} compacto />
                   </div>
                 ))}
@@ -594,7 +594,7 @@ function AbaLayout({ projeto }) {
             )}
           </>
         ) : (
-          <p className="text-slate-600">Nenhum layout geoespacial registrado para este projeto.</p>
+          <p className="text-brand-muted">Nenhum layout geoespacial registrado para este projeto.</p>
         )}
       </CardBody>
     </Card>
@@ -606,7 +606,7 @@ function AbaBESS() {
     <Card>
       <CardHeader>Sistema de Armazenamento (BESS)</CardHeader>
       <CardBody>
-        <p className="text-slate-600">BESS em desenvolvimento...</p>
+        <p className="text-brand-muted">BESS em desenvolvimento...</p>
       </CardBody>
     </Card>
   )
@@ -620,20 +620,20 @@ function AbaFinanceiro({ projeto }) {
         {projeto.dimensionamento ? (
           <div className="grid grid-cols-3 gap-4">
             <div className="p-4 bg-emerald-50 rounded">
-              <p className="text-sm text-slate-600">Economia Anual</p>
+              <p className="text-sm text-brand-muted">Economia Anual</p>
               <p className="text-2xl font-bold text-emerald-600">R$ {parseFloat(projeto.dimensionamento.economiaAnual).toLocaleString('pt-BR')}</p>
             </div>
             <div className="p-4 bg-emerald-50 rounded">
-              <p className="text-sm text-slate-600">Payback</p>
+              <p className="text-sm text-brand-muted">Payback</p>
               <p className="text-2xl font-bold text-emerald-600">{projeto.dimensionamento.payback} anos</p>
             </div>
             <div className="p-4 bg-emerald-50 rounded">
-              <p className="text-sm text-slate-600">Economia 25 anos</p>
+              <p className="text-sm text-brand-muted">Economia 25 anos</p>
               <p className="text-2xl font-bold text-emerald-600">R$ {(parseFloat(projeto.dimensionamento.economiaAnual) * 25).toLocaleString('pt-BR')}</p>
             </div>
           </div>
         ) : (
-          <p className="text-slate-600">Aguardando dimensionamento...</p>
+          <p className="text-brand-muted">Aguardando dimensionamento...</p>
         )}
       </CardBody>
     </Card>

@@ -8,7 +8,7 @@ import MedicoesAtivoCard from '../components/fv/MedicoesAtivoCard'
 import GarantiaCard from '../components/fv/GarantiaCard'
 
 const STATUS_COR = {
-  planejado: 'bg-slate-100 text-slate-700',
+  planejado: 'bg-brand-subtle text-brand-ink',
   instalado: 'bg-blue-100 text-blue-700',
   operacional: 'bg-green-100 text-green-700',
   manutencao: 'bg-amber-100 text-amber-700',
@@ -18,9 +18,9 @@ const STATUS_COR = {
 
 function Linha({ rotulo, valor }) {
   return (
-    <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
-      <span className="text-slate-500 text-sm">{rotulo}</span>
-      <span className="text-slate-900 text-sm font-medium text-right break-all">{valor ?? '—'}</span>
+    <div className="flex justify-between gap-3 py-1.5 border-b border-brand-line last:border-0">
+      <span className="text-brand-muted text-sm">{rotulo}</span>
+      <span className="text-brand-ink text-sm font-medium text-right break-all">{valor ?? '—'}</span>
     </div>
   )
 }
@@ -63,7 +63,7 @@ function MonitoramentoCard({ ativoId }) {
   return (
     <div className="bg-white rounded-2xl shadow p-5">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-xs font-semibold text-slate-400 uppercase">Monitoramento</div>
+        <div className="text-xs font-semibold text-brand-muted uppercase">Monitoramento</div>
         {!editar && <button onClick={() => { setEditar(true); setForm({}); setMsg(null) }} className="text-emerald-700 text-xs font-semibold">Editar</button>}
       </div>
       {msg && <div className="text-xs text-emerald-700 mb-2">{msg}</div>}
@@ -82,15 +82,15 @@ function MonitoramentoCard({ ativoId }) {
         <div className="space-y-2">
           {MON_CAMPOS.map(([k, rotulo]) => (
             <label key={k} className="block">
-              <span className="text-xs text-slate-500">{rotulo}</span>
+              <span className="text-xs text-brand-muted">{rotulo}</span>
               <input type={k === 'senha' ? 'password' : 'text'} value={form[k] ?? ''} autoComplete="off"
                 onChange={(e) => setForm(f => ({ ...f, [k]: e.target.value }))}
                 placeholder={k === 'senha' && mon?.senha_definida ? '(manter atual)' : (k === 'usuario' && mon?.usuario_definido ? '(manter atual)' : '')}
-                className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm" />
             </label>
           ))}
           <div className="flex gap-2 pt-1">
-            <button onClick={() => setEditar(false)} className="flex-1 border border-slate-200 text-slate-600 py-2.5 rounded-xl">Cancelar</button>
+            <button onClick={() => setEditar(false)} className="flex-1 border border-brand-line text-brand-muted py-2.5 rounded-xl">Cancelar</button>
             <button onClick={salvar} disabled={salvando} className="flex-1 bg-emerald-600 text-white font-semibold py-2.5 rounded-xl disabled:opacity-50">{salvando ? 'Salvando…' : 'Salvar'}</button>
           </div>
         </div>
@@ -166,19 +166,19 @@ export default function AtivoQR() {
   const c = dados?.ativo?.conectividade
 
   return (
-    <div className="min-h-screen bg-slate-50 flex justify-center p-4">
+    <div className="min-h-screen bg-brand-cream flex justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-4">
           <div className="text-xs font-semibold tracking-widest text-emerald-600">FORTE SOLAR · GÊMEO DIGITAL</div>
-          <div className="font-mono text-lg font-bold text-slate-800">{qr}</div>
+          <div className="font-mono text-lg font-bold text-brand-ink">{qr}</div>
         </div>
 
-        {carregando && <div className="text-center text-slate-500 py-10">Carregando…</div>}
+        {carregando && <div className="text-center text-brand-muted py-10">Carregando…</div>}
         {erro && (
           <div className="bg-white rounded-2xl shadow p-6 text-center">
             <div className="text-4xl mb-2">🔍</div>
             <div className="text-red-600 font-semibold">{erro}</div>
-            <div className="text-slate-500 text-sm mt-1">Verifique o código {qr}.</div>
+            <div className="text-brand-muted text-sm mt-1">Verifique o código {qr}.</div>
           </div>
         )}
 
@@ -186,15 +186,15 @@ export default function AtivoQR() {
           <div className="space-y-4">
             <div className="bg-white rounded-2xl shadow p-5 flex flex-col items-center">
               <img src={`/api/ativos/qr/${encodeURIComponent(qr)}/render.svg`} alt={`QR ${qr}`}
-                width={200} height={200} className="border border-slate-100 rounded-lg" />
-              <span className={`mt-3 px-3 py-1 rounded-full text-xs font-semibold uppercase ${STATUS_COR[dados.ativo?.status] || 'bg-slate-100 text-slate-600'}`}>
+                width={200} height={200} className="border border-brand-line rounded-lg" />
+              <span className={`mt-3 px-3 py-1 rounded-full text-xs font-semibold uppercase ${STATUS_COR[dados.ativo?.status] || 'bg-brand-subtle text-brand-muted'}`}>
                 {dados.ativo?.status || '—'}
               </span>
             </div>
 
             <div className="bg-white rounded-2xl shadow p-5">
-              <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Equipamento (instalado)</div>
-              <div className="text-lg font-bold text-slate-900">{dados.ativo?.fabricante} {dados.ativo?.modelo}</div>
+              <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Equipamento (instalado)</div>
+              <div className="text-lg font-bold text-brand-ink">{dados.ativo?.fabricante} {dados.ativo?.modelo}</div>
               <div className="mt-2">
                 <Linha rotulo="Tipo" valor={dados.ativo?.tipo} />
                 <Linha rotulo="Nº de série" valor={dados.ativo?.numero_serie} />
@@ -205,7 +205,7 @@ export default function AtivoQR() {
 
             {/* Dados de rede (as-built) */}
             <div className="bg-white rounded-2xl shadow p-5">
-              <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Conectividade</div>
+              <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Conectividade</div>
               <Linha rotulo="MAC" valor={c?.mac_wifi} />
               <Linha rotulo="Wi‑Fi SSID" valor={c?.wifi_ssid} />
               <Linha rotulo="Firmware" valor={c?.firmware} />
@@ -214,7 +214,7 @@ export default function AtivoQR() {
             </div>
 
             <div className="bg-white rounded-2xl shadow p-5">
-              <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Projeto / Arranjo</div>
+              <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Projeto / Arranjo</div>
               <Linha rotulo="Projeto" valor={dados.projeto?.nome} />
               <Linha rotulo="Arranjo" valor={dados.arranjo?.rotulo || dados.arranjo?.id} />
               {dados.projeto?.documentacao_externa?.pasta_principal && (
@@ -240,7 +240,7 @@ export default function AtivoQR() {
                   📷 Escanear etiqueta
                 </button>
                 <button onClick={() => { setEditar(true); setMsg(null) }}
-                  className="w-full border border-slate-200 text-slate-600 py-2.5 rounded-2xl">
+                  className="w-full border border-brand-line text-brand-muted py-2.5 rounded-2xl">
                   Registrar manualmente
                 </button>
               </div>
@@ -251,23 +251,23 @@ export default function AtivoQR() {
             {editar && (
               <div className="bg-white rounded-2xl shadow p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-slate-400 uppercase">Comissionamento</div>
+                  <div className="text-xs font-semibold text-brand-muted uppercase">Comissionamento</div>
                   <button onClick={() => setScanAberto(true)} className="text-emerald-700 text-xs font-semibold">📷 Escanear</button>
                 </div>
                 {CAMPOS.map(([k, rotulo]) => (
                   <label key={k} className="block">
-                    <span className="text-xs text-slate-500">{rotulo}</span>
+                    <span className="text-xs text-brand-muted">{rotulo}</span>
                     <input
                       type={k === 'wifi_senha' ? 'password' : 'text'}
                       value={form[k] ?? ''} onChange={(e) => setForm(f => ({ ...f, [k]: e.target.value }))}
                       placeholder={k === 'wifi_senha' && c?.senha_definida ? '(manter atual)' : ''}
                       autoComplete="off"
-                      className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                      className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
                     />
                   </label>
                 ))}
                 <div className="flex gap-2 pt-1">
-                  <button onClick={() => { setEditar(false); setMsg(null) }} className="flex-1 border border-slate-200 text-slate-600 py-2.5 rounded-xl">Cancelar</button>
+                  <button onClick={() => { setEditar(false); setMsg(null) }} className="flex-1 border border-brand-line text-brand-muted py-2.5 rounded-xl">Cancelar</button>
                   <button onClick={salvar} disabled={salvando} className="flex-1 bg-emerald-600 text-white font-semibold py-2.5 rounded-xl disabled:opacity-50">
                     {salvando ? 'Salvando…' : 'Salvar'}
                   </button>
@@ -284,15 +284,15 @@ export default function AtivoQR() {
             {/* Histórico */}
             {dados.ativo?.historico?.length > 0 && (
               <div className="bg-white rounded-2xl shadow p-5">
-                <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Histórico</div>
+                <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Histórico</div>
                 {dados.ativo.historico.slice().reverse().map((h, i) => (
-                  <div key={i} className="text-sm text-slate-600 py-1.5 border-b border-slate-100 last:border-0">
-                    <div><span className="font-medium text-slate-800">{h.tipo}</span>
-                      <span className="text-slate-400"> · {h.usuario || '—'} · {h.data ? new Date(h.data).toLocaleDateString('pt-BR') : ''}</span></div>
+                  <div key={i} className="text-sm text-brand-muted py-1.5 border-b border-brand-line last:border-0">
+                    <div><span className="font-medium text-brand-ink">{h.tipo}</span>
+                      <span className="text-brand-muted"> · {h.usuario || '—'} · {h.data ? new Date(h.data).toLocaleDateString('pt-BR') : ''}</span></div>
                     {h.status_de && h.status_para && h.status_de !== h.status_para && (
-                      <div className="text-xs text-slate-500">status: {h.status_de} → {h.status_para}</div>)}
+                      <div className="text-xs text-brand-muted">status: {h.status_de} → {h.status_para}</div>)}
                     {Array.isArray(h.alteracoes) && h.alteracoes.map((a, j) => (
-                      <div key={j} className="text-xs text-slate-500">{a.campo}: <span className="line-through text-slate-400">{String(a.de ?? '—')}</span> → {String(a.para ?? '—')}</div>
+                      <div key={j} className="text-xs text-brand-muted">{a.campo}: <span className="line-through text-brand-muted">{String(a.de ?? '—')}</span> → {String(a.para ?? '—')}</div>
                     ))}
                   </div>
                 ))}

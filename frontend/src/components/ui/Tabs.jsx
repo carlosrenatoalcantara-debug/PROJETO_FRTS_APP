@@ -1,6 +1,6 @@
 export default function Tabs({ abas, abaAtiva, onChange, className = '' }) {
   return (
-    <div className={`flex gap-1 border-b border-slate-200 ${className}`}>
+    <div className={`flex gap-1 border-b border-brand-line ${className}`}>
       {abas.map(aba => (
         <button
           key={aba.id}
@@ -10,7 +10,7 @@ export default function Tabs({ abas, abaAtiva, onChange, className = '' }) {
             border-b-2 -mb-px transition-colors
             ${abaAtiva === aba.id
               ? 'border-[var(--cor-primaria,#f97316)] text-[var(--cor-primaria,#f97316)] bg-white'
-              : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+              : 'border-transparent text-brand-muted hover:text-brand-ink hover:bg-brand-cream'
             }
           `}
         >

@@ -56,8 +56,8 @@ export default function DashboardComercial({ projetos = [] }) {
   const pipelineEntries = Object.entries(m.pipeline || {}).filter(([, v]) => v > 0)
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-      <p className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+    <div className="bg-white border border-brand-line rounded-xl p-4 space-y-3">
+      <p className="text-sm font-semibold text-brand-ink flex items-center gap-1.5">
         <TrendingUp size={16} className="text-indigo-600" /> Dashboard Comercial
       </p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -69,14 +69,14 @@ export default function DashboardComercial({ projetos = [] }) {
 
       {funilEntries.length > 0 && (
         <div>
-          <p className="text-xs text-slate-500 mb-1.5 flex items-center gap-1"><FunnelIcon size={12} /> Funil comercial</p>
+          <p className="text-xs text-brand-muted mb-1.5 flex items-center gap-1"><FunnelIcon size={12} /> Funil comercial</p>
           <div className="flex flex-wrap gap-2">
             {funilEntries.map(([k, v]) => {
               const cfg = getWorkflowConfig(k)
               return (
                 <span key={k} className="flex items-center gap-1.5">
                   <Badge cor={cfg.cor}>{cfg.label}</Badge>
-                  <span className="text-xs font-semibold text-slate-700">{v}</span>
+                  <span className="text-xs font-semibold text-brand-ink">{v}</span>
                 </span>
               )
             })}
@@ -86,14 +86,14 @@ export default function DashboardComercial({ projetos = [] }) {
 
       {pipelineEntries.length > 0 && (
         <div>
-          <p className="text-xs text-slate-500 mb-1.5 flex items-center gap-1"><Users size={12} /> Pipeline CRM</p>
+          <p className="text-xs text-brand-muted mb-1.5 flex items-center gap-1"><Users size={12} /> Pipeline CRM</p>
           <div className="flex flex-wrap gap-2">
             {pipelineEntries.map(([k, v]) => {
               const cfg = getPipelineConfig(k)
               return (
                 <span key={k} className="flex items-center gap-1.5">
                   <Badge cor={cfg.cor}>{cfg.label}</Badge>
-                  <span className="text-xs font-semibold text-slate-700">{v}</span>
+                  <span className="text-xs font-semibold text-brand-ink">{v}</span>
                 </span>
               )
             })}
@@ -106,9 +106,9 @@ export default function DashboardComercial({ projetos = [] }) {
 
 function KPI({ icone: Icone, titulo, valor }) {
   return (
-    <div className="bg-slate-50 rounded-lg p-3">
-      <p className="text-xs text-slate-500 flex items-center gap-1"><Icone size={12} /> {titulo}</p>
-      <p className="text-lg font-bold text-slate-900 mt-0.5">{valor}</p>
+    <div className="bg-brand-cream rounded-lg p-3">
+      <p className="text-xs text-brand-muted flex items-center gap-1"><Icone size={12} /> {titulo}</p>
+      <p className="text-lg font-bold text-brand-ink mt-0.5">{valor}</p>
     </div>
   )
 }

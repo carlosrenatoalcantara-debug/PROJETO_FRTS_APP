@@ -124,8 +124,8 @@ export default function UnifilarFV({ projeto }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Diagrama Unifilar</h2>
-          <p className="text-sm text-slate-600 mt-1">Esquema técnico do sistema fotovoltaico</p>
+          <h2 className="text-2xl font-bold text-brand-ink">Diagrama Unifilar</h2>
+          <p className="text-sm text-brand-muted mt-1">Esquema técnico do sistema fotovoltaico</p>
         </div>
         <Zap size={32} className="text-yellow-500" />
       </div>
@@ -163,7 +163,7 @@ export default function UnifilarFV({ projeto }) {
         {/* S8.1.1: origem explícita (sem fallback silencioso) */}
         {origem === 'snapshot' && <span className="text-xs text-emerald-700">A partir do snapshot congelado ✓</span>}
         {origem === 'dados_atuais' && <span className="text-xs text-amber-700">Gerado dos dados atuais (não é o snapshot congelado)</span>}
-        {ativos.length > 0 && <span className="text-xs text-slate-500">{ativos.length} ativo{ativos.length !== 1 ? 's' : ''} vinculado{ativos.length !== 1 ? 's' : ''}</span>}
+        {ativos.length > 0 && <span className="text-xs text-brand-muted">{ativos.length} ativo{ativos.length !== 1 ? 's' : ''} vinculado{ativos.length !== 1 ? 's' : ''}</span>}
       </div>
 
       {erro && (
@@ -193,9 +193,9 @@ export default function UnifilarFV({ projeto }) {
 
       {/* O que o motor teve de assumir, dito por extenso. */}
       {unifilar && lacunas.length > 0 && (
-        <Card className="bg-slate-50 border border-slate-300">
+        <Card className="bg-brand-cream border border-brand-line">
           <CardBody>
-            <p className="text-xs text-slate-700">
+            <p className="text-xs text-brand-ink">
               <span className="font-semibold">Assumido pelo motor:</span>{' '}
               {lacunas.map((l) => (typeof l === 'string' ? l : l?.campo ?? '')).filter(Boolean).join(' · ')}
             </p>
@@ -231,7 +231,7 @@ export default function UnifilarFV({ projeto }) {
           <CardBody>
             {/* FV-08: usar <div> e não <svg> para evitar SVG aninhado */}
             <div
-              className="overflow-auto bg-slate-50 rounded-lg border border-slate-200 p-4"
+              className="overflow-auto bg-brand-cream rounded-lg border border-brand-line p-4"
               dangerouslySetInnerHTML={{ __html: unifilar }}
               onClick={handleSVGClick}
             />
@@ -240,11 +240,11 @@ export default function UnifilarFV({ projeto }) {
       )}
 
       {!unifilar && !carregando && (
-        <Card className="bg-slate-50 border-2 border-dashed border-slate-300">
+        <Card className="bg-brand-cream border-2 border-dashed border-brand-line">
           <CardBody className="text-center py-12">
-            <Zap size={48} className="mx-auto text-slate-400 mb-4" />
-            <p className="text-slate-600">Clique em "Gerar Unifilar Automático" para criar o diagrama técnico</p>
-            <p className="text-sm text-slate-500 mt-2">O diagrama mostrará toda a configuração elétrica do sistema</p>
+            <Zap size={48} className="mx-auto text-brand-muted mb-4" />
+            <p className="text-brand-muted">Clique em "Gerar Unifilar Automático" para criar o diagrama técnico</p>
+            <p className="text-sm text-brand-muted mt-2">O diagrama mostrará toda a configuração elétrica do sistema</p>
           </CardBody>
         </Card>
       )}

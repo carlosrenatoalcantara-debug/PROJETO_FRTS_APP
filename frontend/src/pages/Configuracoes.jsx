@@ -116,14 +116,14 @@ function ConfiguracaoEmpresa() {
     } catch (err) { falhou(err) }
   }
 
-  const inp = 'w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500'
-  const lab = 'text-sm font-medium text-slate-700 block mb-1'
+  const inp = 'w-full px-3 py-2 rounded-lg border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+  const lab = 'text-sm font-medium text-brand-ink block mb-1'
 
   return (
     <Card>
       <CardHeader className="flex items-center gap-2">
         <DollarSign size={18} className="text-blue-600" />
-        <h3 className="font-semibold text-slate-900">Empresa & Responsável Técnico (S7.1)</h3>
+        <h3 className="font-semibold text-brand-ink">Empresa & Responsável Técnico (S7.1)</h3>
       </CardHeader>
       <CardBody>
         {!carregado && (
@@ -136,7 +136,7 @@ function ConfiguracaoEmpresa() {
         <form onSubmit={salvarTudo} className="space-y-5">
           {/* Empresa */}
           <div>
-            <p className="text-sm font-semibold text-slate-700 mb-2">Dados da Empresa</p>
+            <p className="text-sm font-semibold text-brand-ink mb-2">Dados da Empresa</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label className={lab}>Razão Social</label><input className={inp} value={form.razaoSocial} onChange={e => setF('razaoSocial', e.target.value)} /></div>
               <div><label className={lab}>Nome Fantasia</label><input className={inp} value={form.nomeFantasia} onChange={e => setF('nomeFantasia', e.target.value)} /></div>
@@ -156,9 +156,9 @@ function ConfiguracaoEmpresa() {
           </div>
 
           {/* Representante legal — assina o contrato pela empresa */}
-          <div className="pt-4 border-t border-slate-100">
-            <p className="text-sm font-semibold text-slate-700 mb-1">Representante legal</p>
-            <p className="text-xs text-slate-500 mb-2">Quem assina os contratos pela empresa.</p>
+          <div className="pt-4 border-t border-brand-line">
+            <p className="text-sm font-semibold text-brand-ink mb-1">Representante legal</p>
+            <p className="text-xs text-brand-muted mb-2">Quem assina os contratos pela empresa.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div><label className={lab}>Nome</label><input className={inp} value={form.representanteNome} onChange={e => setF('representanteNome', e.target.value)} /></div>
               <div><label className={lab}>CPF</label><input className={inp} value={form.representanteCpf} onChange={e => setF('representanteCpf', e.target.value)} /></div>
@@ -167,8 +167,8 @@ function ConfiguracaoEmpresa() {
           </div>
 
           {/* Responsável Técnico */}
-          <div className="pt-4 border-t border-slate-100">
-            <p className="text-sm font-semibold text-slate-700 mb-2">Responsável Técnico</p>
+          <div className="pt-4 border-t border-brand-line">
+            <p className="text-sm font-semibold text-brand-ink mb-2">Responsável Técnico</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label className={lab}>Nome</label><input className={inp} value={rt.nome} onChange={e => setR('nome', e.target.value)} /></div>
               <div className="grid grid-cols-2 gap-3">
@@ -186,20 +186,20 @@ function ConfiguracaoEmpresa() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button type="submit" disabled={!carregado} className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium"><Save size={16} /> Salvar dados</button>
+            <button type="submit" disabled={!carregado} className="flex items-center gap-2 px-5 py-2 bg-brand-forest hover:bg-brand-forestHover disabled:opacity-50 text-white rounded-lg text-sm font-medium"><Save size={16} /> Salvar dados</button>
             {salvo && <span className={`flex items-center gap-1 text-sm font-medium ${salvo.startsWith('Erro') ? 'text-red-700' : 'text-emerald-700'}`}>{!salvo.startsWith('Erro') && <Check size={16} />} {salvo}</span>}
           </div>
         </form>
 
         {/* Identidade Visual + Uploads */}
-        <div className="pt-5 mt-5 border-t border-slate-100">
-          <p className="text-sm font-semibold text-slate-700 mb-2">Identidade Visual & Documentos</p>
+        <div className="pt-5 mt-5 border-t border-brand-line">
+          <p className="text-sm font-semibold text-brand-ink mb-2">Identidade Visual & Documentos</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <UploadCampo label="Logomarca" valor={empresa.logo} onFile={f => onUpload('logo', f)} accept="image/*" />
             <UploadCampo label="Logomarca reduzida" valor={empresa.logoReduzida} onFile={f => onUpload('logoReduzida', f)} accept="image/*" />
             <div className="flex items-center gap-3">
-              <div><label className={lab}>Cor principal</label><input type="color" value={empresa.corPrimaria} disabled={!carregado} onChange={e => salvarBranding({ corPrimaria: e.target.value }).catch(falhou)} className="h-9 w-16 rounded border border-slate-300" /></div>
-              <div><label className={lab}>Cor secundária</label><input type="color" value={empresa.corSecundaria} disabled={!carregado} onChange={e => salvarBranding({ corSecundaria: e.target.value }).catch(falhou)} className="h-9 w-16 rounded border border-slate-300" /></div>
+              <div><label className={lab}>Cor principal</label><input type="color" value={empresa.corPrimaria} disabled={!carregado} onChange={e => salvarBranding({ corPrimaria: e.target.value }).catch(falhou)} className="h-9 w-16 rounded border border-brand-line" /></div>
+              <div><label className={lab}>Cor secundária</label><input type="color" value={empresa.corSecundaria} disabled={!carregado} onChange={e => salvarBranding({ corSecundaria: e.target.value }).catch(falhou)} className="h-9 w-16 rounded border border-brand-line" /></div>
             </div>
             <UploadCampo label="Assinatura digital" valor={up.assinatura} onFile={f => onUpload('assinatura', f)} accept="image/*" />
             <UploadCampo label="Carimbo técnico" valor={up.carimbo} onFile={f => onUpload('carimbo', f)} accept="image/*" />
@@ -207,7 +207,7 @@ function ConfiguracaoEmpresa() {
             <UploadCampo label="Documento técnico (+)" onFile={f => onUpload('documentos', f)} accept="application/pdf,image/*" arquivo />
           </div>
           {up.documentos?.length > 0 && (
-            <p className="text-xs text-slate-500 mt-2">{up.documentos.length} documento(s) técnico(s) anexado(s).</p>
+            <p className="text-xs text-brand-muted mt-2">{up.documentos.length} documento(s) técnico(s) anexado(s).</p>
           )}
         </div>
       </CardBody>
@@ -218,12 +218,12 @@ function ConfiguracaoEmpresa() {
 function UploadCampo({ label, valor, onFile, accept, arquivo }) {
   return (
     <div>
-      <label className="text-sm font-medium text-slate-700 block mb-1">{label}</label>
+      <label className="text-sm font-medium text-brand-ink block mb-1">{label}</label>
       <div className="flex items-center gap-2">
-        {valor && !arquivo && <img src={valor} alt={label} className="h-9 w-9 object-contain rounded border border-slate-200 bg-white" />}
+        {valor && !arquivo && <img src={valor} alt={label} className="h-9 w-9 object-contain rounded border border-brand-line bg-white" />}
         {valor && arquivo && <span className="text-xs text-emerald-600">✓ enviado</span>}
         <input type="file" accept={accept} onChange={e => onFile(e.target.files?.[0])}
-          className="text-xs file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-slate-100 file:text-slate-600" />
+          className="text-xs file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-brand-subtle file:text-brand-muted" />
       </div>
     </div>
   )
@@ -240,7 +240,7 @@ function DadosBancariosCard() {
   const [rascunho, setRascunho] = useState(contas)
   const [salvo, setSalvo] = useState('')
 
-  const inp = 'w-full px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500'
+  const inp = 'w-full px-2 py-1.5 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 
   function iniciar() { setRascunho(contas.length ? contas : [contaVazia()]); setEditando(true) }
   function contaVazia() { return { banco: '', agencia: '', conta: '', tipo_conta: 'Corrente', pix: '', titular: '', documento: '' } }
@@ -263,7 +263,7 @@ function DadosBancariosCard() {
       <CardHeader className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <DollarSign size={18} className="text-emerald-600" />
-          <h3 className="font-semibold text-slate-900">Dados Bancários</h3>
+          <h3 className="font-semibold text-brand-ink">Dados Bancários</h3>
         </div>
         {!editando && completo && (
           <button onClick={iniciar} className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-sm font-medium"><Plus size={14} /> Gerenciar</button>
@@ -276,18 +276,18 @@ function DadosBancariosCard() {
 
         {!editando && (
           contas.length === 0 ? (
-            <p className="text-sm text-slate-400">Nenhuma conta cadastrada.</p>
+            <p className="text-sm text-brand-muted">Nenhuma conta cadastrada.</p>
           ) : (
             <div className="space-y-2">
               {contas.map((c, i) => {
                 const v = mascararDadosBancarios(c, perfil, anonimo)
                 return (
-                  <div key={i} className="text-sm border border-slate-100 rounded p-2 flex flex-wrap gap-x-4 gap-y-1">
-                    <span className="font-medium text-slate-700">{v.banco || '—'}</span>
-                    <span className="text-slate-500">Ag. {v.agencia || '—'}</span>
-                    <span className="text-slate-500">Conta {v.conta || '—'} ({v.tipo_conta || '—'})</span>
-                    {v.pix && <span className="text-slate-500">PIX {v.pix}</span>}
-                    {v.titular && <span className="text-slate-500">{v.titular}</span>}
+                  <div key={i} className="text-sm border border-brand-line rounded p-2 flex flex-wrap gap-x-4 gap-y-1">
+                    <span className="font-medium text-brand-ink">{v.banco || '—'}</span>
+                    <span className="text-brand-muted">Ag. {v.agencia || '—'}</span>
+                    <span className="text-brand-muted">Conta {v.conta || '—'} ({v.tipo_conta || '—'})</span>
+                    {v.pix && <span className="text-brand-muted">PIX {v.pix}</span>}
+                    {v.titular && <span className="text-brand-muted">{v.titular}</span>}
                   </div>
                 )
               })}
@@ -298,26 +298,26 @@ function DadosBancariosCard() {
         {editando && (
           <div className="space-y-3">
             {rascunho.map((c, i) => (
-              <div key={i} className="grid grid-cols-2 sm:grid-cols-4 gap-2 border border-slate-100 rounded p-2">
-                <div><label className="text-[11px] text-slate-500">Banco</label><input className={inp} value={c.banco} onChange={(e) => setCampo(i, 'banco', e.target.value)} /></div>
-                <div><label className="text-[11px] text-slate-500">Agência</label><input className={inp} value={c.agencia} onChange={(e) => setCampo(i, 'agencia', e.target.value)} /></div>
-                <div><label className="text-[11px] text-slate-500">Conta</label><input className={inp} value={c.conta} onChange={(e) => setCampo(i, 'conta', e.target.value)} /></div>
+              <div key={i} className="grid grid-cols-2 sm:grid-cols-4 gap-2 border border-brand-line rounded p-2">
+                <div><label className="text-[11px] text-brand-muted">Banco</label><input className={inp} value={c.banco} onChange={(e) => setCampo(i, 'banco', e.target.value)} /></div>
+                <div><label className="text-[11px] text-brand-muted">Agência</label><input className={inp} value={c.agencia} onChange={(e) => setCampo(i, 'agencia', e.target.value)} /></div>
+                <div><label className="text-[11px] text-brand-muted">Conta</label><input className={inp} value={c.conta} onChange={(e) => setCampo(i, 'conta', e.target.value)} /></div>
                 <div>
-                  <label className="text-[11px] text-slate-500">Tipo</label>
+                  <label className="text-[11px] text-brand-muted">Tipo</label>
                   <select className={inp} value={c.tipo_conta} onChange={(e) => setCampo(i, 'tipo_conta', e.target.value)}>
                     {TIPOS_CONTA.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
-                <div><label className="text-[11px] text-slate-500">PIX</label><input className={inp} value={c.pix} onChange={(e) => setCampo(i, 'pix', e.target.value)} /></div>
-                <div><label className="text-[11px] text-slate-500">Titular</label><input className={inp} value={c.titular} onChange={(e) => setCampo(i, 'titular', e.target.value)} /></div>
-                <div><label className="text-[11px] text-slate-500">CPF/CNPJ</label><input className={inp} value={c.documento} onChange={(e) => setCampo(i, 'documento', e.target.value)} /></div>
+                <div><label className="text-[11px] text-brand-muted">PIX</label><input className={inp} value={c.pix} onChange={(e) => setCampo(i, 'pix', e.target.value)} /></div>
+                <div><label className="text-[11px] text-brand-muted">Titular</label><input className={inp} value={c.titular} onChange={(e) => setCampo(i, 'titular', e.target.value)} /></div>
+                <div><label className="text-[11px] text-brand-muted">CPF/CNPJ</label><input className={inp} value={c.documento} onChange={(e) => setCampo(i, 'documento', e.target.value)} /></div>
                 <div className="flex items-end"><button onClick={() => remover(i)} className="text-red-500 hover:text-red-700 text-xs flex items-center gap-1"><Trash2 size={14} /> Remover</button></div>
               </div>
             ))}
             <div className="flex items-center gap-3">
               <button onClick={adicionar} className="text-sm text-emerald-700 hover:text-emerald-800 flex items-center gap-1"><Plus size={14} /> Adicionar conta</button>
               <button onClick={salvar} className="flex items-center gap-1 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-sm font-medium"><Save size={14} /> Salvar</button>
-              <button onClick={cancelar} className="text-sm text-slate-500 hover:text-slate-700">Cancelar</button>
+              <button onClick={cancelar} className="text-sm text-brand-muted hover:text-brand-ink">Cancelar</button>
             </div>
           </div>
         )}
@@ -338,14 +338,14 @@ export const ABAS_CONFIG = [
 function AbasConfiguracoes({ aba, trocar }) {
   return (
     <div role="tablist" aria-label="Seções das configurações"
-      className="sticky -top-6 z-20 flex gap-1 overflow-x-auto border-b border-slate-300 bg-slate-100 px-3 pt-2">
+      className="sticky -top-6 z-20 flex gap-1 overflow-x-auto border-b border-brand-line bg-brand-subtle px-3 pt-2">
       {ABAS_CONFIG.map((a) => {
         const on = a.chave === aba
         return (
           <button key={a.chave} type="button" role="tab" aria-selected={on} onClick={() => trocar(a.chave)}
             className={`-mb-px shrink-0 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-sm transition ${
-              on ? 'border-slate-300 bg-white font-medium text-slate-900'
-                : 'border-transparent text-slate-600 hover:bg-white/60'}`}>
+              on ? 'border-brand-line bg-white font-medium text-brand-ink'
+                : 'border-transparent text-brand-muted hover:bg-white/60'}`}>
             {a.rotulo}
           </button>
         )
@@ -687,13 +687,13 @@ export default function Configuracoes() {
       <div className="flex items-center gap-4">
         <button
           onClick={() => navigate('/')}
-          className="p-2 rounded-lg hover:bg-slate-100"
+          className="p-2 rounded-lg hover:bg-brand-subtle"
         >
-          <ArrowLeft size={20} className="text-slate-600" />
+          <ArrowLeft size={20} className="text-brand-muted" />
         </button>
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Configurações</h1>
-          <p className="text-sm text-slate-600">Empresa, financeiro, templates e acessos</p>
+          <h1 className="text-3xl font-bold text-brand-ink">Configurações</h1>
+          <p className="text-sm text-brand-muted">Empresa, financeiro, templates e acessos</p>
         </div>
       </div>
 
@@ -778,12 +778,12 @@ export default function Configuracoes() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-slate-900">Chaves de API Ativas</h2>
-              <p className="text-sm text-slate-600 mt-1">Gerenciar suas credenciais de integração</p>
+              <h2 className="font-semibold text-brand-ink">Chaves de API Ativas</h2>
+              <p className="text-sm text-brand-muted mt-1">Gerenciar suas credenciais de integração</p>
             </div>
             <button
               onClick={() => setTelaFormulario(!telaFormulario)}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+              className="flex items-center gap-2 px-4 py-2 bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover transition"
             >
               <Plus size={18} />
               {telaFormulario ? 'Cancelar' : 'Adicionar Chave'}
@@ -793,32 +793,32 @@ export default function Configuracoes() {
         <CardBody>
           {carregandoChaves ? (
             <div className="flex items-center justify-center py-8">
-              <Loader size={20} className="animate-spin text-slate-400" />
-              <span className="ml-2 text-slate-600">Carregando...</span>
+              <Loader size={20} className="animate-spin text-brand-muted" />
+              <span className="ml-2 text-brand-muted">Carregando...</span>
             </div>
           ) : chavesSeguras.length === 0 && !telaFormulario ? (
             <div className="py-8 text-center">
               <Lock size={32} className="mx-auto text-slate-300 mb-2" />
-              <p className="text-slate-600">Nenhuma chave de API configurada ainda</p>
-              <p className="text-sm text-slate-500 mt-1">Adicione as primeiras credenciais para começar</p>
+              <p className="text-brand-muted">Nenhuma chave de API configurada ainda</p>
+              <p className="text-sm text-brand-muted mt-1">Adicione as primeiras credenciais para começar</p>
             </div>
           ) : (
             <div className="space-y-4">
               {chavesSeguras.map(chave => {
                 const info = getIntegrationInfo(chave.integrationName)
                 return (
-                  <div key={chave.keyId} className="border border-slate-200 rounded-lg p-4 hover:shadow-sm transition">
+                  <div key={chave.keyId} className="border border-brand-line rounded-lg p-4 hover:shadow-sm transition">
                     <div className="flex items-start justify-between mb-3">
                       <div>
-                        <h3 className="font-medium text-slate-900">{info.nome || chave.integrationName}</h3>
+                        <h3 className="font-medium text-brand-ink">{info.nome || chave.integrationName}</h3>
                         {chave.description && (
-                          <p className="text-sm text-slate-600 mt-1">{chave.description}</p>
+                          <p className="text-sm text-brand-muted mt-1">{chave.description}</p>
                         )}
                       </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => rotacionarChave(chave.keyId)}
-                          className="p-2 text-slate-600 hover:bg-slate-100 rounded transition"
+                          className="p-2 text-brand-muted hover:bg-brand-subtle rounded transition"
                           title="Rotacionar chave"
                         >
                           <ToggleRight size={18} />
@@ -834,19 +834,19 @@ export default function Configuracoes() {
                     </div>
 
                     {/* Info da Chave */}
-                    <div className="bg-slate-50 rounded-lg p-3 mb-3 space-y-2">
+                    <div className="bg-brand-cream rounded-lg p-3 mb-3 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-slate-700">Chave:</span>
-                        <span className="font-mono text-sm text-slate-900">{chave.maskedKey}</span>
+                        <span className="text-sm font-medium text-brand-ink">Chave:</span>
+                        <span className="font-mono text-sm text-brand-ink">{chave.maskedKey}</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-slate-700">Criada:</span>
-                        <span className="text-sm text-slate-600">{new Date(chave.createdAt).toLocaleDateString('pt-BR')}</span>
+                        <span className="text-sm font-medium text-brand-ink">Criada:</span>
+                        <span className="text-sm text-brand-muted">{new Date(chave.createdAt).toLocaleDateString('pt-BR')}</span>
                       </div>
                       {chave.lastUsed && (
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-slate-700">Último uso:</span>
-                          <span className="text-sm text-slate-600">{new Date(chave.lastUsed).toLocaleDateString('pt-BR')}</span>
+                          <span className="text-sm font-medium text-brand-ink">Último uso:</span>
+                          <span className="text-sm text-brand-muted">{new Date(chave.lastUsed).toLocaleDateString('pt-BR')}</span>
                         </div>
                       )}
 
@@ -854,7 +854,7 @@ export default function Configuracoes() {
                       <div className={`flex items-center justify-between p-2 rounded ${
                         chave.daysUntilRotation <= 7 ? 'bg-red-100' : 'bg-green-100'
                       }`}>
-                        <span className="text-sm font-medium text-slate-700">Rotação:</span>
+                        <span className="text-sm font-medium text-brand-ink">Rotação:</span>
                         <span className={`text-sm font-medium ${
                           chave.daysUntilRotation <= 7 ? 'text-red-700' : 'text-green-700'
                         }`}>
@@ -876,19 +876,19 @@ export default function Configuracoes() {
       {telaFormulario && (
         <Card className="border-blue-200 bg-blue-50">
           <CardHeader>
-            <h3 className="font-semibold text-slate-900">Adicionar Nova Chave de API</h3>
+            <h3 className="font-semibold text-brand-ink">Adicionar Nova Chave de API</h3>
           </CardHeader>
           <CardBody>
             <form onSubmit={adicionarChave} className="space-y-4">
               {/* Seleção de Integração */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label className="block text-sm font-medium text-brand-ink mb-2">
                   Integração *
                 </label>
                 <select
                   value={novaChave.integrationName}
                   onChange={(e) => setNovaChave({ ...novaChave, integrationName: e.target.value })}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                 >
                   <option value="">Selecione uma integração</option>
                   {API_INTEGRATIONS.map(api => (
@@ -901,7 +901,7 @@ export default function Configuracoes() {
 
               {/* Campo de Chave */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label className="block text-sm font-medium text-brand-ink mb-2">
                   Chave de API *
                 </label>
                 <input
@@ -909,13 +909,13 @@ export default function Configuracoes() {
                   value={novaChave.apiKey}
                   onChange={(e) => setNovaChave({ ...novaChave, apiKey: e.target.value })}
                   placeholder={API_INTEGRATIONS[0]?.placeholder || 'Cole aqui sua chave de API'}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono"
+                  className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent font-mono"
                 />
               </div>
 
               {/* Campo de Descrição */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label className="block text-sm font-medium text-brand-ink mb-2">
                   Descrição (opcional)
                 </label>
                 <input
@@ -923,7 +923,7 @@ export default function Configuracoes() {
                   value={novaChave.description}
                   onChange={(e) => setNovaChave({ ...novaChave, description: e.target.value })}
                   placeholder="Ex: Chave para produção, Chave de desenvolvimento..."
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                 />
               </div>
 
@@ -932,7 +932,7 @@ export default function Configuracoes() {
                 <button
                   type="submit"
                   disabled={enviandoChave}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
                 >
                   {enviandoChave ? (
                     <>
@@ -952,7 +952,7 @@ export default function Configuracoes() {
                     setTelaFormulario(false)
                     setNovaChave({ integrationName: '', apiKey: '', description: '' })
                   }}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 transition"
+                  className="px-4 py-2 border border-brand-line text-brand-ink rounded-lg hover:bg-brand-subtle transition"
                 >
                   Cancelar
                 </button>
@@ -967,29 +967,29 @@ export default function Configuracoes() {
       {/* Guia de Integração */}
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-slate-900">Como Obter suas Chaves de API</h3>
+          <h3 className="font-semibold text-brand-ink">Como Obter suas Chaves de API</h3>
         </CardHeader>
         <CardBody>
           <div className="space-y-6">
             {Object.entries(chavasAgrupadasPorCategoria).map(([categoria, apis]) => (
               <div key={categoria}>
-                <h4 className="font-medium text-slate-900 mb-3">{categoria}</h4>
+                <h4 className="font-medium text-brand-ink mb-3">{categoria}</h4>
                 <div className="space-y-3">
                   {apis.map(api => (
-                    <div key={api.id} className="p-3 bg-slate-50 rounded-lg">
+                    <div key={api.id} className="p-3 bg-brand-cream rounded-lg">
                       <div className="flex items-center justify-between mb-2">
-                        <p className="font-medium text-slate-900">{api.nome}</p>
+                        <p className="font-medium text-brand-ink">{api.nome}</p>
                         <a
                           href={api.docs}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-700 flex items-center gap-1 text-sm"
+                          className="text-brand-forest hover:text-brand-forestHover flex items-center gap-1 text-sm"
                         >
                           Acessar
                           <ExternalLink size={14} />
                         </a>
                       </div>
-                      <p className="text-sm text-slate-600">{api.descricao}</p>
+                      <p className="text-sm text-brand-muted">{api.descricao}</p>
                     </div>
                   ))}
                 </div>

@@ -157,8 +157,8 @@ export default function EtiquetaScanner({ fabricante, onCapture, onClose }) {
     <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl overflow-hidden">
         <div className="p-3 flex items-center justify-between border-b">
-          <span className="font-semibold text-slate-800">Escanear etiqueta</span>
-          <button onClick={() => { parar(); onClose() }} className="text-slate-400 text-xl leading-none px-2">✕</button>
+          <span className="font-semibold text-brand-ink">Escanear etiqueta</span>
+          <button onClick={() => { parar(); onClose() }} className="text-brand-muted text-xl leading-none px-2">✕</button>
         </div>
 
         {estado !== 'sem_camera' && (
@@ -171,7 +171,7 @@ export default function EtiquetaScanner({ fabricante, onCapture, onClose }) {
 
         <div className="p-4 space-y-3">
           {msg && <div className="text-sm text-amber-700 bg-amber-50 rounded-lg p-2">{msg}</div>}
-          <div className="text-xs text-slate-500 text-center">
+          <div className="text-xs text-brand-muted text-center">
             QR é lido automaticamente. Sem QR? Use a foto (OCR) ou cole o texto.
           </div>
 
@@ -196,7 +196,7 @@ export default function EtiquetaScanner({ fabricante, onCapture, onClose }) {
           <div>
             <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={2}
               placeholder="Ou cole aqui o conteúdo do QR / texto da etiqueta"
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              className="w-full border border-brand-line rounded-lg px-3 py-2 text-sm" />
             <button onClick={() => paste.trim() && enviar({ texto: paste })}
               className="mt-2 w-full border border-emerald-600 text-emerald-700 font-semibold py-2 rounded-xl">
               Ler texto colado
