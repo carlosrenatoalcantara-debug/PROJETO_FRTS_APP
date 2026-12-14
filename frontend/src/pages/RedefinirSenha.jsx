@@ -43,11 +43,11 @@ export default function RedefinirSenha() {
     <div className="min-h-screen flex items-center justify-center bg-brand-subtle p-4">
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-brand-line overflow-hidden">
         <div className="bg-brand-deep px-6 py-4">
-          <span className="text-white text-lg font-bold">Forte&nbsp;<span className="text-orange-500">Solar</span></span>
+          <span className="text-white text-lg font-bold">Forte&nbsp;<span className="text-brand-sun">Solar</span></span>
         </div>
         <form onSubmit={submeter} className="p-6 space-y-4">
           <div className="flex items-center gap-2 text-brand-ink">
-            <KeyRound size={18} className="text-orange-500" />
+            <KeyRound size={18} className="text-brand-sun" />
             <h1 className="text-lg font-semibold">Definir nova senha</h1>
           </div>
 
@@ -76,7 +76,7 @@ export default function RedefinirSenha() {
               )}
 
               <button type="submit" disabled={estado === 'enviando'}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-lg text-sm font-semibold">
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-brand-sun hover:bg-brand-sunHover disabled:opacity-50 text-brand-sunInk rounded-lg text-sm font-semibold">
                 {estado === 'enviando' ? <><Loader2 size={15} className="animate-spin" /> Salvando…</> : 'Redefinir senha'}
               </button>
             </>

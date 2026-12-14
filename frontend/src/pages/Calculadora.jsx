@@ -122,7 +122,7 @@ export default function Calculadora() {
           {/* Header */}
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-3 mb-4">
-              <Sun className="text-orange-500" size={32} />
+              <Sun className="text-brand-sun" size={32} />
               <h1 className="text-4xl font-bold text-brand-ink">Calculadora Solar</h1>
             </div>
             <p className="text-lg text-brand-muted">
@@ -287,7 +287,7 @@ export default function Calculadora() {
           {/* Sistema */}
           <Card className="bg-white shadow-lg">
             <CardBody className="text-center">
-              <Sun className="mx-auto text-orange-500 mb-3" size={32} />
+              <Sun className="mx-auto text-brand-sun mb-3" size={32} />
               <p className="text-brand-muted text-sm mb-2">Sistema Necessário</p>
               <p className="text-4xl font-bold text-brand-ink">{resultado.sistemaKwp} kWp</p>
               <p className="text-xs text-brand-muted mt-2">~{Math.round(resultado.sistemaKwp / 0.4)} painéis de 400W</p>

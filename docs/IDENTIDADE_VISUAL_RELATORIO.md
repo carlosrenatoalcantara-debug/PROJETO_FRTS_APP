@@ -131,6 +131,18 @@ API mudou.
 **Multi-tenant preservado no bundle:** 32 `--cor-primaria`, 19 `setProperty`,
 laranja padrão presente. `EmpresaContext` sem uma linha alterada.
 
+**Inventário final:**
+
+| | |
+|---|---|
+| classes usando token `brand` | 4640 |
+| cor do tenant (`--cor-primaria`) | 45 — preservada |
+| `slate` restante | 165 (eram 4558) |
+| vermelho / âmbar / verde / azul / laranja | 757 / 652 / 599 / 516 / 86 — **estado, preservado** |
+
+A última linha é o ponto: mais de 2600 classes continuam em cor semântica, de
+propósito. O trabalho trocou a cor da **interface**, não a cor do **significado**.
+
 ## 6. Achados e limitações — leia esta parte
 
 **A conferência visual foi feita, e achou um defeito que build e teste não
@@ -143,11 +155,23 @@ gradientes em 4 arquivos, corrigidos no commit `6fe4e6c7`.
 Isto é a lição do trabalho: a prova de preservação e os 2365 testes garantem que
 nada quebrou, mas **não garantem que a tela ficou certa**. Só olhar garante.
 
-**A conferência cobriu só duas telas.** O backend é fail-closed e recusa
-autenticar sem MongoDB — proteção deliberada, que removeu um bloco demo que
-concedia sessão de administrador sem banco. Não a contornei. Logo, só pude ver o
-que não exige login: **login e calculadora**. As telas internas — sidebar,
-header, tabelas, wizard FV, catálogo — **seguem sem conferência visual**.
+Um segundo achado veio da tela de redefinir senha: logo, ícone e botão em
+`orange-500` **fixo** — não a cor do tenant, laranja cravado no código. Ao lado
+do login, que já estava verde e amarelo, destoava por completo. Virou `sun`,
+como o resto. Os outros 73 laranjas ficaram: são badge de atenção, e aviso é
+estado, não marca. O mesmo valeu para o ícone de sol da calculadora, que passou
+ao amarelo do site — continua sendo sol, agora na paleta certa.
+
+**A conferência cobriu três telas: login, calculadora e redefinir senha.** O
+backend é fail-closed e recusa autenticar sem MongoDB — proteção deliberada, que
+removeu um bloco demo que concedia sessão de administrador sem banco. Não a
+contornei. Tentei fazer o frontend montar o shell com um token local, mas o
+`AuthContext` valida o token contra o servidor e descarta o inválido, como deve.
+
+Logo, **as telas internas seguem sem conferência visual**: sidebar, header,
+tabelas, wizard FV, catálogo. Elas usam os mesmos tokens já validados em
+contraste, e os 2365 testes passam — mas, como os gradientes mostraram, isso não
+é o mesmo que ter olhado. Para vê-las é preciso MongoDB, ou você abrindo.
 
 **Ganho de acessibilidade não planejado.** `text-slate-400` dá 2.8:1 sobre
 branco e reprovava em AA nos 413 lugares onde estava. Virou `brand-muted`
