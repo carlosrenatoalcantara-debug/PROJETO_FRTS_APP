@@ -82,6 +82,17 @@ rel.then((r) => {
   const f2 = { blocos: [{ chave: 'x', campos: [c('modalidade', 'Mod', 'Geração compartilhada X', 'conferir', { portal_id: 'modalidadeUC' })] }] }
   return motor.preencher(doc, f2, { esperar: () => Promise.resolve() })
 }).then((r2) => {
+  // Várias linhas: só a 1ª NOVA de cada tipo é preenchida; existente e extras vão para o operador.
+  const fl = { blocos: [{ chave: 'equipamentos', campos: [
+    c('existente_inversor_1', 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', situacao: 'desinstalado', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Growatt' }, { rotulo: 'modelo', portal_id: 'modeloModuloInversor', valor: 'MID15 (desinstalado)' } ] }),
+    c('inversor_2', 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Kehua Tech' }, { rotulo: 'modelo', portal_id: 'modeloModuloInversor', valor: 'SPI40K-B X2' } ] }),
+    c('inversor_3', 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Outra' } ] }) ] }] }
+  const k = motor.classificar(motor.itensDaFolha(fl))
+  ok(k.preencher.every((i) => i.campo === 'inversor_2') && k.preencher.length === 2, 'preenche só a 1ª linha nova (não o existente, que vem antes na folha)')
+  ok(k.linhasExtras.map((x) => x.campo).join() === 'existente_inversor_1,inversor_3' && /MID15 \(desinstalado\)/.test(k.linhasExtras[0].partes.join()), 'existente e linha extra listados para o operador, com o sufixo')
   const ex = motor.existentes({ blocos: [{ chave: 'equipamentos', campos: [
     { chave: 'existente_modulo_1', valor: 'Jinko · JKM550 · 20 un.', situacao: 'mantido' },
     { chave: 'existente_modulo_2', valor: 'Canadian · CS340 · 10 un. · DESINSTALADO', situacao: 'desinstalado' },

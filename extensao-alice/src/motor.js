@@ -20,7 +20,7 @@
       const id = parte ? parte.portal_id : campo.portal_id
       if (!id) return
       const valor = parte ? parte.valor : campo.valor
-      itens.push({ chave: parte ? `${campo.chave}.${parte.rotulo}` : campo.chave, id, valor: valor ?? null,
+      itens.push({ chave: parte ? `${campo.chave}.${parte.rotulo}` : campo.chave, campo: campo.chave, id, valor: valor ?? null,
         acao: campo.acao, escopo: parte ? 'linha' : (campo.portal_escopo ?? null), alternativas: campo.alternativas ?? [] })
     }
     for (const b of folha?.blocos ?? []) {
@@ -40,21 +40,37 @@
     const out = []
     for (const b of folha?.blocos ?? []) {
       for (const c of b.campos ?? []) {
-        if (c.situacao) out.push({ chave: c.chave, descricao: c.valor, situacao: c.situacao })
+        if (c.situacao) out.push({ chave: c.chave, descricao: c.valor, situacao: c.situacao, rotulo: c.situacao_rotulo ?? c.situacao })
       }
     }
     return out
   }
 
   /** O que é para digitar (sem valor e que o portal não traz) e o que o portal traz sozinho. */
+  /** Tipo da linha de equipamento pelo id do portal (cada tipo tem a sua tabela de linhas). */
+  const tipoLinha = (id) => (/MicroInversor/.test(id) ? 'micro' : /Inversor/.test(id) ? 'inversor' : /ModuloSolar|qtdGer/.test(id) ? 'modulo' : null)
+
   function classificar(itens) {
-    const digitar = []; const portal = []; const preencher = []
+    const digitar = []; const portal = []; const preencher = []; const linhasExtras = []
+    // O id da linha tem prefixo dinâmico (j_idtNNN:0:): só a 1ª linha de cada tipo é alcançável com segurança.
+    // Preenche a 1ª linha NOVA; as demais (outras novas e as do existente) o operador adiciona no portal.
+    const primeira = {}
     for (const i of itens) {
+      const t = i.escopo === 'linha' && /\./.test(i.chave) ? tipoLinha(i.id) : null
+      if (t && !String(i.campo).startsWith('existente_') && !primeira[t]) primeira[t] = i.campo
+    }
+    for (const i of itens) {
+      const t = i.escopo === 'linha' && /\./.test(i.chave) ? tipoLinha(i.id) : null
+      if (t && i.campo !== primeira[t]) {
+        if (!linhasExtras.some((x) => x.campo === i.campo)) linhasExtras.push({ campo: i.campo, partes: [] })
+        linhasExtras.find((x) => x.campo === i.campo).partes.push(`${i.chave.split('.').pop()}: ${i.valor ?? '—'}`)
+        continue
+      }
       if (i.acao === 'portal') portal.push(i)
       else if (i.valor === null || i.valor === '') digitar.push(i)
       else preencher.push(i)
     }
-    return { preencher, digitar, portal }
+    return { preencher, digitar, portal, linhasExtras }
   }
 
   const todos = (doc) => [...doc.querySelectorAll('input,select,textarea')]
@@ -121,8 +137,9 @@
    * Para na primeira falha estrutural de fabricante/modelo? Não: registra e segue; o operador vê o relatório.
    */
   async function preencher(doc, folha, { esperar = (ms = 1200) => new Promise((r) => setTimeout(r, ms)), aoProgredir = () => {} } = {}) {
-    const { preencher: lista, digitar, portal } = classificar(itensDaFolha(folha))
-    const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave) }
+    const { preencher: lista, digitar, portal, linhasExtras } = classificar(itensDaFolha(folha))
+    const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave),
+      linhasExtras: linhasExtras.map((x) => `${x.campo}: ${x.partes.join(' · ')}`) }
     for (const item of lista) {
       const r = await preencherUm(doc, item, { esperar })
       if (r === 'ok') relatorio.feitos.push(item.chave)
