@@ -1,0 +1,342 @@
+/**
+ * gruposMppt.js — lado CC do inversor STRING descrito por GRUPOS de MPPT (2026-12-14).
+ *
+ * ── Por quê ──────────────────────────────────────────────────────────────────
+ * O catálogo guarda UMA corrente por MPPT (a do maior) e um nº de strings por
+ * MPPT. Um inversor com MPPTs diferentes (SAJ R5-6K: MPPT1 2 strings 25 A,
+ * MPPT2 1 string 12,5 A) não cabe nisso: o MPPT pequeno era conferido contra
+ * o limite do grande. Grupos descrevem o inversor como ele é:
+ *
+ *   grupos_mppt: [
+ *     { mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 25,   isc_max_mppt: 32 },
+ *     { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 12.5, isc_max_mppt: 16 },
+ *   ]
+ *
+ * Inversor de MPPTs iguais = UM grupo. A corrente TOTAL continua campo próprio
+ * (`corrente_max_entrada`), lida da ficha — nunca calculada: muitos inversores
+ * limitam o total abaixo da soma dos MPPTs.
+ *
+ * ── Compatibilidade ──────────────────────────────────────────────────────────
+ * Os campos antigos (`n_mppts`, `entradas_por_mppt`, `corrente_max_por_mppt`,
+ * `corrente_isc_max`) continuam sendo o que o motor lê. Eles DERIVAM dos grupos
+ * (corrente = a MAIOR conhecida, mesma convenção de hoje). Sem grupos, nada muda.
+ *
+ * ── Escopo ───────────────────────────────────────────────────────────────────
+ * Só STRING e HYBRID. Micro e otimizador ficam fora (decisão do usuário: micros
+ * congelados como estão).
+ *
+ * ── Ausência não vira número ─────────────────────────────────────────────────
+ * Corrente desconhecida de um grupo é `null` (lacuna), nunca herdada do outro.
+ *
+ * Puro: sem I/O.
+ */
+import { valorCampo, normalizarEntradasPorMppt, classificarTopologiaInversor, TOPOLOGIA } from './dicionarioInversor.js'
+
+export const VERSAO_GRUPOS_MPPT = 1
+export const LIMITES_GRUPOS = Object.freeze({ GRUPOS: 12, MPPTS: 32, STRINGS: 8, CORRENTE: 1000 })
+
+const _num = (v) => {
+  if (v === null || v === undefined || v === '') return null
+  const n = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+const _pos = (v) => { const n = _num(v); return n !== null && n > 0 ? n : null }
+const _int = (v) => { const n = _num(v); return n !== null && Number.isInteger(n) ? n : null }
+
+/** A topologia usa grupos de MPPT? (STRING/HYBRID sim; MICRO/OTIMIZADOR não.) */
+export function topologiaUsaGrupos(esp = {}, ctx = {}) {
+  const t = classificarTopologiaInversor(esp, ctx)
+  return t === TOPOLOGIA.STRING || t === TOPOLOGIA.HYBRID
+}
+
+/**
+ * Lista de correntes de um valor bruto: 25 → [25]; "25/12.5" → [25, 12.5];
+ * "32A/18A" → [32, 18]. Parênteses ("25 (MPPT1)") são descartados.
+ * Texto sem número ou com alternativa ("x ou y") → [].
+ */
+export function listaCorrentes(v) {
+  if (v === null || v === undefined || v === '') return []
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? [v] : []
+  const s = String(v).replace(/\([^)]*\)/g, ' ')
+  if (/\b(ou|or)\b/i.test(s)) return []
+  const partes = s.split(/[\/;|+]/)
+  const out = []
+  for (const p of partes) {
+    const m = p.match(/\d+(?:[.,]\d+)?/)
+    if (!m) continue
+    const n = _pos(m[0])
+    if (n !== null) out.push(n)
+  }
+  return out
+}
+
+/** Grupos → uma linha por MPPT (ordem preservada). */
+export function mpptsDosGrupos(grupos = []) {
+  const out = []
+  for (const g of grupos || []) {
+    for (let i = 0; i < (g?.mppts ?? 0); i++) {
+      out.push({ strings: g.strings_por_mppt, corrente_max: g.corrente_max_mppt ?? null, isc_max: g.isc_max_mppt ?? null })
+    }
+  }
+  return out
+}
+
+/** Uma linha por MPPT → grupos (junta MPPTs CONSECUTIVOS iguais). */
+export function gruposDosMppts(linhas = []) {
+  const grupos = []
+  for (const l of linhas) {
+    const ult = grupos[grupos.length - 1]
+    if (ult && ult.strings_por_mppt === l.strings && ult.corrente_max_mppt === l.corrente_max && ult.isc_max_mppt === l.isc_max) {
+      ult.mppts += 1
+    } else {
+      grupos.push({ mppts: 1, strings_por_mppt: l.strings, corrente_max_mppt: l.corrente_max, isc_max_mppt: l.isc_max })
+    }
+  }
+  return grupos
+}
+
+/**
+ * Valida grupos. Erros impedem uso; avisos só informam.
+ * @returns {{ ok: boolean, erros: string[], avisos: string[], grupos: Object[]|null }}
+ *   `grupos` normalizado (números, null nas lacunas) quando ok.
+ */
+export function validarGruposMppt(grupos) {
+  const erros = []
+  const avisos = []
+  if (!Array.isArray(grupos) || grupos.length === 0) return { ok: false, erros: ['Informe ao menos um grupo de MPPT.'], avisos, grupos: null }
+  if (grupos.length > LIMITES_GRUPOS.GRUPOS) erros.push(`No máximo ${LIMITES_GRUPOS.GRUPOS} grupos.`)
+  const norm = grupos.map((g, i) => {
+    const r = `Grupo ${i + 1}`
+    const mppts = _int(g?.mppts)
+    const strings = _int(g?.strings_por_mppt)
+    const corr = g?.corrente_max_mppt == null || g?.corrente_max_mppt === '' ? null : _num(g.corrente_max_mppt)
+    const isc = g?.isc_max_mppt == null || g?.isc_max_mppt === '' ? null : _num(g.isc_max_mppt)
+    if (mppts === null || mppts < 1 || mppts > LIMITES_GRUPOS.MPPTS) erros.push(`${r}: nº de MPPTs deve ser inteiro de 1 a ${LIMITES_GRUPOS.MPPTS}.`)
+    if (strings === null || strings < 1 || strings > LIMITES_GRUPOS.STRINGS) erros.push(`${r}: strings por MPPT deve ser inteiro de 1 a ${LIMITES_GRUPOS.STRINGS}.`)
+    if (corr !== null && !(corr > 0 && corr <= LIMITES_GRUPOS.CORRENTE)) erros.push(`${r}: corrente máx. por MPPT fora do possível.`)
+    if (isc !== null && !(isc > 0 && isc <= LIMITES_GRUPOS.CORRENTE)) erros.push(`${r}: Isc máx. por MPPT fora do possível.`)
+    if (corr !== null && isc !== null && isc < corr) avisos.push(`${r}: Isc máx. (${isc} A) menor que a corrente de trabalho (${corr} A) — confira a ficha.`)
+    if (corr === null) avisos.push(`${r}: corrente máx. por MPPT não informada.`)
+    if (isc === null) avisos.push(`${r}: Isc máx. por MPPT não informada.`)
+    return { mppts, strings_por_mppt: strings, corrente_max_mppt: corr, isc_max_mppt: isc }
+  })
+  return { ok: erros.length === 0, erros, avisos, grupos: erros.length ? null : norm }
+}
+
+/**
+ * Campos antigos derivados dos grupos — o que o motor continua lendo.
+ * Corrente = a MAIOR conhecida (convenção atual); nenhuma conhecida → null.
+ */
+export function camposDosGrupos(grupos) {
+  const linhas = mpptsDosGrupos(grupos)
+  const corr = linhas.map((l) => l.corrente_max).filter((x) => x != null)
+  const isc = linhas.map((l) => l.isc_max).filter((x) => x != null)
+  return {
+    n_mppts: linhas.length,
+    entradas_por_mppt: linhas.map((l) => l.strings),
+    corrente_max_por_mppt: corr.length ? Math.max(...corr) : null,
+    corrente_isc_max: isc.length ? Math.max(...isc) : null,
+  }
+}
+
+/** Soma das correntes por MPPT, só se TODAS forem conhecidas. */
+export function somaCorrentesMppt(grupos) {
+  const linhas = mpptsDosGrupos(grupos)
+  if (!linhas.length || linhas.some((l) => l.corrente_max == null)) return null
+  return Math.round(linhas.reduce((s, l) => s + l.corrente_max, 0) * 1000) / 1000
+}
+
+export const SITUACAO_TOTAL = Object.freeze({
+  SEM_DADOS: 'sem_dados', OK: 'ok', IGUAL_SOMA: 'igual_soma',
+  MENOR_QUE_UM_MPPT: 'menor_que_um_mppt', IGUAL_A_UM_MPPT: 'igual_a_um_mppt', MAIOR_QUE_SOMA: 'maior_que_soma',
+})
+
+/**
+ * Confere a corrente TOTAL declarada contra os grupos. O total fica entre o
+ * maior MPPT e a soma de todos.
+ */
+export function conferirCorrenteTotal(grupos, total) {
+  const t = _pos(total)
+  const linhas = mpptsDosGrupos(grupos)
+  const conhecidas = linhas.map((l) => l.corrente_max).filter((x) => x != null)
+  if (t === null || !conhecidas.length) return { situacao: SITUACAO_TOTAL.SEM_DADOS }
+  const maior = Math.max(...conhecidas)
+  const soma = somaCorrentesMppt(grupos)
+  if (t < maior * 0.99) return { situacao: SITUACAO_TOTAL.MENOR_QUE_UM_MPPT, total: t, maior, soma }
+  if (linhas.length > 1 && Math.abs(t - maior) < 0.01) return { situacao: SITUACAO_TOTAL.IGUAL_A_UM_MPPT, total: t, maior, soma }
+  if (soma !== null && t > soma * 1.01) return { situacao: SITUACAO_TOTAL.MAIOR_QUE_SOMA, total: t, maior, soma }
+  if (soma !== null && Math.abs(t - soma) <= soma * 0.01) return { situacao: SITUACAO_TOTAL.IGUAL_SOMA, total: t, maior, soma }
+  return { situacao: SITUACAO_TOTAL.OK, total: t, maior, soma }
+}
+
+/**
+ * Grupos montados a partir dos campos antigos (migração / cadastro sem grupos).
+ *
+ * Regras:
+ *  - nº MPPT e strings por MPPT obrigatórios; strings 1..8 (lixo → sem grupos).
+ *  - entradas com 1 valor e N MPPTs → replica; com outro tamanho ≠ N → sem grupos.
+ *  - corrente com um valor por MPPT → cada MPPT o seu.
+ *  - corrente com UM valor:
+ *      MPPTs iguais     → todos recebem;
+ *      MPPTs diferentes → só os MPPTs de MAIS strings (o valor guardado é o do
+ *                         maior, por convenção); os outros ficam null (lacuna).
+ *  - qualquer outro formato → null em todos (lacuna), com aviso.
+ *
+ * @returns {{ grupos: Object[]|null, lacunas: string[], avisos: string[] }}
+ */
+export function gruposDoLegado(esp = {}) {
+  const lacunas = []
+  const avisos = []
+  const n = _int(valorCampo(esp, 'n_mppts'))
+  if (n === null || n < 1 || n > LIMITES_GRUPOS.MPPTS) return { grupos: null, lacunas: ['n_mppts'], avisos }
+  let ent = normalizarEntradasPorMppt(esp)
+  if (!Array.isArray(ent) || !ent.length) return { grupos: null, lacunas: ['entradas_por_mppt'], avisos }
+  if (ent.length === 1 && n > 1) ent = Array(n).fill(ent[0])
+  if (ent.length !== n) return { grupos: null, lacunas: [], avisos: [`${ent.length} valores de strings para ${n} MPPT(s) — revisar.`] }
+  if (ent.some((x) => !Number.isInteger(x) || x < 1 || x > LIMITES_GRUPOS.STRINGS)) {
+    return { grupos: null, lacunas: [], avisos: [`strings por MPPT fora do possível (${ent.join('/')}) — revisar.`] }
+  }
+  const maxStr = Math.max(...ent)
+  const uniforme = ent.every((x) => x === ent[0])
+
+  const distribuir = (bruto, rotulo) => {
+    const lista = listaCorrentes(bruto)
+    if (!lista.length) { lacunas.push(rotulo); return Array(n).fill(null) }
+    if (lista.length === n) return lista
+    if (lista.length === 1) {
+      if (uniforme) return Array(n).fill(lista[0])
+      lacunas.push(`${rotulo} dos MPPTs menores`)
+      avisos.push(`${rotulo}: um valor só (${lista[0]} A) para MPPTs diferentes — atribuído aos de ${maxStr} string(s); os demais ficam sem valor até a ficha.`)
+      return ent.map((x) => (x === maxStr ? lista[0] : null))
+    }
+    lacunas.push(rotulo)
+    avisos.push(`${rotulo}: ${lista.length} valores para ${n} MPPT(s) — sem atribuição.`)
+    return Array(n).fill(null)
+  }
+  const corr = distribuir(valorCampo(esp, 'corrente_max_por_mppt'), 'corrente_max_mppt')
+  const isc = distribuir(valorCampo(esp, 'corrente_isc_max'), 'isc_max_mppt')
+  const grupos = gruposDosMppts(ent.map((s, i) => ({ strings: s, corrente_max: corr[i], isc_max: isc[i] })))
+  return { grupos, lacunas, avisos }
+}
+
+/** Assinatura dos campos antigos que alimentam os grupos. */
+export function assinaturaLegado(esp = {}) {
+  return JSON.stringify([
+    _int(valorCampo(esp, 'n_mppts')),
+    normalizarEntradasPorMppt(esp),
+    listaCorrentes(valorCampo(esp, 'corrente_max_por_mppt')),
+    listaCorrentes(valorCampo(esp, 'corrente_isc_max')),
+  ])
+}
+
+/** Assinatura dos grupos. */
+export function assinaturaGrupos(grupos) {
+  return JSON.stringify((grupos || []).map((g) => [g.mppts, g.strings_por_mppt, g.corrente_max_mppt ?? null, g.isc_max_mppt ?? null]))
+}
+
+/** Chave onde o campo já está gravado (alias), ou a canônica. */
+function _chave(esp, campo, canonica) {
+  for (const a of [canonica, ...(ALIASES_ESCRITA[campo] || [])]) {
+    if (esp[a] !== undefined && esp[a] !== null && esp[a] !== '') return a
+  }
+  return canonica
+}
+const ALIASES_ESCRITA = {
+  n_mppts: ['mppts', 'nMppts', 'numero_mppt', 'num_mppt'],
+  corrente_max_por_mppt: ['corrente_max_por_mppt_a', 'corrente_max_mppt', 'ipv_max'],
+  corrente_isc_max: ['corrente_isc_max_a', 'isc_max_mppt', 'isc_max_por_mppt_a', 'corrente_curto_mppt'],
+}
+
+/** Ao reconstruir grupos do legado, mantém correntes de MPPT já conhecidas que o legado não sabe dizer. */
+function _preservarCorrentes(novos, antigos, esp) {
+  const ln = mpptsDosGrupos(novos)
+  const la = mpptsDosGrupos(antigos)
+  if (ln.length !== la.length || ln.some((l, i) => l.strings !== la[i].strings)) return novos
+  const maxCorr = listaCorrentes(valorCampo(esp, 'corrente_max_por_mppt'))
+  const maxIsc = listaCorrentes(valorCampo(esp, 'corrente_isc_max'))
+  const tetoC = maxCorr.length ? Math.max(...maxCorr) : null
+  const tetoI = maxIsc.length ? Math.max(...maxIsc) : null
+  const mesclado = ln.map((l, i) => ({
+    strings: l.strings,
+    corrente_max: l.corrente_max ?? (la[i].corrente_max != null && (tetoC === null || la[i].corrente_max <= tetoC) ? la[i].corrente_max : null),
+    isc_max: l.isc_max ?? (la[i].isc_max != null && (tetoI === null || la[i].isc_max <= tetoI) ? la[i].isc_max : null),
+  }))
+  return gruposDosMppts(mesclado)
+}
+
+export const ACAO_SINCRONIA = Object.freeze({
+  FORA_ESCOPO: 'fora_escopo', SEM_DADOS: 'sem_dados', NADA: 'nada',
+  CRIADO: 'criado', GRUPOS_RECONSTRUIDOS: 'grupos_reconstruidos', LEGADO_ATUALIZADO: 'legado_atualizado',
+  GRUPOS_INVALIDOS: 'grupos_invalidos',
+})
+
+/**
+ * Mantém `grupos_mppt` e os campos antigos coerentes. Não altera `esp`.
+ *
+ * Quem mudou desde a última sincronia (pelas assinaturas guardadas em
+ * `grupos_mppt_meta`) manda:
+ *  - sem grupos                → cria dos campos antigos (antigos intocados);
+ *  - só os campos antigos      → reconstrói os grupos (preserva correntes de
+ *                                MPPT que os antigos não sabem dizer);
+ *  - os grupos (com ou sem os antigos) → reescreve os campos antigos;
+ *  - nada                      → nada.
+ *
+ * @returns {{ acao: string, alteracoes: Object, especificacoes: Object, avisos: string[], lacunas: string[] }}
+ *   `alteracoes`: chave de `especificacoes` → novo valor (para `$set`).
+ */
+export function sincronizarGruposMppt(esp = {}, ctx = {}) {
+  const base = esp && typeof esp === 'object' && !Array.isArray(esp) ? esp : {}
+  const fim = (acao, alteracoes = {}, avisos = [], lacunas = []) =>
+    ({ acao, alteracoes, especificacoes: Object.keys(alteracoes).length ? { ...base, ...alteracoes } : base, avisos, lacunas })
+  if (!topologiaUsaGrupos(base, ctx)) return fim(ACAO_SINCRONIA.FORA_ESCOPO)
+
+  const meta = base.grupos_mppt_meta && typeof base.grupos_mppt_meta === 'object' ? base.grupos_mppt_meta : null
+  const temGrupos = Array.isArray(base.grupos_mppt) && base.grupos_mppt.length > 0
+  const sigL = assinaturaLegado(base)
+  const novaMeta = (grupos, origem, sigLegado) => ({
+    versao: VERSAO_GRUPOS_MPPT, origem, assinatura_legado: sigLegado, assinatura_grupos: assinaturaGrupos(grupos),
+  })
+
+  if (!temGrupos) {
+    const r = gruposDoLegado(base)
+    if (!r.grupos) return fim(ACAO_SINCRONIA.SEM_DADOS, {}, r.avisos, r.lacunas)
+    return fim(ACAO_SINCRONIA.CRIADO, { grupos_mppt: r.grupos, grupos_mppt_meta: novaMeta(r.grupos, 'legado', sigL) }, r.avisos, r.lacunas)
+  }
+
+  const v = validarGruposMppt(base.grupos_mppt)
+  if (!v.ok) return fim(ACAO_SINCRONIA.GRUPOS_INVALIDOS, {}, v.erros)
+  const sigG = assinaturaGrupos(v.grupos)
+  const gruposMudaram = !meta || meta.assinatura_grupos !== sigG
+  const legadoMudou = !meta || meta.assinatura_legado !== sigL
+
+  if (gruposMudaram) {
+    // Grupos editados vencem: reescreve os campos antigos a partir deles.
+    const d = camposDosGrupos(v.grupos)
+    const alt = {
+      grupos_mppt: v.grupos,
+      [_chave(base, 'n_mppts', 'n_mppts')]: d.n_mppts,
+      entradas_por_mppt: d.entradas_por_mppt,
+    }
+    if (d.corrente_max_por_mppt !== null) alt[_chave(base, 'corrente_max_por_mppt', 'corrente_max_por_mppt')] = d.corrente_max_por_mppt
+    if (d.corrente_isc_max !== null) alt[_chave(base, 'corrente_isc_max', 'corrente_isc_max')] = d.corrente_isc_max
+    const espNovo = { ...base, ...alt }
+    alt.grupos_mppt_meta = novaMeta(v.grupos, meta?.origem === 'legado' ? 'editado' : (meta?.origem || 'editado'), assinaturaLegado(espNovo))
+    return fim(ACAO_SINCRONIA.LEGADO_ATUALIZADO, alt, v.avisos)
+  }
+
+  if (legadoMudou) {
+    const r = gruposDoLegado(base)
+    if (!r.grupos) return fim(ACAO_SINCRONIA.SEM_DADOS, {}, r.avisos, r.lacunas)
+    const grupos = _preservarCorrentes(r.grupos, v.grupos, base)
+    return fim(ACAO_SINCRONIA.GRUPOS_RECONSTRUIDOS, { grupos_mppt: grupos, grupos_mppt_meta: novaMeta(grupos, meta?.origem || 'legado', sigL) }, r.avisos, r.lacunas)
+  }
+
+  return fim(ACAO_SINCRONIA.NADA)
+}
+
+export default {
+  VERSAO_GRUPOS_MPPT, LIMITES_GRUPOS, SITUACAO_TOTAL, ACAO_SINCRONIA,
+  topologiaUsaGrupos, listaCorrentes, mpptsDosGrupos, gruposDosMppts, validarGruposMppt,
+  camposDosGrupos, somaCorrentesMppt, conferirCorrenteTotal, gruposDoLegado,
+  assinaturaLegado, assinaturaGrupos, sincronizarGruposMppt,
+}

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { processarEquipamento, aplicarResultadoNoDoc } from '../services/catalogoQualidade.js'
 import { normalizarNumerosEspecificacoes, normalizarNumerosNoUpdate } from '../dominio/catalogo/numerosEspecificacoes.js'
+import { sincronizarGruposMppt } from '../equipamentos/inversores/index.js'
 
 /**
  * Equipamento — schema EXISTENTE preservado.
@@ -212,6 +213,15 @@ EquipamentoSchema.pre('save', async function preCalcularQualidade() {
   } catch (err) {
     console.warn('[Equipamento.pre(save)] normalização numérica falhou:', err.message)
   }
+  // Grupos de MPPT (inversor string) e campos antigos sempre coerentes — 2026-12-14.
+  try {
+    if (this.tipo === 'inversor') {
+      const g = sincronizarGruposMppt(this.especificacoes, { fabricante: this.fabricante, modelo: this.modelo })
+      if (Object.keys(g.alteracoes).length) { this.especificacoes = g.especificacoes; this.markModified('especificacoes') }
+    }
+  } catch (err) {
+    console.warn('[Equipamento.pre(save)] grupos de MPPT falharam:', err.message)
+  }
   try {
     // Skip se for um doc novo sem dados mínimos (deixa as validações required cuidarem)
     if (!this.tipo || !this.fabricante || !this.modelo) return
@@ -238,8 +248,15 @@ async function reprojetarAposUpdate() {
     if (!updateTocaEspecificacoes(this.getUpdate())) return
     const docs = await this.model.find(this.getFilter()).limit(1000).lean()
     for (const d of docs) {
+      const set = {}
+      if (d.tipo === 'inversor') {
+        const g = sincronizarGruposMppt(d.especificacoes, { fabricante: d.fabricante, modelo: d.modelo })
+        for (const [k, v] of Object.entries(g.alteracoes)) set[`especificacoes.${k}`] = v
+        if (Object.keys(g.alteracoes).length) d.especificacoes = g.especificacoes
+      }
       const r = processarEquipamento(d, { tipoEvento: 'reprojecao_automatica' })
-      await this.model.collection.updateOne({ _id: d._id }, { $set: { specs_canonicas: r.specs_canonicas } })
+      set.specs_canonicas = r.specs_canonicas
+      await this.model.collection.updateOne({ _id: d._id }, { $set: set })
     }
   } catch (err) {
     console.warn('[Equipamento.post(update)] reprojeção falhou:', err.message)
