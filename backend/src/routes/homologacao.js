@@ -161,7 +161,7 @@ async function _folha(req) {
   }
   return {
     // Contexto interno (memorial descritivo); a rota da folha não o devolve.
-    _ctx: { projeto, composicao, composicaoExistente },
+    _ctx: { projeto, composicao, composicaoExistente, cliente },
     pedido_comercial: pedido,
     sucesso: true,
     ...montada,
@@ -185,20 +185,63 @@ router.get('/folha', async (req, res) => {
   }
 })
 
-/** Plano de pastas do cliente no OneDrive (só os nomes; o navegador cria, com confirmação do operador). */
-router.get('/pasta', async (req, res) => {
-  try {
-    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
-    const r = await _folha(req)
-    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
-    const campo = (bloco, chave) => r.blocos?.find((b) => b.chave === bloco)?.campos?.find((c) => c.chave === chave)?.valor ?? null
-    const h = r._ctx?.projeto?.homologacao ?? {}
-    res.json(planoPastaCliente({
-      nome: campo('titular', 'titular'),
+/**
+ * Plano de pastas do cliente no OneDrive (só os nomes; o navegador cria, com confirmação do operador).
+ * O ano é o do INÍCIO do projeto (createdAt): projeto de 2026 fica em 2026 mesmo que ligue em 2027.
+ */
+async function _planoPasta(req) {
+  const r = await _folha(req)
+  if (!r) return null
+  const campo = (bloco, chave) => r.blocos?.find((b) => b.chave === bloco)?.campos?.find((c) => c.chave === chave)?.valor ?? null
+  const projeto = r._ctx?.projeto
+  const h = projeto?.homologacao ?? {}
+  const inicio = projeto?.createdAt ? new Date(projeto.createdAt) : null
+  return {
+    projeto,
+    plano: planoPastaCliente({
+      // Sem motivo escolhido a folha não traz o bloco do titular: cai no cadastro do cliente.
+      nome: campo('titular', 'titular') ?? r._ctx?.cliente?.nome ?? null,
       documento: campo('identificacao', 'documento'),
       motivo: h.folha?.motivo ?? null,
       protocolo: h.numero_protocolo ?? null,
-    }))
+      ano: inicio && !Number.isNaN(inicio.getTime()) ? inicio.getUTCFullYear() : new Date().getFullYear(),
+    }),
+  }
+}
+
+router.get('/pasta', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _planoPasta(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    // `gravado`: caminho já guardado no projeto (vale sobre o plano, que muda se o nome mudar).
+    const g = r.projeto?.documentacao_externa?.pasta_principal ?? null
+    res.json({ ...r.plano, gravado: g && !/^https?:/i.test(g) ? g : null, link_existente: !!(g && /^https?:/i.test(g)) })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+/**
+ * Grava o caminho da pasta do cliente em `documentacao_externa.pasta_principal` (o servidor
+ * calcula; o navegador não manda caminho). Chamado quando a pasta é criada, no acordo aprovado.
+ * Já gravado: não muda (o caminho não "anda" se o nome do titular mudar depois).
+ */
+router.put('/pasta', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _planoPasta(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    if (!r.plano.ok) return res.status(400).json({ erro: `Faltam dados para a pasta: ${r.plano.faltando.join(', ')}`, codigo: 'PASTA_DADOS_FALTANDO', faltando: r.plano.faltando })
+    const atual = r.projeto?.documentacao_externa?.pasta_principal ?? null
+    // Link antigo em pasta_principal: nunca sobrescreve (o operador decide o que fazer com ele).
+    if (atual && /^https?:/i.test(atual)) return res.status(409).json({ erro: 'A pasta principal do projeto já guarda um link. Remova-o em Documentos externos para gravar o caminho.', codigo: 'PASTA_PRINCIPAL_TEM_LINK' })
+    if (atual) return res.json({ ...r.plano, gravado: atual, ja_gravado: true })
+    await ProjetoFV.updateOne(aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.pasta' }),
+      { $set: { 'documentacao_externa.pasta_principal': r.plano.caminho_cliente } })
+    _auditar(req, 'PASTA_CLIENTE_REGISTRADA', req.params.projetoId, r.plano.caminho_cliente)
+    res.json({ ...r.plano, gravado: r.plano.caminho_cliente, ja_gravado: false })
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })

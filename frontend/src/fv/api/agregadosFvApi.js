@@ -557,8 +557,11 @@ export const obterFolhaHomologacao = (projetoId) => enviar(`${base(projetoId)}/h
 export const salvarFolhaHomologacao = (projetoId, dados) =>
   enviar(`${base(projetoId)}/homologacao/folha`, { method: 'PUT', body: json({ dados }) }, 'salvarFolhaHomologacao')
 
-/** Plano de pastas do cliente no OneDrive: `{ ok, faltando[], ano, cliente, concessionaria, solicitacao, caminho_cliente, caminho_solicitacao }`. */
+/** Plano de pastas do cliente no OneDrive: `{ ok, faltando[], ano, cliente, concessionaria, solicitacao, caminho_cliente, caminho_solicitacao, gravado, link_existente }`. */
 export const obterPastaClienteHomologacao = (projetoId) => enviar(`${base(projetoId)}/homologacao/pasta`, {}, 'obterPastaClienteHomologacao')
+
+/** Grava no projeto o caminho da pasta do cliente (o servidor calcula). 409 se `pasta_principal` já guarda um link. */
+export const registrarPastaClienteHomologacao = (projetoId) => enviar(`${base(projetoId)}/homologacao/pasta`, { method: 'PUT' }, 'registrarPastaClienteHomologacao')
 
 /** Pede ao comercial o que bloqueia a homologação (vira alerta até ser atendido). */
 export const pedirAoComercialHomologacao = (projetoId, observacao = null) =>

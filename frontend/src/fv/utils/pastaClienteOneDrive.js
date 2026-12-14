@@ -1,4 +1,4 @@
-import { obterPastaClienteHomologacao } from '../api/agregadosFvApi'
+import { obterPastaClienteHomologacao, registrarPastaClienteHomologacao } from '../api/agregadosFvApi'
 
 /** Só Chrome/Edge expõem a API de pastas do navegador. */
 export const pastasSuportadas = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
@@ -30,11 +30,17 @@ export async function salvarNaPastaDoCliente(projetoId, nomeArquivo, blob) {
   if (!pastasSuportadas()) throw new Error('Abra no Chrome ou no Edge para salvar na pasta do cliente.')
   const plano = await obterPastaClienteHomologacao(projetoId)
   if (!plano.ok) throw new Error(`Pasta do cliente: faltam ${plano.faltando.map((f) => (f === 'cpf_cnpj' ? 'CPF/CNPJ' : f)).join(' e ')}.`)
+  // O caminho gravado no projeto vale sobre o plano: não "anda" se o nome do titular mudar depois.
+  const caminho = plano.gravado || plano.caminho_cliente
   const raiz = await window.showDirectoryPicker({ id: 'fs-projetos', mode: 'readwrite' })
-  const dir = await criarCaminho(raiz, plano.caminho_cliente.split('/'))
+  const dir = await criarCaminho(raiz, caminho.split('/'))
+  let aviso = ''
+  if (!plano.gravado) {
+    try { await registrarPastaClienteHomologacao(projetoId) } catch (e) { aviso = ` (caminho não gravado no projeto: ${e.message})` }
+  }
   const nome = await nomeLivre(dir, nomeArquivo)
   const w = await (await dir.getFileHandle(nome, { create: true })).createWritable()
   await w.write(blob)
   await w.close()
-  return `${plano.caminho_cliente}/${nome}`
+  return `${caminho}/${nome}${aviso}`
 }
