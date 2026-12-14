@@ -47,7 +47,7 @@ Ainda sem campo na folha: *Ligação convencional conectada*, *Nº do pedido de 
 
 Fluxo: motivo → código da UC + CPF/CNPJ (o portal consulta ao sair do campo) → preencher → *Validar Dados* →
 **Passo 2** ("Dados validados com sucesso!"). O passo 2 mostra só o cálculo de rede e tem **Voltar e alterar**
-(mantém tudo o que foi digitado) e **Próximo passo** (não clicado).
+(mantém quase tudo — ver "Voltar e alterar corrompe" abaixo) e **Próximo passo** (não clicado).
 
 **Regras que o portal impôs**
 - **E-mail do solicitante** (representante legal) tem de ser o da **conta logada no portal** (ou o do titular da UC).
@@ -76,6 +76,45 @@ Fluxo: motivo → código da UC + CPF/CNPJ (o portal consulta ao sair do campo) 
 - Potência disponibilizada: igual à nossa (38,15 kW).
 - **Potência de geração**: o portal mostrou a soma dos **módulos** (21,8 kW), não a dos inversores (36 kW CA) que a
   nossa "Análise de acesso" usa. Provável regra: o menor entre módulos e inversores. Um só caso; confirmar antes de mudar.
+
+## Passos 3 a 5 e armadilhas (14/12/2026, mesmo cliente; nada baixado nem anexado)
+
+**"Validar Dados" CRIA um pedido real.** Já na primeira validação o portal mostra *"Não se esqueça! O número para
+acompanhamento desta solicitação é NNNNNNNNNN"*. Todo teste deixa um protocolo que precisa ser **cancelado à mão**.
+Registrar o protocolo e a data de cada teste; o robô só valida com dados que serão enviados de verdade.
+
+**"Voltar e alterar" corrompe campos ao recarregar o pedido salvo** — reconferir tudo antes de validar de novo:
+- **Coordenadas** voltam com valores diferentes dos digitados (o portal repõe as **oficiais da UC**, que são a
+  referência das equipes da Cosern). **Não sobrescrever**: aceitar as coordenadas do portal.
+- Fabricante/modelo do inversor podem voltar trocados e as proteções CA/CC vazias (erro *"Corrente Proteção CA (A)
+  do(s) Inversor(es): campo obrigatório"*). Reentrar tipo e corrente de proteção CA e CC e a quantidade.
+- Disjuntor e bitola do ramal também podem voltar com outro valor.
+
+**Potência disponibilizada sai do disjuntor digitado.** Com 63 A o cálculo deu 38,15 kW e o passo 2 recusou um
+inversor de 40 kW (*"A soma da Potência Total dos Inversor(es)… é maior a Potência Disponibilizada"*). Com o padrão
+T10 (disjuntor 80 A) deu 48,44 kW e passou. Conferir o padrão de entrada da UC antes de validar.
+
+**Catálogo de inversores — a lista de modelos muda por entrada de fabricante.** Quatro entradas de Kehua com listas
+diferentes; o SPI36K-B ficou na lista de uma delas e o SPI40K-B X2 na entrada "KEHUA TECH". Ao trocar de entrada
+o modelo some: esperar o recarregamento (≈3 s) e **ler de volta** o modelo escolhido; ao trocar modelo o portal
+zera conexão, proteções e quantidade (reentrar).
+
+**Passo 3 — Revisão.** Mostra o mesmo formulário (campos travados) com o protocolo no topo. Só tem *Voltar e alterar* e
+*Próximo Passo*.
+
+**Passo 4 — Download.** Quatro documentos já preenchidos com os dados do formulário: Memorial Descritivo, Formulário
+de Solicitação (para assinatura), Diagrama Unifilar Básico e Dados para Geradora Solar Fotovoltaica. Botões *Anterior*
+e *Próximo Passo*.
+
+**Antes do passo 5 há uma atestação** em nome do usuário logado (*"Atesto nesta data … a conclusão do preenchimento
+do formulário realizado em …"*) com *Continuar* e *Cancelar*. É uma declaração formal: só um humano aceita, e só com
+os dados definitivos (não com equipamento substituído). O passo 5 (Anexos) não foi aberto.
+
+**Para o robô (resumo)**
+1. Não digitar o que o portal traz da UC (endereço, classe, coordenadas, carga, fases, tensão).
+2. Solicitante: e-mail da conta logada.
+3. Reler tudo após qualquer "Voltar e alterar".
+4. Nunca aceitar a atestação sem confirmação humana.
 
 ## Identificação da Unidade Consumidora
 | Campo do portal | Obrig. | Origem no sistema |
