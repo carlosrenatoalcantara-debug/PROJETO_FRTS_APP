@@ -14,6 +14,7 @@ import { tokenPublicoAleatorio } from '../utils/tokenPublico.js'
 import { memoryStore } from '../config/memoryStorage.js'
 import { montarSnapshotRT } from '../utils/snapshotRT.js'
 import { montarArranjosAmpliacao, composicaoDoProjeto, garantirIdentidade } from '../services/arranjosService.js'
+import { removerMicrosOrfaos } from '../dominio/topologia/microsOrfaos.js'
 import { obterLocalProjeto } from '../dominio/local/index.js'
 // FV-UX-038 (D2): regra da estrutura no domínio, não só na interface.
 import { validarEstrutura } from '../dominio/estrutura/index.js'
@@ -961,7 +962,10 @@ export const salvarEtapaProjetoFV = async (req, res) => {
           // Arranjo CONGELADO (sistema existente de uma ampliação) não muda por aqui:
           // volta exatamente como está gravado, venha o que vier no payload.
           const gravado = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' })).select('arranjos').lean()
-          $set.arranjos = garantirIdentidade(manterCongelados(gravado?.arranjos, Array.isArray(dados.lista) ? dados.lista : []))
+          // `micros[]` do inversor anterior não sobrevive à troca de inversor
+          // (ver dominio/topologia/microsOrfaos.js).
+          $set.arranjos = garantirIdentidade(removerMicrosOrfaos(
+            manterCongelados(gravado?.arranjos, Array.isArray(dados.lista) ? dados.lista : [])))
         }
         break
       }
