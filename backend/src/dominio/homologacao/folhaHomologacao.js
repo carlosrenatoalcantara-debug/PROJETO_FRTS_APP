@@ -476,6 +476,8 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const motivo = CHAVES_MOTIVO.includes(dados.motivo) ? dados.motivo : null
   const tem = (k) => dados[k] !== undefined && dados[k] !== null
 
+  const emailsSolicitante = [txt(cliente?.email), txt(empresa?.portais_concessionarias?.cosern?.email)]
+    .filter(Boolean).map((e) => e.toLowerCase()).filter((e, i, a) => a.indexOf(e) === i)
   const doc = digitos(dados.documento) || digitos(cliente?.cpf_cnpj) || digitos(fe.cpf_cnpj)
   const tipoDoc = doc.length === 14 ? 'CNPJ' : doc.length === 11 ? 'CPF' : null
   // A extração às vezes troca subgrupo e classe ("Residencial" em subgrupo, "B1" em classificacao).
@@ -670,7 +672,12 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     solicitante: { titulo: 'Solicitante', campos: [
       c('solicitante_nome', 'Nome/procurador legal', txt(ec.razaoSocial) ?? txt(ec.nomeFantasia), 'sistema', true),
       c('solicitante_telefone', 'Telefone', txt(ec.telefone) ?? txt(ec.whatsapp), 'sistema', true),
-      c('solicitante_email', 'E-mail', txt(ec.email), 'sistema', true),
+      // Ordem: e-mail do cliente (titular da UC) → conta da Forte Solar no portal → operador.
+      // O portal só aceita e-mail = conta logada ou do titular; quem executa tenta o valor e,
+      // se recusar, as `alternativas` na ordem; esgotadas, pede intervenção humana.
+      c('solicitante_email', 'E-mail', emailsSolicitante[0] ?? null, 'sistema', true,
+        { alternativas: emailsSolicitante.slice(1),
+          nota: emailsSolicitante.length ? 'Se o portal recusar, tentar as alternativas; esgotadas, chamar o operador.' : 'Sem e-mail do cliente nem conta do portal em Configurações: o operador digita.' }),
       ed('email_fatura', 'E-mail para recebimento da fatura eletrônica - geradora', { padrao: txt(cliente?.email), obrigatorio: true }),
       c('email_demonstrativos', 'E-mail para recebimento dos demonstrativos de geração distribuidora', dados.email_fatura ?? txt(cliente?.email), tem('email_fatura') ? 'folha' : 'sistema'),
     ] },

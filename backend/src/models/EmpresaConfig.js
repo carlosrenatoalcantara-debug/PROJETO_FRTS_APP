@@ -46,6 +46,12 @@ const empresaConfigSchema = new mongoose.Schema({
   // { secoes: { [id]: texto }, pagamento: { entrada_r, marcos[] }, garantia_servico }.
   // Vazio → textos do modelo aprovado. Valida em dominio/proposta/textosProposta.js.
   textos_proposta_fv: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+
+  // 2026-12-14 — conta de acesso da Forte Solar no portal de cada concessionária:
+  // { cosern: { email }, celpe: { email }, enel_ce: { email } }. SÓ o e-mail (login);
+  // senha nunca é guardada aqui. A folha de homologação usa como 2ª tentativa do
+  // e-mail do solicitante (o portal exige e-mail = conta logada ou do titular da UC).
+  portais_concessionarias: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
 }, { timestamps: true })
 
 export const EmpresaConfig = mongoose.model('EmpresaConfig', empresaConfigSchema)

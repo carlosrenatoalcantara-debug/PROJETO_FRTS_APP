@@ -5,6 +5,7 @@ import TemplatesConfig from '../components/configuracoes/TemplatesConfig'
 import PoliticaComercialConfig from '../components/configuracoes/PoliticaComercialConfig'
 import FvPadroesConfig from '../components/configuracoes/FvPadroesConfig'
 import TextosPropostaFvConfig from '../components/configuracoes/TextosPropostaFvConfig'
+import PortaisConcessionariasConfig from '../components/configuracoes/PortaisConcessionariasConfig'
 import PoliticaComercialFvConfig from '../components/configuracoes/PoliticaComercialFvConfig'
 import Card, { CardHeader, CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -698,7 +699,7 @@ export default function Configuracoes() {
 
       <AbasConfiguracoes aba={aba} trocar={trocarAba} />
 
-      {aba === 'empresa' && <ConfiguracaoEmpresa />}
+      {aba === 'empresa' && (<><ConfiguracaoEmpresa /><PortaisConcessionariasConfig /></>)}
 
       {aba === 'financeiro' && (
         <>

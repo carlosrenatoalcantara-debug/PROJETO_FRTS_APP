@@ -341,4 +341,21 @@ ok(tensaoPortal(220) === '380/220V' && tensaoPortal(380) === '380/220V' && tensa
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
+
+// ── E-mail do solicitante: cliente → conta do portal (Configurações) → operador ──
+{
+  const sol = (cli, emp) => montarFolha({ projeto: {}, cliente: cli, empresa: emp, dados: { motivo: 'modificacao_contratual_conexao' } })
+    .blocos.find((b) => b.chave === 'solicitante').campos.find((x) => x.chave === 'solicitante_email')
+  const conta = { empresa_config: {}, portais_concessionarias: { cosern: { email: 'Conta@Portal.Teste.Invalid' } } }
+  const a = sol({ email: 'cliente@teste.invalid' }, conta)
+  ok(a.valor === 'cliente@teste.invalid' && a.alternativas.length === 1 && a.alternativas[0] === 'conta@portal.teste.invalid',
+    'solicitante: 1º e-mail do cliente, 2ª alternativa a conta do portal')
+  const b = sol({}, conta)
+  ok(b.valor === 'conta@portal.teste.invalid' && b.alternativas.length === 0, 'sem e-mail do cliente: usa a conta do portal')
+  const d = sol({ email: 'conta@portal.teste.invalid' }, conta)
+  ok(d.valor === 'conta@portal.teste.invalid' && d.alternativas.length === 0, 'e-mail repetido não vira alternativa')
+  const e = sol({}, { empresa_config: { email: 'emp@teste.invalid' } })
+  ok(e.valor === null && e.alternativas.length === 0 && /operador/.test(e.nota), 'sem cliente nem conta: vazio e chama o operador (e-mail da empresa não entra)')
+}
+
 process.exit(falhas ? 1 : 0)

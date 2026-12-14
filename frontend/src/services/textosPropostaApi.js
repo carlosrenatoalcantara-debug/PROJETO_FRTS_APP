@@ -29,3 +29,12 @@ export async function buscarTextosProposta() {
 export function salvarTextosProposta(textos_proposta_fv) {
   return _f('/api/empresa', { method: 'PUT', body: JSON.stringify({ textos_proposta_fv }) })
 }
+
+/** Conta (e-mail) da Forte Solar no portal de cada concessionária: `{ cosern: { email }, … }`. Sem senha. */
+export async function buscarPortaisConcessionarias() {
+  const g = (await _f('/api/empresa'))?.config?.portais_concessionarias
+  return g && typeof g === 'object' && !Array.isArray(g) ? g : {}
+}
+export function salvarPortaisConcessionarias(portais_concessionarias) {
+  return _f('/api/empresa', { method: 'PUT', body: JSON.stringify({ portais_concessionarias }) })
+}
