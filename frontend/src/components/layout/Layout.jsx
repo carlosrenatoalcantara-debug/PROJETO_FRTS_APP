@@ -10,7 +10,7 @@ export default function Layout() {
   const { token, loading } = useAuth()
   // Sem sessão o painel não abre: cada tela só mostraria "erro ao carregar"
   // (a API responde 401). Vai ao login e volta para esta mesma tela depois.
-  if (loading) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (loading) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (!token) return <Navigate to={`/login?volta=${encodeURIComponent(location.pathname + location.search)}`} replace />
   return (
     <div className="flex h-screen overflow-hidden">

@@ -8,14 +8,14 @@ const TIPO_COR = {
   GARANTIA:        'bg-amber-50 text-amber-700',
   SUPORTE:         'bg-purple-50 text-purple-700',
   AMPLIACAO:       'bg-emerald-50 text-emerald-700',
-  INSPECAO:        'bg-slate-100 text-slate-600',
-  OUTRO:           'bg-slate-100 text-slate-500',
+  INSPECAO:        'bg-slate-100 text-brand-muted',
+  OUTRO:           'bg-slate-100 text-brand-muted',
 }
 
 function ValorMed({ rotulo, valor, unidade }) {
   if (valor == null) return null
   return (
-    <span className="text-xs bg-slate-50 border border-slate-100 rounded px-1.5 py-0.5 text-slate-600">
+    <span className="text-xs bg-brand-cream border border-slate-100 rounded px-1.5 py-0.5 text-brand-muted">
       {rotulo}: <strong>{valor}</strong> {unidade}
     </span>
   )
@@ -28,10 +28,10 @@ function UltimaMedicao({ med }) {
       <div className="text-xs font-semibold text-emerald-700 mb-1">Última medição</div>
       <div className="flex items-center gap-2 flex-wrap">
         <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${TIPO_COR[med.tipo] || TIPO_COR.OUTRO}`}>{med.tipo}</span>
-        <span className="text-xs text-slate-500">{med.data ? new Date(med.data).toLocaleDateString('pt-BR') : '—'}</span>
+        <span className="text-xs text-brand-muted">{med.data ? new Date(med.data).toLocaleDateString('pt-BR') : '—'}</span>
         {med.usuario && <span className="text-xs text-slate-400">· {med.usuario}</span>}
       </div>
-      {med.observacao && <div className="text-xs text-slate-600 mt-1">{med.observacao}</div>}
+      {med.observacao && <div className="text-xs text-brand-muted mt-1">{med.observacao}</div>}
       <div className="flex flex-wrap gap-1 mt-1">
         <ValorMed rotulo="Voc" valor={med.voc} unidade="V" />
         <ValorMed rotulo="Isc" valor={med.isc} unidade="A" />
@@ -145,46 +145,46 @@ export default function MedicoesAtivoCard({ ativoId }) {
 
       {formAberto && (
         <div className="space-y-2 mb-4 pb-4 border-b border-slate-100">
-          <div className="text-xs font-semibold text-slate-600 mb-1">{editando ? 'Editar medição' : 'Nova medição'}</div>
+          <div className="text-xs font-semibold text-brand-muted mb-1">{editando ? 'Editar medição' : 'Nova medição'}</div>
           <label className="block">
-            <span className="text-xs text-slate-500">Tipo</span>
+            <span className="text-xs text-brand-muted">Tipo</span>
             <select value={form.tipo || 'OUTRO'} onChange={e => setForm(f => ({ ...f, tipo: e.target.value }))}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white">
+              className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm bg-white">
               {TIPOS.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label className="block">
-            <span className="text-xs text-slate-500">Data</span>
+            <span className="text-xs text-brand-muted">Data</span>
             <input type="date" value={form.data || ''} onChange={e => setForm(f => ({ ...f, data: e.target.value }))}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm" />
           </label>
           <label className="block">
-            <span className="text-xs text-slate-500">Observação</span>
+            <span className="text-xs text-brand-muted">Observação</span>
             <textarea value={form.observacao || ''} onChange={e => setForm(f => ({ ...f, observacao: e.target.value }))} rows={2}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm resize-none" />
+              className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm resize-none" />
           </label>
           <div className="grid grid-cols-2 gap-2">
             {[['voc','Voc (V)'],['isc','Isc (A)'],['vac','Vac (V)'],['iac','Iac (A)'],['potencia','Potência (W)']].map(([k, rotulo]) => (
               <label key={k} className="block">
-                <span className="text-xs text-slate-500">{rotulo}</span>
+                <span className="text-xs text-brand-muted">{rotulo}</span>
                 <input type="number" step="any" value={form[k] ?? ''} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))}
-                  className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                  className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm" />
               </label>
             ))}
           </div>
           <label className="block">
-            <span className="text-xs text-slate-500">Link Foto / Documento</span>
+            <span className="text-xs text-brand-muted">Link Foto / Documento</span>
             <input type="url" value={form.link_foto || ''} onChange={e => setForm(f => ({ ...f, link_foto: e.target.value }))}
-              placeholder="https://…" className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              placeholder="https://…" className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm" />
           </label>
           <label className="block">
-            <span className="text-xs text-slate-500">Técnico</span>
+            <span className="text-xs text-brand-muted">Técnico</span>
             <input type="text" value={form.usuario || ''} onChange={e => setForm(f => ({ ...f, usuario: e.target.value }))}
-              className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm" />
           </label>
           <div className="flex gap-2 pt-1">
             <button onClick={fecharForm}
-              className="flex-1 border border-slate-200 text-slate-600 py-2.5 rounded-xl text-sm">Cancelar</button>
+              className="flex-1 border border-brand-line text-brand-muted py-2.5 rounded-xl text-sm">Cancelar</button>
             <button onClick={salvar} disabled={salvando}
               className="flex-1 bg-emerald-600 text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-50">
               {salvando ? 'Salvando…' : 'Salvar'}
@@ -237,7 +237,7 @@ export default function MedicoesAtivoCard({ ativoId }) {
                   <button onClick={() => { setConfirmandoRemover(null); remover(med._id) }}
                     className="text-xs text-white bg-red-500 hover:bg-red-600 px-1.5 py-0.5 rounded">Sim</button>
                   <button onClick={() => setConfirmandoRemover(null)}
-                    className="text-xs text-slate-500 hover:text-slate-700">Não</button>
+                    className="text-xs text-brand-muted hover:text-slate-700">Não</button>
                 </div>
               ) : (
                 <button onClick={() => setConfirmandoRemover(med._id)} className="text-xs text-red-400 hover:text-red-600">Remover</button>
@@ -255,7 +255,7 @@ export default function MedicoesAtivoCard({ ativoId }) {
               <button onClick={() => { setConfirmandoRemover(null); remover(ultima._id) }}
                 className="text-xs text-white bg-red-500 hover:bg-red-600 px-1.5 py-0.5 rounded">Sim</button>
               <button onClick={() => setConfirmandoRemover(null)}
-                className="text-xs text-slate-500 hover:text-slate-700">Não</button>
+                className="text-xs text-brand-muted hover:text-slate-700">Não</button>
             </div>
           ) : (
             <button onClick={() => setConfirmandoRemover(ultima._id)} className="text-xs text-red-400 hover:text-red-600">Remover última</button>

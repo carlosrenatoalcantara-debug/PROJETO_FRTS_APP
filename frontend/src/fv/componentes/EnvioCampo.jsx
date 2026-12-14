@@ -44,14 +44,14 @@ export function RegistradoEmCampo({ projetoId }) {
   if (!ativos?.some((a) => a.numero_serie || a.logger_id || a.senha_definida)) return null
   return (
     <div className="mt-4" aria-label="Registrado em campo">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registrado em campo</h4>
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-brand-muted">Registrado em campo</h4>
       <table className="mt-1 w-full text-sm">
-        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
           <th className="pr-3">Equip.</th><th className="pr-3">Modelo</th><th className="pr-3">Nº de série</th><th className="pr-3">Datalogger</th><th className="pr-3">Senha</th><th>Por</th>
         </tr></thead>
         <tbody>
           {ativos.map((a) => (
-            <tr key={a._id} className="border-t border-slate-200">
+            <tr key={a._id} className="border-t border-brand-line">
               <td className="pr-3 font-medium">{a.codigo}</td>
               <td className="pr-3 text-xs">{[a.fabricante, a.modelo].filter(Boolean).join(' ')}</td>
               <td className="pr-3 font-mono text-xs">{a.numero_serie ?? '—'}</td>
@@ -60,13 +60,13 @@ export function RegistradoEmCampo({ projetoId }) {
                 {!a.senha_definida ? '—' : senhas[a._id] != null ? senhas[a._id]
                   : <button type="button" className="text-sky-700 underline" onClick={() => mostrar(a._id)}>mostrar senha</button>}
               </td>
-              <td className="text-xs text-slate-500">{a.comissionado_por ? `${a.comissionado_por.replace(/^campo:/, '')} · ${data(a.registrado_em)}` : ''}</td>
+              <td className="text-xs text-brand-muted">{a.comissionado_por ? `${a.comissionado_por.replace(/^campo:/, '')} · ${data(a.registrado_em)}` : ''}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {erro && <p className="mt-1 text-sm text-red-700" role="alert">{erro}</p>}
-      <p className="mt-1 text-[11px] text-slate-500">A senha some em 30 s. Quem a vê fica registrado.</p>
+      <p className="mt-1 text-[11px] text-brand-muted">A senha some em 30 s. Quem a vê fica registrado.</p>
     </div>
   )
 }
@@ -108,9 +108,9 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
   const wa = ultimo ? linkWhatsApp(inst?.telefone, ultimo.texto) : null
 
   return (
-    <section className="mt-8 rounded border border-slate-200 bg-white p-4" aria-label="Enviar para campo">
-      <h3 className="text-sm font-semibold text-slate-900">Enviar para campo</h3>
-      <p className="mt-0.5 text-xs text-slate-500">
+    <section className="mt-8 rounded border border-brand-line bg-white p-4" aria-label="Enviar para campo">
+      <h3 className="text-sm font-semibold text-brand-ink">Enviar para campo</h3>
+      <p className="mt-0.5 text-xs text-brand-muted">
         O instalador recebe um link (sem login, válido por 30 dias) com o unifilar e o memorial da última revisão emitida,
         o memorial descritivo, o parecer de acesso e a lista de material.
       </p>
@@ -121,7 +121,7 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
 
       {temExecutivo && instaladores?.length > 0 && (
         <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col text-xs text-slate-600">Instalador
+          <label className="flex flex-col text-xs text-brand-muted">Instalador
             <select value={instId} onChange={(e) => setInstId(e.target.value)} aria-label="Instalador"
               className="mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm">
               <option value="">Escolha…</option>
@@ -149,21 +149,21 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
           <div className="mt-2 flex flex-wrap gap-3 text-xs">
             <button type="button" className="underline" onClick={copiar}>{copiado ? 'copiado ✓' : 'copiar link'}</button>
             {wa ? <a className="underline" href={wa} target="_blank" rel="noreferrer">enviar pelo WhatsApp</a>
-              : <span className="text-slate-500">instalador sem telefone no cadastro</span>}
+              : <span className="text-brand-muted">instalador sem telefone no cadastro</span>}
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">O link só aparece agora. Perdeu? Envie de novo e revogue o anterior.</p>
+          <p className="mt-1 text-[11px] text-brand-muted">O link só aparece agora. Perdeu? Envie de novo e revogue o anterior.</p>
         </div>
       )}
 
       {envios.length > 0 && (
         <table className="mt-4 w-full text-sm">
-          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
             <th className="pr-3">Instalador</th><th className="pr-3">Revisão</th><th className="pr-3">Enviado</th>
             <th className="pr-3">Vale até</th><th className="pr-3">Aberto</th><th className="pr-3">Situação</th><th />
           </tr></thead>
           <tbody>
             {envios.map((e) => (
-              <tr key={e._id} className="border-t border-slate-200">
+              <tr key={e._id} className="border-t border-brand-line">
                 <td className="pr-3">{e.instalador?.nome}</td>
                 <td className="pr-3">{rev(e.revisao)}{e.mostrar_preco ? ' · com preço' : ''}</td>
                 <td className="pr-3">{data(e.criado_em)}</td>

@@ -27,18 +27,18 @@ export const lerValor = (t) => {
 const ROTULO_PASSO = { equipamento: 'Equipamento', parte1: 'Parte 1', parte2: 'Parte 2' }
 
 function Cartao({ titulo, previsto, realizado, tom = 'slate', testid }) {
-  const tons = { slate: 'border-slate-200 bg-white', amber: 'border-amber-200 bg-amber-50', emerald: 'border-emerald-200 bg-emerald-50' }
+  const tons = { slate: 'border-brand-line bg-white', amber: 'border-amber-200 bg-amber-50', emerald: 'border-emerald-200 bg-emerald-50' }
   return (
     <div className={`rounded border p-2.5 ${tons[tom]}`} data-testid={testid}>
-      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{titulo}</p>
-      <p className="text-base font-semibold text-slate-900">{brl(realizado)}</p>
-      {previsto !== undefined && <p className="text-[11px] text-slate-500">de {brl(previsto)} previsto</p>}
+      <p className="text-[11px] font-medium uppercase tracking-wide text-brand-muted">{titulo}</p>
+      <p className="text-base font-semibold text-brand-ink">{brl(realizado)}</p>
+      {previsto !== undefined && <p className="text-[11px] text-brand-muted">de {brl(previsto)} previsto</p>}
     </div>
   )
 }
 
-const campo = 'rounded border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-900'
-const rotuloCampo = 'flex flex-col gap-0.5 text-[11px] text-slate-600'
+const campo = 'rounded border border-slate-300 bg-white px-1.5 py-1 text-xs text-brand-ink'
+const rotuloCampo = 'flex flex-col gap-0.5 text-[11px] text-brand-muted'
 
 function FormRealizar({ l, ocupado, aoSalvar, aoFechar }) {
   const [data, setData] = useState(hojeLocal())
@@ -56,7 +56,7 @@ function FormRealizar({ l, ocupado, aoSalvar, aoFechar }) {
         onClick={() => aoSalvar({ data, valor_r: lerValor(valor), comprovante: comprovante || null, fornecedor: fornecedor || null })}>
         {ocupado ? 'Salvando…' : 'Confirmar realizado'}
       </button>
-      <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-white">Cancelar</button>
+      <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-xs text-brand-muted hover:bg-white">Cancelar</button>
     </div>
   )
 }
@@ -71,7 +71,7 @@ function FormEstorno({ ocupado, aoSalvar, aoFechar, id }) {
         className="rounded bg-red-700 px-2 py-1 text-xs font-medium text-white disabled:bg-slate-400">
         {ocupado ? 'Estornando…' : 'Estornar'}
       </button>
-      <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-white">Cancelar</button>
+      <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-xs text-brand-muted hover:bg-white">Cancelar</button>
     </div>
   )
 }
@@ -81,25 +81,25 @@ function Linha({ l, rotuloCat, podeEditar, podeAprovar, aberto, setAberto, ocupa
   return (
     <li className={`border-b border-slate-100 py-2 last:border-0 ${anulado ? 'opacity-60' : ''}`} data-testid={`lanc-${l._id}`}>
       <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 md:grid-cols-[5.5rem_1fr_8rem_7rem_auto] md:items-center">
-        <span className="order-3 text-[11px] text-slate-500 md:order-none">{l.data ? dataDoFato(l.data) : 'sem data'}</span>
+        <span className="order-3 text-[11px] text-brand-muted md:order-none">{l.data ? dataDoFato(l.data) : 'sem data'}</span>
         <span className="min-w-0">
-          <span className={`block truncate text-sm text-slate-900 ${l.estornado ? 'line-through' : ''}`}>{l.descricao}</span>
-          <span className="block text-[11px] text-slate-500">
+          <span className={`block truncate text-sm text-brand-ink ${l.estornado ? 'line-through' : ''}`}>{l.descricao}</span>
+          <span className="block text-[11px] text-brand-muted">
             {rotuloCat(l.categoria)}{l.fornecedor ? ` · ${l.fornecedor}` : ''}{l.comprovante ? ` · ${l.comprovante}` : ''}
             {l.passo_trilha ? ` · ${ROTULO_PASSO[l.passo_trilha]}` : ''}{l.observacao ? ` · ${l.observacao}` : ''}
           </span>
         </span>
-        <span className={`text-right text-sm font-medium ${l.valor_r < 0 ? 'text-red-700' : 'text-slate-900'}`}>{brl(l.valor_r)}</span>
+        <span className={`text-right text-sm font-medium ${l.valor_r < 0 ? 'text-red-700' : 'text-brand-ink'}`}>{brl(l.valor_r)}</span>
         <span className="order-4 text-right md:order-none">
           <span className={`rounded-full px-2 py-0.5 text-[11px] ${l.situacao === 'realizado'
-            ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+            ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-brand-muted'}`}>
             {l.estornado ? 'estornado' : l.situacao}
           </span>
         </span>
         <span className="order-5 col-span-2 flex justify-end gap-1 md:order-none md:col-span-1">
           {!anulado && l.situacao === 'previsto' && podeEditar && (
             <button type="button" onClick={() => setAberto(aberto === `r:${l._id}` ? null : `r:${l._id}`)}
-              className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50">Realizar</button>
+              className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-brand-cream">Realizar</button>
           )}
           {!anulado && podeAprovar && (
             <button type="button" onClick={() => setAberto(aberto === `e:${l._id}` ? null : `e:${l._id}`)}
@@ -125,7 +125,7 @@ function NovoLancamento({ categorias, ocupado, aoSalvar, aoFechar }) {
   }
   const passos = f.tipo === 'receita' ? ['parte1', 'parte2'] : ['equipamento']
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2 rounded border border-slate-200 bg-slate-50 p-3 md:grid-cols-4" data-testid="novo-lancamento">
+    <div className="mt-3 grid grid-cols-2 gap-2 rounded border border-brand-line bg-brand-cream p-3 md:grid-cols-4" data-testid="novo-lancamento">
       <label className={rotuloCampo}>Tipo<select value={f.tipo} onChange={trocarTipo} className={campo}>
         <option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
       <label className={rotuloCampo}>Categoria<select value={f.categoria} onChange={set('categoria')} className={campo}>
@@ -147,7 +147,7 @@ function NovoLancamento({ categorias, ocupado, aoSalvar, aoFechar }) {
         </label>
       )}
       <div className="col-span-2 flex justify-end gap-2 md:col-span-4">
-        <button type="button" onClick={aoFechar} className="rounded px-3 py-1 text-xs text-slate-600 hover:bg-white">Cancelar</button>
+        <button type="button" onClick={aoFechar} className="rounded px-3 py-1 text-xs text-brand-muted hover:bg-white">Cancelar</button>
         <button type="button" disabled={ocupado || !f.valor_r} className="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white disabled:bg-slate-400"
           onClick={() => aoSalvar({
             ...f, valor_r: lerValor(f.valor_r),
@@ -170,8 +170,8 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
   const decididas = caixa.quitacoes.filter((q) => q.estado !== 'PENDENTE')
   if (!pendente && caixa.resumo.a_receber <= 0 && !decididas.length) return null
   return (
-    <section className="mt-4 rounded border border-slate-200 bg-white p-3" data-testid="quitacao">
-      <h3 className="text-sm font-semibold text-slate-900">Quitação à vista</h3>
+    <section className="mt-4 rounded border border-brand-line bg-white p-3" data-testid="quitacao">
+      <h3 className="text-sm font-semibold text-brand-ink">Quitação à vista</h3>
       {pendente ? (
         <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-testid="quitacao-pendente">
           <p>Pedido de {pendente.pedido_por_nome ?? 'operador'}: receber <strong>{brl(pendente.valor_acordado_r)}</strong> pelo
@@ -190,7 +190,7 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
         </div>
       ) : podeEditar && caixa.resumo.a_receber > 0 ? (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <p className="w-full text-[11px] text-slate-500">
+          <p className="w-full text-[11px] text-brand-muted">
             Pendente a receber: {brl(caixa.resumo.a_receber)}. Registre o total acordado; as parcelas pendentes serão dadas
             como recebidas e o desconto lançado à parte, depois da aprovação do Financeiro.
           </p>
@@ -204,7 +204,7 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
         </div>
       ) : null}
       {decididas.length > 0 && (
-        <ul className="mt-2 space-y-0.5 text-[11px] text-slate-500">
+        <ul className="mt-2 space-y-0.5 text-[11px] text-brand-muted">
           {decididas.map((q) => (
             <li key={q.id}>{q.estado === 'APROVADA' ? 'Aprovada' : 'Rejeitada'}: {brl(q.valor_acordado_r)} (desconto {brl(q.desconto_r)})
               {' '}por {q.decidido_por_nome ?? '—'}{q.motivo ? ` · ${q.motivo}` : ''}</li>
@@ -258,17 +258,17 @@ export default function EtapaLivroCaixa() {
     }
   }
 
-  if (!alvo) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (!alvo) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (!alvo.id) {
     return (
       <section className="mx-auto max-w-4xl p-6" data-testid="caixa-fechado">
-        <h2 className="text-lg font-semibold text-slate-900">Livro caixa</h2>
-        <p className="mt-2 text-sm text-slate-600">O livro caixa abre depois do aceite da proposta, só na opção aceita.</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Livro caixa</h2>
+        <p className="mt-2 text-sm text-brand-muted">O livro caixa abre depois do aceite da proposta, só na opção aceita.</p>
         <Link to={`/fv/projetos/${id}/proposta`} className="mt-2 inline-block text-sm underline">Ir para a Proposta</Link>
       </section>
     )
   }
-  if (!caixa) return <p className="p-6 text-sm text-slate-500">{erro ?? 'Carregando livro caixa…'}</p>
+  if (!caixa) return <p className="p-6 text-sm text-brand-muted">{erro ?? 'Carregando livro caixa…'}</p>
 
   const ROT = Object.fromEntries([...caixa.categorias.receita, ...caixa.categorias.despesa,
     ['estorno', 'Estorno'], ['desconto_quitacao', 'Desconto de quitação à vista']])
@@ -282,8 +282,8 @@ export default function EtapaLivroCaixa() {
     <section className="mx-auto max-w-5xl p-4 md:p-6" data-testid="livro-caixa">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Livro caixa</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-lg font-semibold text-brand-ink">Livro caixa</h2>
+          <p className="text-xs text-brand-muted">
             {alvo.rotulo}{alvo.outra ? ' (opção aceita)' : ''} · nada se edita nem se apaga: realize o previsto ou estorne.
           </p>
         </div>
@@ -295,7 +295,7 @@ export default function EtapaLivroCaixa() {
                 data-testid="gerar-previsto">Gerar previsto do orçamento</button>
             )}
             <button type="button" onClick={() => setNovo((v) => !v)}
-              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50">
+              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-brand-cream">
               Novo lançamento
             </button>
           </div>
@@ -326,10 +326,10 @@ export default function EtapaLivroCaixa() {
       {['receita', 'despesa'].map((tipo) => {
         const lista = noCaixa.filter((l) => l.tipo === tipo)
         return (
-          <section key={tipo} className="mt-4 rounded border border-slate-200 bg-white p-3" data-testid={`caixa-${tipo}s`}>
-            <h3 className="text-sm font-semibold text-slate-900">{tipo === 'receita' ? 'Receitas' : 'Despesas'}</h3>
+          <section key={tipo} className="mt-4 rounded border border-brand-line bg-white p-3" data-testid={`caixa-${tipo}s`}>
+            <h3 className="text-sm font-semibold text-brand-ink">{tipo === 'receita' ? 'Receitas' : 'Despesas'}</h3>
             {lista.length === 0
-              ? <p className="mt-1 text-xs text-slate-500">Nenhum lançamento.</p>
+              ? <p className="mt-1 text-xs text-brand-muted">Nenhum lançamento.</p>
               : <ul className="mt-1">{lista.map((l) => <Linha key={l._id} l={l} {...props} />)}</ul>}
           </section>
         )
@@ -339,7 +339,7 @@ export default function EtapaLivroCaixa() {
         <h3 className="text-sm font-semibold text-amber-900">Pago direto ao distribuidor</h3>
         <p className="text-[11px] text-amber-800">O cliente paga o kit ao distribuidor: aparece aqui para controle e não entra nas somas.</p>
         {distribuidor.length === 0
-          ? <p className="mt-1 text-xs text-slate-500">Nenhum lançamento.</p>
+          ? <p className="mt-1 text-xs text-brand-muted">Nenhum lançamento.</p>
           : <ul className="mt-1">{distribuidor.map((l) => <Linha key={l._id} l={l} {...props} />)}</ul>}
       </section>
 

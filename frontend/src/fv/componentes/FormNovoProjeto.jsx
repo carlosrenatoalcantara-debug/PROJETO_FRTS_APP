@@ -124,11 +124,11 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
 
   return (
     <form onSubmit={enviar} className="rounded border border-slate-300 bg-white p-4">
-      <h3 className="text-sm font-semibold text-slate-900">Novo projeto FV</h3>
+      <h3 className="text-sm font-semibold text-brand-ink">Novo projeto FV</h3>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {!clienteFixo && <label className="text-sm">
-          <span className="text-slate-600">Cliente</span>
+          <span className="text-brand-muted">Cliente</span>
           <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} className={inp}>
             <option value="">— selecione —</option>
             {clientes.map((c) => (
@@ -145,7 +145,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
         </label>}
 
         <label className="text-sm">
-          <span className="text-slate-600">Nome do projeto</span>
+          <span className="text-brand-muted">Nome do projeto</span>
           <input
             value={nome} onChange={(e) => setNome(e.target.value)}
             placeholder="Ex.: Residencial 5 kWp"
@@ -154,15 +154,15 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
         </label>
       </div>
 
-      {clienteId && enderecos === null && <p className="mt-3 text-xs text-slate-500">Conferindo endereços do cliente…</p>}
+      {clienteId && enderecos === null && <p className="mt-3 text-xs text-brand-muted">Conferindo endereços do cliente…</p>}
       {clienteId && primeiro && (
-        <p className="mt-3 text-xs text-slate-600">1º projeto do cliente: usa o endereço e a UC do cadastro do cliente.</p>
+        <p className="mt-3 text-xs text-brand-muted">1º projeto do cliente: usa o endereço e a UC do cadastro do cliente.</p>
       )}
 
       {clienteId && enderecos?.length > 0 && (
-        <fieldset className="mt-3 rounded border border-slate-200 p-3" aria-label="Novo endereço da instalação">
+        <fieldset className="mt-3 rounded border border-brand-line p-3" aria-label="Novo endereço da instalação">
           <legend className="px-1 text-xs font-medium text-slate-700">Novo endereço da instalação</legend>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-brand-muted">
             Este cliente já tem projeto. Projeto novo é outro endereço com outra unidade consumidora.
             No mesmo endereço, use o botão <strong>Ampliar</strong> no projeto existente.
           </p>
@@ -174,11 +174,11 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); lerConta(e.dataTransfer?.files?.[0]) }}
                 onPaste={(e) => { const f = e.clipboardData?.files?.[0]; if (f) { e.preventDefault(); lerConta(f) } }}
-                className="rounded border-2 border-dashed border-slate-300 p-3 text-center text-xs text-slate-600 focus:border-slate-500 focus:outline-none"
+                className="rounded border-2 border-dashed border-slate-300 p-3 text-center text-xs text-brand-muted focus:border-slate-500 focus:outline-none"
               >
                 {lendo ? 'Lendo a conta…' : 'Arraste a conta de energia aqui, cole (Ctrl+V) ou '}
                 {!lendo && (
-                  <label className="cursor-pointer text-slate-900 underline">
+                  <label className="cursor-pointer text-brand-ink underline">
                     escolha o arquivo
                     <input type="file" accept={MIMETYPES_CONTA.join(',')} className="hidden" onChange={(e) => lerConta(e.target.files?.[0])} />
                   </label>
@@ -187,7 +187,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {CAMPOS_CONTA.map(([k, rotulo, cls]) => (
                   <label key={k} className={`text-xs ${cls}`}>
-                    <span className="text-slate-600">{rotulo}</span>
+                    <span className="text-brand-muted">{rotulo}</span>
                     <input value={conta[k]} onChange={(e) => setConta((c) => ({ ...c, [k]: e.target.value }))} className={inp} aria-label={rotulo} />
                   </label>
                 ))}
@@ -204,7 +204,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
           {enviando ? 'Criando…' : 'Criar projeto'}
         </button>
         <button type="button" onClick={() => { limpar(); aoCancelar?.() }}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream">
           Cancelar
         </button>
       </div>

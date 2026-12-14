@@ -22,9 +22,9 @@ export default function Input({
         <input
           className={`
             w-full px-3 py-2 text-sm rounded-lg border bg-white
-            placeholder:text-slate-400 text-slate-900
-            focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent
-            disabled:bg-slate-50 disabled:text-slate-500
+            placeholder:text-slate-400 text-brand-ink
+            focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent
+            disabled:bg-brand-cream disabled:text-brand-muted
             transition-colors
             ${erro ? 'border-red-400 focus:ring-red-400' : 'border-slate-300'}
             ${Icone ? 'pl-9' : ''}

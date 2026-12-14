@@ -16,7 +16,7 @@ export default function ColorPicker({ rotulo, valor, onChange }) {
         {/* Cor atual + input nativo */}
         <div className="relative">
           <div
-            className="w-10 h-10 rounded-lg border-2 border-slate-200 cursor-pointer shadow-sm"
+            className="w-10 h-10 rounded-lg border-2 border-brand-line cursor-pointer shadow-sm"
             style={{ backgroundColor: valor }}
             onClick={() => setMostrarPaleta(p => !p)}
           />
@@ -38,7 +38,7 @@ export default function ColorPicker({ rotulo, valor, onChange }) {
           }}
           maxLength={7}
           className="w-28 px-3 py-2 text-sm font-mono rounded-lg border border-slate-300
-                     focus:outline-none focus:ring-2 focus:ring-primary-400"
+                     focus:outline-none focus:ring-2 focus:ring-brand-forest"
           placeholder="#f97316"
         />
 

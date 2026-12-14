@@ -169,8 +169,8 @@ export default function ProjetosFV() {
         <div className="flex items-center gap-2">
           <div className="p-2 rounded-lg bg-amber-100"><Sun size={18} className="text-amber-600" /></div>
           <div>
-            <p className="text-sm text-slate-500">Total de potência</p>
-            <p className="font-bold text-slate-900">{totalPotencia.toFixed(1)} kWp instalados</p>
+            <p className="text-sm text-brand-muted">Total de potência</p>
+            <p className="font-bold text-brand-ink">{totalPotencia.toFixed(1)} kWp instalados</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -196,12 +196,12 @@ export default function ProjetosFV() {
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-blue-100"><Upload size={20} className="text-blue-600" /></div>
               <div>
-                <h3 className="font-bold text-slate-900">Parecer de Acesso</h3>
-                <p className="text-sm text-slate-600">Faça upload do parecer em PDF para gerar projeto e diagrama automático</p>
+                <h3 className="font-bold text-brand-ink">Parecer de Acesso</h3>
+                <p className="text-sm text-brand-muted">Faça upload do parecer em PDF para gerar projeto e diagrama automático</p>
               </div>
             </div>
             {resultado && (
-              <button onClick={() => setResultado(null)} className="p-2 hover:bg-blue-100 rounded-lg transition-colors"><X size={20} className="text-slate-600" /></button>
+              <button onClick={() => setResultado(null)} className="p-2 hover:bg-blue-100 rounded-lg transition-colors"><X size={20} className="text-brand-muted" /></button>
             )}
           </div>
         </CardHeader>
@@ -213,8 +213,8 @@ export default function ProjetosFV() {
               <div onClick={() => fileInputRef.current?.click()} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
                 className="border-2 border-dashed border-blue-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-100 transition-all">
                 <Upload size={40} className="mx-auto text-blue-400 mb-3" />
-                <p className="font-semibold text-slate-900 text-lg">Clique para selecionar PDF</p>
-                <p className="text-sm text-slate-500 mt-1">ou arraste e solte aqui</p>
+                <p className="font-semibold text-brand-ink text-lg">Clique para selecionar PDF</p>
+                <p className="text-sm text-brand-muted mt-1">ou arraste e solte aqui</p>
                 <p className="text-xs text-slate-400 mt-2">Parecer de Acesso para Conexão de Mini e Microgeração</p>
               </div>
               <input ref={fileInputRef} type="file" accept=".pdf" onChange={handleFileSelect} className="hidden" />
@@ -233,18 +233,18 @@ export default function ProjetosFV() {
             </>
           ) : (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200 rounded-lg p-4">
-                <h4 className="font-semibold text-slate-900 mb-3">📊 Projeto Criado</h4>
+              <div className="bg-white border border-brand-line rounded-lg p-4">
+                <h4 className="font-semibold text-brand-ink mb-3">📊 Projeto Criado</h4>
                 <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div><p className="text-slate-600 text-xs">Nome</p><p className="font-semibold text-slate-900">{resultado.projeto.nome}</p></div>
-                  <div><p className="text-slate-600 text-xs">Cliente</p><p className="font-semibold text-slate-900">{resultado.cliente.nome}</p></div>
-                  <div><p className="text-slate-600 text-xs">Painéis</p><p className="font-semibold text-slate-900">{resultado.extractedData.equipamento.paineis.marca} {resultado.extractedData.quantidade_paineis}x</p></div>
-                  <div><p className="text-slate-600 text-xs">Inversor</p><p className="font-semibold text-slate-900">{resultado.extractedData.equipamento.inversor.marca} {resultado.extractedData.equipamento.inversor.potencia_kw}kW</p></div>
+                  <div><p className="text-brand-muted text-xs">Nome</p><p className="font-semibold text-brand-ink">{resultado.projeto.nome}</p></div>
+                  <div><p className="text-brand-muted text-xs">Cliente</p><p className="font-semibold text-brand-ink">{resultado.cliente.nome}</p></div>
+                  <div><p className="text-brand-muted text-xs">Painéis</p><p className="font-semibold text-brand-ink">{resultado.extractedData.equipamento.paineis.marca} {resultado.extractedData.quantidade_paineis}x</p></div>
+                  <div><p className="text-brand-muted text-xs">Inversor</p><p className="font-semibold text-brand-ink">{resultado.extractedData.equipamento.inversor.marca} {resultado.extractedData.equipamento.inversor.potencia_kw}kW</p></div>
                 </div>
               </div>
               {resultado.svg && resultado.resumo.unifilar_gerado && (
                 <div className="border-2 border-blue-200 rounded-lg overflow-hidden bg-white">
-                  <div className="bg-blue-50 p-4 border-b border-blue-200"><h4 className="font-semibold text-slate-900">⚡ Diagrama Unifilar</h4></div>
+                  <div className="bg-blue-50 p-4 border-b border-blue-200"><h4 className="font-semibold text-brand-ink">⚡ Diagrama Unifilar</h4></div>
                   <div className="p-4 overflow-auto max-h-96 bg-white"><div dangerouslySetInnerHTML={{ __html: resultado.svg }} className="flex justify-center" /></div>
                   <div className="p-4 bg-blue-50 border-t border-blue-200"><Button onClick={downloadUnifilar} variante="secundario" icone={Download} className="w-full">Baixar Diagrama (SVG)</Button></div>
                 </div>
@@ -260,15 +260,15 @@ export default function ProjetosFV() {
         <CardHeader>
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <h2 className="font-semibold text-slate-900">
+              <h2 className="font-semibold text-brand-ink">
                 Projetos Fotovoltaicos <span className="text-slate-400 font-normal text-sm ml-1">({filtrados.length}{filtro !== 'todos' ? ` de ${projetos.length}` : ''})</span>
               </h2>
-              {filtro === 'lixeira' && <p className="text-xs text-slate-500 mt-1">🗑️ Lixeira — projetos excluídos. Clique em <strong>Restaurar</strong> para reverter.</p>}
+              {filtro === 'lixeira' && <p className="text-xs text-brand-muted mt-1">🗑️ Lixeira — projetos excluídos. Clique em <strong>Restaurar</strong> para reverter.</p>}
             </div>
             <div className="flex flex-wrap gap-1">
               {FILTROS.map((f) => (
                 <button key={f.id} onClick={() => setFiltro(f.id)}
-                  className={`text-xs px-2.5 py-1 rounded border ${filtro === f.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                  className={`text-xs px-2.5 py-1 rounded border ${filtro === f.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-brand-muted border-brand-line hover:bg-brand-cream'}`}>
                   {f.label}
                 </button>
               ))}
@@ -276,16 +276,16 @@ export default function ProjetosFV() {
           </div>
         </CardHeader>
         <CardBody className="p-0">
-          {loading && <div className="p-8 text-center text-slate-500">Carregando projetos...</div>}
+          {loading && <div className="p-8 text-center text-brand-muted">Carregando projetos...</div>}
           {error && (
             <div className="p-8 bg-amber-50 border border-amber-200 rounded text-center">
               <div className="text-amber-700 font-medium mb-1">⚠️ Servidor temporariamente indisponível</div>
-              <div className="text-slate-500 text-sm mb-3">Os projetos serão exibidos assim que a conexão for restabelecida.</div>
+              <div className="text-brand-muted text-sm mb-3">Os projetos serão exibidos assim que a conexão for restabelecida.</div>
               <button onClick={carregarProjetos} className="text-sm text-blue-600 hover:text-blue-800 underline">Tentar novamente</button>
             </div>
           )}
           {!loading && filtrados.length === 0 && !error && (
-            <div className="p-8 text-center text-slate-500">
+            <div className="p-8 text-center text-brand-muted">
               {filtro === 'lixeira'
                 ? 'Lixeira vazia. Nenhum projeto excluído.'
                 : 'Nenhum projeto encontrado para este filtro.'}
@@ -297,7 +297,7 @@ export default function ProjetosFV() {
                 <thead>
                   <tr className="border-b border-slate-100">
                     {['Projeto','Cliente','Potência','Painéis','Inversores','Status','Ações'].map(h => (
-                      <th key={h} className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                      <th key={h} className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -305,8 +305,8 @@ export default function ProjetosFV() {
                   {filtrados.map((p) => {
                     const badge = badgeDe(p.status_display)
                     return (
-                      <tr key={p._id} className={`hover:bg-slate-50 transition-colors ${p.excluido ? 'opacity-60' : ''}`}>
-                        <td className="px-6 py-4 font-medium text-slate-900">
+                      <tr key={p._id} className={`hover:bg-brand-cream transition-colors ${p.excluido ? 'opacity-60' : ''}`}>
+                        <td className="px-6 py-4 font-medium text-brand-ink">
                           <div className="flex items-center gap-2">
                             <span>{p.nome}</span>
                             {p.legacy && (
@@ -317,10 +317,10 @@ export default function ProjetosFV() {
                             )}
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-slate-600">{p.cliente_nome || 'N/A'}</td>
-                        <td className="px-6 py-4 text-slate-600">{formatarPotencia(p.potencia_kwp)}</td>
-                        <td className="px-6 py-4 text-slate-600">{calcularPaineis(p)}</td>
-                        <td className="px-6 py-4 text-slate-600">{calcularInversores(p)}</td>
+                        <td className="px-6 py-4 text-brand-muted">{p.cliente_nome || 'N/A'}</td>
+                        <td className="px-6 py-4 text-brand-muted">{formatarPotencia(p.potencia_kwp)}</td>
+                        <td className="px-6 py-4 text-brand-muted">{calcularPaineis(p)}</td>
+                        <td className="px-6 py-4 text-brand-muted">{calcularInversores(p)}</td>
                         <td className="px-6 py-4">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${badge.cor}`}>
                             <span>{badge.icone}</span>{badge.label}
@@ -370,16 +370,16 @@ export default function ProjetosFV() {
 
 /** Menu dropdown de ações por projeto (⋮). */
 function MenuAcoes({ projeto, aberto, onToggle, onAbrir, onEditar, onDuplicar, onAmpliar, onArquivar, onExcluir, onRestaurar }) {
-  const item = 'w-full text-left px-3 py-1.5 text-sm hover:bg-slate-50 flex items-center gap-2'
+  const item = 'w-full text-left px-3 py-1.5 text-sm hover:bg-brand-cream flex items-center gap-2'
   const podeHard = projeto.pode_excluir_definitivo === true
   const isLixeira = projeto.excluido === true
   return (
     <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-      <button onClick={onToggle} aria-label="Ações" className="p-1.5 rounded hover:bg-slate-100 text-slate-500">
+      <button onClick={onToggle} aria-label="Ações" className="p-1.5 rounded hover:bg-slate-100 text-brand-muted">
         <MoreVertical size={16} />
       </button>
       {aberto && (
-        <div className="absolute right-0 mt-1 z-20 bg-white border border-slate-200 rounded-md shadow-lg min-w-[200px] py-1">
+        <div className="absolute right-0 mt-1 z-20 bg-white border border-brand-line rounded-md shadow-lg min-w-[200px] py-1">
           {!isLixeira && (
             <>
               <button className={item} onClick={() => { onAbrir(); onToggle({ stopPropagation: () => {} }) }}><Eye size={14} /> Abrir</button>
@@ -415,17 +415,17 @@ function ModalConfirmacao({ dados, onFechar, onConfirmarExcluir, onConfirmarArqu
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onFechar}>
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
-          <h4 className="font-semibold text-slate-900">
+        <div className="px-5 py-3 border-b border-brand-line flex items-center justify-between">
+          <h4 className="font-semibold text-brand-ink">
             {tipo === 'excluir' ? 'Excluir projeto' : 'Arquivar projeto'}
           </h4>
-          <button onClick={onFechar} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
         </div>
         <div className="p-5 space-y-3 text-sm text-slate-700">
           {tipo === 'excluir' && (
             <>
               <p>Tem certeza?</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-brand-muted">
                 {podeHard
                   ? <>Projeto <strong>{projeto.nome}</strong> será <strong>removido definitivamente</strong> (rascunho sem freeze, assinatura ou documentos).</>
                   : <>Projeto <strong>{projeto.nome}</strong> possui histórico — será movido para a <strong>lixeira</strong> (soft-delete). Restauração possível.</>}
@@ -436,15 +436,15 @@ function ModalConfirmacao({ dados, onFechar, onConfirmarExcluir, onConfirmarArqu
             <>
               <p>Informe o motivo do arquivamento de <strong>{projeto.nome}</strong>:</p>
               <select value={motivo} onChange={(e) => setMotivo(e.target.value)}
-                className="w-full px-3 py-2 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                className="w-full px-3 py-2 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
                 {MOTIVOS_ARQUIVAMENTO.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              <p className="text-xs text-slate-500">O projeto fica visível em <strong>Arquivados</strong> e pode ser restaurado.</p>
+              <p className="text-xs text-brand-muted">O projeto fica visível em <strong>Arquivados</strong> e pode ser restaurado.</p>
             </>
           )}
         </div>
-        <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-end gap-2">
-          <button onClick={onFechar} className="px-3 py-1.5 text-sm text-slate-600 hover:text-slate-800">Cancelar</button>
+        <div className="px-5 py-3 border-t border-brand-line flex items-center justify-end gap-2">
+          <button onClick={onFechar} className="px-3 py-1.5 text-sm text-brand-muted hover:text-brand-ink">Cancelar</button>
           {tipo === 'excluir' && (
             <button onClick={() => onConfirmarExcluir(podeHard)}
               className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-sm font-medium">

@@ -88,7 +88,7 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
         {!editar && !temAlgumLink && (
           <div className="text-center py-8">
             <FolderOpen size={36} className="mx-auto mb-3 text-slate-300" />
-            <p className="text-sm text-slate-500">Nenhuma pasta vinculada ainda.</p>
+            <p className="text-sm text-brand-muted">Nenhuma pasta vinculada ainda.</p>
             <p className="text-xs text-slate-400 mt-1">
               Clique em "Editar" para adicionar links do OneDrive, Google Drive, SharePoint ou Dropbox.
             </p>
@@ -107,7 +107,7 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
               <ExternalLink size={14} />
             </button>
             {doc.observacoes && (
-              <p className="text-xs text-slate-500 px-1 mt-2">{doc.observacoes}</p>
+              <p className="text-xs text-brand-muted px-1 mt-2">{doc.observacoes}</p>
             )}
           </div>
         )}
@@ -119,7 +119,7 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
               <button
                 key={campo}
                 onClick={() => abrirLink(doc[campo])}
-                className="w-full flex items-center justify-between gap-2 bg-slate-50 hover:bg-slate-100 text-slate-700 py-2.5 px-4 rounded-lg transition-colors text-sm"
+                className="w-full flex items-center justify-between gap-2 bg-brand-cream hover:bg-slate-100 text-slate-700 py-2.5 px-4 rounded-lg transition-colors text-sm"
               >
                 <span className="flex items-center gap-2">
                   <span>{emoji}</span>
@@ -129,7 +129,7 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
               </button>
             ))}
             {doc.observacoes && (
-              <p className="text-xs text-slate-500 px-1 mt-2">{doc.observacoes}</p>
+              <p className="text-xs text-brand-muted px-1 mt-2">{doc.observacoes}</p>
             )}
           </div>
         )}
@@ -137,30 +137,30 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
         {/* Modo edição */}
         {editar && (
           <div className="space-y-3">
-            <p className="text-xs text-slate-500 mb-1">
+            <p className="text-xs text-brand-muted mb-1">
               Cole aqui os links de compartilhamento das pastas (OneDrive, Google Drive, SharePoint, Dropbox, etc.).
               A plataforma não armazena arquivos — apenas referencia.
             </p>
             {PASTAS.map(({ campo, rotulo, emoji }) => (
               <label key={campo} className="block">
-                <span className="text-xs font-medium text-slate-600">{emoji} {rotulo}</span>
+                <span className="text-xs font-medium text-brand-muted">{emoji} {rotulo}</span>
                 <input
                   type="url"
                   value={form[campo] || ''}
                   onChange={e => setForm(f => ({ ...f, [campo]: e.target.value }))}
                   placeholder="https://..."
-                  className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 />
               </label>
             ))}
             <label className="block">
-              <span className="text-xs font-medium text-slate-600">Observações</span>
+              <span className="text-xs font-medium text-brand-muted">Observações</span>
               <textarea
                 value={form.observacoes || ''}
                 onChange={e => setForm(f => ({ ...f, observacoes: e.target.value }))}
                 rows={2}
                 placeholder="Estrutura de pastas, instruções de acesso, etc."
-                className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+                className="mt-1 w-full border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest resize-none"
               />
             </label>
             <div className="flex gap-2 pt-1">

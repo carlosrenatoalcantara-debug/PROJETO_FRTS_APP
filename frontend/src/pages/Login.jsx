@@ -137,7 +137,7 @@ export default function Login() {
                   onChange={(e) => setEmailReset(e.target.value)}
                   placeholder="seu@email.com"
                   required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition"
                 />
               </div>
 
@@ -152,7 +152,7 @@ export default function Login() {
             </form>
 
             {/* Footer */}
-            <div className="px-8 py-6 bg-slate-50 border-t border-slate-200 text-center">
+            <div className="px-8 py-6 bg-brand-cream border-t border-brand-line text-center">
               <button
                 onClick={() => setTelaReset(false)}
                 className="text-sm text-blue-600 hover:text-blue-700 font-semibold"
@@ -224,7 +224,7 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seu@email.com"
                 required
-                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition"
               />
             </div>
 
@@ -249,12 +249,12 @@ export default function Login() {
                   onChange={(e) => setSenha(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition pr-12"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setMostraSenha(!mostraSenha)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-muted hover:text-slate-700 transition"
                 >
                   {mostraSenha ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
@@ -272,8 +272,8 @@ export default function Login() {
           </form>
 
           {/* Footer */}
-          <div className="px-8 py-6 bg-slate-50 border-t border-slate-200 text-center">
-            <p className="text-sm text-slate-600">
+          <div className="px-8 py-6 bg-brand-cream border-t border-brand-line text-center">
+            <p className="text-sm text-brand-muted">
               Primeira vez?{' '}
               <a href="https://www.fortesolar.com.br" className="text-blue-600 hover:text-blue-700 font-semibold">
                 Conheça nossos serviços

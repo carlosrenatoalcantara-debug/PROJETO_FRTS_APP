@@ -44,7 +44,7 @@ export default function SeletorEstrutura({ onSelecionar, selecionado }) {
 
   return (
     <div className="space-y-4 pt-2">
-      <h4 className="font-semibold text-slate-900">Tipo de Estrutura</h4>
+      <h4 className="font-semibold text-brand-ink">Tipo de Estrutura</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {ESTRUTURAS.map(est => (
           <div
@@ -53,15 +53,15 @@ export default function SeletorEstrutura({ onSelecionar, selecionado }) {
             className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
               selecionado?.id === est.id
                 ? 'border-blue-600 bg-blue-50'
-                : 'border-slate-200 hover:border-slate-300'
+                : 'border-brand-line hover:border-slate-300'
             }`}
           >
             <div className="flex justify-between items-start">
               <div className="flex-1">
-                <p className="font-semibold text-slate-900">{est.tipo}</p>
-                <p className="text-xs text-slate-600 mt-1">{est.descricao}</p>
+                <p className="font-semibold text-brand-ink">{est.tipo}</p>
+                <p className="text-xs text-brand-muted mt-1">{est.descricao}</p>
                 <div className="flex items-center justify-between mt-2 text-xs">
-                  <span className="text-slate-500">Garantia: {est.garantia} anos</span>
+                  <span className="text-brand-muted">Garantia: {est.garantia} anos</span>
                   <span className="text-emerald-700 font-medium">≈ R$ {est.precoUnitario}/painel</span>
                 </div>
               </div>

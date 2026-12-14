@@ -53,15 +53,15 @@ export default function CartaConcessionaria({ dados }) {
 
       {/* Info da concessionária */}
       <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-        <div><span className="text-slate-500">Sistema: </span><strong>{info.sistema}</strong></div>
-        <div><span className="text-slate-500">Prazo: </span><strong>{info.prazo}</strong></div>
-        <div><span className="text-slate-500 block">Obs: </span><span className="text-slate-700">{info.obs}</span></div>
+        <div><span className="text-brand-muted">Sistema: </span><strong>{info.sistema}</strong></div>
+        <div><span className="text-brand-muted">Prazo: </span><strong>{info.prazo}</strong></div>
+        <div><span className="text-brand-muted block">Obs: </span><span className="text-slate-700">{info.obs}</span></div>
       </div>
 
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Mail size={18} className="text-slate-600" />
-          <h3 className="font-semibold text-slate-900">Carta de Solicitação de Acesso</h3>
+          <Mail size={18} className="text-brand-muted" />
+          <h3 className="font-semibold text-brand-ink">Carta de Solicitação de Acesso</h3>
         </div>
         <div className="flex gap-2">
           <Button variante="secundario" tamanho="sm" icone={copiado ? Check : Copy} onClick={copiar}>
@@ -71,8 +71,8 @@ export default function CartaConcessionaria({ dados }) {
         </div>
       </div>
 
-      <pre className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-xs font-mono
-                      text-slate-800 whitespace-pre-wrap overflow-auto max-h-[520px] leading-relaxed">
+      <pre className="bg-brand-cream border border-brand-line rounded-xl p-5 text-xs font-mono
+                      text-brand-ink whitespace-pre-wrap overflow-auto max-h-[520px] leading-relaxed">
         {texto}
       </pre>
     </div>

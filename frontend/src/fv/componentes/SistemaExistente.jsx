@@ -40,7 +40,7 @@ function Linhas({ itens, potencia, onQtd, onRemover }) {
           value={it.quantidade ?? ''} onChange={(e) => onQtd(idx, e.target.value)} />
       ) : <span className="w-10 text-right font-semibold">{it.quantidade ?? '?'}</span>}
       <span>×</span>
-      <span className="flex-1">{[it.marca, it.modelo].filter(Boolean).join(' ')} <span className="text-slate-500">({potencia(it)})</span></span>
+      <span className="flex-1">{[it.marca, it.modelo].filter(Boolean).join(' ')} <span className="text-brand-muted">({potencia(it)})</span></span>
       {onRemover && <button type="button" className="text-xs text-red-700 underline" onClick={() => onRemover(idx)}>remover</button>}
     </li>
   ))
@@ -104,13 +104,13 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
   const editando = rasc !== null
 
   return (
-    <div className={`rounded border border-slate-300 bg-slate-50 ${compacto ? 'p-3' : 'p-4'}`} aria-label="Sistema existente">
+    <div className={`rounded border border-slate-300 bg-brand-cream ${compacto ? 'p-3' : 'p-4'}`} aria-label="Sistema existente">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-sm font-semibold text-slate-900">
-          Sistema existente {congelado && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600">travado · projeto original</span>}
+        <h4 className="text-sm font-semibold text-brand-ink">
+          Sistema existente {congelado && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-brand-muted">travado · projeto original</span>}
         </h4>
         {!vazio && (
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-brand-muted">
             {t.modulos} módulo(s) · <strong>{fmt(t.kwp)} kWp</strong> · {t.inversores} inversor(es) · <strong>{fmt(t.kw)} kW</strong>
           </span>
         )}
@@ -123,13 +123,13 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
       ) : (
         <div className="mt-2 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-slate-500">Módulos</p>
+            <p className="text-[11px] uppercase tracking-wide text-brand-muted">Módulos</p>
             <ul><Linhas itens={lista.paineis} potencia={potModulo}
               onQtd={editando ? (i, v) => setRasc((r) => ({ ...r, paineis: r.paineis.map((p, k) => (k === i ? { ...p, quantidade: v } : p)) })) : null}
               onRemover={editando ? (i) => setRasc((r) => ({ ...r, paineis: r.paineis.filter((_, k) => k !== i) })) : null} /></ul>
           </div>
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-slate-500">Inversores</p>
+            <p className="text-[11px] uppercase tracking-wide text-brand-muted">Inversores</p>
             <ul><Linhas itens={lista.inversores} potencia={potInv}
               onQtd={editando ? (i, v) => setRasc((r) => ({ ...r, inversores: r.inversores.map((p, k) => (k === i ? { ...p, quantidade: v } : p)) })) : null}
               onRemover={editando ? (i) => setRasc((r) => ({ ...r, inversores: r.inversores.filter((_, k) => k !== i) })) : null} /></ul>

@@ -132,7 +132,7 @@ export default function CentralDados({ projeto, cliente }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-brand-muted">
           Dados consolidados para preenchimento manual do portal da concessionária.
         </p>
         <button
@@ -163,7 +163,7 @@ export default function CentralDados({ projeto, cliente }) {
         <SecaoDados titulo="Sistema FV" icone={Zap} campos={secaoSistema} />
       </div>
 
-      <div className="flex items-start gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3">
+      <div className="flex items-start gap-2 text-xs text-brand-muted bg-brand-cream border border-brand-line rounded-lg p-3">
         <Plug size={14} className="mt-0.5 shrink-0" />
         <span>
           As UCs e o rateio detalhado ficam na aba <strong>Beneficiárias</strong>. Os equipamentos

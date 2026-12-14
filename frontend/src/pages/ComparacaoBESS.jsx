@@ -23,12 +23,12 @@ function GraficoEconomia({ fluxoCaixa }) {
                 style={{ height: `${Math.max(altoBarra, 5)}%` }}
                 title={`Ano ${ponto.ano}: R$ ${ponto.saldo.toLocaleString()}`}
               />
-              <span className="text-xs text-slate-500">{ponto.ano}a</span>
+              <span className="text-xs text-brand-muted">{ponto.ano}a</span>
             </div>
           )
         })}
       </div>
-      <div className="text-xs text-slate-500 text-center mt-2">Saldo acumulado (R$)</div>
+      <div className="text-xs text-brand-muted text-center mt-2">Saldo acumulado (R$)</div>
     </div>
   )
 }
@@ -80,8 +80,8 @@ export default function ComparacaoBESS() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-slate-900 mb-2">Comparação de Cenários BESS</h1>
-        <p className="text-slate-500">Analise o impacto financeiro da bateria de armazenamento</p>
+        <h1 className="text-3xl font-bold text-brand-ink mb-2">Comparação de Cenários BESS</h1>
+        <p className="text-brand-muted">Analise o impacto financeiro da bateria de armazenamento</p>
       </div>
 
       {/* Formulário */}
@@ -115,7 +115,7 @@ export default function ComparacaoBESS() {
               <select
                 value={modo}
                 onChange={e => setModo(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
               >
                 <option value="economia">Economia</option>
                 <option value="backup">Backup</option>
@@ -153,8 +153,8 @@ export default function ComparacaoBESS() {
               )}
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-slate-900">{resultado.comparacao.recomendacao}</p>
-              <p className="text-sm text-slate-600 mt-1">
+              <p className="font-semibold text-brand-ink">{resultado.comparacao.recomendacao}</p>
+              <p className="text-sm text-brand-muted mt-1">
                 {resultado.comparacao.recomendacao_cor === 'verde'
                   ? 'A bateria é um investimento viável e rentável para sua situação.'
                   : resultado.comparacao.recomendacao_cor === 'amarela'
@@ -170,35 +170,35 @@ export default function ComparacaoBESS() {
             <Card>
               <CardHeader className="flex items-center gap-2">
                 <Zap size={20} className="text-blue-500" />
-                <h2 className="text-lg font-bold text-slate-900">Sem Bateria</h2>
+                <h2 className="text-lg font-bold text-brand-ink">Sem Bateria</h2>
               </CardHeader>
               <CardBody className="space-y-4">
                 <div className="bg-blue-50 p-3 rounded">
-                  <p className="text-xs text-slate-500 font-semibold">Investimento Inicial</p>
-                  <p className="text-2xl font-bold text-slate-900">R$ 0</p>
+                  <p className="text-xs text-brand-muted font-semibold">Investimento Inicial</p>
+                  <p className="text-2xl font-bold text-brand-ink">R$ 0</p>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Economia Anual</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="text-sm text-brand-muted">Economia Anual</span>
+                    <span className="font-semibold text-brand-ink">
                       R$ {resultado.cenario_sem_bateria.economia_anual.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Payback</span>
-                    <span className="font-semibold text-slate-900">N/A</span>
+                    <span className="text-sm text-brand-muted">Payback</span>
+                    <span className="font-semibold text-brand-ink">N/A</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Saldo 25 anos</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="text-sm text-brand-muted">Saldo 25 anos</span>
+                    <span className="font-semibold text-brand-ink">
                       R$ {resultado.cenario_sem_bateria.fluxo_caixa_25_anos.toLocaleString()}
                     </span>
                   </div>
                 </div>
 
                 <div className="border-t pt-3">
-                  <p className="text-xs font-semibold text-slate-500 mb-2">Fluxo de Caixa</p>
+                  <p className="text-xs font-semibold text-brand-muted mb-2">Fluxo de Caixa</p>
                   <GraficoEconomia fluxoCaixa={resultado.fluxo_caixa.sem_bateria} />
                 </div>
               </CardBody>
@@ -208,47 +208,47 @@ export default function ComparacaoBESS() {
             <Card>
               <CardHeader className="flex items-center gap-2">
                 <Battery size={20} className="text-green-500" />
-                <h2 className="text-lg font-bold text-slate-900">Com Bateria</h2>
+                <h2 className="text-lg font-bold text-brand-ink">Com Bateria</h2>
               </CardHeader>
               <CardBody className="space-y-4">
                 <div className="bg-green-50 p-3 rounded">
-                  <p className="text-xs text-slate-500 font-semibold">Investimento Inicial</p>
-                  <p className="text-2xl font-bold text-slate-900">
+                  <p className="text-xs text-brand-muted font-semibold">Investimento Inicial</p>
+                  <p className="text-2xl font-bold text-brand-ink">
                     R$ {resultado.cenario_com_bateria.investimento.toLocaleString()}
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Capacidade</span>
-                    <span className="font-semibold text-slate-900">{resultado.cenario_com_bateria.capacidade_kwh} kWh</span>
+                    <span className="text-sm text-brand-muted">Capacidade</span>
+                    <span className="font-semibold text-brand-ink">{resultado.cenario_com_bateria.capacidade_kwh} kWh</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Autonomia</span>
-                    <span className="font-semibold text-slate-900">{resultado.cenario_com_bateria.autonomia}h</span>
+                    <span className="text-sm text-brand-muted">Autonomia</span>
+                    <span className="font-semibold text-brand-ink">{resultado.cenario_com_bateria.autonomia}h</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Economia Anual</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="text-sm text-brand-muted">Economia Anual</span>
+                    <span className="font-semibold text-brand-ink">
                       R$ {resultado.cenario_com_bateria.economia_anual.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Payback</span>
+                    <span className="text-sm text-brand-muted">Payback</span>
                     <span className={`font-semibold ${resultado.cenario_com_bateria.payback < 15 ? 'text-green-600' : 'text-red-600'}`}>
                       {resultado.cenario_com_bateria.payback} anos
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-slate-600">Saldo 25 anos</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="text-sm text-brand-muted">Saldo 25 anos</span>
+                    <span className="font-semibold text-brand-ink">
                       R$ {resultado.cenario_com_bateria.fluxo_caixa_25_anos.toLocaleString()}
                     </span>
                   </div>
                 </div>
 
                 <div className="border-t pt-3">
-                  <p className="text-xs font-semibold text-slate-500 mb-2">Fluxo de Caixa</p>
+                  <p className="text-xs font-semibold text-brand-muted mb-2">Fluxo de Caixa</p>
                   <GraficoEconomia fluxoCaixa={resultado.fluxo_caixa.com_bateria} />
                 </div>
               </CardBody>
@@ -261,7 +261,7 @@ export default function ComparacaoBESS() {
             <CardBody>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-3 bg-orange-50 rounded border border-orange-200">
-                  <p className="text-xs text-slate-500 font-semibold">Investimento Extra</p>
+                  <p className="text-xs text-brand-muted font-semibold">Investimento Extra</p>
                   <p className="text-xl font-bold text-orange-600 mt-1">
                     R$ {resultado.comparacao.diferenca_investimento.toLocaleString()}
                   </p>
@@ -274,7 +274,7 @@ export default function ComparacaoBESS() {
                       : 'bg-red-50 border-red-200'
                   }`}
                 >
-                  <p className="text-xs text-slate-500 font-semibold">Economia Adicional</p>
+                  <p className="text-xs text-brand-muted font-semibold">Economia Adicional</p>
                   <p
                     className={`text-xl font-bold mt-1 ${
                       resultado.comparacao.diferenca_economia_anual > 0 ? 'text-green-600' : 'text-red-600'
@@ -285,7 +285,7 @@ export default function ComparacaoBESS() {
                 </div>
 
                 <div className="p-3 bg-blue-50 rounded border border-blue-200">
-                  <p className="text-xs text-slate-500 font-semibold">Diferença de Payback</p>
+                  <p className="text-xs text-brand-muted font-semibold">Diferença de Payback</p>
                   <p className="text-xl font-bold text-blue-600 mt-1">{resultado.comparacao.diferenca_payback} anos</p>
                 </div>
 
@@ -296,7 +296,7 @@ export default function ComparacaoBESS() {
                       : 'bg-red-50 border-red-200'
                   }`}
                 >
-                  <p className="text-xs text-slate-500 font-semibold">Ganho em 25 Anos</p>
+                  <p className="text-xs text-brand-muted font-semibold">Ganho em 25 Anos</p>
                   <p
                     className={`text-xl font-bold mt-1 ${
                       resultado.comparacao.diferenca_saldo_25_anos > 0 ? 'text-green-600' : 'text-red-600'
@@ -315,7 +315,7 @@ export default function ComparacaoBESS() {
             <CardBody>
               <div className="space-y-3 text-sm">
                 <p>
-                  <span className="font-semibold text-slate-900">Cenário Sem Bateria:</span> Investimento zero,
+                  <span className="font-semibold text-brand-ink">Cenário Sem Bateria:</span> Investimento zero,
                   com economia anual de{' '}
                   <span className="font-bold text-blue-600">
                     R$ {resultado.cenario_sem_bateria.economia_anual.toLocaleString()}
@@ -323,7 +323,7 @@ export default function ComparacaoBESS() {
                   .
                 </p>
                 <p>
-                  <span className="font-semibold text-slate-900">Cenário Com Bateria:</span> Investimento de{' '}
+                  <span className="font-semibold text-brand-ink">Cenário Com Bateria:</span> Investimento de{' '}
                   <span className="font-bold text-orange-600">
                     R$ {resultado.cenario_com_bateria.investimento.toLocaleString()}
                   </span>{' '}
@@ -338,12 +338,12 @@ export default function ComparacaoBESS() {
                   .
                 </p>
                 <p>
-                  <span className="font-semibold text-slate-900">25 Anos:</span> A bateria acumula um saldo de{' '}
-                  <span className="font-bold text-slate-900">
+                  <span className="font-semibold text-brand-ink">25 Anos:</span> A bateria acumula um saldo de{' '}
+                  <span className="font-bold text-brand-ink">
                     R$ {resultado.cenario_com_bateria.fluxo_caixa_25_anos.toLocaleString()}
                   </span>
                   , enquanto sem bateria seria{' '}
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold text-brand-ink">
                     R$ {resultado.cenario_sem_bateria.fluxo_caixa_25_anos.toLocaleString()}
                   </span>
                   .

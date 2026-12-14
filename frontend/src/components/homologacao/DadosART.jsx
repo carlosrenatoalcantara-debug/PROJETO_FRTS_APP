@@ -27,10 +27,10 @@ export default function DadosART({ dados }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Award size={18} className="text-slate-600" />
+          <Award size={18} className="text-brand-muted" />
           <div>
-            <h3 className="font-semibold text-slate-900">Dados para {docRT.sigla}</h3>
-            <p className="text-xs text-slate-500">Roteiro para preenchimento no {docRT.sistema}</p>
+            <h3 className="font-semibold text-brand-ink">Dados para {docRT.sigla}</h3>
+            <p className="text-xs text-brand-muted">Roteiro para preenchimento no {docRT.sistema}</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -64,11 +64,11 @@ export default function DadosART({ dados }) {
 
       {/* Dados do RT */}
       {rt?.nome && (
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-          <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Responsável Técnico (das Configurações)</p>
+        <div className="p-4 bg-brand-cream border border-brand-line rounded-xl">
+          <p className="text-xs font-semibold text-brand-muted uppercase mb-2">Responsável Técnico (das Configurações)</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
-            <div><span className="text-slate-500">Nome: </span><strong>{rt.nome}</strong></div>
-            <div><span className="text-slate-500">Registro: </span><strong>{registroDoRT(rt) || '—'}</strong></div>
+            <div><span className="text-brand-muted">Nome: </span><strong>{rt.nome}</strong></div>
+            <div><span className="text-brand-muted">Registro: </span><strong>{registroDoRT(rt) || '—'}</strong></div>
           </div>
           {(!rt.nome || !rt.registro) && (
             <p className="text-xs text-amber-600 mt-2">
@@ -78,8 +78,8 @@ export default function DadosART({ dados }) {
         </div>
       )}
 
-      <pre className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-xs font-mono
-                      text-slate-800 whitespace-pre-wrap overflow-auto max-h-[480px] leading-relaxed">
+      <pre className="bg-brand-cream border border-brand-line rounded-xl p-5 text-xs font-mono
+                      text-brand-ink whitespace-pre-wrap overflow-auto max-h-[480px] leading-relaxed">
         {texto}
       </pre>
     </div>

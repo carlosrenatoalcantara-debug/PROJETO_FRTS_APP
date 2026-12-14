@@ -33,16 +33,16 @@ export default function CentralDocumentos({ projetoId, projeto, cliente }) {
               className={`text-left p-3 rounded-lg border transition-colors ${
                 ativo
                   ? 'border-indigo-400 bg-indigo-50'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
+                  : 'border-brand-line bg-white hover:border-slate-300'
               }`}
             >
               <div className="flex items-center gap-2 mb-1">
-                <Icon size={16} className={ativo ? 'text-indigo-600' : 'text-slate-500'} />
-                <span className={`text-sm font-semibold ${ativo ? 'text-indigo-900' : 'text-slate-800'}`}>
+                <Icon size={16} className={ativo ? 'text-indigo-600' : 'text-brand-muted'} />
+                <span className={`text-sm font-semibold ${ativo ? 'text-indigo-900' : 'text-brand-ink'}`}>
                   {doc.rotulo}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">{doc.descricao}</p>
+              <p className="text-[11px] text-brand-muted">{doc.descricao}</p>
             </button>
           )
         })}

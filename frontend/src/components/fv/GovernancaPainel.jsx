@@ -109,11 +109,11 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
   const cmpFin = compararRevisoesFinanceiras(gov.revisoes || [])
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 text-left">
+    <div className="bg-white border border-brand-line rounded-xl p-5 space-y-4 text-left">
       {/* Cabeçalho */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <ShieldCheck size={18} className="text-slate-500" />
+          <ShieldCheck size={18} className="text-brand-muted" />
           <span className="text-sm font-semibold text-slate-700">Governança Técnica</span>
           <Badge cor={cfg.cor}>{cfg.label}</Badge>
           {gov.revisao_atual && (
@@ -125,19 +125,19 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
         </span>
       </div>
 
-      <p className="text-xs text-slate-500">{cfg.descricao}</p>
+      <p className="text-xs text-brand-muted">{cfg.descricao}</p>
 
       {/* Divergência com catálogo */}
       {congelado && (
         <div className="rounded-lg border p-3 text-xs"
           style={{ borderColor: divergencia?.divergente ? '#fed7aa' : '#e2e8f0' }}>
           <div className="flex items-center justify-between mb-1">
-            <span className="font-semibold text-slate-600 flex items-center gap-1">
+            <span className="font-semibold text-brand-muted flex items-center gap-1">
               {divergencia?.divergente
                 ? <><AlertTriangle size={13} className="text-orange-500" /> Divergência com catálogo</>
                 : <><CheckCircle size={13} className="text-emerald-500" /> Catálogo consistente</>}
             </span>
-            <button onClick={verificarDivergencia} className="text-slate-400 hover:text-slate-600" title="Reverificar">
+            <button onClick={verificarDivergencia} className="text-slate-400 hover:text-brand-muted" title="Reverificar">
               <RefreshCw size={12} className={verificandoDiv ? 'animate-spin' : ''} />
             </button>
           </div>
@@ -162,12 +162,12 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
                   )}
                 </div>
               ))}
-              <p className="text-slate-500 pt-1">
+              <p className="text-brand-muted pt-1">
                 O projeto permanece congelado com os dados originais. Crie uma revisão para incorporar as mudanças.
               </p>
             </div>
           ) : (
-            <p className="text-slate-500">
+            <p className="text-brand-muted">
               {divergencia?.tem_snapshot === false
                 ? 'Sem snapshot de catálogo para comparar.'
                 : 'Os equipamentos congelados continuam idênticos ao catálogo atual.'}
@@ -179,7 +179,7 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
       {/* Timeline */}
       {timeline.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1">
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1">
             <Clock size={12} /> Histórico técnico
           </p>
           <div className="space-y-1.5">
@@ -206,14 +206,14 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
       {/* Comparativo de revisões financeiras */}
       {cmpFin.pontos.length >= 2 && (
         <div>
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1">
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1">
             <TrendingUp size={12} /> Comparativo financeiro de revisões
           </p>
           <div className="space-y-1">
             {cmpFin.pontos.map((p) => (
               <div key={p.rev} className="flex items-center justify-between text-xs">
-                <span className="font-mono text-slate-500">Rev {p.rev}</span>
-                <span className="font-semibold text-slate-800">{brl(p.preco)}</span>
+                <span className="font-mono text-brand-muted">Rev {p.rev}</span>
+                <span className="font-semibold text-brand-ink">{brl(p.preco)}</span>
               </div>
             ))}
           </div>

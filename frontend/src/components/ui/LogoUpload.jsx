@@ -27,11 +27,11 @@ export default function LogoUpload({ logo, onLogo, onRemover }) {
         <img
           src={logo}
           alt="Logo da empresa"
-          className="h-16 w-auto max-w-[160px] object-contain rounded border border-slate-200 bg-white p-2"
+          className="h-16 w-auto max-w-[160px] object-contain rounded border border-brand-line bg-white p-2"
         />
         <div className="flex-1">
-          <p className="text-sm font-medium text-slate-900">Logo carregado</p>
-          <p className="text-xs text-slate-500 mt-0.5">Aparecerá na sidebar, PDFs e unifilares</p>
+          <p className="text-sm font-medium text-brand-ink">Logo carregado</p>
+          <p className="text-xs text-brand-muted mt-0.5">Aparecerá na sidebar, PDFs e unifilares</p>
         </div>
         <button
           onClick={onRemover}
@@ -49,14 +49,14 @@ export default function LogoUpload({ logo, onLogo, onRemover }) {
         type="button"
         onClick={() => inputRef.current.click()}
         className="w-full border-2 border-dashed border-slate-300 rounded-xl p-8 flex flex-col items-center
-                   gap-3 hover:border-primary-400 hover:bg-slate-50 transition-colors cursor-pointer"
+                   gap-3 hover:border-primary-400 hover:bg-brand-cream transition-colors cursor-pointer"
       >
         <div className="p-3 rounded-full bg-slate-100">
           <Image size={24} className="text-slate-400" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-medium text-slate-900">Clique para fazer upload do logo</p>
-          <p className="text-xs text-slate-500 mt-1">PNG, JPG, SVG ou WEBP • Recomendado: fundo transparente (PNG)</p>
+          <p className="text-sm font-medium text-brand-ink">Clique para fazer upload do logo</p>
+          <p className="text-xs text-brand-muted mt-1">PNG, JPG, SVG ou WEBP • Recomendado: fundo transparente (PNG)</p>
         </div>
       </button>
       <input

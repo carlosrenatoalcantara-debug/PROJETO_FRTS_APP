@@ -120,8 +120,8 @@ export default function E1Upload() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Dados do Projeto</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Dados do Projeto</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Identifique o projeto e, opcionalmente, anexe a fatura de energia para referência.
         </p>
       </div>

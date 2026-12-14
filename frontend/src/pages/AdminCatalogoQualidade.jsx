@@ -59,8 +59,8 @@ function NivelBadge({ nivel }) {
     orange: 'bg-orange-100 text-orange-800 border-orange-300',
     red:    'bg-red-100 text-red-800 border-red-300',
     purple: 'bg-purple-100 text-purple-800 border-purple-300',
-    slate:  'bg-slate-100 text-slate-600 border-slate-300',
-  }[c] || 'bg-slate-100 text-slate-600 border-slate-300'
+    slate:  'bg-slate-100 text-brand-muted border-slate-300',
+  }[c] || 'bg-slate-100 text-brand-muted border-slate-300'
 
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
@@ -93,10 +93,10 @@ function Secao({ titulo, icone: Icon, children, defaultOpen = true }) {
         className="w-full text-left"
         onClick={() => setAberta(v => !v)}
       >
-        <CardHeader className="flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors rounded-t-xl">
+        <CardHeader className="flex items-center justify-between cursor-pointer hover:bg-brand-cream transition-colors rounded-t-xl">
           <div className="flex items-center gap-2">
-            {Icon && <Icon size={18} className="text-slate-600" />}
-            <h2 className="font-semibold text-slate-900">{titulo}</h2>
+            {Icon && <Icon size={18} className="text-brand-muted" />}
+            <h2 className="font-semibold text-brand-ink">{titulo}</h2>
           </div>
           {aberta ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
         </CardHeader>
@@ -139,7 +139,7 @@ export default function AdminCatalogoQualidade() {
   if (carregando && !dados) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="flex items-center gap-3 text-slate-500">
+        <div className="flex items-center gap-3 text-brand-muted">
           <RefreshCw size={20} className="animate-spin" />
           <span>Carregando relatório de qualidade...</span>
         </div>
@@ -154,7 +154,7 @@ export default function AdminCatalogoQualidade() {
           <CardBody className="text-center py-12">
             <AlertTriangle size={40} className="text-amber-500 mx-auto mb-3" />
             <p className="text-amber-800 font-medium mb-1">Não foi possível carregar o relatório</p>
-            <p className="text-slate-500 text-sm mb-4">{erro}</p>
+            <p className="text-brand-muted text-sm mb-4">{erro}</p>
             <Button onClick={carregar} variante="secundario">Tentar novamente</Button>
           </CardBody>
         </Card>
@@ -181,11 +181,11 @@ export default function AdminCatalogoQualidade() {
       {/* Cabeçalho */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-2">
+          <h1 className="text-3xl font-bold text-brand-ink flex items-center gap-2">
             <BarChart2 className="text-orange-500" />
             Qualidade do Catálogo
           </h1>
-          <p className="text-slate-500 mt-1 text-sm">
+          <p className="text-brand-muted mt-1 text-sm">
             Relatório S2.6.1 — gerado em {geradoEm}
           </p>
         </div>
@@ -203,24 +203,24 @@ export default function AdminCatalogoQualidade() {
       {/* ── 1. Resumo ──────────────────────────────────────────────────────── */}
       <Secao titulo="Resumo do Catálogo" icone={BarChart2}>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <p className="text-xs text-slate-500 uppercase font-semibold">Total de equipamentos</p>
-            <p className="text-3xl font-bold text-slate-900 mt-1">{total.toLocaleString('pt-BR')}</p>
+          <div className="bg-brand-cream p-4 rounded-xl border border-brand-line">
+            <p className="text-xs text-brand-muted uppercase font-semibold">Total de equipamentos</p>
+            <p className="text-3xl font-bold text-brand-ink mt-1">{total.toLocaleString('pt-BR')}</p>
           </div>
 
           {Object.entries(dados.totais.por_tipo).map(([tipo, n]) => (
             <div key={tipo} className="bg-blue-50 p-4 rounded-xl border border-blue-200">
-              <p className="text-xs text-slate-500 uppercase font-semibold">{tipo}</p>
+              <p className="text-xs text-brand-muted uppercase font-semibold">{tipo}</p>
               <p className="text-3xl font-bold text-blue-900 mt-1">{n.toLocaleString('pt-BR')}</p>
             </div>
           ))}
         </div>
 
         {/* Cobertura do backfill */}
-        <div className="mt-4 p-3 rounded-lg border bg-slate-50">
+        <div className="mt-4 p-3 rounded-lg border bg-brand-cream">
           <div className="flex items-center justify-between mb-1">
             <span className="text-sm font-medium text-slate-700">Cobertura do backfill de qualidade</span>
-            <span className="text-sm font-bold text-slate-900">{coberturaBackfill}%</span>
+            <span className="text-sm font-bold text-brand-ink">{coberturaBackfill}%</span>
           </div>
           <div className="h-3 bg-slate-200 rounded-full">
             <div
@@ -257,7 +257,7 @@ export default function AdminCatalogoQualidade() {
               <div key={nivel}>
                 <div className="flex items-center justify-between mb-1">
                   <NivelBadge nivel={nivel} />
-                  <span className="text-sm text-slate-600">
+                  <span className="text-sm text-brand-muted">
                     <strong>{n.toLocaleString('pt-BR')}</strong>
                     <span className="text-slate-400 ml-1">({pct}%)</span>
                   </span>
@@ -277,19 +277,19 @@ export default function AdminCatalogoQualidade() {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-100">
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Tipo</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Nível</th>
-                  <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Qtd</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Nível</th>
+                  <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Qtd</th>
                 </tr>
               </thead>
               <tbody>
                 {dados.cruzado_tipo_x_nivel.map((r, i) => (
-                  <tr key={i} className="hover:bg-slate-50">
-                    <td className="px-3 py-1.5 border border-slate-200 text-slate-700">{r.tipo || '—'}</td>
-                    <td className="px-3 py-1.5 border border-slate-200">
+                  <tr key={i} className="hover:bg-brand-cream">
+                    <td className="px-3 py-1.5 border border-brand-line text-slate-700">{r.tipo || '—'}</td>
+                    <td className="px-3 py-1.5 border border-brand-line">
                       <NivelBadge nivel={r.nivel} />
                     </td>
-                    <td className="px-3 py-1.5 border border-slate-200 text-right font-semibold text-slate-800">
+                    <td className="px-3 py-1.5 border border-brand-line text-right font-semibold text-brand-ink">
                       {r.total.toLocaleString('pt-BR')}
                     </td>
                   </tr>
@@ -307,15 +307,15 @@ export default function AdminCatalogoQualidade() {
             <p className="text-sm font-semibold text-slate-700 mb-3">Geral (todos os equipamentos)</p>
             <div className="space-y-3">
               <div>
-                <p className="text-xs text-slate-500 mb-1">Score global</p>
+                <p className="text-xs text-brand-muted mb-1">Score global</p>
                 <ScoreBar valor={dados.scores.geral.score_global_medio} />
               </div>
               <div>
-                <p className="text-xs text-slate-500 mb-1">Completude</p>
+                <p className="text-xs text-brand-muted mb-1">Completude</p>
                 <ScoreBar valor={dados.scores.geral.completude_score_medio} />
               </div>
               <div>
-                <p className="text-xs text-slate-500 mb-1">Confiança</p>
+                <p className="text-xs text-brand-muted mb-1">Confiança</p>
                 <ScoreBar valor={dados.scores.geral.confianca_score_medio} />
               </div>
             </div>
@@ -329,23 +329,23 @@ export default function AdminCatalogoQualidade() {
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-slate-100">
-                    <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Tipo</th>
-                    <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Qtd</th>
-                    <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Score global</th>
-                    <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Completude</th>
-                    <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Confiança</th>
+                    <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
+                    <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Qtd</th>
+                    <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Score global</th>
+                    <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Completude</th>
+                    <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Confiança</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dados.scores.por_tipo.map((s, i) => (
-                    <tr key={i} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 border border-slate-200 font-medium text-slate-800">{s.tipo || '—'}</td>
-                      <td className="px-3 py-2 border border-slate-200 text-right text-slate-600">{s.total.toLocaleString('pt-BR')}</td>
-                      <td className={`px-3 py-2 border border-slate-200 text-right font-bold ${s.score_global_medio >= 80 ? 'text-green-700' : s.score_global_medio >= 60 ? 'text-yellow-700' : 'text-red-700'}`}>
+                    <tr key={i} className="hover:bg-brand-cream">
+                      <td className="px-3 py-2 border border-brand-line font-medium text-brand-ink">{s.tipo || '—'}</td>
+                      <td className="px-3 py-2 border border-brand-line text-right text-brand-muted">{s.total.toLocaleString('pt-BR')}</td>
+                      <td className={`px-3 py-2 border border-brand-line text-right font-bold ${s.score_global_medio >= 80 ? 'text-green-700' : s.score_global_medio >= 60 ? 'text-yellow-700' : 'text-red-700'}`}>
                         {s.score_global_medio}
                       </td>
-                      <td className="px-3 py-2 border border-slate-200 text-right text-slate-600">{s.completude_score_medio}</td>
-                      <td className="px-3 py-2 border border-slate-200 text-right text-slate-600">{s.confianca_score_medio}</td>
+                      <td className="px-3 py-2 border border-brand-line text-right text-brand-muted">{s.completude_score_medio}</td>
+                      <td className="px-3 py-2 border border-brand-line text-right text-brand-muted">{s.confianca_score_medio}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -362,10 +362,10 @@ export default function AdminCatalogoQualidade() {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-100">
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">#</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Código</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Severidade</th>
-                  <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Ocorrências</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">#</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Código</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Severidade</th>
+                  <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Ocorrências</th>
                 </tr>
               </thead>
               <tbody>
@@ -376,18 +376,18 @@ export default function AdminCatalogoQualidade() {
                     orange: 'bg-orange-100 text-orange-800 border-orange-300',
                     yellow: 'bg-yellow-100 text-yellow-800 border-yellow-300',
                     blue:   'bg-blue-100 text-blue-800 border-blue-300',
-                    slate:  'bg-slate-100 text-slate-600 border-slate-300',
+                    slate:  'bg-slate-100 text-brand-muted border-slate-300',
                   }[cor]
                   return (
-                    <tr key={i} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 border border-slate-200 text-slate-400 text-xs">{i + 1}</td>
-                      <td className="px-3 py-2 border border-slate-200 font-mono text-xs text-slate-800">{a.codigo}</td>
-                      <td className="px-3 py-2 border border-slate-200">
+                    <tr key={i} className="hover:bg-brand-cream">
+                      <td className="px-3 py-2 border border-brand-line text-slate-400 text-xs">{i + 1}</td>
+                      <td className="px-3 py-2 border border-brand-line font-mono text-xs text-brand-ink">{a.codigo}</td>
+                      <td className="px-3 py-2 border border-brand-line">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium border ${badgeCls}`}>
                           {a.severidade}
                         </span>
                       </td>
-                      <td className="px-3 py-2 border border-slate-200 text-right font-semibold text-slate-800">
+                      <td className="px-3 py-2 border border-brand-line text-right font-semibold text-brand-ink">
                         {a.ocorrencias.toLocaleString('pt-BR')}
                       </td>
                     </tr>
@@ -402,30 +402,30 @@ export default function AdminCatalogoQualidade() {
       {/* ── 5. Equipamentos Inválidos ───────────────────────────────────────── */}
       {dados.invalidos_amostra.length > 0 && (
         <Secao titulo={`Equipamentos Inválidos — amostra (${dados.invalidos_amostra.length})`} icone={XCircle} defaultOpen={false}>
-          <p className="text-xs text-slate-500 mb-3">
+          <p className="text-xs text-brand-muted mb-3">
             Exibindo até 50 equipamentos com nível <NivelBadge nivel="invalido" /> — corrija os dados ou execute reprocessamento.
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-100">
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Tipo</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Fabricante</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Modelo</th>
-                  <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Score</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Alertas críticos</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Fabricante</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Modelo</th>
+                  <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Score</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Alertas críticos</th>
                 </tr>
               </thead>
               <tbody>
                 {dados.invalidos_amostra.map((e, i) => (
                   <tr key={i} className="hover:bg-red-50">
-                    <td className="px-3 py-2 border border-slate-200 text-xs text-slate-600">{e.tipo || '—'}</td>
-                    <td className="px-3 py-2 border border-slate-200 text-slate-800">{e.fabricante || '—'}</td>
-                    <td className="px-3 py-2 border border-slate-200 text-slate-800">{e.modelo || '—'}</td>
-                    <td className="px-3 py-2 border border-slate-200 text-right font-bold text-red-700">
+                    <td className="px-3 py-2 border border-brand-line text-xs text-brand-muted">{e.tipo || '—'}</td>
+                    <td className="px-3 py-2 border border-brand-line text-brand-ink">{e.fabricante || '—'}</td>
+                    <td className="px-3 py-2 border border-brand-line text-brand-ink">{e.modelo || '—'}</td>
+                    <td className="px-3 py-2 border border-brand-line text-right font-bold text-red-700">
                       {e.score_global ?? '—'}
                     </td>
-                    <td className="px-3 py-2 border border-slate-200">
+                    <td className="px-3 py-2 border border-brand-line">
                       <div className="flex flex-wrap gap-1">
                         {(e.codigos_alerta || []).map((c, j) => (
                           <span key={j} className="text-xs font-mono bg-red-100 text-red-700 px-1.5 py-0.5 rounded border border-red-200">
@@ -446,30 +446,30 @@ export default function AdminCatalogoQualidade() {
       {/* ── 6. Equipamentos Desconhecidos ──────────────────────────────────── */}
       {dados.desconhecidos_amostra.length > 0 && (
         <Secao titulo={`Equipamentos Desconhecidos — amostra (${dados.desconhecidos_amostra.length})`} icone={HelpCircle} defaultOpen={false}>
-          <p className="text-xs text-slate-500 mb-3">
+          <p className="text-xs text-brand-muted mb-3">
             Fabricante ou modelo com valores genéricos ("desconhecido", "N/A", etc). Corrija no cadastro.
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-100">
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Tipo</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Fabricante</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Modelo</th>
-                  <th className="text-left px-3 py-2 border border-slate-200 text-slate-600">Nível</th>
-                  <th className="text-right px-3 py-2 border border-slate-200 text-slate-600">Score</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Fabricante</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Modelo</th>
+                  <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Nível</th>
+                  <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Score</th>
                 </tr>
               </thead>
               <tbody>
                 {dados.desconhecidos_amostra.map((e, i) => (
                   <tr key={i} className="hover:bg-yellow-50">
-                    <td className="px-3 py-2 border border-slate-200 text-xs text-slate-600">{e.tipo || '—'}</td>
-                    <td className="px-3 py-2 border border-slate-200 text-slate-800">{e.fabricante || '—'}</td>
-                    <td className="px-3 py-2 border border-slate-200 text-slate-800">{e.modelo || '—'}</td>
-                    <td className="px-3 py-2 border border-slate-200">
+                    <td className="px-3 py-2 border border-brand-line text-xs text-brand-muted">{e.tipo || '—'}</td>
+                    <td className="px-3 py-2 border border-brand-line text-brand-ink">{e.fabricante || '—'}</td>
+                    <td className="px-3 py-2 border border-brand-line text-brand-ink">{e.modelo || '—'}</td>
+                    <td className="px-3 py-2 border border-brand-line">
                       <NivelBadge nivel={e.nivel} />
                     </td>
-                    <td className="px-3 py-2 border border-slate-200 text-right font-semibold text-slate-700">
+                    <td className="px-3 py-2 border border-brand-line text-right font-semibold text-slate-700">
                       {e.score_global ?? '—'}
                     </td>
                   </tr>

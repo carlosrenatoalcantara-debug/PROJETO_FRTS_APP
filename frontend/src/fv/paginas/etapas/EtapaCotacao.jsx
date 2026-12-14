@@ -15,7 +15,7 @@ export default function EtapaCotacao() {
   const { lista, total, refOrigem, carregando, erro } = useCotacoes()
   const [selecionadaId, setSelecionadaId] = useState(null)
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
 
   const selecionada = lista.find((c) => String(c._id) === String(selecionadaId))
@@ -27,15 +27,15 @@ export default function EtapaCotacao() {
     <section className="mx-auto max-w-4xl p-6">
       <header className="flex items-baseline justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Cotações</h2>
-          <p className="text-sm text-slate-500">{total} simulação(ões) técnica(s)</p>
+          <h2 className="text-lg font-semibold text-brand-ink">Cotações</h2>
+          <p className="text-sm text-brand-muted">{total} simulação(ões) técnica(s)</p>
         </div>
         {/* FV-UX-012: criar cotação. N por projeto — o domínio não limita. */}
         <FormNovaCotacao aoCriar={(id) => id && setSelecionadaId(id)} />
       </header>
 
       {total === 0 ? (
-        <p className="mt-6 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-brand-muted">
           Nenhuma cotação registrada. Crie a primeira para iniciar o fluxo comercial.
         </p>
       ) : (
@@ -51,10 +51,10 @@ export default function EtapaCotacao() {
                     onClick={() => setSelecionadaId(c._id)}
                     aria-pressed={ativa}
                     className={`w-full rounded border px-3 py-2 text-left text-sm transition ${
-                      ativa ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white hover:bg-slate-50'}`}
+                      ativa ? 'border-slate-900 bg-slate-900 text-white' : 'border-brand-line bg-white hover:bg-brand-cream'}`}
                   >
                     <span className="block truncate font-medium">{c.rotulo || 'Sem rótulo'}</span>
-                    <span className={`text-xs ${ativa ? 'text-slate-300' : 'text-slate-500'}`}>
+                    <span className={`text-xs ${ativa ? 'text-slate-300' : 'text-brand-muted'}`}>
                       {c.tecnologia}{origem ? ' · originou o orçamento' : ''}
                     </span>
                   </button>
@@ -85,9 +85,9 @@ function DetalheCotacao({ cotacao, ehOrigem }) {
   ].filter(([, v]) => v != null)
 
   return (
-    <article className="rounded border border-slate-200 bg-white p-4">
+    <article className="rounded border border-brand-line bg-white p-4">
       <header className="flex items-baseline justify-between">
-        <h3 className="font-medium text-slate-900">{cotacao.rotulo || 'Sem rótulo'}</h3>
+        <h3 className="font-medium text-brand-ink">{cotacao.rotulo || 'Sem rótulo'}</h3>
         <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
           {cotacao.tecnologia}
         </span>
@@ -96,13 +96,13 @@ function DetalheCotacao({ cotacao, ehOrigem }) {
 
       <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Premissas</h4>
       {premissas.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-500">Sem premissas registradas.</p>
+        <p className="mt-1 text-sm text-brand-muted">Sem premissas registradas.</p>
       ) : (
         <dl className="mt-1 space-y-1 text-sm">
           {premissas.map(([k, v]) => (
             <div key={k} className="flex gap-2">
-              <dt className="w-40 shrink-0 text-slate-500">{k}</dt>
-              <dd className="text-slate-900">{v}</dd>
+              <dt className="w-40 shrink-0 text-brand-muted">{k}</dt>
+              <dd className="text-brand-ink">{v}</dd>
             </div>
           ))}
         </dl>
@@ -112,13 +112,13 @@ function DetalheCotacao({ cotacao, ehOrigem }) {
         Composição ({cotacao.composicao?.length ?? 0})
       </h4>
       {(cotacao.composicao?.length ?? 0) === 0 ? (
-        <p className="mt-1 text-sm text-slate-500">Sem composição registrada.</p>
+        <p className="mt-1 text-sm text-brand-muted">Sem composição registrada.</p>
       ) : (
         <ul className="mt-1 space-y-1 text-sm">
           {cotacao.composicao.map((i, n) => (
             <li key={n} className="flex justify-between gap-2">
               <span className="text-slate-700">{i.papel || 'Equipamento'}</span>
-              <span className="text-slate-900">{i.quantidade}×</span>
+              <span className="text-brand-ink">{i.quantidade}×</span>
             </li>
           ))}
         </ul>

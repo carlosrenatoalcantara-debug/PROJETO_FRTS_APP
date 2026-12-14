@@ -93,12 +93,12 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
   return (
     <div className="space-y-5">
       {/* Protocolo da concessionária */}
-      <div className="border border-slate-200 rounded-lg bg-white p-4 space-y-3">
+      <div className="border border-brand-line rounded-lg bg-white p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Hash size={16} className="text-indigo-600" />
-          <h4 className="text-sm font-semibold text-slate-800">Protocolo da Concessionária</h4>
+          <h4 className="text-sm font-semibold text-brand-ink">Protocolo da Concessionária</h4>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-brand-muted">
           Número do protocolo de solicitação de acesso (Neoenergia, Equatorial, Enel, etc.). Opcional.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -106,7 +106,7 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
             value={protocolo}
             onChange={(e) => setProtocolo(e.target.value)}
             placeholder="Ex: 2026-00123456"
-            className="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
           <Button onClick={salvarProtocolo} disabled={salvando} icone={salvo ? Check : Save}>
             {salvando ? 'Salvando...' : salvo ? 'Salvo!' : 'Salvar'}
@@ -119,7 +119,7 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
         )}
         {erro && <p className="text-xs text-red-600">✗ {erro}</p>}
         {protocoloHist.length > 1 && (
-          <details className="text-xs text-slate-500">
+          <details className="text-xs text-brand-muted">
             <summary className="cursor-pointer hover:text-slate-700">Histórico de protocolo ({protocoloHist.length})</summary>
             <div className="mt-2 space-y-1 pl-2 border-l-2 border-slate-100">
               {[...protocoloHist].reverse().map((p, i) => (
@@ -133,11 +133,11 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
       {/* Timeline */}
       <div>
         <div className="flex items-center gap-2 mb-3">
-          <Clock size={16} className="text-slate-500" />
-          <h4 className="text-sm font-semibold text-slate-800">Linha do tempo</h4>
+          <Clock size={16} className="text-brand-muted" />
+          <h4 className="text-sm font-semibold text-brand-ink">Linha do tempo</h4>
         </div>
         {eventos.length === 0 ? (
-          <p className="text-sm text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-lg">
+          <p className="text-sm text-slate-400 py-4 text-center border border-dashed border-brand-line rounded-lg">
             Nenhum evento registrado ainda.
           </p>
         ) : (
@@ -146,11 +146,11 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
               <li key={i} className="flex gap-3">
                 <span className="text-lg leading-none mt-0.5">{ev.icon}</span>
                 <div className="flex-1 border-b border-slate-100 pb-3 last:border-0">
-                  <p className="text-sm font-medium text-slate-800">{ev.titulo}</p>
+                  <p className="text-sm font-medium text-brand-ink">{ev.titulo}</p>
                   <p className="text-[11px] text-slate-400">
                     {fmt(ev.em)}{ev.por ? ` · ${ev.por}` : ''}
                   </p>
-                  {ev.detalhe && <p className="text-xs text-slate-500 mt-0.5">{ev.detalhe}</p>}
+                  {ev.detalhe && <p className="text-xs text-brand-muted mt-0.5">{ev.detalhe}</p>}
                 </div>
               </li>
             ))}

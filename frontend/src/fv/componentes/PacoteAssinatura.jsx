@@ -35,17 +35,17 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
   const salvarLista = (lista) => executar(() => salvarItensPacote(projetoId, doc._id, lista))
 
   return (
-    <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-3" aria-label={`Pacote do contrato nº ${doc.numero}`}>
+    <div className="mt-2 rounded border border-brand-line bg-brand-cream p-3" aria-label={`Pacote do contrato nº ${doc.numero}`}>
       <ol className="flex flex-wrap items-center gap-2 text-xs">
         {PASSOS.map(([chave, nome], i) => (
-          <li key={chave} className={`rounded-full px-2 py-0.5 ${i <= passo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-500'}`}>
+          <li key={chave} className={`rounded-full px-2 py-0.5 ${i <= passo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-brand-muted'}`}>
             {i <= passo ? '✓ ' : ''}{nome}
           </li>
         ))}
         {doc.pacote_completo && <li className="rounded-full bg-emerald-600 px-2 py-0.5 font-medium text-white">Pacote completo</li>}
       </ol>
 
-      <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-slate-600 sm:grid-cols-2">
+      <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-brand-muted sm:grid-cols-2">
         {doc.envio && (
           <div><dt className="inline font-medium text-slate-700">Envio: </dt>
             <dd className="inline">{rotulo(canais, doc.envio.canal)} · {dataBr(doc.envio.em)}{doc.envio.destinatario ? ` · ${doc.envio.destinatario}` : ''}</dd></div>
@@ -53,7 +53,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
         {doc.assinatura && (
           <div><dt className="inline font-medium text-slate-700">Assinatura: </dt>
             <dd className="inline">{rotulo(formas, doc.assinatura.forma)} · {dataBr(doc.assinatura.em)}
-              {doc.assinatura.referencia ? <span className="block break-all text-slate-500">Arquivo: {doc.assinatura.referencia}</span> : null}</dd></div>
+              {doc.assinatura.referencia ? <span className="block break-all text-brand-muted">Arquivo: {doc.assinatura.referencia}</span> : null}</dd></div>
         )}
       </dl>
 
@@ -70,7 +70,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
             </button>
           )}
           {doc.situacao !== 'gerado' && (
-            <button type="button" className="rounded px-2.5 py-1 text-xs text-slate-600 hover:bg-white" onClick={() => abrir('desfazer', { motivo: '' })}>
+            <button type="button" className="rounded px-2.5 py-1 text-xs text-brand-muted hover:bg-white" onClick={() => abrir('desfazer', { motivo: '' })}>
               Desfazer último passo
             </button>
           )}
@@ -78,7 +78,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
       )}
 
       {form === 'envio' && (
-        <form className="mt-2 grid gap-2 rounded border border-slate-200 bg-white p-2 text-xs sm:grid-cols-4"
+        <form className="mt-2 grid gap-2 rounded border border-brand-line bg-white p-2 text-xs sm:grid-cols-4"
           onSubmit={(e) => { e.preventDefault(); executar(() => registrarEnvioContrato(projetoId, doc._id, dados)) }}>
           <label className="flex flex-col">Canal
             <select aria-label="Canal de envio" className="rounded border border-slate-300 px-1 py-0.5" value={dados.canal} onChange={(e) => setDados({ ...dados, canal: e.target.value })}>
@@ -90,13 +90,13 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
             <input aria-label="Data do envio" type="date" max={hoje()} className="rounded border border-slate-300 px-1 py-0.5" value={dados.em} onChange={(e) => setDados({ ...dados, em: e.target.value })} /></label>
           <div className="flex items-end gap-2">
             <button type="submit" disabled={ocupado} className="rounded bg-blue-700 px-2.5 py-1 font-medium text-white disabled:opacity-50">Salvar envio</button>
-            <button type="button" className="text-slate-500" onClick={() => setForm(null)}>Cancelar</button>
+            <button type="button" className="text-brand-muted" onClick={() => setForm(null)}>Cancelar</button>
           </div>
         </form>
       )}
 
       {form === 'assinatura' && (
-        <form className="mt-2 grid gap-2 rounded border border-slate-200 bg-white p-2 text-xs sm:grid-cols-4"
+        <form className="mt-2 grid gap-2 rounded border border-brand-line bg-white p-2 text-xs sm:grid-cols-4"
           onSubmit={(e) => { e.preventDefault(); executar(() => registrarAssinaturaContrato(projetoId, doc._id, dados)) }}>
           <label className="flex flex-col">Forma
             <select aria-label="Forma de assinatura" className="rounded border border-slate-300 px-1 py-0.5" value={dados.forma} onChange={(e) => setDados({ ...dados, forma: e.target.value })}>
@@ -108,7 +108,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
             <input aria-label="Data da assinatura" type="date" max={hoje()} className="rounded border border-slate-300 px-1 py-0.5" value={dados.em} onChange={(e) => setDados({ ...dados, em: e.target.value })} /></label>
           <div className="flex items-end gap-2 sm:col-span-4">
             <button type="submit" disabled={ocupado} className="rounded bg-emerald-700 px-2.5 py-1 font-medium text-white disabled:opacity-50">Salvar assinatura</button>
-            <button type="button" className="text-slate-500" onClick={() => setForm(null)}>Cancelar</button>
+            <button type="button" className="text-brand-muted" onClick={() => setForm(null)}>Cancelar</button>
           </div>
         </form>
       )}
@@ -119,7 +119,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
           <label className="flex flex-1 flex-col">Por que desfazer? (fica no histórico)
             <input aria-label="Motivo" className="rounded border border-slate-300 px-1 py-0.5" value={dados.motivo} onChange={(e) => setDados({ ...dados, motivo: e.target.value })} /></label>
           <button type="submit" disabled={ocupado || !dados.motivo?.trim()} className="rounded bg-amber-600 px-2.5 py-1 font-medium text-white disabled:opacity-50">Desfazer</button>
-          <button type="button" className="text-slate-500" onClick={() => setForm(null)}>Cancelar</button>
+          <button type="button" className="text-brand-muted" onClick={() => setForm(null)}>Cancelar</button>
         </form>
       )}
 
@@ -153,7 +153,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
       {erro && <p className="mt-2 text-xs text-red-600">{erro}</p>}
 
       {doc.eventos?.length > 0 && (
-        <details className="mt-2 text-xs text-slate-500">
+        <details className="mt-2 text-xs text-brand-muted">
           <summary className="cursor-pointer">Histórico ({doc.eventos.length})</summary>
           <ul className="mt-1 space-y-0.5">
             {doc.eventos.map((e, k) => (

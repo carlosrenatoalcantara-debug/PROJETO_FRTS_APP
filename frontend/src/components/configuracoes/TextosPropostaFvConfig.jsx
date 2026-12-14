@@ -83,14 +83,14 @@ export default function TextosPropostaFvConfig() {
   return (
     <Card>
       <CardHeader>
-        <h2 className="font-semibold text-slate-900">Textos da proposta FV</h2>
+        <h2 className="font-semibold text-brand-ink">Textos da proposta FV</h2>
       </CardHeader>
       <CardBody>
-        {carregando && <p className="text-sm text-slate-500">Carregando…</p>}
+        {carregando && <p className="text-sm text-brand-muted">Carregando…</p>}
         {!carregando && !e && erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
         {e && (
           <div className="space-y-4">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-brand-muted">
               Textos fixos do PDF da proposta de grupo. Vale para propostas geradas daqui em diante.
               Use os marcadores entre chaves para valores que mudam por proposta:{' '}
               {Object.keys(padrao.marcadores).map((k) => (
@@ -98,7 +98,7 @@ export default function TextosPropostaFvConfig() {
               ))}
             </p>
 
-            <fieldset className="rounded border border-slate-200 p-3">
+            <fieldset className="rounded border border-brand-line p-3">
               <legend className="px-1 text-sm font-medium text-slate-700">Condição de pagamento</legend>
               <label className="block text-sm text-slate-700" htmlFor="tp-entrada">Entrada na assinatura (R$)</label>
               <input id="tp-entrada" type="text" inputMode="decimal" value={e.entrada}
@@ -113,8 +113,8 @@ export default function TextosPropostaFvConfig() {
                   <input aria-label={`Percentual da etapa ${i + 1}`} value={m.pct}
                     onChange={(ev) => mexer((a) => ({ ...a, marcos: a.marcos.map((x, j) => (j === i ? { ...x, pct: ev.target.value } : x)) }))}
                     className="w-16 rounded border border-slate-300 px-2 py-1 text-sm" />
-                  <span className="text-sm text-slate-500">%</span>
-                  <button type="button" aria-label={`Remover etapa ${i + 1}`} className="text-slate-500 hover:text-red-600"
+                  <span className="text-sm text-brand-muted">%</span>
+                  <button type="button" aria-label={`Remover etapa ${i + 1}`} className="text-brand-muted hover:text-red-600"
                     onClick={() => mexer((a) => ({ ...a, marcos: a.marcos.filter((_, j) => j !== i) }))}>
                     <Trash2 size={16} />
                   </button>
@@ -134,10 +134,10 @@ export default function TextosPropostaFvConfig() {
             </fieldset>
 
             {padrao.secoes.map((s) => (
-              <details key={s.id} className="rounded border border-slate-200 p-3">
-                <summary className="cursor-pointer text-sm font-medium text-slate-800">
+              <details key={s.id} className="rounded border border-brand-line p-3">
+                <summary className="cursor-pointer text-sm font-medium text-brand-ink">
                   {s.titulo}{' '}
-                  <span className="text-xs font-normal text-slate-500">
+                  <span className="text-xs font-normal text-brand-muted">
                     {personalizada(s.id) ? '· personalizado' : '· padrão'}
                   </span>
                 </summary>

@@ -52,7 +52,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-          <Square size={15} className="text-slate-500" /> Panos do telhado ({panos.length})
+          <Square size={15} className="text-brand-muted" /> Panos do telhado ({panos.length})
         </p>
         {!bloqueado && (
           <button onClick={adicionar} className="flex items-center gap-1 text-sm text-emerald-700 font-medium hover:underline">
@@ -62,7 +62,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
       </div>
 
       {panos.length === 0 && (
-        <p className="text-xs text-slate-400 bg-slate-50 border border-slate-200 rounded-lg p-3">
+        <p className="text-xs text-slate-400 bg-brand-cream border border-brand-line rounded-lg p-3">
           Nenhum pano cadastrado. Adicione os planos do telhado para calcular a área útil real e a capacidade de módulos.
         </p>
       )}
@@ -70,12 +70,12 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
       {panos.map((p, i) => {
         const calc = consolidado.panos[i] || {}
         return (
-          <div key={p.id || i} className="border border-slate-200 rounded-lg p-3 space-y-2.5">
+          <div key={p.id || i} className="border border-brand-line rounded-lg p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <input
                 value={p.nome || ''} disabled={bloqueado}
                 onChange={(e) => atualizar(i, 'nome', e.target.value)}
-                className="text-sm font-semibold text-slate-800 bg-transparent border-b border-transparent focus:border-slate-300 focus:outline-none"
+                className="text-sm font-semibold text-brand-ink bg-transparent border-b border-transparent focus:border-slate-300 focus:outline-none"
               />
               {!bloqueado && (
                 <button onClick={() => remover(i)} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
@@ -86,12 +86,12 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
               <Campo label="Área bruta (m²)">
                 <input type="number" min="0" step="1" value={p.area_bruta} disabled={bloqueado}
                   onChange={(e) => atualizar(i, 'area_bruta', e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </Campo>
               <Campo label="Orientação">
                 <select value={p.orientacao} disabled={bloqueado}
                   onChange={(e) => atualizar(i, 'orientacao', e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
                   {ORIENTACOES_PANO.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
               </Campo>
@@ -106,7 +106,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
             </div>
 
             <div className="flex items-center gap-3 flex-wrap">
-              <label className="text-xs text-slate-500 flex items-center gap-1">
+              <label className="text-xs text-brand-muted flex items-center gap-1">
                 Módulo:
                 <select value={p.orientacao_modulo || 'retrato'} disabled={bloqueado}
                   onChange={(e) => atualizar(i, 'orientacao_modulo', e.target.value)}
@@ -116,7 +116,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
                 </select>
               </label>
               {!bloqueado && (
-                <button onClick={() => addObstaculo(i)} className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1">
+                <button onClick={() => addObstaculo(i)} className="text-xs text-brand-muted hover:text-brand-ink flex items-center gap-1">
                   <Plus size={12} /> Obstáculo
                 </button>
               )}
@@ -129,7 +129,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
             </div>
 
             {/* Resultado do pano */}
-            <div className="flex items-center gap-4 text-xs text-slate-600 bg-slate-50 rounded px-2 py-1.5">
+            <div className="flex items-center gap-4 text-xs text-brand-muted bg-brand-cream rounded px-2 py-1.5">
               <span><Compass size={11} className="inline mr-0.5" />Azimute {calc.azimute}°</span>
               <span>Útil: <strong>{calc.area_util} m²</strong></span>
               <span><Sun size={11} className="inline mr-0.5" />Fator {calc.fator_geracao}</span>
@@ -158,13 +158,13 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
 }
 
 function Campo({ label, children }) {
-  return <div><label className="text-xs text-slate-500 block mb-0.5">{label}</label>{children}</div>
+  return <div><label className="text-xs text-brand-muted block mb-0.5">{label}</label>{children}</div>
 }
 function Resumo({ titulo, valor, destaque }) {
   return (
-    <div className={`rounded-lg p-2.5 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
-      <p className="text-[11px] text-slate-500">{titulo}</p>
-      <p className={`text-sm font-bold ${destaque ? 'text-emerald-700' : 'text-slate-800'}`}>{valor}</p>
+    <div className={`rounded-lg p-2.5 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-brand-line'}`}>
+      <p className="text-[11px] text-brand-muted">{titulo}</p>
+      <p className={`text-sm font-bold ${destaque ? 'text-emerald-700' : 'text-brand-ink'}`}>{valor}</p>
     </div>
   )
 }

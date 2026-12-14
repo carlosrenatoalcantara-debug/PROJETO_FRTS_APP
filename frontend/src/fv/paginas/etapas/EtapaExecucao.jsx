@@ -19,8 +19,8 @@ const MEDIDAS = [['voc', 'Voc (V)'], ['isc', 'Isc (A)'], ['vac', 'Vac (V)'], ['i
 
 function Secao({ id, titulo, children }) {
   return (
-    <section id={id} className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label={titulo}>
-      <h3 className="text-sm font-semibold text-slate-900">{titulo}</h3>
+    <section id={id} className="mt-6 rounded border border-brand-line bg-white p-4" aria-label={titulo}>
+      <h3 className="text-sm font-semibold text-brand-ink">{titulo}</h3>
       {children}
     </section>
   )
@@ -41,16 +41,16 @@ function Obra({ projetoId, execucao, onSalvo }) {
   const campo = 'mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm'
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
-      <div className="flex flex-col text-xs text-slate-600">Início da obra
-        <span className="mt-0.5 py-1 text-sm text-slate-900" aria-label="Início da obra">
+      <div className="flex flex-col text-xs text-brand-muted">Início da obra
+        <span className="mt-0.5 py-1 text-sm text-brand-ink" aria-label="Início da obra">
           {execucao?.inicio_em ? new Date(execucao.inicio_em).toLocaleDateString('pt-BR') : 'quando o Executivo for enviado ao instalador'}
         </span>
         <span className="text-[11px] text-slate-400">= 1º envio do Executivo ao instalador</span>
       </div>
-      <label className="flex flex-col text-xs text-slate-600">Conclusão
+      <label className="flex flex-col text-xs text-brand-muted">Conclusão
         <input type="date" className={campo} value={fim} onChange={(e) => setFim(e.target.value)} aria-label="Conclusão da obra" />
       </label>
-      <label className="flex min-w-[16rem] flex-1 flex-col text-xs text-slate-600">Observações
+      <label className="flex min-w-[16rem] flex-1 flex-col text-xs text-brand-muted">Observações
         <input className={campo} value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observações da obra" />
       </label>
       <button type="button" onClick={salvar} disabled={salvando} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
@@ -71,21 +71,21 @@ function Comissionar({ projetoId, ativo, onFeito, onFechar }) {
     try { await comissionarAtivoObra(projetoId, ativo._id, { ...v, observacao: obs }); onFeito() } catch (e) { setErro(e.message) } finally { setSalvando(false) }
   }
   return (
-    <tr className="bg-slate-50"><td colSpan={6} className="p-3">
+    <tr className="bg-brand-cream"><td colSpan={6} className="p-3">
       <div className="flex flex-wrap items-end gap-2 text-xs" aria-label={`Comissionar ${ativo.codigo}`}>
         {MEDIDAS.map(([k, r]) => (
-          <label key={k} className="flex flex-col text-slate-600">{r}
+          <label key={k} className="flex flex-col text-brand-muted">{r}
             <input inputMode="decimal" className="mt-0.5 w-20 rounded border border-slate-300 px-2 py-1 text-sm" aria-label={r}
               value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} />
           </label>
         ))}
-        <label className="flex min-w-[12rem] flex-1 flex-col text-slate-600">Observação
+        <label className="flex min-w-[12rem] flex-1 flex-col text-brand-muted">Observação
           <input className="mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm" value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observação da medição" />
         </label>
         <button type="button" onClick={salvar} disabled={salvando} className="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {salvando ? 'Gravando…' : 'Gravar comissionamento'}
         </button>
-        <button type="button" onClick={onFechar} className="text-sm text-slate-500 underline">cancelar</button>
+        <button type="button" onClick={onFechar} className="text-sm text-brand-muted underline">cancelar</button>
       </div>
       {erro && <p className="mt-1 text-sm text-red-700" role="alert">{erro}</p>}
     </td></tr>
@@ -97,15 +97,15 @@ const resumoMedicao = (m) => (m ? MEDIDAS.filter(([k]) => m[k] != null).map(([k,
 function Equipamentos({ projetoId, estado, onMudou }) {
   const [aberto, setAberto] = useState(null)
   const { conversores, modulos, resumo } = estado
-  if (!conversores.length) return <p className="mt-2 text-sm text-slate-500">Nenhum inversor ou micro neste projeto.</p>
+  if (!conversores.length) return <p className="mt-2 text-sm text-brand-muted">Nenhum inversor ou micro neste projeto.</p>
   return (
     <>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-brand-muted">
         {resumo.com_serie} de {resumo.conversores} com número de série · {resumo.comissionados} de {resumo.conversores} comissionados.
         O número de série e o datalogger vêm do link do instalador (Projeto Executivo → Enviar para campo).
       </p>
       <table className="mt-2 w-full text-sm">
-        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
           <th className="pr-3">Equip.</th><th className="pr-3">Modelo</th><th className="pr-3">Nº de série</th><th className="pr-3">Datalogger</th><th className="pr-3">Situação</th><th>Comissionamento</th>
         </tr></thead>
         <tbody>
@@ -116,7 +116,7 @@ function Equipamentos({ projetoId, estado, onMudou }) {
         </tbody>
       </table>
       {modulos.length > 0 && (
-        <p className="mt-2 text-xs text-slate-600">Módulos: {modulos.map((m) => `${m.quantidade}× ${[m.fabricante, m.modelo].filter(Boolean).join(' ')}`).join(' · ')}</p>
+        <p className="mt-2 text-xs text-brand-muted">Módulos: {modulos.map((m) => `${m.quantidade}× ${[m.fabricante, m.modelo].filter(Boolean).join(' ')}`).join(' · ')}</p>
       )}
     </>
   )
@@ -125,7 +125,7 @@ function Equipamentos({ projetoId, estado, onMudou }) {
 function FragmentoLinha({ a, aberto, onAbrir, onFechar, projetoId, onFeito }) {
   return (
     <>
-      <tr className="border-t border-slate-200 align-top">
+      <tr className="border-t border-brand-line align-top">
         <td className="py-1.5 pr-3 font-medium">{a.codigo}</td>
         <td className="py-1.5 pr-3 text-xs">{[a.fabricante, a.modelo].filter(Boolean).join(' ')}</td>
         <td className="py-1.5 pr-3 font-mono text-xs">{a.numero_serie ?? <span className="text-amber-700">falta</span>}</td>
@@ -135,7 +135,7 @@ function FragmentoLinha({ a, aberto, onAbrir, onFechar, projetoId, onFeito }) {
           {a.status === 'operacional' && <span className="text-emerald-700">{dia(a.data_comissionamento)} · {resumoMedicao(a.medicao)} </span>}
           {a.numero_serie
             ? !aberto && <button type="button" className="text-sky-700 underline" onClick={onAbrir}>{a.status === 'operacional' ? 'medir de novo' : 'comissionar'}</button>
-            : <span className="text-slate-500">registre a série antes</span>}
+            : <span className="text-brand-muted">registre a série antes</span>}
         </td>
       </tr>
       {aberto && <Comissionar projetoId={projetoId} ativo={a} onFeito={onFeito} onFechar={onFechar} />}
@@ -157,21 +157,21 @@ function AsBuiltDoc({ projetoId, doc, onFechar }) {
       <div className="flex justify-between"><h4 className="text-sm font-semibold">As-Built {rev(doc.revisao)} · {dia(doc.emitido_em)}</h4>
         <button type="button" className="text-xs underline" onClick={onFechar}>fechar</button></div>
       {erro && <p className="text-sm text-red-700" role="alert">{erro}</p>}
-      {!cheio && !erro && <p className="text-sm text-slate-500">Carregando…</p>}
+      {!cheio && !erro && <p className="text-sm text-brand-muted">Carregando…</p>}
       {cheio && (
         <>
-          <p className="text-xs text-slate-500">A partir do Projeto Executivo {rev(cheio.executivo_revisao ?? 0)}
+          <p className="text-xs text-brand-muted">A partir do Projeto Executivo {rev(cheio.executivo_revisao ?? 0)}
             {cheio.ativos?.execucao?.inicio_em ? ` · obra ${dia(cheio.ativos.execucao.inicio_em)} a ${dia(cheio.ativos.execucao.conclusao_em)}` : ''}</p>
           <table className="mt-2 w-full text-sm">
-            <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500"><th className="pr-3">Equip.</th><th className="pr-3">Modelo</th><th className="pr-3">Nº de série</th><th className="pr-3">Datalogger</th><th>Medição</th></tr></thead>
+            <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted"><th className="pr-3">Equip.</th><th className="pr-3">Modelo</th><th className="pr-3">Nº de série</th><th className="pr-3">Datalogger</th><th>Medição</th></tr></thead>
             <tbody>{conv.map((a) => (
-              <tr key={a.codigo} className="border-t border-slate-200">
+              <tr key={a.codigo} className="border-t border-brand-line">
                 <td className="pr-3 font-medium">{a.codigo}</td><td className="pr-3 text-xs">{[a.fabricante, a.modelo].filter(Boolean).join(' ')}</td>
                 <td className="pr-3 font-mono text-xs">{a.numero_serie}</td><td className="pr-3 font-mono text-xs">{a.logger_id ?? '—'}</td>
                 <td className="text-xs">{resumoMedicao(a.medicao)}</td>
               </tr>))}</tbody>
           </table>
-          {cheio.unifilar_svg && <div className="mt-3 overflow-auto rounded border border-slate-200" aria-label="Unifilar do As-Built" dangerouslySetInnerHTML={{ __html: cheio.unifilar_svg }} />}
+          {cheio.unifilar_svg && <div className="mt-3 overflow-auto rounded border border-brand-line" aria-label="Unifilar do As-Built" dangerouslySetInnerHTML={{ __html: cheio.unifilar_svg }} />}
           <p className="mt-2 break-all font-mono text-[10px] text-slate-400">hash {cheio.hash}</p>
         </>
       )}
@@ -186,7 +186,7 @@ const brl = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleStrin
 function ListaObra({ projetoId, lista, onMudou }) {
   const [erro, setErro] = useState(null)
   const [ocupado, setOcupado] = useState(false)
-  if (!lista) return <p className="mt-2 text-sm text-slate-500">O instalador ainda não mexeu na lista (ela fica no link do Executivo).</p>
+  if (!lista) return <p className="mt-2 text-sm text-brand-muted">O instalador ainda não mexeu na lista (ela fica no link do Executivo).</p>
   async function reabrir() {
     const motivo = window.prompt('Por que reabrir a lista para o instalador?')
     if (!motivo?.trim()) return
@@ -203,13 +203,13 @@ function ListaObra({ projetoId, lista, onMudou }) {
         {' '}{r.alterados ?? 0} item(ns) com quantidade diferente · {r.adicionados ?? 0} acrescentado(s){r.total_valor ? ` · ${brl(r.total_valor)} informados` : ''}
       </p>
       <table className="mt-2 w-full text-sm" aria-label="Previsto e usado">
-        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
           <th className="pr-3">Item</th><th className="pr-3 text-right">Previsto</th><th className="pr-3 text-right">Usado</th><th className="text-right">Valor un.</th>
         </tr></thead>
         <tbody>{(lista.itens ?? []).map((i) => {
           const difere = i.origem === 'adicionado' || (i.qtd_real ?? null) !== (i.qtd_projeto ?? null)
           return (
-            <tr key={i.id} className={`border-t border-slate-200 ${difere ? 'bg-amber-50' : ''}`}>
+            <tr key={i.id} className={`border-t border-brand-line ${difere ? 'bg-amber-50' : ''}`}>
               <td className="py-1 pr-3">{i.descricao}{i.origem === 'adicionado' && <span className="ml-1 text-xs text-amber-800">(acrescentado)</span>}{i.kit && <span className="ml-1 text-xs text-sky-800">(kit)</span>}</td>
               <td className="whitespace-nowrap py-1 pr-3 text-right">{i.origem === 'adicionado' ? '—' : qtd(i.qtd_projeto, i.unidade)}</td>
               <td className="whitespace-nowrap py-1 pr-3 text-right font-medium">{qtd(i.qtd_real, i.unidade)}</td>
@@ -237,7 +237,7 @@ function AsBuilt({ projetoId, estado, onMudou }) {
   }
   return (
     <>
-      <p className="mt-1 text-xs text-slate-500">Congela o que foi instalado: números de série, dataloggers, medições, lista de material da obra, unifilar e memorial. Mudou algo na obra depois? Emita nova revisão.</p>
+      <p className="mt-1 text-xs text-brand-muted">Congela o que foi instalado: números de série, dataloggers, medições, lista de material da obra, unifilar e memorial. Mudou algo na obra depois? Emita nova revisão.</p>
       {falta.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-sm text-amber-800" aria-label="Falta para o As-Built">{falta.map((f) => <li key={f}>{f}</li>)}</ul>
       )}
@@ -248,9 +248,9 @@ function AsBuilt({ projetoId, estado, onMudou }) {
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
       {estado.asbuilts.length > 0 && (
         <table className="mt-3 w-full text-sm">
-          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500"><th className="pr-3">Revisão</th><th className="pr-3">Emitido</th><th className="pr-3">Do Executivo</th><th /></tr></thead>
+          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted"><th className="pr-3">Revisão</th><th className="pr-3">Emitido</th><th className="pr-3">Do Executivo</th><th /></tr></thead>
           <tbody>{estado.asbuilts.map((d) => (
-            <tr key={d._id} className="border-t border-slate-200">
+            <tr key={d._id} className="border-t border-brand-line">
               <td className="pr-3 font-medium">{rev(d.revisao)}</td><td className="pr-3">{dia(d.emitido_em)}{d.por ? ` · ${d.por}` : ''}</td>
               <td className="pr-3">{d.executivo_revisao != null ? rev(d.executivo_revisao) : '—'}</td>
               <td className="text-right"><button type="button" className="text-xs underline" onClick={() => setAberto(aberto === String(d._id) ? null : String(d._id))}>{aberto === String(d._id) ? 'fechar' : 'ver'}</button></td>
@@ -282,12 +282,12 @@ export default function EtapaExecucao({ foco = null }) {
 
   return (
     <section className="mx-auto max-w-6xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Entrega</h2>
+      <h2 className="text-lg font-semibold text-brand-ink">Entrega</h2>
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
-      {!estado && !erro && <p className="mt-2 text-sm text-slate-500">Carregando…</p>}
+      {!estado && !erro && <p className="mt-2 text-sm text-brand-muted">Carregando…</p>}
       {estado && (
         <>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-brand-muted">
             {estado.executivo
               ? <>Obra pelo Projeto Executivo <strong>{rev(estado.executivo.revisao)}</strong> ({dia(estado.executivo.emitido_em)}) · {estado.envios ? `${estado.envios} envio(s) para campo` : 'ainda não enviado para campo'} · <Link className="text-sky-700 underline" to="../executivo">abrir o Executivo</Link></>
               : <>O Projeto Executivo ainda não foi emitido. <Link className="text-sky-700 underline" to="../executivo">Emitir</Link></>}

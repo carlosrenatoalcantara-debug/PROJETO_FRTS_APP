@@ -69,12 +69,12 @@ export default function CotacaoPublica() {
   }
 
   if (erro) return <main className="mx-auto max-w-2xl p-6"><p role="alert" className="text-red-700">{erro}</p></main>
-  if (!c || !f) return <main className="mx-auto max-w-2xl p-6"><p className="text-slate-500">Carregando…</p></main>
+  if (!c || !f) return <main className="mx-auto max-w-2xl p-6"><p className="text-brand-muted">Carregando…</p></main>
 
   return (
     <main className="mx-auto max-w-2xl p-4">
-      <h1 className="text-lg font-semibold text-slate-900">Pedido de cotação — {c.empresa}</h1>
-      <p className="mt-1 text-sm text-slate-600">
+      <h1 className="text-lg font-semibold text-brand-ink">Pedido de cotação — {c.empresa}</h1>
+      <p className="mt-1 text-sm text-brand-muted">
         {c.fornecedor ? `Para ${c.fornecedor}. ` : ''}{c.cidade_obra ? `Entrega em ${c.cidade_obra}. ` : ''}
         Válido até {new Date(c.expira_em).toLocaleDateString('pt-BR')}. Informe o preço UNITÁRIO de cada item.
       </p>
@@ -83,8 +83,8 @@ export default function CotacaoPublica() {
         <ul className="mt-3 divide-y divide-slate-200">
           {c.itens.map((i) => (
             <li key={i.id} className="py-2" aria-label={`Item ${i.descricao}`}>
-              <p className="text-sm font-medium text-slate-900">{i.descricao}</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <p className="text-sm font-medium text-brand-ink">{i.descricao}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-brand-muted">
                 <span>Qtd: {qtd(i.quantidade)} {i.unidade ?? ''}</span>
                 <label className="flex items-center gap-1">R$ un.
                   <input className={`${inp} w-24`} inputMode="decimal" value={f.precos[i.id].valor} disabled={f.precos[i.id].naoTem}

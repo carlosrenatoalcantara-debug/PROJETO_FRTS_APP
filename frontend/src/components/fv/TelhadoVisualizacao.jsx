@@ -223,16 +223,16 @@ export default function TelhadoVisualizacao({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <MapPin size={16} className="text-slate-500" />
-          <h4 className="font-semibold text-slate-900">Visualização do Telhado</h4>
+          <MapPin size={16} className="text-brand-muted" />
+          <h4 className="font-semibold text-brand-ink">Visualização do Telhado</h4>
         </div>
-        <div className="text-xs text-slate-500 flex items-center gap-1">
+        <div className="text-xs text-brand-muted flex items-center gap-1">
           <Maximize2 size={14} />
           Clique para expandir
         </div>
       </div>
 
-      <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+      <div className="border border-brand-line rounded-lg overflow-hidden bg-white">
         <canvas
           ref={canvasRef}
           width={600}
@@ -243,24 +243,24 @@ export default function TelhadoVisualizacao({
 
       <div className="grid grid-cols-4 gap-2 text-sm">
         <div className="bg-blue-50 p-2 rounded border border-blue-200">
-          <p className="text-xs text-slate-600">Área Total</p>
+          <p className="text-xs text-brand-muted">Área Total</p>
           <p className="font-bold text-blue-900">{areaTelhado} m²</p>
         </div>
         <div className="bg-indigo-50 p-2 rounded border border-indigo-200">
-          <p className="text-xs text-slate-600">Painéis</p>
+          <p className="text-xs text-brand-muted">Painéis</p>
           <p className="font-bold text-indigo-900">{numPaineis}×</p>
         </div>
         <div className="bg-purple-50 p-2 rounded border border-purple-200">
-          <p className="text-xs text-slate-600">Inclinação</p>
+          <p className="text-xs text-brand-muted">Inclinação</p>
           <p className="font-bold text-purple-900">{inclinacao}°</p>
         </div>
         <div className="bg-orange-50 p-2 rounded border border-orange-200">
-          <p className="text-xs text-slate-600">Orientação</p>
+          <p className="text-xs text-brand-muted">Orientação</p>
           <p className="font-bold text-orange-900">{orientacao}</p>
         </div>
       </div>
 
-      <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded border border-slate-200">
+      <div className="text-xs text-brand-muted bg-brand-cream p-3 rounded border border-brand-line">
         <p><strong>Dimensões do painel:</strong> {PAINEL_LARGURA}m × {PAINEL_ALTURA}m</p>
         <p><strong>Espaçamento:</strong> {ESPACAMENTO}m entre painéis</p>
         <p><strong>Margem de borda:</strong> {MARGEM_BORDA}m</p>

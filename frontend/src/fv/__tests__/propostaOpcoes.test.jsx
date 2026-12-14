@@ -216,7 +216,7 @@ describe('FV-DOM-032 · depois do aceite', () => {
 
   it('9 · a não escolhida fica cinza, só com o PDF, e texto curto', async () => {
     await montar()
-    expect(screen.getByTestId('cartao-p1').className).toMatch(/bg-slate-50/)
+    expect(screen.getByTestId('cartao-p1').className).toMatch(/bg-brand-cream/)
     const col = screen.getByTestId('botoes-p1')
     expect([...col.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['PDF desta opção'])
     expect(screen.getByText('Não escolhida.')).toBeTruthy()

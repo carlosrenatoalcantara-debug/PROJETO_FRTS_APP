@@ -69,8 +69,8 @@ export default function IndicadoresDaOpcao({ projetoId, congelado = false, class
       <p className="flex flex-wrap gap-x-3 gap-y-0.5">
         {linhaDosIndicadores(f).map(([rot, val]) => (
           <span key={rot}>
-            <span className="text-slate-500">{rot}</span>{' '}
-            <strong className={val === '—' ? 'font-normal text-slate-400' : 'text-slate-900'}>{val}</strong>
+            <span className="text-brand-muted">{rot}</span>{' '}
+            <strong className={val === '—' ? 'font-normal text-slate-400' : 'text-brand-ink'}>{val}</strong>
           </span>
         ))}
         {congelado && <span className="text-emerald-700">· do orçamento congelado</span>}
@@ -81,8 +81,8 @@ export default function IndicadoresDaOpcao({ projetoId, congelado = false, class
         </p>
       )}
       <details className="mt-0.5">
-        <summary className="cursor-pointer select-none text-slate-500 hover:text-slate-700">Premissas</summary>
-        <p className="mt-1 text-slate-600">
+        <summary className="cursor-pointer select-none text-brand-muted hover:text-slate-700">Premissas</summary>
+        <p className="mt-1 text-brand-muted">
           TMA {num(p.taxa_desconto_aa_pct, '% a.a.')} · inflação energética {num(p.inflacao_energia_aa_pct, '% a.a.')}
           {' '}· reajuste {num(p.reajuste_tarifa_aa_pct, '% a.a.')} · degradação {num(p.degradacao_aa_pct, '% a.a.')}
           {' '}· tarifa {p.tarifa_kwh != null ? `R$ ${NUM.format(p.tarifa_kwh)}/kWh` : '—'}
@@ -90,7 +90,7 @@ export default function IndicadoresDaOpcao({ projetoId, congelado = false, class
           {f.payback_descontado?.anos != null && ` · payback descontado ${num(f.payback_descontado.anos, ' anos')}`}
           {f.economia?.horizonte_r != null && ` · economia em ${p.horizonte_anos ?? '—'} anos ${moeda(f.economia.horizonte_r)}`}
         </p>
-        {f.tir?.convergiu === false && f.tir?.motivo && <p className="text-slate-500">TIR não convergiu: {f.tir.motivo}</p>}
+        {f.tir?.convergiu === false && f.tir?.motivo && <p className="text-brand-muted">TIR não convergiu: {f.tir.motivo}</p>}
         <p className="text-[11px] text-slate-400">
           Investimento {moeda(f.entradas?.investimento_r)} · geração {num(f.entradas?.geracao_anual_kwh, ' kWh/ano')}
           {' '}· contrato {f.contrato_versao ?? '—'}

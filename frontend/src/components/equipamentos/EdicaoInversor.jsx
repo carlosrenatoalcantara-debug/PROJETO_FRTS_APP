@@ -67,9 +67,9 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
 
   const campoTopo = (rotulo, key) => (
     <div>
-      <label htmlFor={`inv-${key}`} className="text-xs font-medium text-slate-600 block mb-1">{rotulo}</label>
+      <label htmlFor={`inv-${key}`} className="text-xs font-medium text-brand-muted block mb-1">{rotulo}</label>
       <input id={`inv-${key}`} value={form[key] ?? ''} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-        className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full" />
+        className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full" />
     </div>
   )
 
@@ -77,7 +77,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
     <div role="dialog" aria-label="Editar Inversor" className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b shrink-0">
-          <h2 className="font-bold text-slate-900">Editar Inversor</h2>
+          <h2 className="font-bold text-brand-ink">Editar Inversor</h2>
           <button type="button" aria-label="Fechar" onClick={onClose} className="p-1 hover:bg-slate-100 rounded"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto flex-1 p-5 space-y-4">
@@ -97,7 +97,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
           )}
           {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
           {inversor?.ficha_fabricante?.formato && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-brand-muted">
               Ficha do fabricante guardada{inversor.ficha_fabricante.fonte?.data_documento ? ` (${inversor.ficha_fabricante.fonte.data_documento})` : ''}:{' '}
               <button type="button" className="underline" onClick={() => baixarFicha(inversor._id, 'md')}>baixar MD</button>{' · '}
               <button type="button" className="underline" onClick={() => baixarFicha(inversor._id, 'json')}>baixar JSON</button>

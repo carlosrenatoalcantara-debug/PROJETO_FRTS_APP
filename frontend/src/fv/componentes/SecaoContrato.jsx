@@ -120,16 +120,16 @@ export default function SecaoContrato() {
   if (!dados) {
     return (
       <section className="mt-8" aria-label="Contrato">
-        <h3 className="text-base font-semibold text-slate-900">Contrato</h3>
-        <p className="mt-2 text-sm text-slate-500">{erro ?? 'Carregando…'}</p>
+        <h3 className="text-base font-semibold text-brand-ink">Contrato</h3>
+        <p className="mt-2 text-sm text-brand-muted">{erro ?? 'Carregando…'}</p>
       </section>
     )
   }
 
   return (
     <section className="mt-8" aria-label="Contrato">
-      <h3 className="text-base font-semibold text-slate-900">Contrato</h3>
-      <p className="mt-1 text-xs text-slate-500">
+      <h3 className="text-base font-semibold text-brand-ink">Contrato</h3>
+      <p className="mt-1 text-xs text-brand-muted">
         Preenchido com os dados do sistema. O que faltar aparece como pendência — nada sai em branco.
       </p>
 
@@ -140,16 +140,16 @@ export default function SecaoContrato() {
       )}
 
       {dados.liberado && dados.templates.length === 0 && (
-        <p className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+        <p className="mt-3 rounded border border-brand-line bg-brand-cream p-3 text-sm text-slate-700">
           Nenhum template de contrato cadastrado.{' '}
           <Link className="text-blue-700 underline" to="/configuracoes?aba=templates">Criar em Configurações → Templates</Link>.
         </p>
       )}
 
       {dados.liberado && template && (
-        <div className="mt-3 space-y-4 rounded border border-slate-200 bg-white p-4">
+        <div className="mt-3 space-y-4 rounded border border-brand-line bg-white p-4">
           <label className="block text-sm">
-            <span className="text-slate-600">Template</span>
+            <span className="text-brand-muted">Template</span>
             <select className="mt-1 block w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
               value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
               {dados.templates.map((t) => <option key={t._id} value={t._id}>{t.nome} (v{t.versao})</option>)}
@@ -158,10 +158,10 @@ export default function SecaoContrato() {
 
           {template.campos_manuais.length > 0 && (
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-slate-700">Padrões do contrato <span className="font-normal text-slate-500">(já preenchidos; ajuste só se este cliente for diferente)</span></legend>
+              <legend className="text-sm font-medium text-slate-700">Padrões do contrato <span className="font-normal text-brand-muted">(já preenchidos; ajuste só se este cliente for diferente)</span></legend>
               {template.campos_manuais.map((c) => (
                 <label key={c.chave} className="block text-sm">
-                  <span className="text-slate-600">{c.rotulo}</span>
+                  <span className="text-brand-muted">{c.rotulo}</span>
                   <textarea rows={2} className="mt-1 block w-full rounded border border-slate-300 px-2 py-1 text-sm"
                     value={manuais[c.chave] ?? ''} onChange={(e) => setManuais((m) => ({ ...m, [c.chave]: e.target.value }))} />
                 </label>
@@ -183,7 +183,7 @@ export default function SecaoContrato() {
           )}
 
           {pendencias === null ? (
-            <p className="text-xs text-slate-500">Conferindo dados…</p>
+            <p className="text-xs text-brand-muted">Conferindo dados…</p>
           ) : pendencias.length > 0 ? (
             <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="status">
               <p className="font-medium">Faltam {pendencias.length} dado(s) para gerar:</p>
@@ -197,7 +197,7 @@ export default function SecaoContrato() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream disabled:opacity-50"
               disabled={!!ocupado} onClick={verRascunho}>
               {ocupado === 'rascunho' ? 'Abrindo…' : 'Ver rascunho'}
             </button>
@@ -213,15 +213,15 @@ export default function SecaoContrato() {
       {erro && <p className="mt-2 text-sm text-red-600">{erro}</p>}
 
       {dados.documentos.length > 0 && (
-        <ul className="mt-4 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm" aria-label="Contratos gerados">
+        <ul className="mt-4 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm" aria-label="Contratos gerados">
           {dados.documentos.map((d) => (
             <li key={d._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-              <span className={`font-medium ${d.situacao === 'substituido' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>Contrato nº {d.numero}</span>
-              <span className="text-xs text-slate-500">
+              <span className={`font-medium ${d.situacao === 'substituido' ? 'text-slate-400 line-through' : 'text-brand-ink'}`}>Contrato nº {d.numero}</span>
+              <span className="text-xs text-brand-muted">
                 {d.template_nome} v{d.template_versao} · {new Date(d.gerado_em).toLocaleString('pt-BR')}
                 {d.gerado_por_nome ? ` · ${d.gerado_por_nome}` : ''}
               </span>
-              <span className="rounded bg-slate-100 px-1.5 text-xs text-slate-600">{SITUACAO[d.situacao] ?? d.situacao}</span>
+              <span className="rounded bg-slate-100 px-1.5 text-xs text-brand-muted">{SITUACAO[d.situacao] ?? d.situacao}</span>
               <button type="button" className="ml-auto text-sm text-blue-700 underline disabled:opacity-50"
                 disabled={ocupado === `pdf:${d._id}`} onClick={() => abrirPdf(d)}>
                 Abrir PDF

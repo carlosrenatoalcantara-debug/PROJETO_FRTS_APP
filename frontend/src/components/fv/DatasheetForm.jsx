@@ -27,14 +27,14 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
   const incompleto = !valor.voc || !valor.vmpp || !valor.isc
 
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden">
+    <div className="border border-brand-line rounded-xl overflow-hidden">
       <button
         type="button"
         onClick={() => setAberto(a => !a)}
-        className="w-full flex items-center justify-between px-5 py-3.5 bg-slate-50 hover:bg-slate-100 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-3.5 bg-brand-cream hover:bg-slate-100 transition-colors"
       >
         <div className="flex items-center gap-2">
-          <span className="font-medium text-sm text-slate-800">{titulo}</span>
+          <span className="font-medium text-sm text-brand-ink">{titulo}</span>
           {incompleto && (
             <span className="flex items-center gap-1 text-xs text-amber-600">
               <AlertCircle size={12} />
@@ -56,7 +56,7 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
 
           {/* Specs elétricas STC */}
           <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-2">
+            <p className="text-xs font-semibold text-brand-muted uppercase mb-2">
               Especificações elétricas (STC: 25°C, 1000 W/m²)
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -70,7 +70,7 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
 
           {/* Coeficientes de temperatura */}
           <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Coeficientes de temperatura (%/°C)</p>
+            <p className="text-xs font-semibold text-brand-muted uppercase mb-2">Coeficientes de temperatura (%/°C)</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
                 <Input rotulo="αVoc (%/°C)" type="number" step="0.01" placeholder="-0.28"
@@ -89,7 +89,7 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
 
           {/* Garantias */}
           <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase mb-2">Garantias</p>
+            <p className="text-xs font-semibold text-brand-muted uppercase mb-2">Garantias</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Select rotulo="Garantia do produto" opcoes={GARANTIA_OPTS}
                 value={String(valor.garantiaProduto)} onChange={e => set('garantiaProduto', e.target.value)} />
@@ -103,7 +103,7 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
             </div>
           </div>
 
-          <p className="text-xs text-slate-400 bg-slate-50 rounded-lg px-3 py-2">
+          <p className="text-xs text-slate-400 bg-brand-cream rounded-lg px-3 py-2">
             Todos os campos são opcionais. Campos vazios usam fallback do catálogo interno para validação elétrica.
             Os dados do datasheet são incluídos no PDF comercial.
           </p>

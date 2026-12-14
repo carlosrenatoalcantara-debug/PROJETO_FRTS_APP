@@ -50,7 +50,7 @@ export default function PainelExecutivo() {
     exportarCSV(linhas, 'painel-executivo', [{ chave: 'indicador', rotulo: 'Indicador' }, { chave: 'valor', rotulo: 'Valor' }])
   }
 
-  if (carregando) return <div className="p-8 text-center text-slate-500">Carregando painel…</div>
+  if (carregando) return <div className="p-8 text-center text-brand-muted">Carregando painel…</div>
   if (erro) return (
     <div className="p-6">
       <div className="text-amber-700 bg-amber-50 border border-amber-200 rounded p-3 text-sm mb-3">⚠️ {erro}</div>
@@ -62,7 +62,7 @@ export default function PainelExecutivo() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-3xl font-bold text-slate-900">Painel Executivo</h1>
+        <h1 className="text-3xl font-bold text-brand-ink">Painel Executivo</h1>
         <div className="flex gap-2">
           <button onClick={carregar} className="p-2 text-slate-400 hover:text-slate-700"><RefreshCw size={16} /></button>
           <button onClick={exportar} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium text-slate-700"><Download size={14} /> CSV</button>
@@ -125,16 +125,16 @@ export default function PainelExecutivo() {
 function Secao({ titulo, icone: Icone, children }) {
   return (
     <Card>
-      <CardHeader className="flex items-center gap-2"><Icone size={16} className="text-slate-500" /> {titulo}</CardHeader>
+      <CardHeader className="flex items-center gap-2"><Icone size={16} className="text-brand-muted" /> {titulo}</CardHeader>
       <CardBody><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">{children}</div></CardBody>
     </Card>
   )
 }
 function Kpi({ titulo, valor, destaque }) {
   return (
-    <div className={`rounded-lg p-3 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
-      <p className="text-xs text-slate-500">{titulo}</p>
-      <p className={`text-lg font-bold ${destaque ? 'text-emerald-700' : 'text-slate-900'}`}>{valor}</p>
+    <div className={`rounded-lg p-3 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-brand-cream border-brand-line'}`}>
+      <p className="text-xs text-brand-muted">{titulo}</p>
+      <p className={`text-lg font-bold ${destaque ? 'text-emerald-700' : 'text-brand-ink'}`}>{valor}</p>
     </div>
   )
 }

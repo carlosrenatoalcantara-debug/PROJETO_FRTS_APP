@@ -19,12 +19,12 @@ const pctf = (v) => (v == null ? '—' : `${Number(v).toFixed(1)}%`)
 function MiniInput({ label, value, onChange, suffix, step = 1, min = 0 }) {
   return (
     <div>
-      <label className="text-xs font-medium text-slate-600 block mb-1">{label}</label>
+      <label className="text-xs font-medium text-brand-muted block mb-1">{label}</label>
       <div className="flex items-center gap-1">
         <input
           type="number" min={min} step={step} value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
         {suffix && <span className="text-xs text-slate-400 whitespace-nowrap">{suffix}</span>}
       </div>
@@ -34,9 +34,9 @@ function MiniInput({ label, value, onChange, suffix, step = 1, min = 0 }) {
 
 function CardKPI({ titulo, valor, sub, destaque }) {
   return (
-    <div className={`rounded-xl p-4 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
-      <p className="text-xs text-slate-500">{titulo}</p>
-      <p className={`text-xl font-bold ${destaque ? 'text-emerald-700' : 'text-slate-900'}`}>{valor}</p>
+    <div className={`rounded-xl p-4 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-brand-line'}`}>
+      <p className="text-xs text-brand-muted">{titulo}</p>
+      <p className={`text-xl font-bold ${destaque ? 'text-emerald-700' : 'text-brand-ink'}`}>{valor}</p>
       {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
     </div>
   )
@@ -147,12 +147,12 @@ export default function CentroFinanceiroFV({
   const det = resultado.retorno_realista?.detalhe_ano1 || null
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+    <div className="bg-white border border-brand-line rounded-xl p-5 space-y-5">
       {/* Cabeçalho + toggle cliente */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <DollarSign size={18} className="text-emerald-600" />
-          <span className="text-sm font-semibold text-slate-800">Centro Financeiro EPC</span>
+          <span className="text-sm font-semibold text-brand-ink">Centro Financeiro EPC</span>
           {modoAvancado && (
             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700" title="Cenário realista sob a Lei 14.300/2022">
               LEI 14.300
@@ -163,7 +163,7 @@ export default function CentroFinanceiroFV({
           <button
             onClick={() => setModoAvancado((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              modoAvancado ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+              modoAvancado ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-brand-muted'
             }`}
             title="Alterna entre modelo simples (compensação integral) e realista (Lei 14.300, Fio B, compensação parcial)"
           >
@@ -173,7 +173,7 @@ export default function CentroFinanceiroFV({
           <button
             onClick={() => setModoCliente((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              modoCliente ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'
+              modoCliente ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-brand-muted'
             }`}
           >
             {modoCliente ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -201,9 +201,9 @@ export default function CentroFinanceiroFV({
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <MiniInput label="Ano instalação" value={reg.anoInstalacao} onChange={setRegC('anoInstalacao')} step={1} />
               <div>
-                <label className="text-xs font-medium text-slate-600 block mb-1">Modalidade GD</label>
+                <label className="text-xs font-medium text-brand-muted block mb-1">Modalidade GD</label>
                 <select value={reg.modalidade} onChange={(e) => setRegC('modalidade')(e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
                   {Object.entries(GD_MODALIDADES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select>
               </div>
@@ -217,16 +217,16 @@ export default function CentroFinanceiroFV({
           {/* Comparação otimista × realista */}
           {comparacao && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-              <div className="bg-white rounded-lg p-3 border border-slate-200">
-                <p className="text-xs text-slate-500">Economia 25a (otimista)</p>
+              <div className="bg-white rounded-lg p-3 border border-brand-line">
+                <p className="text-xs text-brand-muted">Economia 25a (otimista)</p>
                 <p className="font-semibold text-slate-400 line-through">{brl(comparacao.economia_25_otimista)}</p>
               </div>
               <div className="bg-white rounded-lg p-3 border border-emerald-200">
-                <p className="text-xs text-slate-500">Economia 25a (realista)</p>
+                <p className="text-xs text-brand-muted">Economia 25a (realista)</p>
                 <p className="font-bold text-emerald-700">{brl(comparacao.economia_25_realista)}</p>
               </div>
-              <div className="bg-white rounded-lg p-3 border border-slate-200">
-                <p className="text-xs text-slate-500">Impacto regulatório</p>
+              <div className="bg-white rounded-lg p-3 border border-brand-line">
+                <p className="text-xs text-brand-muted">Impacto regulatório</p>
                 <p className="font-semibold text-orange-600">{brl(comparacao.diferenca_25_anos)} ({comparacao.diferenca_pct}%)</p>
               </div>
             </div>
@@ -236,28 +236,28 @@ export default function CentroFinanceiroFV({
           {det && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm pt-1">
               <div title="Energia gerada e consumida no mesmo instante — economiza tarifa cheia.">
-                <p className="text-xs text-slate-500 flex items-center gap-0.5">Autoconsumida <Info size={10} /></p>
-                <p className="font-semibold text-slate-800">{det.energia_autoconsumida_kwh} kWh</p>
+                <p className="text-xs text-brand-muted flex items-center gap-0.5">Autoconsumida <Info size={10} /></p>
+                <p className="font-semibold text-brand-ink">{det.energia_autoconsumida_kwh} kWh</p>
               </div>
               <div title="Energia injetada na rede para compensação futura.">
-                <p className="text-xs text-slate-500">Exportada</p>
-                <p className="font-semibold text-slate-800">{det.energia_exportada_kwh} kWh</p>
+                <p className="text-xs text-brand-muted">Exportada</p>
+                <p className="font-semibold text-brand-ink">{det.energia_exportada_kwh} kWh</p>
               </div>
               <div title="Energia que efetivamente abateu o consumo (após fator de compensação).">
-                <p className="text-xs text-slate-500">Compensada</p>
-                <p className="font-semibold text-slate-800">{det.energia_compensada_kwh} kWh</p>
+                <p className="text-xs text-brand-muted">Compensada</p>
+                <p className="font-semibold text-brand-ink">{det.energia_compensada_kwh} kWh</p>
               </div>
               <div title="Custo do Fio B (TUSD) sobre a energia compensada — Lei 14.300.">
-                <p className="text-xs text-slate-500 flex items-center gap-0.5">Custo Fio B <Info size={10} /></p>
+                <p className="text-xs text-brand-muted flex items-center gap-0.5">Custo Fio B <Info size={10} /></p>
                 <p className="font-semibold text-orange-600">{brl(det.custo_fio_b)} ({Math.round(det.percentual_fio_b * 100)}%)</p>
               </div>
               <div title="Perda de economia vs cenário de compensação integral.">
-                <p className="text-xs text-slate-500">Perda regulatória</p>
+                <p className="text-xs text-brand-muted">Perda regulatória</p>
                 <p className="font-semibold text-orange-600">{brl(resultado.retorno_realista.perda_regulatoria_ano1)}/ano</p>
               </div>
             </div>
           )}
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-brand-muted">
             Fio B cobrado gradualmente: 2023→15%, 2024→30%… 2029→100%. Sistemas até 2022 têm direito adquirido até 2045.
           </p>
         </div>
@@ -268,11 +268,11 @@ export default function CentroFinanceiroFV({
           {/* Modo de orçamento */}
           <div className="flex gap-2">
             <button onClick={() => setModo('composicao')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'composicao' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'composicao' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-brand-muted'}`}>
               <Layers size={14} /> Composição detalhada
             </button>
             <button onClick={() => setModo('kit_fechado')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'kit_fechado' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'kit_fechado' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-brand-muted'}`}>
               <Package size={14} /> Kit fechado
             </button>
           </div>
@@ -287,7 +287,7 @@ export default function CentroFinanceiroFV({
             </div>
           ) : (
             <div>
-              <p className="text-xs font-semibold text-slate-600 mb-2">Custos internos</p>
+              <p className="text-xs font-semibold text-brand-muted mb-2">Custos internos</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 <MiniInput label="Painel" value={custos.custo_painel} onChange={setCusto('custo_painel')} suffix="R$" step={100} />
                 <MiniInput label="Inversor" value={custos.custo_inversor} onChange={setCusto('custo_inversor')} suffix="R$" step={100} />
@@ -309,20 +309,20 @@ export default function CentroFinanceiroFV({
           )}
 
           {/* Margem e rentabilidade (interno) */}
-          <div className="bg-slate-50 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
-            <div><p className="text-xs text-slate-500">Custo total</p><p className="font-semibold text-slate-800">{brl(margem.custo_total)}</p></div>
-            <div><p className="text-xs text-slate-500">Margem bruta</p><p className="font-semibold text-slate-800">{pctf(margem.margem_bruta_pct)}</p></div>
-            <div><p className="text-xs text-slate-500">Margem líquida</p><p className="font-semibold text-slate-800">{pctf(margem.margem_liquida_pct)}</p></div>
-            <div><p className="text-xs text-slate-500">Lucro total</p><p className="font-semibold text-emerald-700">{brl(margem.lucro_total)}</p></div>
-            <div><p className="text-xs text-slate-500">Lucro/Wp</p><p className="font-semibold text-slate-800">{margem.lucro_por_wp != null ? brl(margem.lucro_por_wp) : '—'}</p></div>
-            <div><p className="text-xs text-slate-500">Ticket médio</p><p className="font-semibold text-slate-800">{brl(margem.ticket_medio)}</p></div>
+          <div className="bg-brand-cream rounded-lg p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
+            <div><p className="text-xs text-brand-muted">Custo total</p><p className="font-semibold text-brand-ink">{brl(margem.custo_total)}</p></div>
+            <div><p className="text-xs text-brand-muted">Margem bruta</p><p className="font-semibold text-brand-ink">{pctf(margem.margem_bruta_pct)}</p></div>
+            <div><p className="text-xs text-brand-muted">Margem líquida</p><p className="font-semibold text-brand-ink">{pctf(margem.margem_liquida_pct)}</p></div>
+            <div><p className="text-xs text-brand-muted">Lucro total</p><p className="font-semibold text-emerald-700">{brl(margem.lucro_total)}</p></div>
+            <div><p className="text-xs text-brand-muted">Lucro/Wp</p><p className="font-semibold text-brand-ink">{margem.lucro_por_wp != null ? brl(margem.lucro_por_wp) : '—'}</p></div>
+            <div><p className="text-xs text-brand-muted">Ticket médio</p><p className="font-semibold text-brand-ink">{brl(margem.ticket_medio)}</p></div>
           </div>
         </>
       )}
 
       {/* Tarifa */}
       <div>
-        <p className="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1"><TrendingUp size={13} /> Energia & projeção</p>
+        <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><TrendingUp size={13} /> Energia & projeção</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <MiniInput label="Tarifa kWh" value={tarifa.tarifaKwh} onChange={setTar('tarifaKwh')} suffix="R$" step={0.01} />
           <MiniInput label="Reajuste a.a." value={tarifa.reajusteAnualPct} onChange={setTar('reajusteAnualPct')} suffix="%" step={0.5} />
@@ -338,8 +338,8 @@ export default function CentroFinanceiroFV({
 
       {/* Financiamento + Parcelamento */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="border border-slate-200 rounded-lg p-3">
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 mb-2">
+        <div className="border border-brand-line rounded-lg p-3">
+          <label className="flex items-center gap-2 text-xs font-semibold text-brand-muted mb-2">
             <input type="checkbox" checked={usarFinanciamento} onChange={(e) => setUsarFinanciamento(e.target.checked)} />
             <Landmark size={13} /> Financiamento (Price)
           </label>
@@ -352,7 +352,7 @@ export default function CentroFinanceiroFV({
                 <MiniInput label="Carência" value={financiamento.carenciaMeses} onChange={setFin('carenciaMeses')} suffix="meses" step={1} />
               </div>
               {fin && (
-                <p className="text-sm font-semibold text-slate-800 mt-2">
+                <p className="text-sm font-semibold text-brand-ink mt-2">
                   {fin.parcelas}× {brl(fin.parcela)}
                   <span className="text-xs font-normal text-slate-400 ml-2">CET ~{pctf(fin.cet_aa_pct)} a.a.</span>
                 </p>
@@ -361,12 +361,12 @@ export default function CentroFinanceiroFV({
           )}
         </div>
 
-        <div className="border border-slate-200 rounded-lg p-3">
-          <p className="flex items-center gap-2 text-xs font-semibold text-slate-600 mb-2"><CreditCard size={13} /> Parcelamento</p>
+        <div className="border border-brand-line rounded-lg p-3">
+          <p className="flex items-center gap-2 text-xs font-semibold text-brand-muted mb-2"><CreditCard size={13} /> Parcelamento</p>
           <div className="flex gap-1.5 mb-2">
             {['cartao', 'boleto', 'proprio'].map((t) => (
               <button key={t} onClick={() => setParcelTipo(t)}
-                className={`px-2.5 py-1 rounded text-xs font-medium capitalize ${parcelTipo === t ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                className={`px-2.5 py-1 rounded text-xs font-medium capitalize ${parcelTipo === t ? 'bg-slate-700 text-white' : 'bg-slate-100 text-brand-muted'}`}>
                 {t === 'proprio' ? 'Próprio' : t}
               </button>
             ))}
@@ -374,12 +374,12 @@ export default function CentroFinanceiroFV({
           <div className="grid grid-cols-2 gap-2">
             <MiniInput label="Parcelas" value={parcelas} onChange={(v) => setParcelas(Number(v))} suffix="x" step={1} min={1} />
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Taxa</label>
-              <p className="px-2 py-1.5 text-sm bg-slate-50 rounded text-slate-600">{taxaParcelMes}% a.m.</p>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Taxa</label>
+              <p className="px-2 py-1.5 text-sm bg-brand-cream rounded text-brand-muted">{taxaParcelMes}% a.m.</p>
             </div>
           </div>
           {parc && (
-            <p className="text-sm font-semibold text-slate-800 mt-2">
+            <p className="text-sm font-semibold text-brand-ink mt-2">
               {parc.parcelas}× {brl(parc.parcela)}
               <span className="text-xs font-normal text-slate-400 ml-2">
                 {parc.juros > 0 ? `+${brl(parc.juros)} juros` : 'sem juros'}

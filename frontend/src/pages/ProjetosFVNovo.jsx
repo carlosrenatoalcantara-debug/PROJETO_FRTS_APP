@@ -432,8 +432,8 @@ function WizardInterno() {
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Novo Projeto Fotovoltaico</h1>
-          <p className="text-sm text-slate-500 mt-0.5 flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-brand-ink">Novo Projeto Fotovoltaico</h1>
+          <p className="text-sm text-brand-muted mt-0.5 flex items-center gap-2">
             <span>
               <strong>{GRUPOS.find(g => g.chave === progressoGrupos(state.etapa).find(x => x.status === 'ativo')?.chave)?.rotulo || rotuloEtapa(state.etapa)}</strong>
               {' · '}{rotuloEtapa(state.etapa)}
@@ -462,7 +462,7 @@ function WizardInterno() {
       </div>
 
       {/* FASE 1: progresso por macro-etapa (4) — funil enxuto, mapeamento centralizado */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 py-4 shadow-sm overflow-x-auto">
+      <div className="bg-white border border-brand-line rounded-xl px-4 py-4 shadow-sm overflow-x-auto">
         <nav className="flex items-center gap-0" aria-label="Progresso">
           {progressoGrupos(state.etapa).map((g, idx, arr) => {
             const clicavel = g.status === 'concluido'
@@ -508,7 +508,7 @@ function WizardInterno() {
       </div>
 
       {/* Conteúdo da etapa */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+      <div className="bg-white border border-brand-line rounded-xl p-6 shadow-sm">
         <EtapaAtual />
       </div>
 

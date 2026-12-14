@@ -115,16 +115,16 @@ const DS_INICIAL = {
 
 // ── componente Stat ───────────────────────────────────────────────────────────
 
-function Stat({ icone: Icone, titulo, valor, unidade, cor = 'bg-slate-50 border-slate-200', iconeCor }) {
+function Stat({ icone: Icone, titulo, valor, unidade, cor = 'bg-brand-cream border-brand-line', iconeCor }) {
   return (
     <div className={`rounded-xl border p-4 flex items-start gap-3 ${cor}`}>
-      <div className={`p-2 rounded-lg bg-white/70 ${iconeCor ?? 'text-slate-500'}`}>
+      <div className={`p-2 rounded-lg bg-white/70 ${iconeCor ?? 'text-brand-muted'}`}>
         <Icone size={20} />
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide truncate">{titulo}</p>
-        <p className="text-xl font-bold text-slate-900 mt-0.5 leading-tight">
-          {valor}{unidade && <span className="text-sm font-normal text-slate-500 ml-1">{unidade}</span>}
+        <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide truncate">{titulo}</p>
+        <p className="text-xl font-bold text-brand-ink mt-0.5 leading-tight">
+          {valor}{unidade && <span className="text-sm font-normal text-brand-muted ml-1">{unidade}</span>}
         </p>
       </div>
     </div>
@@ -212,8 +212,8 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Simulação Completa</h1>
-          <p className="text-sm text-slate-500 mt-0.5 flex items-center gap-1.5">
+          <h1 className="text-2xl font-bold text-brand-ink">Simulação Completa</h1>
+          <p className="text-sm text-brand-muted mt-0.5 flex items-center gap-1.5">
             <MapPin size={12} />
             {form.cidadeEstado || `${form.lat?.toFixed(4)}, ${form.lon?.toFixed(4)}`}
             <span className="text-slate-300">·</span>
@@ -259,24 +259,24 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
       {financeiro && (
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900">Análise Financeira</h3>
+            <h3 className="font-semibold text-brand-ink">Análise Financeira</h3>
           </CardHeader>
           <CardBody>
             <div className="grid grid-cols-3 gap-4">
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 uppercase font-semibold mb-2">Payback</p>
-                <p className="text-2xl font-bold text-slate-900">{typeof financeiro.payback === 'number' ? formatarNumero(financeiro.payback, 1) : financeiro.payback}</p>
-                <p className="text-xs text-slate-500 mt-1">anos</p>
+              <div className="p-4 bg-brand-cream rounded-lg">
+                <p className="text-xs text-brand-muted uppercase font-semibold mb-2">Payback</p>
+                <p className="text-2xl font-bold text-brand-ink">{typeof financeiro.payback === 'number' ? formatarNumero(financeiro.payback, 1) : financeiro.payback}</p>
+                <p className="text-xs text-brand-muted mt-1">anos</p>
               </div>
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 uppercase font-semibold mb-2">TIR</p>
+              <div className="p-4 bg-brand-cream rounded-lg">
+                <p className="text-xs text-brand-muted uppercase font-semibold mb-2">TIR</p>
                 <p className="text-2xl font-bold text-emerald-600">{formatarPercentual(financeiro.tir, 1)}</p>
-                <p className="text-xs text-slate-500 mt-1">ao ano</p>
+                <p className="text-xs text-brand-muted mt-1">ao ano</p>
               </div>
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 uppercase font-semibold mb-2">VPL</p>
+              <div className="p-4 bg-brand-cream rounded-lg">
+                <p className="text-xs text-brand-muted uppercase font-semibold mb-2">VPL</p>
                 <p className="text-2xl font-bold text-blue-600">{formatarMoeda(financeiro.vpl)}</p>
-                <p className="text-xs text-slate-500 mt-1">em 25 anos</p>
+                <p className="text-xs text-brand-muted mt-1">em 25 anos</p>
               </div>
             </div>
           </CardBody>
@@ -287,28 +287,28 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
       {recomendacao?.melhor && (
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900">Sistema Recomendado</h3>
+            <h3 className="font-semibold text-brand-ink">Sistema Recomendado</h3>
           </CardHeader>
           <CardBody className="space-y-3">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-xs text-slate-500 font-semibold mb-1">Painel</p>
-                <p className="font-medium text-slate-900">{recomendacao.melhor.painel}</p>
+                <p className="text-xs text-brand-muted font-semibold mb-1">Painel</p>
+                <p className="font-medium text-brand-ink">{recomendacao.melhor.painel}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-semibold mb-1">Inversor</p>
-                <p className="font-medium text-slate-900">{recomendacao.melhor.inversor}</p>
+                <p className="text-xs text-brand-muted font-semibold mb-1">Inversor</p>
+                <p className="font-medium text-brand-ink">{recomendacao.melhor.inversor}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-semibold mb-1">Potência</p>
-                <p className="font-medium text-slate-900">{Number(recomendacao.melhor.potenciaKwp).toLocaleString('pt-BR')} kWp</p>
+                <p className="text-xs text-brand-muted font-semibold mb-1">Potência</p>
+                <p className="font-medium text-brand-ink">{Number(recomendacao.melhor.potenciaKwp).toLocaleString('pt-BR')} kWp</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-semibold mb-1">Custo Estimado</p>
-                <p className="font-medium text-slate-900">{formatarMoeda(recomendacao.melhor.custoEstimado)}</p>
+                <p className="text-xs text-brand-muted font-semibold mb-1">Custo Estimado</p>
+                <p className="font-medium text-brand-ink">{formatarMoeda(recomendacao.melhor.custoEstimado)}</p>
               </div>
             </div>
-            <p className="text-sm text-slate-600 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm text-brand-muted p-3 bg-blue-50 border border-blue-200 rounded-lg">
               {recomendacao.justificativa}
             </p>
           </CardBody>
@@ -319,24 +319,24 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
       {bess && (
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900">Sistema de Armazenamento (BESS)</h3>
+            <h3 className="font-semibold text-brand-ink">Sistema de Armazenamento (BESS)</h3>
           </CardHeader>
           <CardBody>
             <div className="grid grid-cols-3 gap-4">
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 uppercase font-semibold mb-2">Capacidade</p>
-                <p className="text-xl font-bold text-slate-900">{formatarNumero(bess.capacidade_kwh, 1)}</p>
-                <p className="text-xs text-slate-500 mt-1">kWh</p>
+              <div className="p-4 bg-brand-cream rounded-lg">
+                <p className="text-xs text-brand-muted uppercase font-semibold mb-2">Capacidade</p>
+                <p className="text-xl font-bold text-brand-ink">{formatarNumero(bess.capacidade_kwh, 1)}</p>
+                <p className="text-xs text-brand-muted mt-1">kWh</p>
               </div>
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 uppercase font-semibold mb-2">Potência</p>
-                <p className="text-xl font-bold text-slate-900">{formatarNumero(bess.potencia_kw, 1)}</p>
-                <p className="text-xs text-slate-500 mt-1">kW</p>
+              <div className="p-4 bg-brand-cream rounded-lg">
+                <p className="text-xs text-brand-muted uppercase font-semibold mb-2">Potência</p>
+                <p className="text-xl font-bold text-brand-ink">{formatarNumero(bess.potencia_kw, 1)}</p>
+                <p className="text-xs text-brand-muted mt-1">kW</p>
               </div>
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 uppercase font-semibold mb-2">Autonomia</p>
-                <p className="text-xl font-bold text-slate-900">{formatarNumero(bess.autonomia, 1)}</p>
-                <p className="text-xs text-slate-500 mt-1">horas</p>
+              <div className="p-4 bg-brand-cream rounded-lg">
+                <p className="text-xs text-brand-muted uppercase font-semibold mb-2">Autonomia</p>
+                <p className="text-xl font-bold text-brand-ink">{formatarNumero(bess.autonomia, 1)}</p>
+                <p className="text-xs text-brand-muted mt-1">horas</p>
               </div>
             </div>
           </CardBody>
@@ -347,13 +347,13 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
       {sombreamento && (
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-slate-900">Análise de Sombreamento</h3>
+            <h3 className="font-semibold text-brand-ink">Análise de Sombreamento</h3>
           </CardHeader>
           <CardBody>
             <div className="flex items-start gap-4">
               <div className="flex-1">
                 <p className="text-sm text-slate-700"><strong>Classificação:</strong> {sombreamento.classificacao}</p>
-                <p className="text-sm text-slate-600 mt-2">{sombreamento.descricao}</p>
+                <p className="text-sm text-brand-muted mt-2">{sombreamento.descricao}</p>
                 {sombreamento.perda_percentual > 0 && (
                   <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                     <p className="text-sm font-medium text-amber-900">Perda estimada: {formatarPercentual(sombreamento.perda_percentual, 1)}</p>
@@ -367,7 +367,7 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
 
       {/* Tabs de resultado - Técnico */}
       {strings && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-brand-line rounded-xl overflow-hidden">
           <div className="px-5 pt-4">
             <Tabs abas={ABAS_RESULTADO} abaAtiva={aba} onChange={setAba} />
           </div>
@@ -393,10 +393,10 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
               <div className="space-y-4 text-sm">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-slate-200">
-                      <th className="text-left py-2 text-xs font-semibold text-slate-500">Ano</th>
-                      <th className="text-right py-2 text-xs font-semibold text-slate-500">Economia</th>
-                      <th className="text-right py-2 text-xs font-semibold text-slate-500">Saldo Acumulado</th>
+                    <tr className="border-b border-brand-line">
+                      <th className="text-left py-2 text-xs font-semibold text-brand-muted">Ano</th>
+                      <th className="text-right py-2 text-xs font-semibold text-brand-muted">Economia</th>
+                      <th className="text-right py-2 text-xs font-semibold text-brand-muted">Saldo Acumulado</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -432,14 +432,14 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
               <div className="space-y-4">
                 {recomendacao?.alternativas?.length > 0 ? (
                   recomendacao.alternativas.map((alt, i) => (
-                    <div key={i} className="p-4 border border-slate-200 rounded-lg">
-                      <p className="font-medium text-slate-900 mb-2">Alternativa {i + 2}</p>
-                      <p className="text-sm text-slate-600">{alt.painel} + {alt.inversor}</p>
-                      <p className="text-sm text-slate-500 mt-1">{alt.potenciaKwp} kWp · {formatarMoeda(alt.custoEstimado)}</p>
+                    <div key={i} className="p-4 border border-brand-line rounded-lg">
+                      <p className="font-medium text-brand-ink mb-2">Alternativa {i + 2}</p>
+                      <p className="text-sm text-brand-muted">{alt.painel} + {alt.inversor}</p>
+                      <p className="text-sm text-brand-muted mt-1">{alt.potenciaKwp} kWp · {formatarMoeda(alt.custoEstimado)}</p>
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-slate-500 text-center py-8">Nenhuma alternativa disponível</p>
+                  <p className="text-sm text-brand-muted text-center py-8">Nenhuma alternativa disponível</p>
                 )}
               </div>
             )}
@@ -629,8 +629,8 @@ export default function SimulacaoFV() {
           <div className="w-16 h-16 rounded-full border-4 border-t-transparent animate-spin"
             style={{ borderColor: `var(--cor-primaria,#f97316)`, borderTopColor: 'transparent' }} />
         </div>
-        <h2 className="text-xl font-semibold text-slate-900">Calculando…</h2>
-        <p className="text-slate-500 text-sm">
+        <h2 className="text-xl font-semibold text-brand-ink">Calculando…</h2>
+        <p className="text-brand-muted text-sm">
           Consultando irradiância na <strong>NASA POWER API</strong>,
           calculando dimensionamento e simulação financeira.
         </p>
@@ -643,12 +643,12 @@ export default function SimulacaoFV() {
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center gap-3">
         <button onClick={() => navigate('/projetos-fv')}
-          className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors">
+          className="p-2 rounded-lg hover:bg-slate-100 text-brand-muted transition-colors">
           <ArrowLeft size={18} />
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Novo Dimensionamento FV</h1>
-          <p className="text-sm text-slate-500">Calcule o sistema ideal e simule a viabilidade financeira.</p>
+          <h1 className="text-2xl font-bold text-brand-ink">Novo Dimensionamento FV</h1>
+          <p className="text-sm text-brand-muted">Calcule o sistema ideal e simule a viabilidade financeira.</p>
         </div>
       </div>
 
@@ -731,7 +731,7 @@ export default function SimulacaoFV() {
 
           {/* Mapa e Visualização do Telhado */}
           <div className="border-2 border-blue-200 rounded-xl p-4 bg-blue-50">
-            <h3 className="font-semibold text-slate-900 mb-4">Desenhar Telhado e Visualizar Painéis</h3>
+            <h3 className="font-semibold text-brand-ink mb-4">Desenhar Telhado e Visualizar Painéis</h3>
 
             <MapaTelhado
               projetoId={1}
@@ -764,10 +764,10 @@ export default function SimulacaoFV() {
               ].map(op => (
                 <button key={op.valor} onClick={() => f('tipoSistema', op.valor)}
                   className={`flex-1 py-3 px-4 rounded-xl border-2 text-left transition-all ${
-                    form.tipoSistema === op.valor ? 'border-[color:var(--cor-primaria)] bg-primary-50' : 'border-slate-200 hover:border-slate-300'
+                    form.tipoSistema === op.valor ? 'border-[color:var(--cor-primaria)] bg-primary-50' : 'border-brand-line hover:border-slate-300'
                   }`}>
                   <p className={`text-sm font-semibold ${form.tipoSistema === op.valor ? 'text-primary-700' : 'text-slate-700'}`}>{op.rotulo}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{op.desc}</p>
+                  <p className="text-xs text-brand-muted mt-0.5">{op.desc}</p>
                 </button>
               ))}
             </div>
@@ -782,13 +782,13 @@ export default function SimulacaoFV() {
             <button
               type="button"
               onClick={() => setMostrarAvancado(v => !v)}
-              className="flex items-center gap-2 text-sm text-slate-500 hover:text-slate-700 transition-colors"
+              className="flex items-center gap-2 text-sm text-brand-muted hover:text-slate-700 transition-colors"
             >
               <Settings2 size={15} />
               {mostrarAvancado ? 'Ocultar' : 'Mostrar'} parâmetros financeiros avançados
             </button>
             {mostrarAvancado && (
-              <div className="grid grid-cols-2 gap-4 mt-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="grid grid-cols-2 gap-4 mt-3 p-4 bg-brand-cream rounded-xl border border-brand-line">
                 <div>
                   <Input rotulo="Inflação da energia (%/ano)" type="number" min="0" max="30" step="0.5"
                     value={form.inflacaoEnergia} onChange={e => f('inflacaoEnergia', e.target.value)} />

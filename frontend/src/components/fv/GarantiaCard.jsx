@@ -27,8 +27,8 @@ function Linha({ rotulo, valor }) {
   if (!valor) return null
   return (
     <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
-      <span className="text-slate-500 text-sm shrink-0">{rotulo}</span>
-      <span className="text-slate-900 text-sm font-medium text-right break-all">{valor}</span>
+      <span className="text-brand-muted text-sm shrink-0">{rotulo}</span>
+      <span className="text-brand-ink text-sm font-medium text-right break-all">{valor}</span>
     </div>
   )
 }
@@ -62,7 +62,7 @@ export default function GarantiaCard({ ativo, equipamento }) {
           <Linha rotulo="Vencimento" valor={fim ? new Date(fim).toLocaleDateString('pt-BR') : null} />
           {dias !== null && (
             <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100">
-              <span className="text-slate-500 text-sm">Dias restantes</span>
+              <span className="text-brand-muted text-sm">Dias restantes</span>
               <span className={`text-sm font-bold ${dias <= 0 ? 'text-red-600' : dias <= 90 ? 'text-amber-600' : 'text-green-700'}`}>
                 {dias <= 0 ? `Vencida há ${Math.abs(dias)} dia(s)` : `${dias} dia(s)`}
               </span>
@@ -80,19 +80,19 @@ export default function GarantiaCard({ ativo, equipamento }) {
           <div className="text-xs font-semibold text-slate-400 uppercase mb-1">Suporte fabricante</div>
           {suporte?.telefone && (
             <div className="flex justify-between gap-3">
-              <span className="text-slate-500 text-sm shrink-0">Telefone</span>
+              <span className="text-brand-muted text-sm shrink-0">Telefone</span>
               <a href={`tel:${suporte.telefone}`} className="text-blue-600 text-sm font-medium">{suporte.telefone}</a>
             </div>
           )}
           {suporte?.email && (
             <div className="flex justify-between gap-3">
-              <span className="text-slate-500 text-sm shrink-0">E-mail</span>
+              <span className="text-brand-muted text-sm shrink-0">E-mail</span>
               <a href={`mailto:${suporte.email}`} className="text-blue-600 text-sm break-all">{suporte.email}</a>
             </div>
           )}
           {suporte?.site && (
             <div className="flex justify-between gap-3">
-              <span className="text-slate-500 text-sm shrink-0">Site</span>
+              <span className="text-brand-muted text-sm shrink-0">Site</span>
               <LinkSuporte href={suporte.site}>{suporte.site.replace(/^https?:\/\//, '')}</LinkSuporte>
             </div>
           )}

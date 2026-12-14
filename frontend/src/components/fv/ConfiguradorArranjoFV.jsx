@@ -777,7 +777,7 @@ export default function ConfiguradorArranjoFV({
       )}
 
       {/* ── 1. Quantidade de módulos ────────────────────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-brand-line rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4 text-amber-500" />
           <h3 className="text-sm font-semibold text-slate-700">Quantidade de Módulos</h3>
@@ -785,9 +785,9 @@ export default function ConfiguradorArranjoFV({
 
         <div className="flex flex-wrap items-end gap-4">
           <div>
-            <label className="text-xs text-slate-500 block mb-1">Total configurado</label>
+            <label className="text-xs text-brand-muted block mb-1">Total configurado</label>
             <div className="flex items-center gap-2">
-              <span className="text-3xl font-black text-slate-900">{totalModulosArranjo}</span>
+              <span className="text-3xl font-black text-brand-ink">{totalModulosArranjo}</span>
               <span className="text-sm text-slate-400 font-medium">módulos</span>
             </div>
             {divergenciaQtd && (
@@ -803,7 +803,7 @@ export default function ConfiguradorArranjoFV({
             <div className="flex gap-4">
               <div>
                 <p className="text-xs text-slate-400">Potência CC real</p>
-                <p className="font-bold text-slate-800">{totalKwp} kWp</p>
+                <p className="font-bold text-brand-ink">{totalKwp} kWp</p>
               </div>
               {oversizingVal && (
                 <div>
@@ -815,7 +815,7 @@ export default function ConfiguradorArranjoFV({
               )}
               <div>
                 <p className="text-xs text-slate-400">Área mínima</p>
-                <p className="font-bold text-slate-800">{(totalModulosArranjo * 2).toFixed(0)} m²</p>
+                <p className="font-bold text-brand-ink">{(totalModulosArranjo * 2).toFixed(0)} m²</p>
               </div>
             </div>
           )}
@@ -823,7 +823,7 @@ export default function ConfiguradorArranjoFV({
           {!ehMicro && (
           <button
             onClick={() => autoConfigurar(numPaineis || totalModulosArranjo)}
-            className="text-xs bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 px-3 py-2 rounded-lg font-medium transition-colors"
+            className="text-xs bg-slate-100 border border-brand-line text-slate-700 hover:bg-slate-200 px-3 py-2 rounded-lg font-medium transition-colors"
           >
             ↺ Auto-configurar pela quantidade
           </button>
@@ -837,7 +837,7 @@ export default function ConfiguradorArranjoFV({
           <div className="flex items-center gap-2">
             <Zap className="w-5 h-5 text-amber-500" />
             <h3 className="text-base font-bold text-amber-700">⚡ Sistema Microinversor</h3>
-            <span className="ml-auto text-xs text-slate-500">{inversor?.marca} {inversor?.modelo}</span>
+            <span className="ml-auto text-xs text-brand-muted">{inversor?.marca} {inversor?.modelo}</span>
           </div>
           {/* Fora do ternário: a caixa não pode sumir enquanto se digita um valor abaixo do mínimo. */}
           {faltasMicro.length === 0 && dimMicro?.qtdMinima > 0 && (
@@ -862,11 +862,11 @@ export default function ConfiguradorArranjoFV({
           ) : dimMicro?.valido ? (
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                <div><p className="text-xs text-slate-400">Módulos</p><p className="font-bold text-slate-800">{dimMicro.numModulos}</p></div>
-                <div><p className="text-xs text-slate-400">Módulos por micro</p><p className="font-bold text-slate-800">{dimMicro.modulosPorMicro} <span className="text-xs text-slate-400">({dimMicro.entradasPorMicro} entradas)</span></p></div>
-                <div><p className="text-xs text-slate-400">Aproveitamento entradas</p><p className="font-bold text-slate-800">{(dimMicro.aproveitamento * 100).toFixed(0)}%</p></div>
-                <div><p className="text-xs text-slate-400">Potência CC</p><p className="font-bold text-slate-800">{dimMicro.potenciaCcKw} kWp</p></div>
-                <div><p className="text-xs text-slate-400">Potência CA</p><p className="font-bold text-slate-800">{dimMicro.potenciaCaKw} kW</p></div>
+                <div><p className="text-xs text-slate-400">Módulos</p><p className="font-bold text-brand-ink">{dimMicro.numModulos}</p></div>
+                <div><p className="text-xs text-slate-400">Módulos por micro</p><p className="font-bold text-brand-ink">{dimMicro.modulosPorMicro} <span className="text-xs text-slate-400">({dimMicro.entradasPorMicro} entradas)</span></p></div>
+                <div><p className="text-xs text-slate-400">Aproveitamento entradas</p><p className="font-bold text-brand-ink">{(dimMicro.aproveitamento * 100).toFixed(0)}%</p></div>
+                <div><p className="text-xs text-slate-400">Potência CC</p><p className="font-bold text-brand-ink">{dimMicro.potenciaCcKw} kWp</p></div>
+                <div><p className="text-xs text-slate-400">Potência CA</p><p className="font-bold text-brand-ink">{dimMicro.potenciaCaKw} kW</p></div>
                 <div><p className="text-xs text-slate-400">Relação DC/AC</p><p className={`font-bold ${dimMicro.oversizingOk ? 'text-emerald-700' : 'text-amber-600'}`}>{dimMicro.relacaoDcAc}× {dimMicro.oversizingOk ? '✓' : '⚠'}</p></div>
                 <div><p className="text-xs text-slate-400">Distribuição</p><p className="font-semibold text-slate-700">{resumoDistribuicao(dimMicro)}</p></div>
               </div>
@@ -890,7 +890,7 @@ export default function ConfiguradorArranjoFV({
 
       {/* ── 2. Configuração por MPPT (apenas STRING) ───────────────────────── */}
       {!ehMicro && (
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-brand-line rounded-xl p-5 space-y-4">
         {faltasModulo.length > 0 && (
           <div className="p-3 bg-red-50 border border-red-300 rounded-lg text-sm text-red-800" data-testid="modulo-cadastro-incompleto">
             <strong>Cadastro incompleto: falta {faltasModulo.join(' e ')}</strong> do módulo {painel?.marca} {painel?.modelo}.
@@ -910,7 +910,7 @@ export default function ConfiguradorArranjoFV({
             onClick={alternarDetalhado}
             className={`text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
               modoDetalhado
-                ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                ? 'bg-brand-forest text-white border-brand-forest hover:bg-brand-forestHover'
                 : 'bg-white text-blue-700 border-blue-300 hover:bg-blue-50'
             }`}
           >
@@ -934,7 +934,7 @@ export default function ConfiguradorArranjoFV({
 
         {/* Módulos/string global */}
         <div>
-          <label className="text-xs font-medium text-slate-600 block mb-1">
+          <label className="text-xs font-medium text-brand-muted block mb-1">
             Módulos por string (em série) — aplica a todos os MPPTs
           </label>
           <div className="flex items-center gap-3">
@@ -948,7 +948,7 @@ export default function ConfiguradorArranjoFV({
               type="number" min={1} max={30}
               value={mppts[0]?.modulosPorString ?? 8}
               onChange={e => setModulosPorStringGlobal(e.target.value)}
-              className="w-16 text-center border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-16 text-center border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
           </div>
           {eletricoMod && (
@@ -988,26 +988,26 @@ export default function ConfiguradorArranjoFV({
 
             return (
               <div key={i} className={`p-4 rounded-xl border-2 space-y-3 ${
-                (!vocOk || !mpptOk || !iscOk) ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'
+                (!vocOk || !mpptOk || !iscOk) ? 'border-red-300 bg-red-50' : 'border-brand-line bg-brand-cream'
               }`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <GitBranch size={14} className="text-blue-500" />
-                    <span className="text-sm font-semibold text-slate-800">MPPT {i + 1}</span>
+                    <span className="text-sm font-semibold text-brand-ink">MPPT {i + 1}</span>
                     {(!vocOk || !mpptOk || !iscOk) && (
                       <span className="text-[10px] font-bold text-red-700 bg-red-100 border border-red-200 rounded-full px-2 py-0.5">
                         ⚠ INVÁLIDO
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-slate-500 font-mono">
+                  <span className="text-xs text-brand-muted font-mono">
                     {mppt.numStrings} × {mppt.modulosPorString} = {mppt.numStrings * mppt.modulosPorString} mód
                   </span>
                 </div>
 
                 {/* Strings paralelas neste MPPT */}
                 <div className="flex items-center gap-2">
-                  <label className="text-xs text-slate-500 w-24 shrink-0">Strings paralelas</label>
+                  <label className="text-xs text-brand-muted w-24 shrink-0">Strings paralelas</label>
                   <input
                     type="range" min={0} max={10}
                     value={mppt.numStrings}
@@ -1018,22 +1018,22 @@ export default function ConfiguradorArranjoFV({
                     type="number" min={0} max={10}
                     value={mppt.numStrings}
                     onChange={e => setMpptField(i, 'numStrings', e.target.value)}
-                    className="w-14 text-center border border-slate-300 rounded-lg px-2 py-1 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-14 text-center border border-slate-300 rounded-lg px-2 py-1 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-brand-forest"
                   />
                 </div>
 
                 {/* Parâmetros calculados */}
                 {eletricoLocal && (
-                  <div className="grid grid-cols-3 gap-2 text-[11px] border-t border-slate-200 pt-2">
-                    <div className={!vocOk ? 'text-red-700' : 'text-slate-600'}>
+                  <div className="grid grid-cols-3 gap-2 text-[11px] border-t border-brand-line pt-2">
+                    <div className={!vocOk ? 'text-red-700' : 'text-brand-muted'}>
                       <p className="text-slate-400">Voc frio</p>
                       <p className="font-mono font-semibold">{volts(eletricoLocal.vocStr)} {eletricoLocal.vocStr == null ? '' : !vocOk ? '⛔' : '✓'}</p>
                     </div>
-                    <div className={!mpptOk ? 'text-red-700' : 'text-slate-600'}>
+                    <div className={!mpptOk ? 'text-red-700' : 'text-brand-muted'}>
                       <p className="text-slate-400">Vmpp frio</p>
                       <p className="font-mono font-semibold">{volts(eletricoLocal.vmppF)} {eletricoLocal.vmppF == null ? '' : !mpptOk ? '⛔' : '✓'}</p>
                     </div>
-                    <div className={!iscOk ? 'text-red-700' : 'text-slate-600'}>
+                    <div className={!iscOk ? 'text-red-700' : 'text-brand-muted'}>
                       <p className="text-slate-400">Isc total</p>
                       <p className="font-mono font-semibold">{eletricoLocal.iscT.toFixed(1)} A {!iscOk ? '⛔' : '✓'}</p>
                     </div>
@@ -1053,7 +1053,7 @@ export default function ConfiguradorArranjoFV({
           <div className="flex items-center gap-2 mb-2">
             <Zap className="w-4 h-4 text-amber-400" />
             <span className="text-amber-400 font-semibold">Topologia do Arranjo CC</span>
-            <span className="ml-auto text-slate-500 text-xs">{painel?.marca} {painel?.modelo}</span>
+            <span className="ml-auto text-brand-muted text-xs">{painel?.marca} {painel?.modelo}</span>
           </div>
 
           {mppts.map((mppt, i) => {
@@ -1087,7 +1087,7 @@ export default function ConfiguradorArranjoFV({
                 {/* Cabeçalho MPPT */}
                 <div className={`flex items-center gap-2 ${(!vocOk || !mpptOk || !iscOk) ? 'text-red-400' : 'text-blue-400'}`}>
                   <span>MPPT {i + 1}</span>
-                  <span className="text-slate-500">
+                  <span className="text-brand-muted">
                     [{mppt.numStrings} string{mppt.numStrings !== 1 ? 's' : ''} × {mppt.modulosPorString} mód = {kWp} kWp]
                   </span>
                   <span className="ml-auto text-xs">
@@ -1100,16 +1100,16 @@ export default function ConfiguradorArranjoFV({
                   const isLast = s === mppt.numStrings - 1
                   return (
                     <div key={s} className="flex items-center gap-2 text-slate-300 pl-2">
-                      <span className="text-slate-600">{isLast ? '└──' : '├──'}</span>
+                      <span className="text-brand-muted">{isLast ? '└──' : '├──'}</span>
                       <span className="text-emerald-400">String {s + 1}</span>
-                      <span className="text-slate-500">→</span>
+                      <span className="text-brand-muted">→</span>
                       <span>{mppt.modulosPorString} módulos em série</span>
                     </div>
                   )
                 })}
 
                 {mppt.numStrings === 0 && (
-                  <div className="pl-2 text-slate-600">└── (sem strings configuradas)</div>
+                  <div className="pl-2 text-brand-muted">└── (sem strings configuradas)</div>
                 )}
 
                 {i < mppts.length - 1 && <div className="border-t border-slate-800 mt-1" />}
@@ -1145,14 +1145,14 @@ export default function ConfiguradorArranjoFV({
       )}
 
       {/* ── 5. Dados climáticos ─────────────────────────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-brand-line rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Thermometer className="w-4 h-4 text-slate-400" />
             <h3 className="text-sm font-semibold text-slate-700">Dados Climáticos da Região</h3>
           </div>
           {uf && CLIMA_PADRAO_UF[uf] && (
-            <span className="text-[11px] text-slate-400 bg-slate-50 border border-slate-200 rounded-full px-2 py-0.5">
+            <span className="text-[11px] text-slate-400 bg-brand-cream border border-brand-line rounded-full px-2 py-0.5">
               Padrão {uf} pré-carregado
             </span>
           )}
@@ -1160,34 +1160,34 @@ export default function ConfiguradorArranjoFV({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-600">Tmin histórica (°C)</label>
+            <label className="text-xs font-medium text-brand-muted">Tmin histórica (°C)</label>
             <input
               type="number" value={tmin} min={-30} max={25} step={1}
               onChange={e => setTmin(Number(e.target.value))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
             <p className="text-[11px] text-slate-400">Pior caso Voc frio</p>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-600">Tmax histórica (°C)</label>
+            <label className="text-xs font-medium text-brand-muted">Tmax histórica (°C)</label>
             <input
               type="number" value={tmax} min={20} max={55} step={1}
               onChange={e => setTmax(Number(e.target.value))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
             <p className="text-[11px] text-slate-400">Pior caso Vmpp quente</p>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-600">Cidade / identificação</label>
+            <label className="text-xs font-medium text-brand-muted">Cidade / identificação</label>
             <input
               type="text" placeholder="Ex: Natal-RN" value={cidadeClima}
               onChange={e => setCidadeClima(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-400 flex items-start gap-1.5 bg-slate-50 rounded-lg px-3 py-2">
+        <p className="text-[11px] text-slate-400 flex items-start gap-1.5 bg-brand-cream rounded-lg px-3 py-2">
           <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           Fallback nacional: Tmin=10°C / Tmax=40°C (NBR 16690). Use INMET ou NASA POWER para precisão.
         </p>
@@ -1195,7 +1195,7 @@ export default function ConfiguradorArranjoFV({
 
       {/* ── 6. Resultado API de compatibilidade ─────────────────────────────── */}
       {carregando && (
-        <div className="flex items-center gap-3 py-4 px-5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-500">
+        <div className="flex items-center gap-3 py-4 px-5 bg-brand-cream border border-brand-line rounded-xl text-sm text-brand-muted">
           <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
           Analisando compatibilidade elétrica via motor backend...
         </div>
@@ -1226,10 +1226,10 @@ export default function ConfiguradorArranjoFV({
       )}
 
       {/* ── 8. Barra de save ─────────────────────────────────────────────────── */}
-      <div className="bg-white border border-slate-200 rounded-xl px-5 py-4">
+      <div className="bg-white border border-brand-line rounded-xl px-5 py-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-h-[28px]">
-            {saveStatus === 'saving' && <><Loader2 className="w-4 h-4 animate-spin text-blue-500" /><span className="text-sm text-slate-500">Salvando...</span></>}
+            {saveStatus === 'saving' && <><Loader2 className="w-4 h-4 animate-spin text-blue-500" /><span className="text-sm text-brand-muted">Salvando...</span></>}
             {saveStatus === 'ok'     && <><CheckCircle2 className="w-4 h-4 text-emerald-500" /><span className="text-sm text-emerald-700 font-medium">{saveMensagem}</span></>}
             {saveStatus === 'erro'   && <><XCircle className="w-4 h-4 text-red-500" /><span className="text-sm text-red-700">{saveMensagem}</span></>}
             {saveStatus === 'idle' && resultado && projetoId && (
@@ -1260,7 +1260,7 @@ export default function ConfiguradorArranjoFV({
                 disabled={!podeSalvar || saveStatus === 'saving' || bloqueios.length > 0 || divergenciaQtd}
                 className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                   podeSalvar && saveStatus !== 'saving' && bloqueios.length === 0
-                    ? 'bg-blue-600 text-white hover:bg-blue-700'
+                    ? 'bg-brand-forest text-white hover:bg-brand-forestHover'
                     : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                 }`}
               >
@@ -1282,9 +1282,9 @@ export default function ConfiguradorArranjoFV({
 // ─── Chip auxiliar ────────────────────────────────────────────────────────────
 function Chip({ label, valor, unidade }) {
   return (
-    <div className="flex items-center gap-1.5 text-[11px] bg-slate-50 border border-slate-200 rounded-full px-3 py-1">
-      <span className="text-slate-500">{label}:</span>
-      <span className="font-mono font-bold text-slate-800">{valor}</span>
+    <div className="flex items-center gap-1.5 text-[11px] bg-brand-cream border border-brand-line rounded-full px-3 py-1">
+      <span className="text-brand-muted">{label}:</span>
+      <span className="font-mono font-bold text-brand-ink">{valor}</span>
       {unidade && <span className="text-slate-400">{unidade}</span>}
     </div>
   )
@@ -1357,9 +1357,9 @@ function SecaoOptimizer({ eletricoModulo, eletricoInversor, clima, mppts, onApli
       )}
       {status === 'ok' && stats && (
         <div className="flex items-center gap-3 flex-wrap text-[11px] text-slate-400">
-          <span className="bg-slate-50 border border-slate-200 rounded-full px-2.5 py-0.5 font-mono">{stats.total_testadas} combinações testadas</span>
+          <span className="bg-brand-cream border border-brand-line rounded-full px-2.5 py-0.5 font-mono">{stats.total_testadas} combinações testadas</span>
           <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-full px-2.5 py-0.5 font-mono">{stats.total_validas} válidas</span>
-          <span className="bg-slate-50 border border-slate-200 rounded-full px-2.5 py-0.5 font-mono">{stats.tempo_execucao_ms}ms</span>
+          <span className="bg-brand-cream border border-brand-line rounded-full px-2.5 py-0.5 font-mono">{stats.tempo_execucao_ms}ms</span>
         </div>
       )}
 
@@ -1374,7 +1374,7 @@ function SecaoOptimizer({ eletricoModulo, eletricoInversor, clima, mppts, onApli
               <button key={`${cfg.modulos_por_string}-${cfg.strings_paralelo}`}
                 onClick={() => onAplicar(cfg.modulos_por_string, cfg.strings_paralelo)}
                 className={`w-full text-left rounded-xl border-2 p-4 space-y-2 transition-all ${
-                  ativo ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-slate-200 hover:border-violet-300'
+                  ativo ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-200' : 'border-brand-line hover:border-violet-300'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1385,18 +1385,18 @@ function SecaoOptimizer({ eletricoModulo, eletricoInversor, clima, mppts, onApli
                   </div>
                 </div>
                 <div className="space-y-1 text-xs">
-                  <div className="flex justify-between"><span className="text-slate-500">Mód/string</span><span className="font-mono font-bold">{cfg.modulos_por_string}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-500">Strings</span><span className="font-mono font-bold">{cfg.strings_paralelo}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-500">Total</span><span className="font-mono font-bold">{cfg.total_modulos}</span></div>
+                  <div className="flex justify-between"><span className="text-brand-muted">Mód/string</span><span className="font-mono font-bold">{cfg.modulos_por_string}</span></div>
+                  <div className="flex justify-between"><span className="text-brand-muted">Strings</span><span className="font-mono font-bold">{cfg.strings_paralelo}</span></div>
+                  <div className="flex justify-between"><span className="text-brand-muted">Total</span><span className="font-mono font-bold">{cfg.total_modulos}</span></div>
                   {cfg.calculos_principais?.fator_oversizing != null && (
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Oversizing</span>
+                      <span className="text-brand-muted">Oversizing</span>
                       <span className={`font-mono font-bold ${foOk ? 'text-emerald-700' : 'text-amber-600'}`}>{cfg.calculos_principais.fator_oversizing.toFixed(2)}×</span>
                     </div>
                   )}
                   {cfg.calculos_principais?.margem_tensao_percentual != null && (
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Uso Voc/Vmáx</span>
+                      <span className="text-brand-muted">Uso Voc/Vmáx</span>
                       <span className={`font-mono font-bold ${tOk ? 'text-emerald-700' : 'text-amber-600'}`}>{cfg.calculos_principais.margem_tensao_percentual}%</span>
                     </div>
                   )}

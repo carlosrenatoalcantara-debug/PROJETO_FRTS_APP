@@ -91,10 +91,10 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
       </div>
 
       {/* Barra de progresso */}
-      <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2">
+      <div className="p-4 bg-white border border-brand-line rounded-xl space-y-2">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-semibold text-slate-900">Progresso geral</span>
-          <div className="flex gap-3 text-xs text-slate-500">
+          <span className="font-semibold text-brand-ink">Progresso geral</span>
+          <div className="flex gap-3 text-xs text-brand-muted">
             <span className="text-emerald-600 font-medium">{concluidos} concluídos</span>
             <span className="text-amber-600 font-medium">{andamento} em andamento</span>
             <span>{total - concluidos - andamento} pendentes</span>
@@ -106,13 +106,13 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
             style={{ width: `${pct}%`, backgroundColor: 'var(--cor-primaria,#f97316)' }}
           />
         </div>
-        <p className="text-xs text-slate-500">{pct}% completo · {info.prazo}</p>
+        <p className="text-xs text-brand-muted">{pct}% completo · {info.prazo}</p>
       </div>
 
       {/* Itens por categoria */}
       {categorias.map(cat => (
         <div key={cat}>
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">{cat}</h4>
+          <h4 className="text-xs font-bold text-brand-muted uppercase tracking-wider mb-2">{cat}</h4>
           <div className="space-y-2">
             {info.docs.filter(d => d.cat === cat).map(doc => {
               const st     = statusItens[doc.id] ?? 'pendente'
@@ -122,7 +122,7 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
                   rounded-xl border p-4 transition-colors
                   ${st === 'concluido' ? 'bg-emerald-50 border-emerald-200' :
                     st === 'andamento' ? 'bg-amber-50 border-amber-200' :
-                    'bg-white border-slate-200'}
+                    'bg-white border-brand-line'}
                 `}>
                   <div className="flex items-start gap-3">
                     <button
@@ -134,7 +134,7 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
                     </button>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm text-slate-900">{doc.texto}</span>
+                        <span className="text-sm text-brand-ink">{doc.texto}</span>
                         <div className="flex gap-1 shrink-0">
                           {doc.obrigatorio && <Badge cor="vermelho">Obrig.</Badge>}
                           <Badge cor={STATUS[st].cor}>{STATUS[st].rotulo}</Badge>
@@ -146,7 +146,7 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
                         placeholder="Adicionar nota..."
                         value={notas[doc.id] ?? ''}
                         onChange={e => setNota(doc.id, e.target.value)}
-                        className="mt-2 w-full text-xs px-2 py-1 rounded border border-slate-200
+                        className="mt-2 w-full text-xs px-2 py-1 rounded border border-brand-line
                                    bg-white/70 focus:outline-none focus:border-slate-400 placeholder:text-slate-300"
                       />
                     </div>

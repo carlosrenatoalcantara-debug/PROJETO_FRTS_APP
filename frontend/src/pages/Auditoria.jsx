@@ -41,12 +41,12 @@ export default function Auditoria() {
   }
 
   const set = (k) => (e) => setFiltros(f => ({ ...f, [k]: e.target.value }))
-  const inp = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
+  const inp = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-2"><Shield size={26} className="text-indigo-600" /> Auditoria</h1>
+        <h1 className="text-3xl font-bold text-brand-ink flex items-center gap-2"><Shield size={26} className="text-indigo-600" /> Auditoria</h1>
         <button onClick={exportar} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium text-slate-700"><Download size={14} /> CSV</button>
       </div>
 
@@ -75,7 +75,7 @@ export default function Auditoria() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-slate-500 border-b border-slate-100">
+                <tr className="text-brand-muted border-b border-slate-100">
                   {['Data', 'Usuário', 'Perfil', 'Empresa', 'Módulo', 'Ação', 'Entidade', 'Status'].map(h => <th key={h} className="text-left py-1.5 pr-3">{h}</th>)}
                 </tr>
               </thead>
@@ -103,5 +103,5 @@ export default function Auditoria() {
 }
 
 function Campo({ label, children }) {
-  return <div><label className="text-[11px] text-slate-500 block mb-0.5">{label}</label>{children}</div>
+  return <div><label className="text-[11px] text-brand-muted block mb-0.5">{label}</label>{children}</div>
 }

@@ -64,17 +64,17 @@ export default function ListaMaterial({ projetoId }) {
   const total = itens.reduce((s, it) => s + (subtotal(it) ?? 0), 0)
 
   return (
-    <section className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Lista de material elétrico">
-      <h3 className="text-sm font-semibold text-slate-900">Lista de material elétrico</h3>
-      <p className="mt-0.5 text-xs text-slate-500">Do diagrama unifilar. Preço do catálogo de materiais (o mesmo do EV); sem preço, fica em branco.</p>
+    <section className="mt-6 rounded border border-brand-line bg-white p-4" aria-label="Lista de material elétrico">
+      <h3 className="text-sm font-semibold text-brand-ink">Lista de material elétrico</h3>
+      <p className="mt-0.5 text-xs text-brand-muted">Do diagrama unifilar. Preço do catálogo de materiais (o mesmo do EV); sem preço, fica em branco.</p>
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
-      {!dados && !erro && <p className="mt-2 text-sm text-slate-500">Carregando…</p>}
+      {!dados && !erro && <p className="mt-2 text-sm text-brand-muted">Carregando…</p>}
       {dados?.impedimento && <p className="mt-2 text-sm text-amber-800">{dados.impedimento.motivo}</p>}
-      {dados && !dados.impedimento && itens.length === 0 && <p className="mt-2 text-sm text-slate-500">Nenhum material novo a comprar.</p>}
+      {dados && !dados.impedimento && itens.length === 0 && <p className="mt-2 text-sm text-brand-muted">Nenhum material novo a comprar.</p>}
 
       {itens.length > 0 && (
         <table className="mt-2 w-full text-sm">
-          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <thead><tr className="text-left text-[11px] uppercase tracking-wide text-brand-muted">
             <th className="pr-3">Item</th><th className="pr-3">Onde</th><th className="pr-3 text-right">Qtd.</th>
             <th className="pr-3 text-right">Preço ref.</th><th className="text-right">Subtotal</th>
           </tr></thead>
@@ -82,10 +82,10 @@ export default function ListaMaterial({ projetoId }) {
             <tbody key={g}>
               <tr><td colSpan={5} className="pt-3 text-xs font-semibold text-slate-700">{g}</td></tr>
               {itens.filter((i) => i.grupo === g).map((it) => (
-                <tr key={it.chave} className="border-t border-slate-200 align-top">
+                <tr key={it.chave} className="border-t border-brand-line align-top">
                   <td className="py-1.5 pr-3">
-                    <div className="font-medium text-slate-800">{it.material?.descricao ?? it.descricao}</div>
-                    {it.nota && <div className="text-xs italic text-slate-500">{it.nota}</div>}
+                    <div className="font-medium text-brand-ink">{it.material?.descricao ?? it.descricao}</div>
+                    {it.nota && <div className="text-xs italic text-brand-muted">{it.nota}</div>}
                     {!it.material && it.sem_template && (
                       <div className="text-xs text-amber-800">Categoria “{it.categoria}” sem modelo de cadastro no catálogo.</div>
                     )}
@@ -99,7 +99,7 @@ export default function ListaMaterial({ projetoId }) {
                         onFeito={async () => { setCadastrando(null); await carregar() }} />
                     )}
                   </td>
-                  <td className="py-1.5 pr-3 text-xs text-slate-600">{(it.origens ?? []).join('; ')}</td>
+                  <td className="py-1.5 pr-3 text-xs text-brand-muted">{(it.origens ?? []).join('; ')}</td>
                   <td className="whitespace-nowrap py-1.5 pr-3 text-right">
                     {it.quantidade !== null && it.quantidade !== undefined
                       ? `${it.quantidade} ${it.unidade}`
@@ -114,7 +114,7 @@ export default function ListaMaterial({ projetoId }) {
             </tbody>
           ))}
           <tfoot><tr className="border-t-2 border-slate-300">
-            <td colSpan={4} className="pt-2 text-right text-xs text-slate-600">
+            <td colSpan={4} className="pt-2 text-right text-xs text-brand-muted">
               Total{faltam ? ` parcial (${faltam} ${faltam === 1 ? 'item' : 'itens'} sem quantidade ou preço)` : ''}
             </td>
             <td className="pt-2 text-right font-semibold" aria-label="Total">{moeda(total)}</td>

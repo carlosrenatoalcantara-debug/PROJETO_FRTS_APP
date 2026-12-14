@@ -418,9 +418,9 @@ export default function EtapaDimensionamento() {
     }
   }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+  if (!projeto) return <p className="p-6 text-sm text-brand-muted">Projeto não encontrado.</p>
 
   const r = resultado?.resultado ?? null
   const normalizado = resultado?.input_normalizado ?? null
@@ -441,14 +441,14 @@ export default function EtapaDimensionamento() {
     <section className="mx-auto max-w-3xl p-6">
       <div className="rounded border border-slate-300 bg-white p-4" data-testid="quadro-necessidade">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold text-slate-900">Necessidade do cliente</h2>
+          <h2 className="text-lg font-semibold text-brand-ink">Necessidade do cliente</h2>
           {emGrupo && (
             <span className="rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-800" data-testid="necessidade-do-grupo">
               vale para todas as opções
             </span>
           )}
         </div>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-brand-muted">
           Conta do cliente + sol do local = quanto o sistema precisa gerar.
           {emGrupo && ' Mesmo cliente, telhado e clima em todas as opções; o que muda entre elas é o kit.'}
         </p>
@@ -456,8 +456,8 @@ export default function EtapaDimensionamento() {
         {/* ── Consumo ─────────────────────────────────────────────────────── */}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="text-sm">
-            <p className="text-slate-500">Consumo da conta</p>
-            <p className="mt-1 text-lg font-semibold text-slate-900" data-testid="consumo-conta">
+            <p className="text-brand-muted">Consumo da conta</p>
+            <p className="mt-1 text-lg font-semibold text-brand-ink" data-testid="consumo-conta">
               {consumoConta === null ? '—' : `${consumoConta} kWh/mês`}
             </p>
             {consumoConta === null && (
@@ -465,7 +465,7 @@ export default function EtapaDimensionamento() {
             )}
           </div>
           <label className="text-sm">
-            <span className="text-slate-500">Consumo a atender (kWh/mês)</span>
+            <span className="text-brand-muted">Consumo a atender (kWh/mês)</span>
             <input
               aria-label="Consumo a atender" type="number" min="0" step="any"
               value={consumoAlvo}
@@ -475,7 +475,7 @@ export default function EtapaDimensionamento() {
             {(() => {
               const pct = acrescimoSobreConta(consumoAlvo, consumoConta)
               if (pct === null || pct === 0) {
-                return <span className="mt-1 block text-xs text-slate-500">Igual ao da conta.</span>
+                return <span className="mt-1 block text-xs text-brand-muted">Igual ao da conta.</span>
               }
               return (
                 <span className="mt-1 block text-xs text-sky-800" data-testid="acrescimo-consumo">
@@ -489,7 +489,7 @@ export default function EtapaDimensionamento() {
         {/* ── Sol do local ────────────────────────────────────────────────── */}
         <div className="mt-4 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-medium text-slate-800">
+            <p className="text-sm font-medium text-brand-ink">
               Sol do local{local ? ` · ${local}` : ''}
             </p>
             {temCoordenadas && (
@@ -506,32 +506,32 @@ export default function EtapaDimensionamento() {
                 disabled={consultando || !temCoordenadas}
                 onClick={() => escolherFonteHsp(f.id)}
                 className={`rounded-full border px-3 py-1 text-xs disabled:opacity-50 ${fonteHsp === f.id
-                  ? 'border-amber-500 bg-amber-50 text-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+                  ? 'border-amber-500 bg-amber-50 text-brand-ink' : 'border-brand-line text-slate-700 hover:bg-brand-cream'}`}>
                 {f.rotulo}
               </button>
             ))}
           </div>
           {!temCoordenadas && localizando ? (
-            <p className="mt-2 text-xs text-slate-500">Localizando pelo endereço / cidade do projeto…</p>
+            <p className="mt-2 text-xs text-brand-muted">Localizando pelo endereço / cidade do projeto…</p>
           ) : !temCoordenadas ? (
             <p className="mt-2 text-xs text-amber-700">
               Sem localização do projeto: informe o HSP abaixo, ou cidade e UF no Cadastro.
             </p>
           ) : consultando ? (
-            <p className="mt-2 text-xs text-slate-500">Consultando a fonte…</p>
+            <p className="mt-2 text-xs text-brand-muted">Consultando a fonte…</p>
           ) : erroHsp ? (
             <div className="mt-2 text-xs text-red-700">
               <p>Não foi possível consultar: {erroHsp}. O HSP continua editável abaixo.</p>
               {fonteHsp === 'inpe' && (
                 <button type="button" onClick={() => escolherFonteHsp('nasa')}
-                  className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-brand-cream">
                   Usar NASA POWER
                 </button>
               )}
             </div>
           ) : hspFonte ? (
-            <p className="mt-2 text-xs text-slate-600">
-              <span className="font-medium text-slate-900">{hspFonte.valor} kWh/m²·dia</span>
+            <p className="mt-2 text-xs text-brand-muted">
+              <span className="font-medium text-brand-ink">{hspFonte.valor} kWh/m²·dia</span>
               {' · '}{ORIGEM_HSP[hspFonte.origem]?.rotulo ?? hspFonte.origem ?? '—'}
               {hspFonte.ponto && (
                 <span data-testid="ponto-atlas">
@@ -547,7 +547,7 @@ export default function EtapaDimensionamento() {
               )}
             </p>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-brand-muted">
               {num(premissasIniciais.irradiancia_kwh_m2_dia) !== null
                 ? 'HSP gravado no projeto. Escolha a fonte para consultar de novo.'
                 : 'HSP ainda não consultado.'}
@@ -570,7 +570,7 @@ export default function EtapaDimensionamento() {
         <div className="mt-4 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
           {PREMISSAS.map((p) => (
             <label key={p.chave} className="text-sm">
-              <span className="text-slate-600">{p.rotulo}</span>
+              <span className="text-brand-muted">{p.rotulo}</span>
               <input
                 aria-label={p.rotulo}
                 type="number" min="0" step="any"
@@ -578,9 +578,9 @@ export default function EtapaDimensionamento() {
                 onChange={(e) => editar(p.chave, e.target.value)}
                 className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
               />
-              {p.ajuda && <span className="mt-1 block text-[11px] text-slate-500">{p.ajuda}</span>}
+              {p.ajuda && <span className="mt-1 block text-[11px] text-brand-muted">{p.ajuda}</span>}
               {p.chave === 'perdas_pct' && perdasPadrao !== null && valores.perdas_pct === String(perdasPadrao) && (
-                <span className="mt-1 block text-[11px] text-slate-500">
+                <span className="mt-1 block text-[11px] text-brand-muted">
                   Valor inicial: {ROTULO_ORIGEM_EFICIENCIA.configurado} — eficiência de{' '}
                   {+(100 - perdasPadrao).toFixed(2)}%.
                 </span>
@@ -596,7 +596,7 @@ export default function EtapaDimensionamento() {
 
         {/* ── Resultado ───────────────────────────────────────────────────── */}
         <div className="mt-4 border-t border-slate-100 pt-3">
-          <p className="text-xs font-medium text-slate-500" data-testid="estado-necessidade">
+          <p className="text-xs font-medium text-brand-muted" data-testid="estado-necessidade">
             {calculando ? 'Calculando…'
               : r ? 'Calculado agora — salve para gravar'
                 : temNumeros ? 'Gravado no projeto'
@@ -607,15 +607,15 @@ export default function EtapaDimensionamento() {
             <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-5">
               {numeros.map(([k, v, u]) => (
                 <div key={k}>
-                  <dt className="text-[11px] text-slate-500">{k}</dt>
-                  <dd className={`text-sm font-semibold ${r ? 'text-sky-900' : 'text-slate-900'}`}>
+                  <dt className="text-[11px] text-brand-muted">{k}</dt>
+                  <dd className={`text-sm font-semibold ${r ? 'text-sky-900' : 'text-brand-ink'}`}>
                     {v == null ? '—' : `${v} ${u}`.trim()}
                   </dd>
                 </div>
               ))}
             </dl>
           )}
-          <p className="mt-2 text-[11px] text-slate-500">
+          <p className="mt-2 text-[11px] text-brand-muted">
             Potência do módulo: {potModulo != null
               ? `${potModulo} W (placa da opção) — só estima a quantidade mínima.`
               : '550 W de referência, ainda não escolhido — só estima a quantidade mínima.'}
@@ -626,7 +626,7 @@ export default function EtapaDimensionamento() {
             )}
           </p>
           {normalizado && (
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-brand-muted">
               Calculado com HSP {normalizado.irradiancia_kwh_m2_dia}, perdas{' '}
               {normalizado.perdas_pct}%, folga {normalizado.margem_pct}% e módulo de{' '}
               {normalizado.pot_modulo_w} W. Motor v{resultado?.metadados?.versao_motor}.

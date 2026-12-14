@@ -247,12 +247,12 @@ export default function PropostaEnterprise({
   const assinaturas = com.assinaturas || []
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5 text-left">
+    <div className="bg-white border border-brand-line rounded-xl p-5 space-y-5 text-left">
       {/* Cabeçalho */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <Briefcase size={18} className="text-indigo-600" />
-          <span className="text-sm font-semibold text-slate-800">Proposta Enterprise</span>
+          <span className="text-sm font-semibold text-brand-ink">Proposta Enterprise</span>
           <Badge cor={wfCfg.cor}>{wfCfg.label}</Badge>
           <span className="text-[11px] text-slate-400">jurídico:</span>
           <Badge cor={sjCfg.cor}>{sjCfg.label}</Badge>
@@ -274,11 +274,11 @@ export default function PropostaEnterprise({
       {/* Comparação multi-cenário */}
       {cenariosShow?.cenarios?.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><GitCompare size={13} /> Cenários financeiros</p>
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><GitCompare size={13} /> Cenários financeiros</p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-slate-500 border-b border-slate-100">
+                <tr className="text-xs text-brand-muted border-b border-slate-100">
                   <th className="text-left py-1.5 pr-3">Indicador</th>
                   {cenariosShow.cenarios.map((c) => (
                     <th key={c.id} className="text-right py-1.5 px-2">
@@ -297,9 +297,9 @@ export default function PropostaEnterprise({
                   ['Lucro 25a', 'lucro_25_anos', brl],
                 ].map(([rot, campo, fmt]) => (
                   <tr key={campo} className="border-b border-slate-50">
-                    <td className="py-1.5 pr-3 text-slate-600">{rot}</td>
+                    <td className="py-1.5 pr-3 text-brand-muted">{rot}</td>
                     {cenariosShow.cenarios.map((c) => (
-                      <td key={c.id} className="py-1.5 px-2 text-right font-medium text-slate-800">{fmt(c[campo])}</td>
+                      <td key={c.id} className="py-1.5 px-2 text-right font-medium text-brand-ink">{fmt(c[campo])}</td>
                     ))}
                   </tr>
                 ))}
@@ -312,7 +312,7 @@ export default function PropostaEnterprise({
       {/* S4.3.1: Governança individual por cenário */}
       {cenariosShow?.cenarios?.length > 0 && projetoId && (
         <div className="border-t border-slate-100 pt-3">
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><Snowflake size={12} /> Governança por cenário</p>
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Snowflake size={12} /> Governança por cenário</p>
           <div className="space-y-2">
             {cenariosShow.cenarios.map((c) => {
               const g = cenGovMap[c.id] || {}
@@ -320,7 +320,7 @@ export default function PropostaEnterprise({
               const wf = g.workflow_status || 'EDITÁVEL'
               const nAssin = (g.assinaturas || []).length
               return (
-                <div key={c.id} className="border border-slate-200 rounded-lg p-2.5 text-xs">
+                <div key={c.id} className="border border-brand-line rounded-lg p-2.5 text-xs">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <Badge cor={c.cor}>{c.label}</Badge>
@@ -338,7 +338,7 @@ export default function PropostaEnterprise({
                           ))}
                         </>
                       ) : (
-                        <button onClick={() => revisarCen(c)} disabled={acao} className="text-slate-600 font-medium hover:underline">Nova revisão</button>
+                        <button onClick={() => revisarCen(c)} disabled={acao} className="text-brand-muted font-medium hover:underline">Nova revisão</button>
                       )}
                     </div>
                   </div>
@@ -363,14 +363,14 @@ export default function PropostaEnterprise({
       {/* Comparação tecnológica */}
       {tecnologias && (
         <div>
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><Cpu size={13} /> Arquitetura de inversor</p>
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Cpu size={13} /> Arquitetura de inversor</p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {tecnologias.map((t) => (
-              <div key={t.id} className="border border-slate-200 rounded-lg p-3 text-xs">
-                <p className="font-semibold text-slate-800">{t.label}</p>
-                <p className="text-slate-500 mt-1">Custo: <span className="font-medium text-slate-700">{brl(t.custo)}</span></p>
-                <p className="text-slate-500">Geração: +{t.ganho_geracao_pct}%</p>
-                <p className="text-slate-500">Payback: {t.payback_anos ? `${t.payback_anos}a` : '—'}</p>
+              <div key={t.id} className="border border-brand-line rounded-lg p-3 text-xs">
+                <p className="font-semibold text-brand-ink">{t.label}</p>
+                <p className="text-brand-muted mt-1">Custo: <span className="font-medium text-slate-700">{brl(t.custo)}</span></p>
+                <p className="text-brand-muted">Geração: +{t.ganho_geracao_pct}%</p>
+                <p className="text-brand-muted">Payback: {t.payback_anos ? `${t.payback_anos}a` : '—'}</p>
                 <p className="text-slate-400 mt-1">Manut.: {t.manutencao} · Red.: {t.redundancia}</p>
               </div>
             ))}
@@ -381,18 +381,18 @@ export default function PropostaEnterprise({
       {/* FV vs FV+BESS */}
       {bess && (
         <div>
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><Battery size={13} /> FV × FV+BESS</p>
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Battery size={13} /> FV × FV+BESS</p>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="border border-slate-200 rounded-lg p-3">
-              <p className="font-semibold text-slate-800">Somente FV</p>
-              <p className="text-slate-500 mt-1">Investimento: {brl(bess.fv.preco)}</p>
-              <p className="text-slate-500">Economia/ano: {brl(bess.fv.economia_anual)}</p>
+            <div className="border border-brand-line rounded-lg p-3">
+              <p className="font-semibold text-brand-ink">Somente FV</p>
+              <p className="text-brand-muted mt-1">Investimento: {brl(bess.fv.preco)}</p>
+              <p className="text-brand-muted">Economia/ano: {brl(bess.fv.economia_anual)}</p>
               <p className="text-slate-400">Sem backup</p>
             </div>
             <div className="border border-emerald-200 rounded-lg p-3">
-              <p className="font-semibold text-slate-800">FV + BESS ({bess.fv_bess.capacidade_kwh} kWh)</p>
-              <p className="text-slate-500 mt-1">Investimento: {brl(bess.fv_bess.preco)}</p>
-              <p className="text-slate-500">Economia/ano: {brl(bess.fv_bess.economia_anual)}</p>
+              <p className="font-semibold text-brand-ink">FV + BESS ({bess.fv_bess.capacidade_kwh} kWh)</p>
+              <p className="text-brand-muted mt-1">Investimento: {brl(bess.fv_bess.preco)}</p>
+              <p className="text-brand-muted">Economia/ano: {brl(bess.fv_bess.economia_anual)}</p>
               <p className="text-slate-400">Backup ~{bess.fv_bess.autonomia_horas ?? '—'}h</p>
             </div>
           </div>
@@ -405,10 +405,10 @@ export default function PropostaEnterprise({
         <div className="border-t border-slate-100 pt-3">
           <div className="flex items-end gap-3 flex-wrap">
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Desconto (%)</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Desconto (%)</label>
               <input type="number" min={0} step={0.5} value={descontoPct}
                 onChange={(e) => setDescontoPct(Number(e.target.value))}
-                className="w-28 px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                className="w-28 px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             </div>
             <span className="text-xs text-slate-400">Limite: {config.descontoMaximoPct ?? 10}% · Margem líq.: {pctf(margemLiq)}</span>
           </div>
@@ -433,12 +433,12 @@ export default function PropostaEnterprise({
 
       {/* Assinaturas */}
       <div className="border-t border-slate-100 pt-3">
-        <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><PenLine size={13} /> Assinaturas digitais</p>
+        <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><PenLine size={13} /> Assinaturas digitais</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {PAPEIS_ASSINATURA.map(({ papel, label }) => {
             const a = assinaturas.find((x) => x.papel === papel)
             return (
-              <div key={papel} className="border border-slate-200 rounded-lg p-3 text-xs">
+              <div key={papel} className="border border-brand-line rounded-lg p-3 text-xs">
                 <p className="font-medium text-slate-700">{label}</p>
                 {a ? (
                   <>
@@ -459,10 +459,10 @@ export default function PropostaEnterprise({
       {/* Timeline comercial */}
       {histTimeline.length > 0 && (
         <div className="border-t border-slate-100 pt-3">
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><Clock size={12} /> Histórico comercial</p>
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Clock size={12} /> Histórico comercial</p>
           <div className="space-y-1">
             {histTimeline.slice(0, 6).map((h, i) => (
-              <div key={i} className="text-xs text-slate-600">
+              <div key={i} className="text-xs text-brand-muted">
                 <span className="font-medium">{h.detalhe || h.acao}</span>
                 {h.timestamp && <span className="text-slate-400 ml-2">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
                 {h.usuario && <span className="text-slate-400"> · {h.usuario}</span>}
@@ -475,14 +475,14 @@ export default function PropostaEnterprise({
       {/* Revisões comerciais (diff) */}
       {(com.revisoes_comerciais?.length > 0) && (
         <div className="border-t border-slate-100 pt-3">
-          <p className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1"><GitBranch size={12} /> Revisões comerciais</p>
+          <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><GitBranch size={12} /> Revisões comerciais</p>
           <div className="space-y-1.5">
             {[...com.revisoes_comerciais].reverse().map((r, i) => (
-              <div key={i} className="text-xs bg-slate-50 rounded px-2 py-1.5">
-                <span className="font-mono text-slate-600">Rev {r.rev}</span>
-                {r.motivo && <span className="text-slate-500"> · {r.motivo}</span>}
+              <div key={i} className="text-xs bg-brand-cream rounded px-2 py-1.5">
+                <span className="font-mono text-brand-muted">Rev {r.rev}</span>
+                {r.motivo && <span className="text-brand-muted"> · {r.motivo}</span>}
                 {r.diff?.length > 0 && (
-                  <ul className="ml-3 mt-0.5 list-disc text-slate-500">
+                  <ul className="ml-3 mt-0.5 list-disc text-brand-muted">
                     {r.diff.map((d, j) => (
                       <li key={j}>{d.campo}: {String(d.de)} → {String(d.para)}</li>
                     ))}

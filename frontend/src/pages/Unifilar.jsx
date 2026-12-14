@@ -77,17 +77,17 @@ export default function Unifilar() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4">
+    <div className="min-h-screen bg-brand-cream p-4">
       <div className="max-w-md mx-auto">
         <div className="text-center mb-3">
           <div className="text-xs font-semibold tracking-widest text-emerald-600">FORTE SOLAR · UNIFILAR OPERACIONAL</div>
-          <div className="text-slate-500 text-sm">Toque no equipamento para comissionar</div>
+          <div className="text-brand-muted text-sm">Toque no equipamento para comissionar</div>
         </div>
 
-        {carregando && <div className="text-center text-slate-500 py-10">Carregando…</div>}
+        {carregando && <div className="text-center text-brand-muted py-10">Carregando…</div>}
         {erro && <div className="bg-white rounded-2xl shadow p-6 text-center text-red-600">{erro}</div>}
         {itens && itens.length === 0 && (
-          <div className="bg-white rounded-2xl shadow p-6 text-center text-slate-500">
+          <div className="bg-white rounded-2xl shadow p-6 text-center text-brand-muted">
             Nenhum ativo gerado para este projeto.
           </div>
         )}
@@ -136,7 +136,7 @@ export default function Unifilar() {
 
         {/* Legenda */}
         {itens && itens.length > 0 && (
-          <div className="bg-white rounded-2xl shadow p-3 text-xs text-slate-500 flex flex-wrap gap-2 justify-center">
+          <div className="bg-white rounded-2xl shadow p-3 text-xs text-brand-muted flex flex-wrap gap-2 justify-center">
             {Object.entries(STATUS_STROKE).map(([k, c]) => (
               <span key={k} className="flex items-center gap-1">
                 <span className="inline-block w-3 h-3 rounded" style={{ background: STATUS_FILL[k], border: `1.5px solid ${c}` }} />{k}

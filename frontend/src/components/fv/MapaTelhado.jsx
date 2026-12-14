@@ -276,7 +276,7 @@ export default function MapaTelhado({
             value={endereco}
             onChange={(e) => { setEndereco(e.target.value); setAvisoGeocoding('') }}
             placeholder="Endereço do cliente"
-            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
           <button
             type="button"
@@ -299,14 +299,14 @@ export default function MapaTelhado({
       )}
 
       {!localizacaoDefinida && (
-        <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs text-slate-500">
+        <div className="bg-brand-cream border border-brand-line rounded-lg p-2 text-xs text-brand-muted">
           Localização não definida — posicione o marcador clicando no mapa.
         </div>
       )}
 
       {/* Mapa */}
       <div
-        className="rounded-xl overflow-hidden border border-slate-200 shadow-sm"
+        className="rounded-xl overflow-hidden border border-brand-line shadow-sm"
         style={{ height: '420px' }}
       >
         {apiLoaded ? (
@@ -318,7 +318,7 @@ export default function MapaTelhado({
             markerPosition={markerPosition}
           />
         ) : (
-          <div className="w-full h-full bg-slate-100 flex flex-col items-center justify-center gap-2 text-slate-500">
+          <div className="w-full h-full bg-slate-100 flex flex-col items-center justify-center gap-2 text-brand-muted">
             <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
             <span className="text-sm">Carregando Google Maps...</span>
           </div>
@@ -326,7 +326,7 @@ export default function MapaTelhado({
       </div>
 
       {/* Área manual */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
+      <div className="bg-brand-cream border border-brand-line rounded-lg p-3">
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
@@ -351,9 +351,9 @@ export default function MapaTelhado({
               placeholder="Área em m²"
               min="0"
               step="0.5"
-              className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
-            <span className="text-sm text-slate-500 whitespace-nowrap">m²</span>
+            <span className="text-sm text-brand-muted whitespace-nowrap">m²</span>
           </div>
         )}
       </div>
@@ -361,8 +361,8 @@ export default function MapaTelhado({
       {/* Coordenadas atuais */}
       {localizacaoDefinida && (
         <div className="text-xs text-slate-400 flex gap-4">
-          <span>Lat: <strong className="text-slate-600">{Number(latitude).toFixed(5)}</strong></span>
-          <span>Lng: <strong className="text-slate-600">{Number(longitude).toFixed(5)}</strong></span>
+          <span>Lat: <strong className="text-brand-muted">{Number(latitude).toFixed(5)}</strong></span>
+          <span>Lng: <strong className="text-brand-muted">{Number(longitude).toFixed(5)}</strong></span>
           <span className="text-emerald-600">✓ Localização definida</span>
         </div>
       )}
@@ -394,7 +394,7 @@ export default function MapaTelhado({
       {salvo && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm text-emerald-800">
           ✓ Telhado salvo! Área: {areaManual} m²
-          {buscandoIrradiancia && <span className="ml-2 text-slate-500">Buscando irradiância...</span>}
+          {buscandoIrradiancia && <span className="ml-2 text-brand-muted">Buscando irradiância...</span>}
         </div>
       )}
 

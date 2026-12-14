@@ -73,14 +73,14 @@ export default function AlertCenter() {
     <div className="space-y-4 max-w-6xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+        <h1 className="text-xl font-bold text-brand-ink flex items-center gap-2">
           <Bell size={20} className="text-amber-500" /> AlertCenter
           {k.total_ativos != null && (
-            <span className="ml-2 text-sm text-slate-500 font-normal">({k.total_ativos} ativo{k.total_ativos !== 1 ? 's' : ''})</span>
+            <span className="ml-2 text-sm text-brand-muted font-normal">({k.total_ativos} ativo{k.total_ativos !== 1 ? 's' : ''})</span>
           )}
         </h1>
         <button onClick={() => carregar()} disabled={carregando}
-          className="text-sm text-slate-500 hover:text-slate-700 flex items-center gap-1">
+          className="text-sm text-brand-muted hover:text-slate-700 flex items-center gap-1">
           {carregando ? <Loader size={13} className="animate-spin" /> : <RefreshCw size={13} />} Atualizar
         </button>
       </div>
@@ -99,8 +99,8 @@ export default function AlertCenter() {
               <CardBody className="flex items-center gap-3 py-3">
                 <div className={`p-2 rounded ${cfg.cor.split(' ').slice(0, 1).join(' ')}`}><Ic size={16} /></div>
                 <div>
-                  <p className="text-[11px] text-slate-500">{cfg.label}</p>
-                  <p className="text-2xl font-bold text-slate-900">{valor}</p>
+                  <p className="text-[11px] text-brand-muted">{cfg.label}</p>
+                  <p className="text-2xl font-bold text-brand-ink">{valor}</p>
                 </div>
               </CardBody>
             </Card>
@@ -135,10 +135,10 @@ export default function AlertCenter() {
             <FiltroSelect rotulo="Status" valor={filtros.status} onChange={v => setFiltros(f => ({ ...f, status: v }))}
               opcoes={[['aberto', 'Abertos'], ['resolvido', 'Resolvidos'], ['arquivado', 'Arquivados'], ['todos', 'Todos']]} />
             <div className="flex-1 min-w-48">
-              <label className="text-[11px] text-slate-500 block mb-0.5">Busca livre</label>
+              <label className="text-[11px] text-brand-muted block mb-0.5">Busca livre</label>
               <input value={filtros.q} onChange={e => setFiltros(f => ({ ...f, q: e.target.value }))}
                 placeholder="filtrar por título/descrição"
-                className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             </div>
           </div>
         </CardBody>
@@ -147,11 +147,11 @@ export default function AlertCenter() {
       {/* Lista de alertas */}
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-slate-900">Alertas ({dados?.total ?? 0})</h3>
+          <h3 className="font-semibold text-brand-ink">Alertas ({dados?.total ?? 0})</h3>
         </CardHeader>
         <CardBody className="p-0">
           {!carregando && (dados?.itens || []).length === 0 && (
-            <p className="px-4 py-8 text-center text-sm text-slate-500">
+            <p className="px-4 py-8 text-center text-sm text-brand-muted">
               ✓ Nenhum alerta encontrado com os filtros atuais.
             </p>
           )}
@@ -160,25 +160,25 @@ export default function AlertCenter() {
               const cfg = SEV_CONFIG[a.severidade] || SEV_CONFIG.info
               const Ic = cfg.icone
               return (
-                <li key={a.id} className="px-4 py-3 hover:bg-slate-50">
+                <li key={a.id} className="px-4 py-3 hover:bg-brand-cream">
                   <div className="flex items-start gap-3">
                     <span className={`p-1.5 rounded-full border ${cfg.cor} shrink-0 mt-0.5`}><Ic size={14} /></span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2 flex-wrap">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{a.titulo}</p>
+                        <p className="text-sm font-semibold text-brand-ink truncate">{a.titulo}</p>
                         <div className="flex items-center gap-1 text-[10px] shrink-0">
                           <span className={`px-1.5 py-0.5 rounded ${cfg.cor.split(' ').slice(0, 2).join(' ')}`}>{cfg.label}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{ORIGEM_LABEL[a.origem] || a.origem}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-brand-muted">{ORIGEM_LABEL[a.origem] || a.origem}</span>
                           {a.status === 'resolvido' && <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">resolvido</span>}
-                          {a.status === 'arquivado' && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">arquivado</span>}
+                          {a.status === 'arquivado' && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-brand-muted">arquivado</span>}
                         </div>
                       </div>
-                      <p className="text-xs text-slate-600 mt-0.5">{a.descricao}</p>
+                      <p className="text-xs text-brand-muted mt-0.5">{a.descricao}</p>
                       {a.acao_recomendada && (
                         <p className="text-[11px] text-indigo-700 mt-0.5">💡 {a.acao_recomendada}</p>
                       )}
                       {a.observacao && (
-                        <p className="text-[11px] text-slate-500 mt-0.5">📝 {a.observacao}</p>
+                        <p className="text-[11px] text-brand-muted mt-0.5">📝 {a.observacao}</p>
                       )}
                       <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
                         <span>{a.data ? new Date(a.data).toLocaleDateString('pt-BR') : ''}</span>
@@ -197,7 +197,7 @@ export default function AlertCenter() {
                             <CheckCircle size={11} /> Resolver
                           </button>
                           <button onClick={() => setAcaoModal({ alerta: a, tipo: 'arquivar' })}
-                            className="text-xs px-2 py-1 text-slate-600 hover:bg-slate-100 rounded flex items-center gap-1">
+                            className="text-xs px-2 py-1 text-brand-muted hover:bg-slate-100 rounded flex items-center gap-1">
                             <Archive size={11} /> Arquivar
                           </button>
                         </>
@@ -233,9 +233,9 @@ export default function AlertCenter() {
 function FiltroSelect({ rotulo, valor, onChange, opcoes }) {
   return (
     <div>
-      <label className="text-[11px] text-slate-500 block mb-0.5">{rotulo}</label>
+      <label className="text-[11px] text-brand-muted block mb-0.5">{rotulo}</label>
       <select value={valor} onChange={e => onChange(e.target.value)}
-        className="px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        className="px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
         {opcoes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </div>
@@ -248,19 +248,19 @@ function ModalAcao({ alerta, tipo, onFechar, onConfirmar }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onFechar}>
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
-          <h4 className="font-semibold text-slate-900">{titulo}</h4>
-          <button onClick={onFechar} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+        <div className="px-5 py-3 border-b border-brand-line flex items-center justify-between">
+          <h4 className="font-semibold text-brand-ink">{titulo}</h4>
+          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
         </div>
         <div className="p-5 space-y-3 text-sm">
           <p className="text-slate-700"><strong>{alerta.titulo}</strong></p>
-          <p className="text-xs text-slate-500">{alerta.descricao}</p>
+          <p className="text-xs text-brand-muted">{alerta.descricao}</p>
           <textarea value={obs} onChange={e => setObs(e.target.value)}
             placeholder="Observação (opcional)"
-            className="w-full h-20 px-2 py-1.5 border border-slate-300 rounded text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            className="w-full h-20 px-2 py-1.5 border border-slate-300 rounded text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-forest" />
         </div>
-        <div className="px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
-          <button onClick={onFechar} className="px-3 py-1.5 text-sm text-slate-600 hover:text-slate-800">Cancelar</button>
+        <div className="px-5 py-3 border-t border-brand-line flex justify-end gap-2">
+          <button onClick={onFechar} className="px-3 py-1.5 text-sm text-brand-muted hover:text-brand-ink">Cancelar</button>
           <button onClick={() => onConfirmar(obs || null)}
             className={`px-4 py-1.5 rounded text-sm font-medium text-white flex items-center gap-1 ${tipo === 'resolver' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-600 hover:bg-slate-700'}`}>
             <Save size={12} /> Confirmar

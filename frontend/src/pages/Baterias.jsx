@@ -37,39 +37,39 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
     finally { setSalvando(false) }
   }
 
-  const inp = 'px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full'
+  const inp = 'px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full'
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-lg max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b shrink-0">
-          <h2 className="text-lg font-bold text-slate-900">{bateria ? 'Editar Bateria' : 'Nova Bateria'}</h2>
+          <h2 className="text-lg font-bold text-brand-ink">{bateria ? 'Editar Bateria' : 'Nova Bateria'}</h2>
           <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto flex-1 p-5 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Fabricante *</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Fabricante *</label>
               <input value={form.fabricante} onChange={e => setForm(f => ({ ...f, fabricante: e.target.value }))} placeholder="Ex: BYD" className={inp} />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Modelo *</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Modelo *</label>
               <input value={form.modelo} onChange={e => setForm(f => ({ ...f, modelo: e.target.value }))} placeholder="Ex: Battery-Box Premium HVS" className={inp} />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Capacidade (kWh) *</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Capacidade (kWh) *</label>
               <input type="number" step="0.1" value={form.especificacoes?.capacidade_kwh ?? ''}
                 onChange={e => setEspec('capacidade_kwh', e.target.value === '' ? '' : parseFloat(e.target.value))}
                 placeholder="Ex: 10.24" className={inp} />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Voltagem nominal (V)</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Voltagem nominal (V)</label>
               <input type="number" value={form.especificacoes?.voltagem ?? ''}
                 onChange={e => setEspec('voltagem', e.target.value === '' ? '' : parseFloat(e.target.value))}
                 placeholder="Ex: 51.2" className={inp} />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Tipo de química</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Tipo de química</label>
               <select value={form.especificacoes?.tipo_quimica ?? ''}
                 onChange={e => setEspec('tipo_quimica', e.target.value)}
                 className={inp + ' bg-white'}>
@@ -81,13 +81,13 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
               </select>
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Garantia (anos)</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Garantia (anos)</label>
               <input type="number" value={form.especificacoes?.garantia_anos ?? ''}
                 onChange={e => setEspec('garantia_anos', e.target.value === '' ? '' : parseInt(e.target.value))}
                 placeholder="Ex: 10" className={inp} />
             </div>
             <div className="col-span-2">
-              <label className="text-xs font-medium text-slate-600 block mb-1">Preço sugerido (R$)</label>
+              <label className="text-xs font-medium text-brand-muted block mb-1">Preço sugerido (R$)</label>
               <input type="number" value={form.preco_sugerido || ''}
                 onChange={e => setForm(f => ({ ...f, preco_sugerido: parseFloat(e.target.value) || 0 }))}
                 placeholder="Ex: 18000" className={inp} />
@@ -113,8 +113,8 @@ function Linha({ label, value }) {
   if (value === '—') return null
   return (
     <div className="flex justify-between items-center py-1 border-b border-slate-100 last:border-0">
-      <span className="text-xs text-slate-500">{label}</span>
-      <span className="text-xs font-semibold text-slate-800 text-right ml-4">{value}</span>
+      <span className="text-xs text-brand-muted">{label}</span>
+      <span className="text-xs font-semibold text-brand-ink text-right ml-4">{value}</span>
     </div>
   )
 }
@@ -142,8 +142,8 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-slate-900 truncate">{bateria.fabricante} — {bateria.modelo}</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5 text-xs text-slate-500">
+          <p className="font-bold text-brand-ink truncate">{bateria.fabricante} — {bateria.modelo}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5 text-xs text-brand-muted">
             {e.capacidade_kwh != null && <span className="font-semibold text-slate-700">{e.capacidade_kwh} kWh</span>}
             {e.voltagem != null && <span>{e.voltagem} V</span>}
             {e.tipo_quimica != null && <span>{e.tipo_quimica}</span>}
@@ -169,7 +169,7 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
       </div>
 
       {aberto && (
-        <div className="border-t border-slate-100 bg-slate-50 px-5 py-4">
+        <div className="border-t border-slate-100 bg-brand-cream px-5 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <Secao titulo="Especificações Técnicas">
               <Linha label="Capacidade" value={val(e.capacidade_kwh, 2, 'kWh')} />
@@ -253,8 +253,8 @@ export default function Baterias() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Baterias</h1>
-          <p className="text-slate-600 mt-1">
+          <h1 className="text-3xl font-bold text-brand-ink">Baterias</h1>
+          <p className="text-brand-muted mt-1">
             Arraste datasheets ou clique em <strong>Nova Bateria</strong> para importar
           </p>
         </div>
@@ -276,12 +276,12 @@ export default function Baterias() {
               placeholder="Buscar por fabricante ou modelo…"
               value={busca}
               onChange={e => setBusca(e.target.value)}
-              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
             <select
               value={ordenar}
               onChange={e => setOrdenar(e.target.value)}
-              className="px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             >
               <option value="data">Mais recentes</option>
               <option value="capacidade">Maior capacidade</option>
@@ -291,18 +291,18 @@ export default function Baterias() {
       </Card>
 
       {carregando ? (
-        <Card><CardBody><p className="text-center text-slate-500 py-6">Carregando…</p></CardBody></Card>
+        <Card><CardBody><p className="text-center text-brand-muted py-6">Carregando…</p></CardBody></Card>
       ) : baterias.length === 0 ? (
         <Card><CardBody>
           <div className="text-center py-10 text-slate-400">
             <Battery size={44} className="mx-auto mb-3 opacity-25" />
-            <p className="font-medium text-slate-600">Nenhuma bateria cadastrada</p>
+            <p className="font-medium text-brand-muted">Nenhuma bateria cadastrada</p>
             <p className="text-sm mt-1">Clique em <strong>Nova Bateria</strong> para cadastrar manualmente</p>
           </div>
         </CardBody></Card>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-slate-500 font-medium">
+          <p className="text-sm text-brand-muted font-medium">
             {baterias.length} bateria{baterias.length > 1 ? 's' : ''} cadastrada{baterias.length > 1 ? 's' : ''}
             <span className="ml-2 text-slate-400 text-xs">— clique em ▼ para ver todos os dados técnicos</span>
           </p>

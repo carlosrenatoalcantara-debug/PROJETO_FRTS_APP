@@ -61,16 +61,16 @@ export default function EtapaEstrutura() {
     }
   }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+  if (!projeto) return <p className="p-6 text-sm text-brand-muted">Projeto não encontrado.</p>
 
   const foraDaLista = tipoForaDaLista(atual.tipo)
 
   return (
     <section className="mx-auto max-w-3xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Estrutura</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="text-lg font-semibold text-brand-ink">Estrutura</h2>
+      <p className="mt-1 text-sm text-brand-muted">
         Como o sistema se fixa. Nenhum material ou preço é definido aqui.
       </p>
 
@@ -79,13 +79,13 @@ export default function EtapaEstrutura() {
 
       {/* ── Tipo ──────────────────────────────────────────────────────────── */}
       <fieldset className="mt-6">
-        <legend className="text-sm font-semibold text-slate-900">Tipo de estrutura</legend>
+        <legend className="text-sm font-semibold text-brand-ink">Tipo de estrutura</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {TIPOS_ESTRUTURA.map(({ valor, rotulo }) => (
             <label
               key={valor}
               className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm ${
-                atual.tipo === valor ? 'border-slate-900 bg-slate-50' : 'border-slate-200'
+                atual.tipo === valor ? 'border-slate-900 bg-brand-cream' : 'border-brand-line'
               }`}
             >
               <input
@@ -93,13 +93,13 @@ export default function EtapaEstrutura() {
                 checked={atual.tipo === valor}
                 onChange={() => mudar('tipo', valor)}
               />
-              <span className="text-slate-900">{rotulo}</span>
+              <span className="text-brand-ink">{rotulo}</span>
             </label>
           ))}
         </div>
 
         {foraDaLista && (
-          <p className="mt-2 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <p className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
             Estrutura gravada como <strong>{atual.tipo}</strong>, valor que não consta
             da lista acima. Está preservado — só muda se um tipo for escolhido.
           </p>
@@ -108,7 +108,7 @@ export default function EtapaEstrutura() {
         {atual.tipo !== '' && (
           <button
             type="button" onClick={() => { mudar('tipo', ''); }}
-            className="mt-2 text-xs text-slate-500 hover:text-red-600"
+            className="mt-2 text-xs text-brand-muted hover:text-red-600"
           >
             Limpar estrutura
           </button>
@@ -117,7 +117,7 @@ export default function EtapaEstrutura() {
 
       {/* ── Descrição ─────────────────────────────────────────────────────── */}
       <label className="mt-6 block text-sm">
-        <span className="block font-semibold text-slate-900">
+        <span className="block font-semibold text-brand-ink">
           Descrição complementar
           {exigeDescricao(atual.tipo) ? ' (obrigatória para "Outro")' : ' (opcional)'}
         </span>
@@ -145,7 +145,7 @@ export default function EtapaEstrutura() {
         </p>
       )}
       {validacao.informada && validacao.valida && (
-        <p className="mt-3 text-xs text-slate-600">
+        <p className="mt-3 text-xs text-brand-muted">
           Estrutura: {rotuloDaEstrutura(atual.tipo)}
           {atual.descricao ? ` — ${atual.descricao}` : ''}
         </p>
@@ -165,7 +165,7 @@ export default function EtapaEstrutura() {
         {alterado && !salvando && (
           <button
             type="button" onClick={() => { setRascunho(null); setErroSalvar(null) }}
-            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
           >
             Descartar alterações
           </button>

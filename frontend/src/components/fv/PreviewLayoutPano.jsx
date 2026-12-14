@@ -41,7 +41,7 @@ export default function PreviewLayoutPano({ pano, compacto = false }) {
         preserveAspectRatio="xMidYMid meet" style={{ background: '#eef2ff', borderRadius: 6 }}>
         {rects}
       </svg>
-      <p className="text-[11px] text-slate-500 mt-1">
+      <p className="text-[11px] text-brand-muted mt-1">
         {lp.fileiras} fileira(s) × {lp.colunas} módulo(s) · {lp.modulos} módulos ({pano.orientacao_modulo || 'retrato'})
       </p>
     </div>

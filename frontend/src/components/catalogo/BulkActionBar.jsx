@@ -97,7 +97,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
         <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4">
           <div className="flex items-center gap-3 mb-4">
             <AlertTriangle size={22} className="text-red-500 shrink-0" />
-            <h3 className="font-bold text-slate-900 text-lg">Confirmar operação</h3>
+            <h3 className="font-bold text-brand-ink text-lg">Confirmar operação</h3>
           </div>
           <p className="text-slate-700 text-sm mb-6">
             {isDelete
@@ -108,14 +108,14 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
           <div className="flex gap-3">
             <button
               onClick={() => setConfirmacao(null)}
-              className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50"
+              className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-brand-cream"
             >
               Cancelar
             </button>
             <button
               onClick={() => executarAcao(confirmacao.acao, confirmacao.body)}
               disabled={executando}
-              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center justify-center gap-2 ${isDelete ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} disabled:opacity-50`}
+              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center justify-center gap-2 ${isDelete ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-forest hover:bg-brand-forestHover'} disabled:opacity-50`}
             >
               {executando && <Loader size={14} className="animate-spin" />}
               {isDelete ? 'Excluir definitivamente' : confirmacao.label}

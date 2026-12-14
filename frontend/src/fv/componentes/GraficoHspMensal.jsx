@@ -24,12 +24,12 @@ export default function GraficoHspMensal({ mensal, inclinado = null }) {
                 <div className="w-1/2 rounded-t bg-sky-400" style={{ height: pct(t[i]) }} title={`${ROTULOS[i]}: ${t[i]} kWh/m²·dia (inclinado)`} />
               )}
             </div>
-            <span className="text-[10px] text-slate-500">{ROTULOS[i]}</span>
+            <span className="text-[10px] text-brand-muted">{ROTULOS[i]}</span>
             <span className="text-[10px] tabular-nums text-slate-700">{v.toFixed(2)}</span>
           </div>
         ))}
       </div>
-      <figcaption className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
+      <figcaption className="mt-1 flex flex-wrap gap-3 text-xs text-brand-muted">
         <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber-400" />Horizontal (usado no cálculo)</span>
         {t && <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-sky-400" />Inclinado na latitude (referência)</span>}
         <span>Menor mês: {ROTULOS[h.indexOf(Math.min(...h))]} ({Math.min(...h).toFixed(2)})</span>

@@ -33,7 +33,7 @@ export const STATUS_COMERCIAL_LABEL = {
 
 function Bloco({ titulo, icone: Icone, children }) {
   return (
-    <div className="border border-slate-200 rounded-xl p-4">
+    <div className="border border-brand-line rounded-xl p-4">
       <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-3">
         <Icone size={15} className="text-blue-500" /> {titulo}
       </h4>
@@ -173,7 +173,7 @@ export default function PropostaComercialEV({
 
   const linhaResumo = (label, valor, bold) => (
     <div className={`flex justify-between text-sm ${bold ? 'font-bold border-t border-slate-300 pt-1' : ''}`}>
-      <span className={bold ? 'text-slate-900' : 'text-slate-500'}>{label}</span>
+      <span className={bold ? 'text-brand-ink' : 'text-brand-muted'}>{label}</span>
       <span className={`font-mono ${bold ? 'text-emerald-700' : ''}`}>{valor}</span>
     </div>
   )
@@ -196,15 +196,15 @@ export default function PropostaComercialEV({
       <Bloco titulo="Carregador" icone={Zap}>
         {carregadorPrincipal ? (
           <div className="text-sm">
-            <p className="font-semibold text-slate-800">{carregadorPrincipal.marca} {carregadorPrincipal.modelo}</p>
-            <p className="text-slate-500 text-xs">{carregadorPrincipal.tipo} · {potenciaTotal}kW total · {carregadores.length} ponto(s){carregadorPrincipal.tipo_conector ? ` · ${carregadorPrincipal.tipo_conector}` : ''}</p>
+            <p className="font-semibold text-brand-ink">{carregadorPrincipal.marca} {carregadorPrincipal.modelo}</p>
+            <p className="text-brand-muted text-xs">{carregadorPrincipal.tipo} · {potenciaTotal}kW total · {carregadores.length} ponto(s){carregadorPrincipal.tipo_conector ? ` · ${carregadorPrincipal.tipo_conector}` : ''}</p>
           </div>
         ) : <p className="text-slate-400 text-sm">Nenhum carregador.</p>}
       </Bloco>
 
       {/* FEATURE-004 — MODO de apresentação (View/PDF/WhatsApp/E-mail; nunca PDF Executivo) */}
-      <div className="flex items-center gap-3 flex-wrap text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-        <span className="font-semibold text-slate-600 inline-flex items-center gap-1"><Eye size={13} /> Apresentação:</span>
+      <div className="flex items-center gap-3 flex-wrap text-xs bg-brand-cream border border-brand-line rounded-lg px-3 py-2">
+        <span className="font-semibold text-brand-muted inline-flex items-center gap-1"><Eye size={13} /> Apresentação:</span>
         {Object.keys(MODOS_APRESENTACAO).map((m) => (
           <label key={m} className="flex items-center gap-1 cursor-pointer">
             <input type="radio" name="modo-apres" checked={modo === m} onChange={() => setModo(m)} className="accent-blue-600" />
@@ -219,7 +219,7 @@ export default function PropostaComercialEV({
             {Object.entries(materiaisPorCategoria).map(([cat, itens]) => (
               <div key={cat}>
                 <p className="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">{cat}</p>
-                <ul className="text-xs text-slate-600">
+                <ul className="text-xs text-brand-muted">
                   {itens.map((it, i) => (
                     <li key={i} className="flex justify-between border-b border-slate-50 py-0.5">
                       <span>{it.descricao}</span>
@@ -240,7 +240,7 @@ export default function PropostaComercialEV({
 
       {ap.itens && (
         <Bloco titulo={`Serviços (${brl(resumo.subtotal_servicos)})`} icone={Wrench}>
-          <ul className="text-sm text-slate-600">
+          <ul className="text-sm text-brand-muted">
             {servicos.map((it, i) => (
               <li key={i} className="flex justify-between border-b border-slate-50 py-0.5">
                 <span>{it.descricao}</span>
@@ -274,7 +274,7 @@ export default function PropostaComercialEV({
       )}
 
       {/* Fluxo comercial */}
-      <div className="border border-slate-200 rounded-xl p-4 flex items-center justify-between flex-wrap gap-2">
+      <div className="border border-brand-line rounded-xl p-4 flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-slate-700">Status comercial</span>
           <select value={status} onChange={(e) => onStatusChange?.(e.target.value)}
@@ -290,7 +290,7 @@ export default function PropostaComercialEV({
       {/* Ações comerciais */}
       <div className="flex gap-2 flex-wrap">
         <button type="button" onClick={onSalvar}
-          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-blue-600 text-white hover:bg-blue-700">
+          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-brand-forest text-white hover:bg-brand-forestHover">
           <Save size={15} /> Salvar proposta
         </button>
         <button type="button" onClick={gerarPDF}

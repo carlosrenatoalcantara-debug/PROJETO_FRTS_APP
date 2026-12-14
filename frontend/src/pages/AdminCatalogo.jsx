@@ -58,38 +58,38 @@ export default function AdminCatalogo() {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-slate-900">Administração - Catálogo</h1>
-        <p className="text-slate-600 mt-2">Gerenciar importação de equipamentos do SolarMarket</p>
+        <h1 className="text-3xl font-bold text-brand-ink">Administração - Catálogo</h1>
+        <p className="text-brand-muted mt-2">Gerenciar importação de equipamentos do SolarMarket</p>
       </div>
 
       {/* Status Atual */}
       {status && (
         <Card>
           <CardHeader>
-            <h2 className="font-semibold text-slate-900">Status Atual do Catálogo</h2>
+            <h2 className="font-semibold text-brand-ink">Status Atual do Catálogo</h2>
           </CardHeader>
           <CardBody>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                <p className="text-xs text-slate-600 uppercase font-semibold">Módulos</p>
+                <p className="text-xs text-brand-muted uppercase font-semibold">Módulos</p>
                 <p className="text-2xl font-bold text-blue-900 mt-1">{status.total?.modulos || 0}</p>
               </div>
               <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-200">
-                <p className="text-xs text-slate-600 uppercase font-semibold">Inversores</p>
+                <p className="text-xs text-brand-muted uppercase font-semibold">Inversores</p>
                 <p className="text-2xl font-bold text-indigo-900 mt-1">{status.total?.inversores || 0}</p>
               </div>
               <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
-                <p className="text-xs text-slate-600 uppercase font-semibold">Estruturas</p>
+                <p className="text-xs text-brand-muted uppercase font-semibold">Estruturas</p>
                 <p className="text-2xl font-bold text-purple-900 mt-1">{status.total?.estruturas || 0}</p>
               </div>
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <p className="text-xs text-slate-600 uppercase font-semibold">Última Importação</p>
+              <div className="bg-brand-cream p-4 rounded-lg border border-brand-line">
+                <p className="text-xs text-brand-muted uppercase font-semibold">Última Importação</p>
                 {status.ultimaImportacao ? (
-                  <p className="text-sm font-bold text-slate-900 mt-1">
+                  <p className="text-sm font-bold text-brand-ink mt-1">
                     {new Date(status.ultimaImportacao).toLocaleDateString('pt-BR')}
                   </p>
                 ) : (
-                  <p className="text-sm text-slate-500 mt-1">Nunca</p>
+                  <p className="text-sm text-brand-muted mt-1">Nunca</p>
                 )}
               </div>
             </div>
@@ -102,7 +102,7 @@ export default function AdminCatalogo() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <Download className="text-blue-600" />
-            <h2 className="font-semibold text-slate-900">Importar do SolarMarket</h2>
+            <h2 className="font-semibold text-brand-ink">Importar do SolarMarket</h2>
           </div>
         </CardHeader>
         <CardBody className="space-y-4">
@@ -113,10 +113,10 @@ export default function AdminCatalogo() {
 
           {!importando && !resultado && (
             <div className="p-4 bg-white border border-blue-200 rounded-lg">
-              <p className="text-sm text-slate-600 mb-3">
+              <p className="text-sm text-brand-muted mb-3">
                 <strong>Próximas etapas:</strong>
               </p>
-              <ul className="text-sm text-slate-600 space-y-1 ml-4 list-disc">
+              <ul className="text-sm text-brand-muted space-y-1 ml-4 list-disc">
                 <li>Sistema conecta à API do SolarMarket</li>
                 <li>Baixa todos os equipamentos disponíveis</li>
                 <li>Salva no catálogo local</li>
@@ -173,9 +173,9 @@ export default function AdminCatalogo() {
                   erro={resultado.estruturas?.erro || 0}
                   cor="purple"
                 />
-                <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                  <p className="text-xs text-slate-600 font-semibold">Total</p>
-                  <p className="text-lg font-bold text-slate-900 mt-1">
+                <div className="bg-brand-cream p-3 rounded-lg border border-brand-line">
+                  <p className="text-xs text-brand-muted font-semibold">Total</p>
+                  <p className="text-lg font-bold text-brand-ink mt-1">
                     {(resultado.modulos?.novo || 0) +
                       (resultado.modulos?.atualizado || 0) +
                       (resultado.inversores?.novo || 0) +
@@ -234,7 +234,7 @@ export default function AdminCatalogo() {
       {/* Informações */}
       <Card>
         <CardHeader>
-          <h2 className="font-semibold text-slate-900">ℹ️ Informações</h2>
+          <h2 className="font-semibold text-brand-ink">ℹ️ Informações</h2>
         </CardHeader>
         <CardBody className="space-y-3 text-sm text-slate-700">
           <p>

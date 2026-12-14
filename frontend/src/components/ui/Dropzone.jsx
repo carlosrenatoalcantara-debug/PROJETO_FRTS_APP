@@ -37,13 +37,13 @@ export default function Dropzone({ arquivo, nomeArquivo, onArquivo, onRemover })
           {isPdf ? <FileText size={28} className="text-emerald-600" /> : <Image size={28} className="text-emerald-600" />}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-slate-900 truncate">{nomeArquivo}</p>
-          <p className="text-sm text-slate-500">{isPdf ? 'Documento PDF' : 'Imagem'} • {(arquivo.size / 1024).toFixed(0)} KB</p>
+          <p className="font-medium text-brand-ink truncate">{nomeArquivo}</p>
+          <p className="text-sm text-brand-muted">{isPdf ? 'Documento PDF' : 'Imagem'} • {(arquivo.size / 1024).toFixed(0)} KB</p>
           {isImagem && (
             <img
               src={URL.createObjectURL(arquivo)}
               alt="preview"
-              className="mt-3 max-h-40 rounded-lg border border-slate-200 object-contain"
+              className="mt-3 max-h-40 rounded-lg border border-brand-line object-contain"
             />
           )}
         </div>
@@ -69,7 +69,7 @@ export default function Dropzone({ arquivo, nomeArquivo, onArquivo, onRemover })
           transition-colors select-none
           ${arrastando
             ? 'border-primary-400 bg-primary-50'
-            : 'border-slate-300 hover:border-primary-400 hover:bg-slate-50'
+            : 'border-slate-300 hover:border-primary-400 hover:bg-brand-cream'
           }
         `}
       >
@@ -77,10 +77,10 @@ export default function Dropzone({ arquivo, nomeArquivo, onArquivo, onRemover })
           <Upload size={28} className={arrastando ? 'text-primary-600' : 'text-slate-400'} />
         </div>
         <div className="text-center">
-          <p className="font-medium text-slate-900">
+          <p className="font-medium text-brand-ink">
             {arrastando ? 'Solte o arquivo aqui' : 'Arraste o arquivo ou clique para selecionar'}
           </p>
-          <p className="text-sm text-slate-500 mt-1">{LEGENDA}</p>
+          <p className="text-sm text-brand-muted mt-1">{LEGENDA}</p>
         </div>
         <input ref={inputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onChange} />
       </div>

@@ -75,7 +75,7 @@ export default function FluxoNav({ projetoId }) {
           return (
             <button key={g.chave} type="button" role="tab" aria-selected={on} onClick={() => clicar(g)}
               className={`-mb-px shrink-0 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-sm transition ${
-                on ? 'border-slate-300 bg-white font-medium text-slate-900'
+                on ? 'border-slate-300 bg-white font-medium text-brand-ink'
                   : `border-transparent hover:bg-white/60 ${g.alcancado ? 'text-emerald-700' : 'text-slate-400'}`}`}>
               {g.rotulo}
             </button>
@@ -83,7 +83,7 @@ export default function FluxoNav({ projetoId }) {
         })}
       </div>
       {itens.length > 1 && (
-        <ul className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-white px-3 py-2" data-testid="sub-itens">
+        <ul className="flex flex-wrap gap-1.5 border-b border-brand-line bg-white px-3 py-2" data-testid="sub-itens">
           {itens.map((e) => <li key={e.chave}><ItemEtapa etapa={e} projetoId={projetoId} /></li>)}
         </ul>
       )}

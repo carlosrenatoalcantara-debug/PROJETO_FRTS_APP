@@ -30,8 +30,8 @@ function Etapa1Localizacao({ dados, setDados, proxima }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Localização + Mapa</h2>
-        <p className="text-sm text-slate-500 mt-1">Desenhe a área de telhado disponível no mapa</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Localização + Mapa</h2>
+        <p className="text-sm text-brand-muted mt-1">Desenhe a área de telhado disponível no mapa</p>
       </div>
 
       <Card>
@@ -43,7 +43,7 @@ function Etapa1Localizacao({ dados, setDados, proxima }) {
             onChange={(e) => setDados({ ...dados, endereco: e.target.value })}
             placeholder="Digite o endereço ou deixe o auto-preenchido"
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-brand-muted">
             Latitude: {dados.latitude?.toFixed(6) || '—'} | Longitude: {dados.longitude?.toFixed(6) || '—'}
           </p>
         </CardBody>
@@ -125,8 +125,8 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Unidades Consumidoras</h2>
-        <p className="text-sm text-slate-500 mt-1">Configure a unidade geradora e beneficiárias</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Unidades Consumidoras</h2>
+        <p className="text-sm text-brand-muted mt-1">Configure a unidade geradora e beneficiárias</p>
       </div>
 
       {/* Mostrar dados extraídos da fatura */}
@@ -140,25 +140,25 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {dados.consumo && (
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                  <p className="text-xs text-slate-600">Consumo Médio</p>
+                  <p className="text-xs text-brand-muted">Consumo Médio</p>
                   <p className="text-lg font-bold text-blue-700">{dados.consumo} kWh</p>
                 </div>
               )}
               {dados.tarifa && (
                 <div className="p-3 bg-green-50 border border-green-200 rounded">
-                  <p className="text-xs text-slate-600">Tarifa</p>
+                  <p className="text-xs text-brand-muted">Tarifa</p>
                   <p className="text-lg font-bold text-green-700">R$ {dados.tarifa.toFixed(5)}</p>
                 </div>
               )}
               {dados.fase && (
                 <div className="p-3 bg-purple-50 border border-purple-200 rounded">
-                  <p className="text-xs text-slate-600">Fase</p>
+                  <p className="text-xs text-brand-muted">Fase</p>
                   <p className="text-lg font-bold text-purple-700">{dados.fase}</p>
                 </div>
               )}
               {dados.irradiancia && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded">
-                  <p className="text-xs text-slate-600">Irradiância</p>
+                  <p className="text-xs text-brand-muted">Irradiância</p>
                   <p className="text-lg font-bold text-amber-700">{dados.irradiancia.toFixed(2)} kWh/m²</p>
                 </div>
               )}
@@ -173,7 +173,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-sm font-medium text-slate-700 block mb-1">Regra GD</label>
-              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" value={dados.gd || ''} onChange={(e) => setDados({ ...dados, gd: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.gd || ''} onChange={(e) => setDados({ ...dados, gd: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="gd1">GD I</option>
                 <option value="gd2">GD II</option>
@@ -182,7 +182,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             </div>
             <div>
               <label className="text-sm font-medium text-slate-700 block mb-1">Grupo Tarifário</label>
-              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" value={dados.grupo || ''} onChange={(e) => setDados({ ...dados, grupo: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.grupo || ''} onChange={(e) => setDados({ ...dados, grupo: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="A">Grupo A</option>
                 <option value="B">Grupo B</option>
@@ -191,7 +191,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             <Input rotulo="Consumo (kWh)" type="number" placeholder="350" value={dados.consumo || ''} onChange={(e) => setDados({ ...dados, consumo: Number(e.target.value) || '' })} />
             <div>
               <label className="text-sm font-medium text-slate-700 block mb-1">Fase</label>
-              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" value={dados.fase || ''} onChange={(e) => setDados({ ...dados, fase: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.fase || ''} onChange={(e) => setDados({ ...dados, fase: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="Monofásico">Monofásico (1Ø)</option>
                 <option value="Bifásico">Bifásico (2Ø)</option>
@@ -200,7 +200,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             </div>
             <div>
               <label className="text-sm font-medium text-slate-700 block mb-1">Tensão (V)</label>
-              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" value={dados.tensao || ''} onChange={(e) => setDados({ ...dados, tensao: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.tensao || ''} onChange={(e) => setDados({ ...dados, tensao: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="127">127V</option>
                 <option value="220">220V</option>
@@ -218,33 +218,33 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
           <CardBody className="space-y-3">
             <div className="grid grid-cols-4 gap-3">
               <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                <p className="text-xs text-slate-600">Consumo Diário</p>
+                <p className="text-xs text-brand-muted">Consumo Diário</p>
                 <p className="text-lg font-bold text-blue-600">{dimensionamento.consumoDiario} kWh</p>
               </div>
               <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                <p className="text-xs text-slate-600">Potência Ideal</p>
+                <p className="text-xs text-brand-muted">Potência Ideal</p>
                 <p className="text-lg font-bold text-blue-600">{dimensionamento.potenciaIdealkWp} kWp</p>
               </div>
               <div className="p-3 bg-green-50 border border-green-200 rounded">
-                <p className="text-xs text-slate-600">Potência Recomendada</p>
+                <p className="text-xs text-brand-muted">Potência Recomendada</p>
                 <p className="text-lg font-bold text-green-600">{dimensionamento.potenciaArredondada} kWp</p>
               </div>
               <div className="p-3 bg-emerald-50 border border-emerald-200 rounded">
-                <p className="text-xs text-slate-600">Economia/ano</p>
+                <p className="text-xs text-brand-muted">Economia/ano</p>
                 <p className="text-lg font-bold text-emerald-600">R$ {Number(dimensionamento.economiaAnual).toLocaleString('pt-BR')}</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded">
-                <p className="text-xs text-slate-600">Painéis</p>
+              <div className="p-3 bg-brand-cream border border-brand-line rounded">
+                <p className="text-xs text-brand-muted">Painéis</p>
                 <p className="text-lg font-bold">{dimensionamento.numPaineis}</p>
               </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded">
-                <p className="text-xs text-slate-600">Inversores</p>
+              <div className="p-3 bg-brand-cream border border-brand-line rounded">
+                <p className="text-xs text-brand-muted">Inversores</p>
                 <p className="text-lg font-bold">{dimensionamento.numInversores}</p>
               </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded">
-                <p className="text-xs text-slate-600">Strings</p>
+              <div className="p-3 bg-brand-cream border border-brand-line rounded">
+                <p className="text-xs text-brand-muted">Strings</p>
                 <p className="text-lg font-bold">{dimensionamento.numStrings}</p>
               </div>
             </div>
@@ -259,14 +259,14 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
         </CardHeader>
         <CardBody>
           {beneficiarias.length === 0 ? (
-            <p className="text-sm text-slate-500">Nenhuma beneficiária adicionada</p>
+            <p className="text-sm text-brand-muted">Nenhuma beneficiária adicionada</p>
           ) : (
             <div className="space-y-2">
               {beneficiarias.map((b) => (
-                <div key={b.id} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded">
+                <div key={b.id} className="flex items-center justify-between p-3 bg-brand-cream border border-brand-line rounded">
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-slate-900">{b.contaContrato}</p>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-sm font-medium text-brand-ink">{b.contaContrato}</p>
+                    <p className="text-xs text-brand-muted">
                       {b.tipoRateio === 'percentual' ? `${b.valor}%` : `R$ ${b.valor.toFixed(2)}`}
                     </p>
                   </div>
@@ -408,26 +408,26 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Kit Gerador</h2>
-        <p className="text-sm text-slate-500 mt-1">Escolha ou configure o sistema</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Kit Gerador</h2>
+        <p className="text-sm text-brand-muted mt-1">Escolha ou configure o sistema</p>
       </div>
 
       <div className="space-y-3">
-        <label className="flex items-center gap-3 p-4 border-2 border-slate-200 rounded-lg cursor-pointer hover:border-blue-500"
+        <label className="flex items-center gap-3 p-4 border-2 border-brand-line rounded-lg cursor-pointer hover:border-blue-500"
           style={{ borderColor: tipoKitgerador === 'disponivel' ? '#3b82f6' : 'inherit' }}>
           <input type="radio" name="tipoKit" value="disponivel" checked={tipoKitgerador === 'disponivel'} onChange={(e) => setTipoKit(e.target.value)} />
           <div>
-            <p className="font-medium text-slate-900">Usar kit disponível</p>
-            <p className="text-xs text-slate-500">Integração com SolarMarket ou catálogo</p>
+            <p className="font-medium text-brand-ink">Usar kit disponível</p>
+            <p className="text-xs text-brand-muted">Integração com SolarMarket ou catálogo</p>
           </div>
         </label>
 
-        <label className="flex items-center gap-3 p-4 border-2 border-slate-200 rounded-lg cursor-pointer hover:border-blue-500"
+        <label className="flex items-center gap-3 p-4 border-2 border-brand-line rounded-lg cursor-pointer hover:border-blue-500"
           style={{ borderColor: tipoKitgerador === 'manual' ? '#3b82f6' : 'inherit' }}>
           <input type="radio" name="tipoKit" value="manual" checked={tipoKitgerador === 'manual'} onChange={(e) => setTipoKit(e.target.value)} />
           <div>
-            <p className="font-medium text-slate-900">Criar do zero</p>
-            <p className="text-xs text-slate-500">Configurar manualmente com equipamentos do seu catálogo</p>
+            <p className="font-medium text-brand-ink">Criar do zero</p>
+            <p className="text-xs text-brand-muted">Configurar manualmente com equipamentos do seu catálogo</p>
           </div>
         </label>
       </div>
@@ -461,7 +461,7 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Sistema</label>
-                  <select value={sistema} onChange={(e) => setSistema(e.target.value)} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <select value={sistema} onChange={(e) => setSistema(e.target.value)} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest">
                     <option value="on-grid">On Grid</option>
                     <option value="hibrido">Híbrido</option>
                     <option value="off-grid">Off Grid</option>
@@ -469,7 +469,7 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Topologia</label>
-                  <select value={topologia} onChange={(e) => setTopologia(e.target.value)} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <select value={topologia} onChange={(e) => setTopologia(e.target.value)} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest">
                     <option value="tradicional">Tradicional</option>
                     <option value="otimizador">Otimizador</option>
                     <option value="microinversor">Microinversor</option>
@@ -485,28 +485,28 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Marca</label>
-                  <select value={moduloMarca} onChange={(e) => { setModuloMarca(e.target.value); setModuloId('') }} disabled={carregandoEq || marcasModulo.length === 0} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100">
+                  <select value={moduloMarca} onChange={(e) => { setModuloMarca(e.target.value); setModuloId('') }} disabled={carregandoEq || marcasModulo.length === 0} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest disabled:bg-slate-100">
                     <option value="">{carregandoEq ? 'Carregando...' : 'Selecione'}</option>
                     {marcasModulo.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Modelo</label>
-                  <select value={moduloId} onChange={(e) => setModuloId(e.target.value)} disabled={!moduloMarca} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100">
+                  <select value={moduloId} onChange={(e) => setModuloId(e.target.value)} disabled={!moduloMarca} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest disabled:bg-slate-100">
                     <option value="">{moduloMarca ? 'Selecione' : 'Escolha a marca'}</option>
                     {modelosModulo.map((m) => <option key={m._id} value={m._id}>{m.modelo}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Potência (Wp)</label>
-                  <input type="text" value={potenciaModuloW ? `${potenciaModuloW} W` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-slate-300 bg-slate-50 text-slate-700" />
+                  <input type="text" value={potenciaModuloW ? `${potenciaModuloW} W` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-slate-300 bg-brand-cream text-slate-700" />
                 </div>
               </div>
               <div>
                 <label className="text-sm font-medium text-slate-700 block mb-1">Quantidade</label>
-                <input type="number" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} placeholder="Ex: 30" className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" min="1" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} placeholder="Ex: 30" className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                 {potenciaModuloW > 0 && parseInt(quantidade) > 0 && (
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-brand-muted mt-1">
                     Potência total: <b>{((potenciaModuloW * parseInt(quantidade)) / 1000).toFixed(2)} kWp</b>
                   </p>
                 )}
@@ -520,21 +520,21 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Marca</label>
-                  <select value={inversorMarca} onChange={(e) => { setInversorMarca(e.target.value); setInversorId('') }} disabled={carregandoEq || marcasInversor.length === 0} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100">
+                  <select value={inversorMarca} onChange={(e) => { setInversorMarca(e.target.value); setInversorId('') }} disabled={carregandoEq || marcasInversor.length === 0} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest disabled:bg-slate-100">
                     <option value="">{carregandoEq ? 'Carregando...' : 'Selecione'}</option>
                     {marcasInversor.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Modelo</label>
-                  <select value={inversorId} onChange={(e) => setInversorId(e.target.value)} disabled={!inversorMarca} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100">
+                  <select value={inversorId} onChange={(e) => setInversorId(e.target.value)} disabled={!inversorMarca} className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest disabled:bg-slate-100">
                     <option value="">{inversorMarca ? 'Selecione' : 'Escolha a marca'}</option>
                     {modelosInversor.map((m) => <option key={m._id} value={m._id}>{m.modelo}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700 block mb-1">Potência (kW)</label>
-                  <input type="text" value={potenciaInversorKW ? `${potenciaInversorKW} kW` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-slate-300 bg-slate-50 text-slate-700" />
+                  <input type="text" value={potenciaInversorKW ? `${potenciaInversorKW} kW` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-slate-300 bg-brand-cream text-slate-700" />
                 </div>
               </div>
             </CardBody>
@@ -546,11 +546,11 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
               <CardBody>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <p className="text-slate-500">Potência Total</p>
-                    <p className="font-semibold text-slate-900">{dados.kitSelecionado.potencia_total_kwp.toFixed(2)} kWp</p>
+                    <p className="text-brand-muted">Potência Total</p>
+                    <p className="font-semibold text-brand-ink">{dados.kitSelecionado.potencia_total_kwp.toFixed(2)} kWp</p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Investimento Estimado</p>
+                    <p className="text-brand-muted">Investimento Estimado</p>
                     <p className="font-semibold text-emerald-700">
                       {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(dados.orcamento.total)}
                     </p>
@@ -582,27 +582,27 @@ function Etapa4PreDimensionamento({ dados, setDados, proxima, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Pré-Dimensionamento</h2>
-        <p className="text-sm text-slate-500 mt-1">Potência sugerida baseada no consumo</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Pré-Dimensionamento</h2>
+        <p className="text-sm text-brand-muted mt-1">Potência sugerida baseada no consumo</p>
       </div>
 
       <Card>
         <CardBody className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 bg-amber-50 border border-amber-200 rounded">
-              <p className="text-xs text-slate-600">Consumo Titular</p>
+              <p className="text-xs text-brand-muted">Consumo Titular</p>
               <p className="text-xl font-bold text-amber-700">350 kWh</p>
             </div>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-              <p className="text-xs text-slate-600">Beneficiárias</p>
+              <p className="text-xs text-brand-muted">Beneficiárias</p>
               <p className="text-xl font-bold text-blue-700">200 kWh</p>
             </div>
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded">
-              <p className="text-xs text-slate-600">TOTAL</p>
+              <p className="text-xs text-brand-muted">TOTAL</p>
               <p className="text-xl font-bold text-emerald-700">550 kWh</p>
             </div>
           </div>
-          <p className="text-sm text-slate-600 mt-3">
+          <p className="text-sm text-brand-muted mt-3">
             Potência sugerida: <strong>15 kWp</strong> (baseado em irradiância regional)
           </p>
         </CardBody>
@@ -627,8 +627,8 @@ function Etapa5Irradiancia({ dados, setDados, proxima, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Irradiância Solar</h2>
-        <p className="text-sm text-slate-500 mt-1">Dados precisos para sua localização exata</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Irradiância Solar</h2>
+        <p className="text-sm text-brand-muted mt-1">Dados precisos para sua localização exata</p>
       </div>
 
       <Card>
@@ -672,11 +672,11 @@ function Etapa5Irradiancia({ dados, setDados, proxima, anterior }) {
                 }}
                 className="w-20 px-2 py-1 rounded border border-slate-300"
               />
-              <span className="text-xs text-slate-500">kWh/m²/dia</span>
+              <span className="text-xs text-brand-muted">kWh/m²/dia</span>
             </div>
           </div>
-          <div className="bg-slate-50 p-3 rounded border border-slate-200">
-            <p className="text-xs text-slate-600 font-mono">Fonte: NASA POWER Climatology API</p>
+          <div className="bg-brand-cream p-3 rounded border border-brand-line">
+            <p className="text-xs text-brand-muted font-mono">Fonte: NASA POWER Climatology API</p>
           </div>
         </CardBody>
       </Card>
@@ -722,8 +722,8 @@ function Etapa6Dimensionamento({ dados, setDados, proxima, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Dimensionamento Final + Unifilar</h2>
-        <p className="text-sm text-slate-500 mt-1">Diagrama técnico do sistema gerado automaticamente</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Dimensionamento Final + Unifilar</h2>
+        <p className="text-sm text-brand-muted mt-1">Diagrama técnico do sistema gerado automaticamente</p>
       </div>
 
       {dados.dimensionamento && (
@@ -731,19 +731,19 @@ function Etapa6Dimensionamento({ dados, setDados, proxima, anterior }) {
           <CardHeader>Resultado do Dimensionamento</CardHeader>
           <CardBody className="grid grid-cols-2 gap-4">
             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-              <p className="text-xs text-slate-600">Painéis</p>
+              <p className="text-xs text-brand-muted">Painéis</p>
               <p className="text-2xl font-bold text-blue-700">{dados.dimensionamento.numPaineis} un</p>
             </div>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-              <p className="text-xs text-slate-600">Inversores</p>
+              <p className="text-xs text-brand-muted">Inversores</p>
               <p className="text-2xl font-bold text-blue-700">{dados.dimensionamento.numInversores} un</p>
             </div>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-              <p className="text-xs text-slate-600">Strings</p>
+              <p className="text-xs text-brand-muted">Strings</p>
               <p className="text-2xl font-bold text-blue-700">{dados.dimensionamento.numStrings}</p>
             </div>
             <div className="p-3 bg-green-50 border border-green-200 rounded">
-              <p className="text-xs text-slate-600">Potência</p>
+              <p className="text-xs text-brand-muted">Potência</p>
               <p className="text-2xl font-bold text-green-700">{dados.dimensionamento.potenciaArredondada} kWp</p>
             </div>
           </CardBody>
@@ -759,7 +759,7 @@ function Etapa6Dimensionamento({ dados, setDados, proxima, anterior }) {
             </Button>
           </CardHeader>
           <CardBody>
-            <div className="overflow-x-auto border border-slate-200 rounded bg-white">
+            <div className="overflow-x-auto border border-brand-line rounded bg-white">
               <div dangerouslySetInnerHTML={{ __html: unifilarSVG }} />
             </div>
           </CardBody>
@@ -838,8 +838,8 @@ function Etapa7Orcamento({ dados, setDados, proxima, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Orçamento Detalhado</h2>
-        <p className="text-sm text-slate-500 mt-1">Breakdown completo dos custos</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Orçamento Detalhado</h2>
+        <p className="text-sm text-brand-muted mt-1">Breakdown completo dos custos</p>
       </div>
 
       {orcamento.itens.length > 0 ? (
@@ -850,8 +850,8 @@ function Etapa7Orcamento({ dados, setDados, proxima, anterior }) {
                 <div key={i} className="flex items-center justify-between p-3 border-b">
                   <span className="text-sm text-slate-700">{item.descricao}</span>
                   <div className="text-right">
-                    <p className="font-semibold text-slate-900">R$ {Math.round(item.valor).toLocaleString('pt-BR')}</p>
-                    <p className="text-xs text-slate-500">{item.percentual}%</p>
+                    <p className="font-semibold text-brand-ink">R$ {Math.round(item.valor).toLocaleString('pt-BR')}</p>
+                    <p className="text-xs text-brand-muted">{item.percentual}%</p>
                   </div>
                 </div>
               ))}
@@ -873,7 +873,7 @@ function Etapa7Orcamento({ dados, setDados, proxima, anterior }) {
       ) : (
         <Card>
           <CardBody className="text-center py-8">
-            <p className="text-slate-600 mb-4">Selecione um kit na Etapa 3 para ver o orçamento</p>
+            <p className="text-brand-muted mb-4">Selecione um kit na Etapa 3 para ver o orçamento</p>
           </CardBody>
         </Card>
       )}
@@ -927,8 +927,8 @@ function Etapa8Proposta({ dados, anterior }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Resumo da Proposta</h2>
-        <p className="text-sm text-slate-500 mt-1">Confira os dados finais e gere o PDF</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Resumo da Proposta</h2>
+        <p className="text-sm text-brand-muted mt-1">Confira os dados finais e gere o PDF</p>
       </div>
 
       {resumo ? (
@@ -938,15 +938,15 @@ function Etapa8Proposta({ dados, anterior }) {
             <CardBody>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                  <p className="text-xs text-slate-600">Potência</p>
+                  <p className="text-xs text-brand-muted">Potência</p>
                   <p className="text-lg font-bold text-blue-700">{resumo.potencia}</p>
                 </div>
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                  <p className="text-xs text-slate-600">Painéis</p>
+                  <p className="text-xs text-brand-muted">Painéis</p>
                   <p className="text-lg font-bold text-blue-700">{resumo.paineis} un</p>
                 </div>
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                  <p className="text-xs text-slate-600">Inversores</p>
+                  <p className="text-xs text-brand-muted">Inversores</p>
                   <p className="text-lg font-bold text-blue-700">{resumo.inversores} un</p>
                 </div>
               </div>
@@ -958,15 +958,15 @@ function Etapa8Proposta({ dados, anterior }) {
             <CardBody>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div className="p-3 bg-green-50 border border-green-200 rounded">
-                  <p className="text-xs text-slate-600">Economia/Ano</p>
+                  <p className="text-xs text-brand-muted">Economia/Ano</p>
                   <p className="text-lg font-bold text-green-700">{resumo.economia}</p>
                 </div>
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded">
-                  <p className="text-xs text-slate-600">Payback</p>
+                  <p className="text-xs text-brand-muted">Payback</p>
                   <p className="text-lg font-bold text-amber-700">{resumo.payback}</p>
                 </div>
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded">
-                  <p className="text-xs text-slate-600">Preço/Wp</p>
+                <div className="p-3 bg-brand-cream border border-brand-line rounded">
+                  <p className="text-xs text-brand-muted">Preço/Wp</p>
                   <p className="text-lg font-bold">{resumo.precoWp}</p>
                 </div>
               </div>
@@ -993,7 +993,7 @@ function Etapa8Proposta({ dados, anterior }) {
       ) : (
         <Card>
           <CardBody className="text-center py-8">
-            <p className="text-slate-600 mb-4">Preencha todas as etapas anteriores para ver o resumo</p>
+            <p className="text-brand-muted mb-4">Preencha todas as etapas anteriores para ver o resumo</p>
           </CardBody>
         </Card>
       )}
@@ -1177,14 +1177,14 @@ export default function NovaProposta() {
       {/* Cabeçalho */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Nova Proposta</h1>
-          <p className="text-sm text-slate-500 mt-1">Etapa {etapa} de 8</p>
+          <h1 className="text-2xl font-bold text-brand-ink">Nova Proposta</h1>
+          <p className="text-sm text-brand-muted mt-1">Etapa {etapa} de 8</p>
         </div>
         <button
           onClick={() => navigate('/clientes')}
           className="p-2 rounded-lg hover:bg-slate-100"
         >
-          <X size={20} className="text-slate-600" />
+          <X size={20} className="text-brand-muted" />
         </button>
       </div>
 

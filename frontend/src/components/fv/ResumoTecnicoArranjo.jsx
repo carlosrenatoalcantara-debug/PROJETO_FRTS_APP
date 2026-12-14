@@ -12,7 +12,7 @@ function Metric({ label, valor, unidade, alerta }) {
   return (
     <div className="flex flex-col">
       <span className="text-[10px] text-slate-400 uppercase tracking-wide">{label}</span>
-      <span className={`text-sm font-bold font-mono ${alerta ? 'text-amber-600' : 'text-slate-800'}`}>
+      <span className={`text-sm font-bold font-mono ${alerta ? 'text-amber-600' : 'text-brand-ink'}`}>
         {valor}{unidade ? <span className="text-[10px] text-slate-400 ml-0.5">{unidade}</span> : null}
       </span>
     </div>
@@ -25,10 +25,10 @@ export default function ResumoTecnicoArranjo({ arranjo, catalogo }) {
   const semInv = r.semInversor > 0
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+    <div className="rounded-lg border border-brand-line bg-brand-cream p-3 space-y-2">
       <div className="flex items-center gap-1.5">
         <Activity size={13} className="text-emerald-600" />
-        <span className="text-xs font-semibold text-slate-600">Resumo técnico</span>
+        <span className="text-xs font-semibold text-brand-muted">Resumo técnico</span>
         <span className="ml-auto text-[10px] text-emerald-600 font-bold tracking-widest">TEMPO REAL</span>
       </div>
 
@@ -44,7 +44,7 @@ export default function ResumoTecnicoArranjo({ arranjo, catalogo }) {
       </div>
 
       {/* Alocação (Fase 11) */}
-      <div className="flex items-center gap-3 pt-1 border-t border-slate-200 text-xs">
+      <div className="flex items-center gap-3 pt-1 border-t border-brand-line text-xs">
         <span className="inline-flex items-center gap-1 text-emerald-700">
           <CheckCircle2 size={12} /> {r.atendidos} módulo(s) alocado(s)
         </span>

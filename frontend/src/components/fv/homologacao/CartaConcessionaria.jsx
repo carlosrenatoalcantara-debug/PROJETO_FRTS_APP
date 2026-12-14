@@ -65,7 +65,7 @@ export default function CartaConcessionaria({ projetoId, projeto, cliente }) {
       ) : (
         <>
           {/* Texto da Carta */}
-          <div className="border border-slate-200 rounded-lg bg-white p-6 overflow-auto max-h-96 font-mono text-sm text-slate-700">
+          <div className="border border-brand-line rounded-lg bg-white p-6 overflow-auto max-h-96 font-mono text-sm text-slate-700">
             <pre className="whitespace-pre-wrap">{carta}</pre>
           </div>
 

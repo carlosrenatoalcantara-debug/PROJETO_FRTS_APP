@@ -209,9 +209,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
     }
   }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+  if (!projeto) return <p className="p-6 text-sm text-brand-muted">Projeto não encontrado.</p>
 
   const lacunas = lacunasDaComposicao(atual)
   const coerencia = coerenciaComDimensionamento(atual, projeto?.dimensionamento?.num_paineis)
@@ -389,8 +389,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       {/* Dentro do acordeão da opção, o título é o da própria opção. */}
       {!embutida && (
         <>
-          <h2 className="text-lg font-semibold text-slate-900">Equipamentos</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <h2 className="text-lg font-semibold text-brand-ink">Equipamentos</h2>
+          <p className="mt-1 text-sm text-brand-muted">
             Na ordem da cotação do distribuidor: topologia, inversor, módulos e
             estrutura. Tudo sai do catálogo e é salvo num botão só.
           </p>
@@ -406,18 +406,18 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       {arranjosExistentes(projeto?.arranjos).length > 0 && (
         <div className="mt-4">
           <SistemaExistente projeto={projeto} compacto />
-          <p className="mt-1 text-xs text-slate-500">Abaixo, só o equipamento NOVO desta venda.</p>
+          <p className="mt-1 text-xs text-brand-muted">Abaixo, só o equipamento NOVO desta venda.</p>
         </div>
       )}
 
       {/* FV-COM-001: a topologia vem PRIMEIRO — inversor, módulos e a
           validação dependem dela. Filtra o seletor de inversor abaixo. */}
       <fieldset aria-label="Tipo de topologia" className="mt-6 text-sm">
-        <legend className="text-sm font-semibold text-slate-900">Topologia</legend>
+        <legend className="text-sm font-semibold text-brand-ink">Topologia</legend>
         <div className="mt-2 flex flex-wrap gap-3">
           {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR.map(([v, r]) => [v, r, true])].map(([v, r, semMotor]) => (
             <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
-              className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-slate-800'}`}>
+              className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-brand-ink'}`}>
               <input type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
                 checked={tipo === v} onChange={() => escolherTipo(v)} />
               {r}{semMotor && <span className="text-[10px]">(em breve)</span>}
@@ -427,7 +427,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── INVERSORES ────────────────────────────────────────────────────── */}
-      <h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
+      <h3 className="mt-6 text-sm font-semibold text-brand-ink">Inversor</h3>
       <table className="mt-2 w-full text-sm">
         <tbody>
           {atual.inversores.length === 0 && (
@@ -435,9 +435,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           )}
           {atual.inversores.map((inv, i) => (
             <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-slate-100">
-              <td className="py-2 text-slate-900">
+              <td className="py-2 text-brand-ink">
                 {[inv.marca, inv.modelo].filter(Boolean).join(' ') || '—'}
-                <span className="ml-2 text-slate-500">
+                <span className="ml-2 text-brand-muted">
                   {inv.potencia_kw === null || inv.potencia_kw === undefined
                     ? 'potência não informada' : `${inv.potencia_kw} kW`}
                   {inv.tipo ? ` · ${inv.tipo}` : ''}
@@ -451,16 +451,16 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
               <td className="w-32 py-2">{linhaQtd(inv.quantidade, (v) => alterarQtdInversor(i, v), `Quantidade do inversor ${i + 1}`)}</td>
               <td className="w-24 py-2 text-right">
                 <button type="button" onClick={() => removerInversor(i)}
-                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
+                  className="text-xs text-brand-muted hover:text-red-600">remover</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-brand-line bg-brand-cream p-3">
         <label className="text-sm">
-          <span className="block text-slate-600">Marca do inversor</span>
+          <span className="block text-brand-muted">Marca do inversor</span>
           <select
             aria-label="Marca do inversor" disabled={catalogoCarregando || tipo === null}
             value={novoInversor.marca}
@@ -478,7 +478,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           </select>
         </label>
         <label className="text-sm">
-          <span className="block text-slate-600">Modelo</span>
+          <span className="block text-brand-muted">Modelo</span>
           <select
             aria-label="Inversor" disabled={catalogoCarregando || novoInversor.marca === ''}
             value={novoInversor.id} onChange={(e) => setNovoInversor({ ...novoInversor, id: e.target.value })}
@@ -493,7 +493,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           </select>
         </label>
         <label className="text-sm">
-          <span className="block text-slate-600">Quantidade</span>
+          <span className="block text-brand-muted">Quantidade</span>
           {linhaQtd(novoInversor.quantidade, (v) => setNovoInversor({ ...novoInversor, quantidade: v }), 'Quantidade do novo inversor')}
         </label>
         <button
@@ -517,7 +517,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       )}
 
       {/* ── MÓDULOS ───────────────────────────────────────────────────────── */}
-      <h3 className="mt-6 text-sm font-semibold text-slate-900">Módulos</h3>
+      <h3 className="mt-6 text-sm font-semibold text-brand-ink">Módulos</h3>
       <table className="mt-2 w-full text-sm">
         <tbody>
           {atual.paineis.length === 0 && (
@@ -525,9 +525,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           )}
           {atual.paineis.map((p, i) => (
             <tr key={`${p.equipamento_id}-${i}`} className="border-b border-slate-100">
-              <td className="py-2 text-slate-900">
+              <td className="py-2 text-brand-ink">
                 {[p.marca, p.modelo].filter(Boolean).join(' ') || '—'}
-                <span className="ml-2 text-slate-500">
+                <span className="ml-2 text-brand-muted">
                   {p.potencia_w === null || p.potencia_w === undefined
                     ? 'potência não informada' : `${p.potencia_w} W`}
                 </span>
@@ -535,16 +535,16 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
               <td className="w-32 py-2">{linhaQtd(p.quantidade, (v) => alterarQtdModulo(i, v), `Quantidade do módulo ${i + 1}`)}</td>
               <td className="w-24 py-2 text-right">
                 <button type="button" onClick={() => removerModulo(i)}
-                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
+                  className="text-xs text-brand-muted hover:text-red-600">remover</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-brand-line bg-brand-cream p-3">
         <label className="text-sm">
-          <span className="block text-slate-600">Marca do módulo</span>
+          <span className="block text-brand-muted">Marca do módulo</span>
           <select
             aria-label="Marca do módulo" disabled={catalogoCarregando}
             value={novoModulo.marca}
@@ -560,7 +560,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           </select>
         </label>
         <label className="text-sm">
-          <span className="block text-slate-600">Modelo</span>
+          <span className="block text-brand-muted">Modelo</span>
           <select
             aria-label="Módulo" disabled={catalogoCarregando || novoModulo.marca === ''}
             value={novoModulo.id} onChange={(e) => setNovoModulo({ ...novoModulo, id: e.target.value })}
@@ -577,7 +577,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           </select>
         </label>
         <label className="text-sm">
-          <span className="block text-slate-600">Quantidade</span>
+          <span className="block text-brand-muted">Quantidade</span>
           {linhaQtd(novoModulo.quantidade, (v) => setNovoModulo({ ...novoModulo, quantidade: v }), 'Quantidade do novo módulo')}
         </label>
         <button
@@ -591,25 +591,25 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
 
       {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
       <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
-        <legend className="text-sm font-semibold text-slate-900">Estrutura</legend>
+        <legend className="text-sm font-semibold text-brand-ink">Estrutura</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {TIPOS_ESTRUTURA.map(({ valor, rotulo }) => (
             <label key={valor} className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm ${
-              estrutura.tipo === valor ? 'border-slate-900 bg-slate-50' : 'border-slate-200'}`}>
+              estrutura.tipo === valor ? 'border-slate-900 bg-brand-cream' : 'border-brand-line'}`}>
               <input type="radio" name="estrutura-tipo" value={valor}
                 checked={estrutura.tipo === valor} onChange={() => mudarEstrutura('tipo', valor)} />
-              <span className="text-slate-900">{rotulo}</span>
+              <span className="text-brand-ink">{rotulo}</span>
             </label>
           ))}
         </div>
         {tipoForaDaLista(estrutura.tipo) && (
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-brand-muted">
             Gravada como <strong>{estrutura.tipo}</strong> (fora da lista) — preservada até outro tipo ser escolhido.
           </p>
         )}
         {(exigeDescricao(estrutura.tipo) || estrutura.descricao) && (
           <label className="mt-2 block text-sm">
-            <span className="block text-slate-600">
+            <span className="block text-brand-muted">
               Descrição da estrutura{exigeDescricao(estrutura.tipo) ? ' (obrigatória para "Outro")' : ''}
             </span>
             <input aria-label="Descrição da estrutura" value={estrutura.descricao}
@@ -624,7 +624,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
+      <dl className="mt-6 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
         {[
           ['Módulos na composição', `${totalModulos(atual)} un.`],
           ['Potência CC', kwp === null ? '—' : `${kwp} kWp`],
@@ -632,16 +632,16 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           ['Potência CA instalada', kwCa === null ? '—' : `${kwCa} kW`],
         ].map(([k, v]) => (
           <div key={k} className="flex gap-2 px-4 py-2">
-            <dt className="w-52 shrink-0 text-slate-500">{k}</dt>
-            <dd className="text-slate-900">{v}</dd>
+            <dt className="w-52 shrink-0 text-brand-muted">{k}</dt>
+            <dd className="text-brand-ink">{v}</dd>
           </div>
         ))}
         {/* Sprint B: a necessidade calculada pelo Dimensionamento chega aqui, ao
             lado do que a composição de fato compra. Duas fontes canônicas
             (FV-DOM-052); a diferença é DERIVADA, nunca persistida (INV-58). */}
         <div className="flex gap-2 px-4 py-2">
-          <dt className="w-52 shrink-0 text-slate-500">Necessidade (dimensionamento)</dt>
-          <dd className={necessidadeKwp === null ? 'text-amber-700' : 'text-slate-900'}>
+          <dt className="w-52 shrink-0 text-brand-muted">Necessidade (dimensionamento)</dt>
+          <dd className={necessidadeKwp === null ? 'text-amber-700' : 'text-brand-ink'}>
             {necessidadeKwp === null
               ? 'não calculada — etapa Dimensionamento'
               : <>
@@ -657,16 +657,16 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           </dd>
         </div>
         <div className="flex gap-2 px-4 py-2">
-          <dt className="w-52 shrink-0 text-slate-500">Quantidade mínima prevista</dt>
+          <dt className="w-52 shrink-0 text-brand-muted">Quantidade mínima prevista</dt>
           <dd className={coerencia.diferenca === null ? 'text-amber-700'
-            : coerencia.diferenca === 0 ? 'text-emerald-700' : 'text-slate-600'}>
+            : coerencia.diferenca === 0 ? 'text-emerald-700' : 'text-brand-muted'}>
             {coerencia.previsto === null
               ? 'não informada — etapa Dimensionamento'
               : coerencia.diferenca === 0
                 ? `${coerencia.previsto} un. — composição confere`
                 : `${coerencia.previsto} un. — diferença de ${coerencia.diferenca > 0 ? '+' : ''}${coerencia.diferenca}`}
             {coerencia.diferenca !== null && coerencia.diferenca !== 0 && (
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-brand-muted">
                 Diferença esperada quando o Dimensionamento rodou antes de haver
                 módulo escolhido — ele usa 550 W de referência. Recalcule o
                 Dimensionamento para obter a quantidade do módulo desta composição.
@@ -684,14 +684,14 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       )}
 
       {multiModelo(atual) && (
-        <p className="mt-3 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <p className="mt-3 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
           A composição tem {atual.paineis.length} modelos de módulo. As etapas de
           Dimensionamento, Topologia MPPT e Unifilar ainda trabalham com um modelo
           por vez e usarão o primeiro da lista.
         </p>
       )}
 
-      <p className="mt-4 text-xs text-slate-500">
+      <p className="mt-4 text-xs text-brand-muted">
         O detalhamento de MPPT e strings, com a validação elétrica canônica,
         fica na seção abaixo.
       </p>
@@ -714,7 +714,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         {alterado && !salvando && (
           <button
             type="button" onClick={() => { setComposicao(null); setEstruturaRasc(null); setTipoRasc(null); setErroSalvar(null) }}
-            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
           >
             Descartar alterações
           </button>

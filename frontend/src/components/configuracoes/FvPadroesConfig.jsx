@@ -50,7 +50,7 @@ export default function FvPadroesConfig() {
   return (
     <Card>
       <CardHeader>
-        <h2 className="font-semibold text-slate-900">Padrões do módulo FV</h2>
+        <h2 className="font-semibold text-brand-ink">Padrões do módulo FV</h2>
       </CardHeader>
       <CardBody>
         <label className="block text-sm text-slate-700" htmlFor="fv-eficiencia-padrao">
@@ -64,7 +64,7 @@ export default function FvPadroesConfig() {
             onChange={(e) => { setValor(e.target.value); setSalvo(false) }}
             className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
           />
-          <span className="text-sm text-slate-500">entre {EFICIENCIA_MIN * 100} e {EFICIENCIA_MAX * 100}</span>
+          <span className="text-sm text-brand-muted">entre {EFICIENCIA_MIN * 100} e {EFICIENCIA_MAX * 100}</span>
           <Button icone={Save} tamanho="sm" onClick={() => salvar(false)} disabled={salvando || invalido || n === null}>
             Salvar
           </Button>
@@ -74,7 +74,7 @@ export default function FvPadroesConfig() {
             </Button>
           )}
         </div>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-brand-muted">
           Fator da geração estimada (HSP × 30 × eficiência). Vale para projetos NOVOS; projeto
           já salvo mantém o valor dele e continua ajustável por projeto.{' '}
           {configurada

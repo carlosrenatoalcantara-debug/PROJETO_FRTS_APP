@@ -58,7 +58,7 @@ export default function MapaAjustavel({ lat, lon, onCoordenadaAjustada }) {
   }
 
   return (
-    <div className="rounded-lg overflow-hidden border border-slate-200">
+    <div className="rounded-lg overflow-hidden border border-brand-line">
       <MapComponent
         center={{ lat: markerPos.lat, lng: markerPos.lng }}
         zoom={18}
@@ -66,7 +66,7 @@ export default function MapaAjustavel({ lat, lon, onCoordenadaAjustada }) {
         markerPos={markerPos}
         onMarkerDrag={handleMarkerDrag}
       />
-      <div className="bg-slate-50 p-3 text-xs text-slate-600 border-t border-slate-200">
+      <div className="bg-brand-cream p-3 text-xs text-brand-muted border-t border-brand-line">
         <p>👆 Clique no mapa ou arraste o marcador para ajustar as coordenadas.</p>
         <p className="mt-1 font-mono">
           Lat: {markerPos.lat.toFixed(6)} | Lon: {markerPos.lng.toFixed(6)}

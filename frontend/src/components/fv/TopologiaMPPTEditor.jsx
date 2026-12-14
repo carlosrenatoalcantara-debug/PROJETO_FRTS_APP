@@ -121,7 +121,7 @@ export default function TopologiaMPPTEditor({
         <span className="text-[10px] font-bold tracking-widest text-blue-600 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5">
           MPPT → ENTRADA → STRING
         </span>
-        <span className="ml-auto text-xs text-slate-500">
+        <span className="ml-auto text-xs text-brand-muted">
           {r.totalModulos} módulos · {r.totalStrings} strings · {r.entradasUsadas}/{r.entradasTotais} entradas usadas
         </span>
       </div>
@@ -131,12 +131,12 @@ export default function TopologiaMPPTEditor({
           const entradas = m.entradas || []
           const usadas = entradas.filter((e) => (e.strings || []).some((s) => (s.modulos || 0) > 0)).length
           return (
-            <div key={mi} className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div key={mi} className="rounded-xl border-2 border-brand-line bg-brand-cream p-3 space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <Zap size={14} className="text-amber-500" />
-                  <span className="text-sm font-semibold text-slate-800">MPPT {mi + 1}</span>
-                  <span className="text-[10px] text-slate-500 bg-white border border-slate-200 rounded-full px-2 py-0.5">
+                  <span className="text-sm font-semibold text-brand-ink">MPPT {mi + 1}</span>
+                  <span className="text-[10px] text-brand-muted bg-white border border-brand-line rounded-full px-2 py-0.5">
                     {usadas}/{entradas.length} entradas usadas
                   </span>
                 </div>
@@ -153,7 +153,7 @@ export default function TopologiaMPPTEditor({
                   const strings = e.strings || []
                   const vazia = strings.every((s) => (s.modulos || 0) === 0)
                   return (
-                    <div key={ei} className={`rounded-lg border p-2.5 space-y-2 ${vazia ? 'border-dashed border-slate-300 bg-white' : 'border-slate-200 bg-white'}`}>
+                    <div key={ei} className={`rounded-lg border p-2.5 space-y-2 ${vazia ? 'border-dashed border-slate-300 bg-white' : 'border-brand-line bg-white'}`}>
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-700">
                           Entrada {LETRAS[ei] ?? ei + 1}
@@ -187,7 +187,7 @@ export default function TopologiaMPPTEditor({
                             <input
                               type="number" min={0} max={40} value={s.modulos ?? 0}
                               onChange={(ev) => setModulos(mi, ei, si, ev.target.value)}
-                              className="w-16 text-center border border-slate-300 rounded px-2 py-1 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              className="w-16 text-center border border-slate-300 rounded px-2 py-1 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-forest"
                             />
                             <span className="text-[11px] text-slate-400">mód</span>
                             {voc != null && (s.modulos || 0) > 0 && (

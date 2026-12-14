@@ -126,8 +126,8 @@ export default function SimulacaoFinanceira() {
     <div className="max-w-5xl space-y-6">
       {/* Cabeçalho */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Simulação Financeira</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <h1 className="text-2xl font-bold text-brand-ink">Simulação Financeira</h1>
+        <p className="text-sm text-brand-muted mt-0.5">
           Calcule payback, TIR, VPL e fluxo de caixa para sua análise de investimento.
         </p>
       </div>
@@ -135,7 +135,7 @@ export default function SimulacaoFinanceira() {
       {/* Formulário */}
       <Card>
         <CardHeader>
-          <h2 className="font-semibold text-slate-900">Parâmetros da Simulação</h2>
+          <h2 className="font-semibold text-brand-ink">Parâmetros da Simulação</h2>
         </CardHeader>
         <CardBody className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -215,10 +215,10 @@ export default function SimulacaoFinanceira() {
               { titulo: 'VPL (25 anos)', valor: `R$ ${resultado.vpl.toLocaleString('pt-BR')}`, icone: DollarSign, cor: resultado.vpl > 0 ? 'text-emerald-600' : 'text-red-600' },
               { titulo: 'ROI', valor: `${resultado.roi}%`, icone: TrendingUp, cor: 'text-violet-600' },
             ].map(({ titulo, valor, icone: Icone, cor }) => (
-              <div key={titulo} className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+              <div key={titulo} className="p-4 bg-brand-cream rounded-xl border border-brand-line">
                 <div className="flex items-center gap-2 mb-1">
                   <Icone size={14} className={cor} />
-                  <p className="text-xs text-slate-500 uppercase font-semibold">{titulo}</p>
+                  <p className="text-xs text-brand-muted uppercase font-semibold">{titulo}</p>
                 </div>
                 <p className={`text-lg font-bold ${cor}`}>{valor}</p>
               </div>
@@ -229,8 +229,8 @@ export default function SimulacaoFinanceira() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <BarChart2 size={18} className="text-slate-600" />
-                <h2 className="font-semibold text-slate-900">Fluxo de Caixa Acumulado</h2>
+                <BarChart2 size={18} className="text-brand-muted" />
+                <h2 className="font-semibold text-brand-ink">Fluxo de Caixa Acumulado</h2>
               </div>
             </CardHeader>
             <CardBody>
@@ -241,15 +241,15 @@ export default function SimulacaoFinanceira() {
           {/* Tabela de fluxo detalhado */}
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-slate-900">Detalhamento Anual (seleção)</h2>
+              <h2 className="font-semibold text-brand-ink">Detalhamento Anual (seleção)</h2>
             </CardHeader>
             <CardBody className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50">
+                    <tr className="border-b border-slate-100 bg-brand-cream">
                       {['Ano', 'Economia (R$)', 'Saldo Acumulado', 'Valor Presente', 'Saldo Desc.'].map(h => (
-                        <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">
+                        <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-brand-muted uppercase">
                           {h}
                         </th>
                       ))}
@@ -259,15 +259,15 @@ export default function SimulacaoFinanceira() {
                     {resultado.fluxo_caixa
                       .filter((_, i) => i % 5 === 0 || i === 0 || i === resultado.fluxo_caixa.length - 1)
                       .map(f => (
-                        <tr key={f.ano} className="border-b border-slate-50 hover:bg-slate-50">
-                          <td className="px-4 py-2.5 font-medium text-slate-900">{f.ano}º</td>
+                        <tr key={f.ano} className="border-b border-slate-50 hover:bg-brand-cream">
+                          <td className="px-4 py-2.5 font-medium text-brand-ink">{f.ano}º</td>
                           <td className="px-4 py-2.5 text-emerald-700">
                             R$ {f.economia.toLocaleString('pt-BR')}
                           </td>
                           <td className={`px-4 py-2.5 font-medium ${f.saldoAcumulado >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                             R$ {f.saldoAcumulado.toLocaleString('pt-BR')}
                           </td>
-                          <td className="px-4 py-2.5 text-slate-500">
+                          <td className="px-4 py-2.5 text-brand-muted">
                             R$ {f.valorPresente.toLocaleString('pt-BR')}
                           </td>
                           <td className={`px-4 py-2.5 ${f.saldoDescontado >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
@@ -284,7 +284,7 @@ export default function SimulacaoFinanceira() {
           {/* Interpretação */}
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-slate-900">Interpretação dos Resultados</h2>
+              <h2 className="font-semibold text-brand-ink">Interpretação dos Resultados</h2>
             </CardHeader>
             <CardBody className="space-y-2 text-sm">
               <div className="flex items-start gap-2">

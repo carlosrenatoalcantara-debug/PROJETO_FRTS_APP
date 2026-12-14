@@ -38,7 +38,7 @@ const CORES_SELECT_STATUS = {
   amarelo:  'bg-amber-100 text-amber-700',
   vermelho: 'bg-red-100 text-red-700',
   azul:     'bg-blue-100 text-blue-700',
-  cinza:    'bg-slate-100 text-slate-600',
+  cinza:    'bg-slate-100 text-brand-muted',
   laranja:  'bg-orange-100 text-orange-700',
 }
 
@@ -279,7 +279,7 @@ export default function ProjetosEVDetalhes() {
   if (carregando) {
     return (
       <div className="flex items-center justify-center h-96">
-        <p className="text-slate-500">Carregando projeto...</p>
+        <p className="text-brand-muted">Carregando projeto...</p>
       </div>
     )
   }
@@ -415,12 +415,12 @@ export default function ProjetosEVDetalhes() {
 
   const linhaResumo = (label, valor, bold) => (
     <div className={`flex justify-between text-sm ${bold ? 'font-bold border-t border-slate-300 pt-1' : ''}`}>
-      <span className={bold ? 'text-slate-900' : 'text-slate-500'}>{label}</span>
+      <span className={bold ? 'text-brand-ink' : 'text-brand-muted'}>{label}</span>
       <span className={`font-mono ${bold ? 'text-emerald-700' : ''}`}>{valor}</span>
     </div>
   )
   const Campo = ({ rotulo, valor }) => (
-    <div><p className="text-sm text-slate-500">{rotulo}</p><p className="text-lg font-medium text-slate-900">{valor}</p></div>
+    <div><p className="text-sm text-brand-muted">{rotulo}</p><p className="text-lg font-medium text-brand-ink">{valor}</p></div>
   )
 
   return (
@@ -435,8 +435,8 @@ export default function ProjetosEVDetalhes() {
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">{nome}</h1>
-          <p className="text-slate-500 mt-1">ID: {id_projeto} · {tipoCarregamento} · Atualizado {dataAtualizacao}</p>
+          <h1 className="text-3xl font-bold text-brand-ink">{nome}</h1>
+          <p className="text-brand-muted mt-1">ID: {id_projeto} · {tipoCarregamento} · Atualizado {dataAtualizacao}</p>
         </div>
         {/* FEATURE-008: status editável DIRETO aqui — sem precisar voltar pro wizard.
             Mesmo campo/enum do seletor da etapa 3 (fonte única). */}
@@ -470,7 +470,7 @@ export default function ProjetosEVDetalhes() {
 
       {/* 1 · CLIENTE (dossiê — BUG-020) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><User size={16} className="text-blue-500" /> Cliente</h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><User size={16} className="text-blue-500" /> Cliente</h2></CardHeader>
         <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Campo rotulo="Nome" valor={clienteNome} />
           <Campo rotulo="CPF/CNPJ" valor={clienteObj?.cpf_cnpj || clienteObj?.cpf || clienteObj?.cnpj || 'N/A'} />
@@ -482,7 +482,7 @@ export default function ProjetosEVDetalhes() {
 
       {/* 2 · CONCESSIONÁRIA (dossiê — BUG-020) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Zap size={16} className="text-blue-500" /> Concessionária</h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Zap size={16} className="text-blue-500" /> Concessionária</h2></CardHeader>
         <CardBody className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Campo rotulo="Nome" valor={clienteObj?.distribuidora || projeto?.concessionaria || 'N/A'} />
           <Campo rotulo="Unidade Consumidora (UC)" valor={clienteObj?.numero_cliente || clienteObj?.codigo_instalacao || 'N/A'} />
@@ -496,7 +496,7 @@ export default function ProjetosEVDetalhes() {
 
       {/* 2b · IMÓVEL / LOCAL DA INSTALAÇÃO (dossiê — BUG-020) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><MapPin size={16} className="text-blue-500" /> Imóvel / Local da instalação</h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><MapPin size={16} className="text-blue-500" /> Imóvel / Local da instalação</h2></CardHeader>
         <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Campo rotulo="Tipo" valor={projeto?.tipo_instalacao || projeto?.ambiente || 'N/A'} />
           <Campo rotulo="Endereço" valor={projeto?.endereco_completo || clienteObj?.endereco_completo || 'N/A'} />
@@ -509,7 +509,7 @@ export default function ProjetosEVDetalhes() {
       {/* 3 · DADOS DO CARREGADOR */}
       {carregador && (
         <Card>
-          <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Zap size={16} className="text-blue-500" /> Dados do carregador</h2></CardHeader>
+          <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Zap size={16} className="text-blue-500" /> Dados do carregador</h2></CardHeader>
           <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Campo rotulo="Tipo" valor={carregador.tipo === 'AC_Mono' ? 'AC Monofásico' : carregador.tipo === 'AC_Tri' ? 'AC Trifásico' : (carregador.tipo || 'N/A')} />
             <Campo rotulo="Potência" valor={`${carregador.potencia_kw || 0} kW`} />
@@ -525,7 +525,7 @@ export default function ProjetosEVDetalhes() {
 
       {/* 4 · ENGENHARIA */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Ruler size={16} className="text-blue-500" /> Engenharia</h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Ruler size={16} className="text-blue-500" /> Engenharia</h2></CardHeader>
         <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Campo rotulo="Comprimento do percurso" valor={projeto?.comprimento_cabo_m != null ? `${projeto.comprimento_cabo_m} m` : 'N/A'} />
           <Campo rotulo="Pontos de recarga" valor={projeto?.quantidade_pontos ?? (projeto?.carregadores?.length || 0)} />
@@ -537,7 +537,7 @@ export default function ProjetosEVDetalhes() {
       {/* 5 · CÁLCULOS NBR */}
       {Object.keys(calculos).length > 0 && (
         <Card>
-          <CardHeader><h2 className="font-semibold text-slate-900">Cálculos (NBR)</h2></CardHeader>
+          <CardHeader><h2 className="font-semibold text-brand-ink">Cálculos (NBR)</h2></CardHeader>
           <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Campo rotulo="Corrente Projeto" valor={`${calculos.corrente_projeto_a || 0} A`} />
             <Campo rotulo="Corrente Máxima" valor={`${calculos.corrente_maxima_a || 0} A`} />
@@ -551,10 +551,10 @@ export default function ProjetosEVDetalhes() {
 
       {/* 6 · EQUIPAMENTOS */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Package size={16} className="text-blue-500" /> Equipamentos <span className="text-slate-400 font-normal text-sm">({brl(resumo.subtotal_equipamentos)})</span></h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Package size={16} className="text-blue-500" /> Equipamentos <span className="text-slate-400 font-normal text-sm">({brl(resumo.subtotal_equipamentos)})</span></h2></CardHeader>
         <CardBody>
           {equipamentos.length === 0 ? <p className="text-slate-400 text-sm">Nenhum equipamento.</p> : (
-            <ul className="text-sm text-slate-600 divide-y divide-slate-100">
+            <ul className="text-sm text-brand-muted divide-y divide-slate-100">
               {equipamentos.map((it, i) => (
                 <li key={i} className="flex justify-between py-1"><span>{it.descricao} <span className="text-slate-400">· {it.quantidade} {it.unidade}</span></span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
               ))}
@@ -565,12 +565,12 @@ export default function ProjetosEVDetalhes() {
 
       {/* 7 · MATERIAIS — respeita o detalhamento (FEATURE-002 ITEM 3) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Wrench size={16} className="text-blue-500" /> Materiais <span className="text-slate-400 font-normal text-sm">({brl(resumo.materiais_com_margem)})</span></h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Wrench size={16} className="text-blue-500" /> Materiais <span className="text-slate-400 font-normal text-sm">({brl(resumo.materiais_com_margem)})</span></h2></CardHeader>
         <CardBody>
           {!mostrarDetalhes ? (
             <div className="flex justify-between text-sm text-slate-700"><span>Materiais</span><span className="font-mono font-semibold">{brl(resumo.materiais_com_margem)}</span></div>
           ) : materiais.length === 0 ? <p className="text-slate-400 text-sm">Nenhum material.</p> : (
-            <ul className="text-sm text-slate-600 divide-y divide-slate-100">
+            <ul className="text-sm text-brand-muted divide-y divide-slate-100">
               {materiais.map((it, i) => (
                 <li key={i} className="flex justify-between py-1"><span>{it.descricao} <span className="text-slate-400">· {it.quantidade} {it.unidade}</span></span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
               ))}
@@ -581,10 +581,10 @@ export default function ProjetosEVDetalhes() {
 
       {/* 8 · SERVIÇOS */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Wrench size={16} className="text-blue-500" /> Serviços <span className="text-slate-400 font-normal text-sm">({brl(resumo.subtotal_servicos)})</span></h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Wrench size={16} className="text-blue-500" /> Serviços <span className="text-slate-400 font-normal text-sm">({brl(resumo.subtotal_servicos)})</span></h2></CardHeader>
         <CardBody>
           {servicos.length === 0 ? <p className="text-slate-400 text-sm">Nenhum serviço.</p> : (
-            <ul className="text-sm text-slate-600 divide-y divide-slate-100">
+            <ul className="text-sm text-brand-muted divide-y divide-slate-100">
               {servicos.map((it, i) => (
                 <li key={i} className="flex justify-between py-1"><span>{it.descricao}</span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
               ))}
@@ -595,7 +595,7 @@ export default function ProjetosEVDetalhes() {
 
       {/* 9 · RESUMO FINANCEIRO — composição FEATURE-002 (margem só materiais + impostos) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><DollarSign size={16} className="text-emerald-600" /> Resumo Financeiro</h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><DollarSign size={16} className="text-emerald-600" /> Resumo Financeiro</h2></CardHeader>
         <CardBody className="space-y-1 max-w-md">
           {linhaResumo('Equipamentos', brl(resumo.subtotal_equipamentos))}
           {linhaResumo('Materiais', brl(resumo.subtotal_materiais))}
@@ -610,7 +610,7 @@ export default function ProjetosEVDetalhes() {
 
       {/* RESPONSÁVEL TÉCNICO (dossiê — BUG-020) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-slate-900"><User size={16} className="text-blue-500" /> Responsável Técnico</h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><User size={16} className="text-blue-500" /> Responsável Técnico</h2></CardHeader>
         <CardBody className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Campo rotulo="Empresa" valor={empresaCfg?.empresa_config?.nomeFantasia || empresaCfg?.empresa_config?.razaoSocial || 'N/A'} />
           <Campo rotulo="Responsável" valor={projeto?.tecnico?.nome || empresaCfg?.responsavel_tecnico?.nome || 'N/A'} />
@@ -621,10 +621,10 @@ export default function ProjetosEVDetalhes() {
 
       {/* 10 · UNIFILAR — somente exibir (read-only). Nenhuma edição/melhoria. */}
       <Card>
-        <CardHeader><h2 className="font-semibold text-slate-900">Unifilar</h2></CardHeader>
+        <CardHeader><h2 className="font-semibold text-brand-ink">Unifilar</h2></CardHeader>
         <CardBody>
           {unifilarSVG ? (
-            <div className="border border-slate-200 rounded-lg overflow-auto bg-white" style={{ maxHeight: 520 }}
+            <div className="border border-brand-line rounded-lg overflow-auto bg-white" style={{ maxHeight: 520 }}
               dangerouslySetInnerHTML={{ __html: unifilarSVG }} />
           ) : <p className="text-slate-400 text-sm">Unifilar indisponível.</p>}
         </CardBody>
@@ -635,20 +635,20 @@ export default function ProjetosEVDetalhes() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg shadow-2xl w-full h-[90vh] max-w-6xl flex flex-col">
             {/* Header do Modal */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-slate-900">Editor de Diagrama Técnico</h2>
+            <div className="flex items-center justify-between p-4 border-b border-brand-line">
+              <h2 className="text-xl font-bold text-brand-ink">Editor de Diagrama Técnico</h2>
               <button
                 onClick={fecharEditorDiagrama}
                 className="p-1 hover:bg-slate-100 rounded-lg transition-colors"
                 title="Fechar editor"
               >
-                <X size={24} className="text-slate-600" />
+                <X size={24} className="text-brand-muted" />
               </button>
             </div>
 
             {/* Conteúdo do Modal — altura concreta para o React Flow medir o canvas
                 (sem altura, RF não posiciona handles e as edges não renderizam). */}
-            <div className="flex-1 overflow-hidden bg-slate-50" style={{ minHeight: 0, height: '70vh' }}>
+            <div className="flex-1 overflow-hidden bg-brand-cream" style={{ minHeight: 0, height: '70vh' }}>
               <InteractiveDiagram
                 initial={editorInitial}
                 canonical={editorCanonical}
@@ -659,7 +659,7 @@ export default function ProjetosEVDetalhes() {
             </div>
 
             {/* Footer do Modal */}
-            <div className="flex items-center justify-between p-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between p-4 border-t border-brand-line bg-brand-cream">
               <div className="flex gap-2">
                 <Button
                   variante="fantasma"

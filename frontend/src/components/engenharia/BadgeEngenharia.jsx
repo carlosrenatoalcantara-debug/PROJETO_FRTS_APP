@@ -26,7 +26,7 @@ export default function BadgeEngenharia({ payload, chave, mostrarBotao = true })
   const podeCorrigir = mostrarBotao && item.substituivel && podeSubstituir(perfil)
   return (
     <span className="inline-flex items-center gap-1" title={tip} data-status={item.status}>
-      <span className={`text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap ${COR[b.cor] || 'bg-slate-100 text-slate-500'}`}>
+      <span className={`text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap ${COR[b.cor] || 'bg-slate-100 text-brand-muted'}`}>
         {b.emoji} {b.label}
       </span>
       {podeCorrigir && (

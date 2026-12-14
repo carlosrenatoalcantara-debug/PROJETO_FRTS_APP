@@ -180,9 +180,9 @@ export default function EtapaProjeto() {
     }
   }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+  if (!projeto) return <p className="p-6 text-sm text-brand-muted">Projeto não encontrado.</p>
 
   // Cliente e Cidade/UF não se repetem aqui: o nome está em "Dados do
   // cliente" e o local da instalação nos campos editáveis logo abaixo.
@@ -211,9 +211,9 @@ export default function EtapaProjeto() {
           cadastro não aparece: o endereço e a UC que valem são os da
           instalação, no projeto abaixo — evita confusão (2026-12-08). */}
       {cliente && (
-        <div className="rounded border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-            <h3 className="text-sm font-semibold text-slate-900">Dados do cliente</h3>
+        <div className="rounded border border-brand-line bg-white">
+          <div className="flex items-center justify-between border-b border-brand-line px-4 py-2">
+            <h3 className="text-sm font-semibold text-brand-ink">Dados do cliente</h3>
             {cliente._id && (
               <Link to={`/clientes/${cliente._id}`} className="text-xs font-medium text-orange-700 underline">
                 Abrir / editar cadastro do cliente
@@ -223,8 +223,8 @@ export default function EtapaProjeto() {
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 px-4 py-3 text-sm sm:grid-cols-2">
             {dadosCliente.map(([k, v, largo]) => (
               <div key={k} className={largo ? 'sm:col-span-2' : ''}>
-                <dt className="text-[11px] uppercase tracking-wide text-slate-500">{k}</dt>
-                <dd className={v ? 'font-medium text-slate-900' : 'text-amber-700'}>{v || 'não informado'}</dd>
+                <dt className="text-[11px] uppercase tracking-wide text-brand-muted">{k}</dt>
+                <dd className={v ? 'font-medium text-brand-ink' : 'text-amber-700'}>{v || 'não informado'}</dd>
               </div>
             ))}
           </dl>
@@ -232,18 +232,18 @@ export default function EtapaProjeto() {
       )}
 
       <div className="mt-6 rounded border border-slate-300 bg-white">
-        <h2 className="border-b border-slate-200 px-4 py-2 text-sm font-semibold text-slate-900">Projeto</h2>
+        <h2 className="border-b border-brand-line px-4 py-2 text-sm font-semibold text-brand-ink">Projeto</h2>
         <dl className="divide-y divide-slate-200 text-sm">
           {identificacao.map(([k, v]) => (
             <div key={k} className="flex gap-2 px-4 py-2">
-              <dt className="w-48 shrink-0 text-slate-500">{k}</dt>
-              <dd className="text-slate-900">{v || '—'}</dd>
+              <dt className="w-48 shrink-0 text-brand-muted">{k}</dt>
+              <dd className="text-brand-ink">{v || '—'}</dd>
             </div>
           ))}
         </dl>
-      <form onSubmit={salvar} className="border-t border-slate-200 p-4">
-        <h3 className="text-sm font-semibold text-slate-900">Local da instalação e dados técnicos</h3>
-        <p className="mt-1 text-xs text-slate-500">
+      <form onSubmit={salvar} className="border-t border-brand-line p-4">
+        <h3 className="text-sm font-semibold text-brand-ink">Local da instalação e dados técnicos</h3>
+        <p className="mt-1 text-xs text-brand-muted">
           Campo em branco significa não informado — nenhum valor é assumido.
           UC e endereço são os da instalação deste projeto (podem diferir do cadastro do cliente).
         </p>
@@ -251,7 +251,7 @@ export default function EtapaProjeto() {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {CAMPOS.map((campo) => (
             <label key={campo.chave} className={`text-sm ${campo.largo ? 'sm:col-span-2' : ''}`}>
-              <span className="text-slate-600">{campo.rotulo}</span>
+              <span className="text-brand-muted">{campo.rotulo}</span>
               {campo.tipo === 'opcoes' ? (
                 <select
                   aria-label={campo.rotulo}
@@ -273,7 +273,7 @@ export default function EtapaProjeto() {
                 />
               )}
               {campo.ajuda && (
-                <span className="mt-1 block text-xs text-slate-500">{campo.ajuda}</span>
+                <span className="mt-1 block text-xs text-brand-muted">{campo.ajuda}</span>
               )}
               {campo.chave === 'tensao_v' && tensaoDerivada && (
                 <span className="mt-1 block text-xs text-amber-700" data-testid="tensao-derivada">
@@ -292,7 +292,7 @@ export default function EtapaProjeto() {
                 </span>
               )}
               {campo.chave === 'tensao_v' && !sugestaoTensao.valor && !valores.tensao_v && (
-                <span className="mt-1 block text-xs text-slate-500">
+                <span className="mt-1 block text-xs text-brand-muted">
                   Não informada e sem regra para derivar — nenhum valor é assumido.
                 </span>
               )}
@@ -324,13 +324,13 @@ export default function EtapaProjeto() {
             <button
               type="button"
               onClick={() => { setRascunho(null); setErroSalvar(null) }}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
             >
               Descartar alterações
             </button>
           )}
           {alterados.length > 0 && (
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-brand-muted">
               {alterados.length} campo(s) alterado(s)
             </span>
           )}

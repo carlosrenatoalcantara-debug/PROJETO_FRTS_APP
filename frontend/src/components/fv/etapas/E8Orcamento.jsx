@@ -28,40 +28,40 @@ import { resolverTensaoRede } from '../../../utils/tensaoRede'
 function LinhaResumo({ rotulo, valor }) {
   return (
     <div className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0 text-sm">
-      <span className="text-slate-500">{rotulo}</span>
-      <span className="font-semibold text-slate-900">{valor ?? '—'}</span>
+      <span className="text-brand-muted">{rotulo}</span>
+      <span className="font-semibold text-brand-ink">{valor ?? '—'}</span>
     </div>
   )
 }
 
 function CardEquipSelecionado({ icone: Icone, titulo, item, qtd, precoUnitario, setPrecoUnitario, total }) {
   return (
-    <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
+    <div className="p-4 bg-white border border-brand-line rounded-xl space-y-3">
       <div className="flex items-center gap-2">
         <Icone size={15} className="text-primary-600" style={{ color: 'var(--cor-primaria)' }} />
-        <span className="text-xs font-semibold text-slate-500 uppercase">{titulo}</span>
+        <span className="text-xs font-semibold text-brand-muted uppercase">{titulo}</span>
       </div>
-      <p className="font-semibold text-slate-900">{item.marca} {item.modelo}</p>
+      <p className="font-semibold text-brand-ink">{item.marca} {item.modelo}</p>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div>
-          <p className="text-xs text-slate-500">Quantidade</p>
-          <p className="font-medium text-slate-900">{qtd} unid.</p>
+          <p className="text-xs text-brand-muted">Quantidade</p>
+          <p className="font-medium text-brand-ink">{qtd} unid.</p>
         </div>
         <div>
-          <p className="text-xs text-slate-500">Preço unitário</p>
+          <p className="text-xs text-brand-muted">Preço unitário</p>
           <input
             type="number"
             value={precoUnitario}
             onChange={(e) => setPrecoUnitario(Number(e.target.value))}
             placeholder="0.00"
-            className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest"
             step="0.01"
             min="0"
           />
         </div>
       </div>
       <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-        <span className="text-xs text-slate-500">Subtotal</span>
+        <span className="text-xs text-brand-muted">Subtotal</span>
         <Badge cor="verde">R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Badge>
       </div>
     </div>
@@ -515,8 +515,8 @@ export default function E8Orcamento() {
           </div>
         </div>
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Proposta salva!</h2>
-          <p className="text-slate-500 mt-1">
+          <h2 className="text-xl font-bold text-brand-ink">Proposta salva!</h2>
+          <p className="text-brand-muted mt-1">
             O projeto <strong>{dadosCliente.nomeProjeto || `Sistema FV ${dim.potenciaRealKwp} kWp`}</strong>{' '}
             foi persistido com todos os dados no banco.
           </p>
@@ -526,7 +526,7 @@ export default function E8Orcamento() {
         </div>
 
         {/* FV-10: ações de compartilhamento */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4 text-left">
+        <div className="bg-brand-cream border border-brand-line rounded-xl p-5 space-y-4 text-left">
           <p className="text-sm font-semibold text-slate-700 text-center">Compartilhar proposta</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -541,7 +541,7 @@ export default function E8Orcamento() {
             )}
             <button
               onClick={abrirEmail}
-              className="flex items-center justify-center gap-2 px-4 py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl text-sm font-medium transition-colors"
+              className="flex items-center justify-center gap-2 px-4 py-3 bg-brand-forest hover:bg-brand-forestHover text-white rounded-xl text-sm font-medium transition-colors"
             >
               <Mail size={18} />
               E-mail
@@ -555,7 +555,7 @@ export default function E8Orcamento() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-brand-line">
             <Button variante="secundario" icone={Download} onClick={baixarPdf} carregando={gerando} className="w-full justify-center">
               Orçamento PDF
             </Button>
@@ -618,7 +618,7 @@ export default function E8Orcamento() {
         </div>
 
         <button
-          className="text-sm text-slate-400 hover:text-slate-600"
+          className="text-sm text-slate-400 hover:text-brand-muted"
           onClick={() => {
             if (typeof resetar === 'function') resetar()
             else dispatch({ type: 'RESETAR' })
@@ -633,20 +633,20 @@ export default function E8Orcamento() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Orçamento</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Orçamento</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Resumo completo do sistema para{' '}
           <strong>{dadosCliente.nomeCliente || '—'}</strong>.
         </p>
       </div>
 
       {/* P1-FV-COMMERCIAL-KIT-FIRST-01: seletor de modo (Kit = padrão) */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+      <div className="inline-flex rounded-xl border border-brand-line bg-brand-cream p-1">
         <button
           type="button"
           onClick={() => setModoOrcamento('kit')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            isKit ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            isKit ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-slate-700'
           }`}
         >
           <Package size={15} /> Orçamento por Kit
@@ -655,7 +655,7 @@ export default function E8Orcamento() {
           type="button"
           onClick={() => setModoOrcamento('detalhado')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            !isKit ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            !isKit ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-slate-700'
           }`}
         >
           <Layers size={15} /> Orçamento detalhado
@@ -664,8 +664,8 @@ export default function E8Orcamento() {
 
       {/* Resumo */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Dados Técnicos</p>
+        <div className="bg-brand-cream border border-brand-line rounded-xl p-5">
+          <p className="text-xs font-semibold text-brand-muted uppercase mb-3">Dados Técnicos</p>
           <LinhaResumo rotulo="Cliente"              valor={dadosCliente.nomeCliente} />
           <LinhaResumo rotulo="Projeto"              valor={dadosCliente.nomeProjeto || `Sistema FV ${dim.potenciaRealKwp} kWp`} />
           <LinhaResumo rotulo="Localização"          valor={localizacao.cidadeEstado || localizacao.endereco} />
@@ -688,16 +688,16 @@ export default function E8Orcamento() {
           <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-1.5">
             <div className="flex items-center gap-2">
               <Layers size={15} className="text-emerald-600" />
-              <p className="text-xs font-semibold text-slate-500 uppercase">Resumo por arranjo · fonte única (E7)</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase">Resumo por arranjo · fonte única (E7)</p>
             </div>
             {totaisArranjos.porArranjo.map((a, i) => (
               <div key={i} className="flex items-center justify-between text-sm border-b border-slate-100 last:border-0 py-1">
                 <span className="text-slate-700 font-medium">{a.rotulo}</span>
-                <span className="text-slate-500 font-mono text-xs">{a.modulos} mód · {a.inversores} inv · {a.kwp} kWp</span>
+                <span className="text-brand-muted font-mono text-xs">{a.modulos} mód · {a.inversores} inv · {a.kwp} kWp</span>
               </div>
             ))}
             <div className="flex items-center justify-between text-sm font-semibold pt-1">
-              <span className="text-slate-900">Total</span>
+              <span className="text-brand-ink">Total</span>
               <span className="text-emerald-700 font-mono">{dim.numPaineis} mód · {dim.numInversores} inv · {dim.potenciaRealKwp} kWp</span>
             </div>
           </div>
@@ -705,10 +705,10 @@ export default function E8Orcamento() {
 
         {isKit ? (
           /* P1-FV-COMMERCIAL-KIT-FIRST-01: formulário do Kit (modo padrão) */
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="bg-white border border-brand-line rounded-xl p-5 space-y-3">
             <div className="flex items-center gap-2">
               <Package size={15} className="text-primary-600" style={{ color: 'var(--cor-primaria)' }} />
-              <p className="text-xs font-semibold text-slate-500 uppercase">Kit fechado</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase">Kit fechado</p>
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedor</label>
@@ -716,7 +716,7 @@ export default function E8Orcamento() {
                 type="text" value={kitFornecedor}
                 onChange={(e) => setKitFornecedor(e.target.value)}
                 placeholder="Ex.: Aldo, Edeltec, Soulen…"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -724,25 +724,25 @@ export default function E8Orcamento() {
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Valor do Kit (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitValor}
                   onChange={(e) => setKitValor(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Frete (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitFrete}
                   onChange={(e) => setKitFrete(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Projeto (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitProjeto}
                   onChange={(e) => setKitProjeto(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Mão de obra (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitMaoObra}
                   onChange={(e) => setKitMaoObra(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
             </div>
             <div>
@@ -750,12 +750,12 @@ export default function E8Orcamento() {
               <textarea value={kitObservacoes} rows={2}
                 onChange={(e) => setKitObservacoes(e.target.value)}
                 placeholder="Condições, prazo de entrega, garantia…"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             </div>
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-slate-500 uppercase">Equipamentos</p>
+            <p className="text-xs font-semibold text-brand-muted uppercase">Equipamentos</p>
             {painel && (
               <CardEquipSelecionado
                 icone={Sun} titulo="Módulo FV" item={painel}
@@ -789,7 +789,7 @@ export default function E8Orcamento() {
 
       {/* Campos editáveis - Mão de obra e Cabos (modo DETALHADO) */}
       {!isKit && (
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+        <div className="p-4 bg-brand-cream border border-brand-line rounded-xl space-y-3">
           <p className="text-sm font-semibold text-slate-700">Custos Adicionais</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -798,11 +798,11 @@ export default function E8Orcamento() {
                 type="number"
                 value={maoDeTrabaho}
                 onChange={(e) => setMaoDeTrabaho(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 step="0.01"
                 min="0"
               />
-              <p className="text-xs text-slate-500 mt-1">Total: R$ {subtotalMaoDeTrabaho.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              <p className="text-xs text-brand-muted mt-1">Total: R$ {subtotalMaoDeTrabaho.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">Cabos e proteções (R$)</label>
@@ -810,7 +810,7 @@ export default function E8Orcamento() {
                 type="number"
                 value={cabosProtecao}
                 onChange={(e) => setCabosProtecao(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 step="0.01"
                 min="0"
               />
@@ -820,7 +820,7 @@ export default function E8Orcamento() {
       )}
 
       {/* P1-FV-COMMERCIAL-KIT-FIRST-01: itens adicionais (ambos os modos) */}
-      <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+      <div className="p-4 bg-brand-cream border border-brand-line rounded-xl space-y-3">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-slate-700">Itens adicionais</p>
           <Button variante="secundario" icone={Plus} onClick={adicionarItem} className="text-xs py-1.5">
@@ -828,7 +828,7 @@ export default function E8Orcamento() {
           </Button>
         </div>
         {itensAdicionais.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-brand-muted">
             Ex.: ampliação, inversor adicional, módulos adicionais, estrutura, BESS, adequação elétrica.
           </p>
         ) : (
@@ -836,31 +836,31 @@ export default function E8Orcamento() {
             {itensAdicionais.map((item, i) => {
               const subtotal = (Number(item.quantidade) || 0) * (Number(item.valor) || 0)
               return (
-                <div key={i} className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-lg p-3">
+                <div key={i} className="grid grid-cols-12 gap-2 items-end bg-white border border-brand-line rounded-lg p-3">
                   <div className="col-span-12 sm:col-span-5">
-                    <label className="text-xs text-slate-500 block mb-1">Descrição</label>
+                    <label className="text-xs text-brand-muted block mb-1">Descrição</label>
                     <input type="text" value={item.descricao}
                       onChange={(e) => atualizarItem(i, { descricao: e.target.value })}
                       placeholder="Ex.: Inversor adicional 5kW"
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                   </div>
                   <div className="col-span-4 sm:col-span-2">
-                    <label className="text-xs text-slate-500 block mb-1">Qtd</label>
+                    <label className="text-xs text-brand-muted block mb-1">Qtd</label>
                     <input type="number" min="0" step="1" value={item.quantidade}
                       onChange={(e) => atualizarItem(i, { quantidade: Number(e.target.value) })}
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                   </div>
                   <div className="col-span-4 sm:col-span-2">
-                    <label className="text-xs text-slate-500 block mb-1">Valor (R$)</label>
+                    <label className="text-xs text-brand-muted block mb-1">Valor (R$)</label>
                     <input type="number" min="0" step="0.01" value={item.valor}
                       onChange={(e) => atualizarItem(i, { valor: Number(e.target.value) })}
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                   </div>
                   <div className="col-span-3 sm:col-span-2">
-                    <label className="text-xs text-slate-500 block mb-1">Tipo</label>
+                    <label className="text-xs text-brand-muted block mb-1">Tipo</label>
                     <select value={item.tipo}
                       onChange={(e) => atualizarItem(i, { tipo: e.target.value })}
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
                       <option value="material">Material</option>
                       <option value="servico">Serviço</option>
                     </select>
@@ -871,7 +871,7 @@ export default function E8Orcamento() {
                       <Trash2 size={16} />
                     </button>
                   </div>
-                  <div className="col-span-12 text-right text-xs text-slate-500">
+                  <div className="col-span-12 text-right text-xs text-brand-muted">
                     Subtotal: R$ {subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
@@ -955,7 +955,7 @@ export default function E8Orcamento() {
             R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-brand-muted">
           {isKit
             ? '* Kit fechado do fornecedor. Itens adicionais e serviços somados ao total de venda.'
             : '* Composição detalhada item a item. Confira projeto elétrico, ART e homologação nos serviços.'}
@@ -996,7 +996,7 @@ export default function E8Orcamento() {
       )}
 
       {/* Entregáveis técnicos/comerciais — FV-10 */}
-      <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+      <div className="p-4 bg-brand-cream border border-brand-line rounded-xl space-y-3">
         <p className="text-sm font-semibold text-slate-700">Entregáveis</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Button variante="secundario" icone={GitBranch} onClick={baixarUnifilar} carregando={gerandoUnifilar} disabled={!painel || !inversor} className="w-full justify-center">
@@ -1016,14 +1016,14 @@ export default function E8Orcamento() {
           )}
           <button
             onClick={abrirEmail}
-            className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-colors w-full"
+            className="flex items-center justify-center gap-2 px-4 py-2 bg-brand-forest hover:bg-brand-forestHover text-white rounded-lg text-sm font-medium transition-colors w-full"
           >
             <Mail size={16} />
             Enviar por E-mail
           </button>
         </div>
         {(!painel || !inversor) && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-brand-muted">
             ⚠️ Selecione painel e inversor na etapa anterior para habilitar o unifilar.
           </p>
         )}

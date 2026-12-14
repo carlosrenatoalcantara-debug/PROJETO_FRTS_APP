@@ -23,10 +23,10 @@ export default function MemorialCalculo({ dados }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <FileText size={18} className="text-slate-600" />
+          <FileText size={18} className="text-brand-muted" />
           <div>
-            <h3 className="font-semibold text-slate-900">Memorial Descritivo e de Cálculo</h3>
-            <p className="text-xs text-slate-500">ABNT NBR 16690:2019 · gerado automaticamente</p>
+            <h3 className="font-semibold text-brand-ink">Memorial Descritivo e de Cálculo</h3>
+            <p className="text-xs text-brand-muted">ABNT NBR 16690:2019 · gerado automaticamente</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -43,8 +43,8 @@ export default function MemorialCalculo({ dados }) {
         ⚠️ Modelo orientativo. Revisar e assinar com CREA ativo antes de submeter à concessionária.
       </div>
 
-      <pre className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-xs font-mono
-                      text-slate-800 whitespace-pre-wrap overflow-auto max-h-[520px] leading-relaxed">
+      <pre className="bg-brand-cream border border-brand-line rounded-xl p-5 text-xs font-mono
+                      text-brand-ink whitespace-pre-wrap overflow-auto max-h-[520px] leading-relaxed">
         {texto}
       </pre>
     </div>

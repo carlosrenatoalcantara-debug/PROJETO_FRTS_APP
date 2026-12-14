@@ -165,8 +165,8 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
       <Card className="w-full max-w-2xl my-4">
         <CardHeader className="flex items-center justify-between">
-          <h3 className="font-semibold text-slate-900">Novo Cliente</h3>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">
+          <h3 className="font-semibold text-brand-ink">Novo Cliente</h3>
+          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">
             <X size={18} />
           </button>
         </CardHeader>
@@ -206,7 +206,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4 max-h-96 overflow-y-auto">
-              <h4 className="font-semibold text-slate-900">Dados pessoais</h4>
+              <h4 className="font-semibold text-brand-ink">Dados pessoais</h4>
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   rotulo="Nome *"
@@ -244,7 +244,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
                 />
               </div>
 
-              <h4 className="font-semibold text-slate-900 mt-4">Endereço</h4>
+              <h4 className="font-semibold text-brand-ink mt-4">Endereço</h4>
               <div className="space-y-2">
                 <Input
                   rotulo="Endereço completo"
@@ -274,7 +274,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
                 </div>
               </div>
 
-              <h4 className="font-semibold text-slate-900 mt-4">Dados da conta de energia</h4>
+              <h4 className="font-semibold text-brand-ink mt-4">Dados da conta de energia</h4>
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   rotulo="Nº da unidade consumidora (antiga conta contrato)"
@@ -382,7 +382,7 @@ function CamposCliente({ formData, handleChange }) {
             name="tipo"
             value={f.tipo || 'Pessoa Física'}
             onChange={handleChange}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-400"
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
           >
             <option>Pessoa Física</option>
             <option>Pessoa Jurídica</option>
@@ -469,8 +469,8 @@ function ModalEditarCliente({ cliente, onClose, onSalvo }) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <CardHeader className="flex items-center justify-between">
-          <h3 className="font-semibold text-slate-900">Editar Cliente</h3>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">
+          <h3 className="font-semibold text-brand-ink">Editar Cliente</h3>
+          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">
             <X size={18} />
           </button>
         </CardHeader>
@@ -552,8 +552,8 @@ function ModalNovoClienteAntigo({ onClose, onSalvo }) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <CardHeader className="flex items-center justify-between">
-          <h3 className="font-semibold text-slate-900">Novo Cliente</h3>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">
+          <h3 className="font-semibold text-brand-ink">Novo Cliente</h3>
+          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">
             <X size={18} />
           </button>
         </CardHeader>
@@ -622,29 +622,29 @@ function TelaDetalhes({ cliente, onVoltar }) {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={onVoltar} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors">
+        <button onClick={onVoltar} className="p-2 rounded-lg hover:bg-slate-100 text-brand-muted transition-colors">
           <ArrowLeft size={18} />
         </button>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{cliente.nome}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{cliente.tipo}</p>
+          <h1 className="text-2xl font-bold text-brand-ink">{cliente.nome}</h1>
+          <p className="text-sm text-brand-muted mt-0.5">{cliente.tipo}</p>
         </div>
       </div>
 
       <Card>
-        <CardHeader><h2 className="font-semibold text-slate-900">Informações</h2></CardHeader>
+        <CardHeader><h2 className="font-semibold text-brand-ink">Informações</h2></CardHeader>
         <CardBody>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <p className="text-xs text-slate-500 font-semibold mb-1">Email</p>
+              <p className="text-xs text-brand-muted font-semibold mb-1">Email</p>
               <p className="text-sm flex items-center gap-1.5"><Mail size={14} />{cliente.email}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500 font-semibold mb-1">Telefone</p>
+              <p className="text-xs text-brand-muted font-semibold mb-1">Telefone</p>
               <p className="text-sm flex items-center gap-1.5"><Phone size={14} />{cliente.telefone}</p>
             </div>
             <div className="col-span-2">
-              <p className="text-xs text-slate-500 font-semibold mb-1">Cidade</p>
+              <p className="text-xs text-brand-muted font-semibold mb-1">Cidade</p>
               <p className="text-sm flex items-center gap-1.5"><MapPin size={14} />{cliente.cidade}</p>
             </div>
           </div>
@@ -662,21 +662,21 @@ function TelaDetalhes({ cliente, onVoltar }) {
           <CardHeader className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sun size={18} className="text-amber-500" />
-              <h2 className="font-semibold text-slate-900">Projetos FV</h2>
+              <h2 className="font-semibold text-brand-ink">Projetos FV</h2>
             </div>
             <Button icone={Plus} tamanho="sm" variante="primario" onClick={() => navigate('/fv/projetos')}>Novo</Button>
           </CardHeader>
           <CardBody>
             {carregando ? (
-              <p className="text-sm text-slate-500">Carregando...</p>
+              <p className="text-sm text-brand-muted">Carregando...</p>
             ) : projetosFV.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhum projeto FV</p>
+              <p className="text-sm text-brand-muted">Nenhum projeto FV</p>
             ) : (
               <div className="space-y-2">
                 {projetosFV.map((p) => (
                   <button key={p._id} onClick={() => navigate(`/fv/projetos/${p._id}`)} className="w-full text-left p-3 bg-amber-50 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors">
-                    <p className="font-medium text-slate-900">{p.nome}</p>
-                    <p className="text-xs text-slate-600 mt-1">{p.potenciaKwp} kWp · {p.status}</p>
+                    <p className="font-medium text-brand-ink">{p.nome}</p>
+                    <p className="text-xs text-brand-muted mt-1">{p.potenciaKwp} kWp · {p.status}</p>
                   </button>
                 ))}
               </div>
@@ -688,21 +688,21 @@ function TelaDetalhes({ cliente, onVoltar }) {
           <CardHeader className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Zap size={18} className="text-blue-500" />
-              <h2 className="font-semibold text-slate-900">Projetos EV</h2>
+              <h2 className="font-semibold text-brand-ink">Projetos EV</h2>
             </div>
             <Button icone={Plus} tamanho="sm" variante="primario">Novo</Button>
           </CardHeader>
           <CardBody>
             {carregando ? (
-              <p className="text-sm text-slate-500">Carregando...</p>
+              <p className="text-sm text-brand-muted">Carregando...</p>
             ) : projetosEV.length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhum projeto EV</p>
+              <p className="text-sm text-brand-muted">Nenhum projeto EV</p>
             ) : (
               <div className="space-y-2">
                 {projetosEV.map((p) => (
                   <div key={p._id} className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-                    <p className="font-medium text-slate-900">{p.nome}</p>
-                    <p className="text-xs text-slate-600 mt-1">{p.potenciaKw} kW · {p.status}</p>
+                    <p className="font-medium text-brand-ink">{p.nome}</p>
+                    <p className="text-xs text-brand-muted mt-1">{p.potenciaKw} kW · {p.status}</p>
                   </div>
                 ))}
               </div>
@@ -814,15 +814,15 @@ export default function Clientes() {
 
       <Card>
         <CardHeader>
-          <h2 className="font-semibold text-slate-900">
+          <h2 className="font-semibold text-brand-ink">
             Clientes <span className="text-slate-400 font-normal text-sm ml-1">({clientesFiltrados.length})</span>
           </h2>
         </CardHeader>
         <CardBody className="p-0">
           {carregando ? (
-            <div className="p-8 text-center text-slate-500">Carregando clientes...</div>
+            <div className="p-8 text-center text-brand-muted">Carregando clientes...</div>
           ) : clientesFiltrados.length === 0 ? (
-            <div className="p-8 text-center text-slate-500">
+            <div className="p-8 text-center text-brand-muted">
               {clientes.length === 0 ? 'Nenhum cliente cadastrado' : 'Nenhum cliente encontrado'}
             </div>
           ) : (
@@ -830,24 +830,24 @@ export default function Clientes() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100">
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Nome</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Contato</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Cidade</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipo</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Nome</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden md:table-cell">Contato</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden lg:table-cell">Cidade</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Tipo</th>
                     <th className="px-6 py-3" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {clientesFiltrados.map((c) => (
-                    <tr key={c._id} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-6 py-4 font-medium text-slate-900">{c.nome}</td>
+                    <tr key={c._id} className="hover:bg-brand-cream transition-colors">
+                      <td className="px-6 py-4 font-medium text-brand-ink">{c.nome}</td>
                       <td className="px-6 py-4 hidden md:table-cell">
-                        <div className="flex flex-col gap-1 text-slate-500">
+                        <div className="flex flex-col gap-1 text-brand-muted">
                           <span className="flex items-center gap-1.5"><Mail size={12} />{c.email}</span>
                           <span className="flex items-center gap-1.5"><Phone size={12} />{c.telefone}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-slate-500 hidden lg:table-cell">
+                      <td className="px-6 py-4 text-brand-muted hidden lg:table-cell">
                         <span className="flex items-center gap-1.5"><MapPin size={12} />{c.cidade}</span>
                       </td>
                       <td className="px-6 py-4">
@@ -886,17 +886,17 @@ export default function Clientes() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-md">
             <CardHeader className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900">Confirmar Exclusão</h3>
-              <button onClick={() => setClienteParaDeletar(null)} className="text-slate-500 hover:text-slate-700">
+              <h3 className="font-semibold text-brand-ink">Confirmar Exclusão</h3>
+              <button onClick={() => setClienteParaDeletar(null)} className="text-brand-muted hover:text-slate-700">
                 <X size={18} />
               </button>
             </CardHeader>
             <CardBody>
               <div className="space-y-4">
-                <p className="text-sm text-slate-600">
-                  Tem certeza que deseja deletar o cliente <span className="font-semibold text-slate-900">{clienteParaDeletar.nome}</span>?
+                <p className="text-sm text-brand-muted">
+                  Tem certeza que deseja deletar o cliente <span className="font-semibold text-brand-ink">{clienteParaDeletar.nome}</span>?
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-brand-muted">
                   Esta ação não pode ser desfeita.
                 </p>
                 <div className="flex gap-3 pt-4">

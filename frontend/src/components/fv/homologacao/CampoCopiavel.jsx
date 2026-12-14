@@ -28,8 +28,8 @@ export function CampoCopiavel({ rotulo, valor }) {
   return (
     <div className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{rotulo}</p>
-        <p className="text-sm text-slate-900 break-words">{texto}</p>
+        <p className="text-[11px] font-semibold text-brand-muted uppercase tracking-wide">{rotulo}</p>
+        <p className="text-sm text-brand-ink break-words">{texto}</p>
       </div>
       <button
         onClick={copiar}
@@ -62,15 +62,15 @@ export function SecaoDados({ titulo, icone: Icone, campos = [] }) {
   }
 
   return (
-    <div className="border border-slate-200 rounded-lg bg-white">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50 rounded-t-lg">
+    <div className="border border-brand-line rounded-lg bg-white">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-brand-cream rounded-t-lg">
         <div className="flex items-center gap-2">
           {Icone && <Icone size={16} className="text-indigo-600" />}
-          <h4 className="text-sm font-semibold text-slate-800">{titulo}</h4>
+          <h4 className="text-sm font-semibold text-brand-ink">{titulo}</h4>
         </div>
         <button
           onClick={copiarSecao}
-          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-brand-muted hover:text-indigo-600 hover:bg-indigo-50"
         >
           {copiado ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
           {copiado ? 'Copiado' : 'Copiar seção'}

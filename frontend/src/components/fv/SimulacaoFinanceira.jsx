@@ -110,10 +110,10 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <TrendingUp size={18} className="text-slate-600" />
+          <TrendingUp size={18} className="text-brand-muted" />
           <div>
-            <h2 className="font-semibold text-slate-900">Simulação Financeira — 25 anos</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="font-semibold text-brand-ink">Simulação Financeira — 25 anos</h2>
+            <p className="text-xs text-brand-muted mt-0.5">
               Inflação energia: {(inflacaoEnergia * 100).toFixed(0)}% a.a. · TMA: {(taxaDesconto * 100).toFixed(0)}% a.a. · Degradação: 0,5%/ano
             </p>
           </div>
@@ -123,15 +123,15 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
         {/* KPIs financeiros */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { r: 'Investimento',     v: brl(custoTotalEstimado), sub: 'estimado',           icone: DollarSign, cor: 'text-slate-600' },
+            { r: 'Investimento',     v: brl(custoTotalEstimado), sub: 'estimado',           icone: DollarSign, cor: 'text-brand-muted' },
             { r: 'TIR',             v: `${tir}% a.a.`,          sub: 'retorno real',        icone: TrendingUp, cor: tir > 20 ? 'text-emerald-600' : 'text-amber-600' },
             { r: 'VPL (25 anos)',    v: brl(vpl),                sub: `à TMA ${(taxaDesconto*100).toFixed(0)}%`, icone: BarChart2,  cor: vpl > 0 ? 'text-emerald-600' : 'text-red-500' },
             { r: 'Payback Desc.',   v: `${paybackDescontado} anos`, sub: 'valor presente',  icone: Clock,       cor: 'text-blue-600' },
           ].map(({ r, v, sub, icone: Icone, cor }) => (
-            <div key={r} className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <div key={r} className="p-4 bg-brand-cream rounded-xl border border-brand-line">
               <div className="flex items-center gap-2 mb-1">
                 <Icone size={14} className={cor} />
-                <p className="text-xs text-slate-500">{r}</p>
+                <p className="text-xs text-brand-muted">{r}</p>
               </div>
               <p className={`text-lg font-bold ${cor}`}>{v}</p>
               <p className="text-xs text-slate-400 mt-0.5">{sub}</p>
@@ -147,7 +147,7 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
             { r: 'Total 25 anos', v: brl(economiaTotal25) },
           ].map(({ r, v }) => (
             <div key={r} className="text-center p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
-              <p className="text-xs text-slate-500">{r}</p>
+              <p className="text-xs text-brand-muted">{r}</p>
               <p className="font-bold text-emerald-700 text-base mt-0.5">{v}</p>
             </div>
           ))}
@@ -155,9 +155,9 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
 
         {/* ROI bar */}
         <div className="space-y-1.5">
-          <div className="flex justify-between text-xs text-slate-500">
-            <span>ROI em 25 anos: <strong className="text-slate-800">{roi25Anos}%</strong></span>
-            <span>Payback simples: <strong className="text-slate-800">{paybackAnos} anos</strong></span>
+          <div className="flex justify-between text-xs text-brand-muted">
+            <span>ROI em 25 anos: <strong className="text-brand-ink">{roi25Anos}%</strong></span>
+            <span>Payback simples: <strong className="text-brand-ink">{paybackAnos} anos</strong></span>
           </div>
           <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
             <div className="h-full rounded-full transition-all"
@@ -191,7 +191,7 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
           <div>
             <button
               onClick={() => setMostrarFluxo(v => !v)}
-              className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors"
+              className="flex items-center gap-2 text-sm font-medium text-brand-muted hover:text-brand-ink transition-colors"
             >
               <ChevronDown size={16} className={`transition-transform ${mostrarFluxo ? 'rotate-180' : ''}`} />
               {mostrarFluxo ? 'Ocultar' : 'Ver'} fluxo de caixa acumulado
@@ -207,21 +207,21 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
                 <div className="mt-3 overflow-x-auto max-h-48">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200">
+                      <tr className="border-b border-brand-line">
                         {['Ano','Economia','Saldo Acum.','VP Economia','Saldo VP'].map(h => (
-                          <th key={h} className="text-left px-2 py-1.5 text-slate-500 font-semibold">{h}</th>
+                          <th key={h} className="text-left px-2 py-1.5 text-brand-muted font-semibold">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {fluxoAnual.filter((_, i) => i % 5 === 4 || i === 0).map(f => (
-                        <tr key={f.ano} className="border-b border-slate-50 hover:bg-slate-50">
+                        <tr key={f.ano} className="border-b border-slate-50 hover:bg-brand-cream">
                           <td className="px-2 py-1.5 font-medium">{f.ano}º</td>
                           <td className="px-2 py-1.5 text-emerald-700">R$ {f.economia.toLocaleString('pt-BR', {maximumFractionDigits:0})}</td>
                           <td className={`px-2 py-1.5 font-medium ${f.saldoAcumulado >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                             R$ {f.saldoAcumulado.toLocaleString('pt-BR', {maximumFractionDigits:0})}
                           </td>
-                          <td className="px-2 py-1.5 text-slate-500">R$ {f.valorPresente.toLocaleString('pt-BR', {maximumFractionDigits:0})}</td>
+                          <td className="px-2 py-1.5 text-brand-muted">R$ {f.valorPresente.toLocaleString('pt-BR', {maximumFractionDigits:0})}</td>
                           <td className={`px-2 py-1.5 ${f.saldoDescontado >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                             R$ {f.saldoDescontado.toLocaleString('pt-BR', {maximumFractionDigits:0})}
                           </td>

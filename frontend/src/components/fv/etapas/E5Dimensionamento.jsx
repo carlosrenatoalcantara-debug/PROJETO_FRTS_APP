@@ -166,8 +166,8 @@ export default function E5Dimensionamento() {
 
       {/* Cabeçalho */}
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Pré-Dimensionamento</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Pré-Dimensionamento</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Estimativa energética baseada no consumo e irradiância local.
           Hardware (painéis, inversores) será escolhido na etapa de equipamentos.
         </p>
@@ -184,16 +184,16 @@ export default function E5Dimensionamento() {
       {/* Resumo de entradas */}
       {temDados && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-            <p className="text-xs text-slate-500">Consumo atual</p>
-            <p className="text-xl font-bold text-slate-900">
+          <div className="p-3 bg-brand-cream rounded-lg border border-brand-line">
+            <p className="text-xs text-brand-muted">Consumo atual</p>
+            <p className="text-xl font-bold text-brand-ink">
               {consumoBase}
               <span className="text-xs font-normal ml-1 text-slate-400">kWh/mês</span>
             </p>
           </div>
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-            <p className="text-xs text-slate-500">Irradiância local</p>
-            <p className="text-xl font-bold text-slate-900">
+          <div className="p-3 bg-brand-cream rounded-lg border border-brand-line">
+            <p className="text-xs text-brand-muted">Irradiância local</p>
+            <p className="text-xl font-bold text-brand-ink">
               {irrad.toFixed(2)}
               <span className="text-xs font-normal ml-1 text-slate-400">kWh/m²/dia</span>
             </p>
@@ -234,10 +234,10 @@ export default function E5Dimensionamento() {
             <span>100% — Ideal</span>
           </div>
 
-          <div className="bg-white rounded-lg border border-blue-100 p-3 text-xs text-slate-600">
+          <div className="bg-white rounded-lg border border-blue-100 p-3 text-xs text-brand-muted">
             <p>{labelEficiencia(fatorEficiencia)}</p>
             {origemEficiencia !== 'projeto' && (
-              <p data-testid="origem-eficiencia" className="text-slate-500 mt-1">
+              <p data-testid="origem-eficiencia" className="text-brand-muted mt-1">
                 Valor inicial: {ROTULO_ORIGEM_EFICIENCIA[origemEficiencia]}.
               </p>
             )}
@@ -250,12 +250,12 @@ export default function E5Dimensionamento() {
 
       {/* Crescimento futuro da carga */}
       {temDados && (
-        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+        <div className="p-4 bg-brand-cream rounded-xl border border-brand-line space-y-4">
           <div className="flex items-center gap-2">
             <TrendingUp size={16} className="text-emerald-600" />
             <p className="text-sm font-semibold text-slate-700">Crescimento futuro da carga</p>
           </div>
-          <p className="text-xs text-slate-500 -mt-2">
+          <p className="text-xs text-brand-muted -mt-2">
             Adicione equipamentos previstos para dimensionar com folga.
           </p>
 
@@ -271,7 +271,7 @@ export default function E5Dimensionamento() {
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all select-none ${
                     sel
                       ? 'bg-emerald-100 border-emerald-400 text-emerald-800 shadow-sm'
-                      : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'
+                      : 'bg-white border-slate-300 text-brand-muted hover:border-slate-400'
                   }`}
                 >
                   {sel ? '✓ ' : '+ '}{a.label}
@@ -294,9 +294,9 @@ export default function E5Dimensionamento() {
                   placeholder="0"
                   value={crescimentoKwh}
                   onChange={e => setCrescimentoKwh(e.target.value)}
-                  className="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-400"
+                  className="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 />
-                <span className="text-sm text-slate-500">kWh/mês</span>
+                <span className="text-sm text-brand-muted">kWh/mês</span>
               </div>
             </div>
           </div>
@@ -347,19 +347,19 @@ export default function E5Dimensionamento() {
           </div>
 
           {/* Faixa de módulos */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+          <div className="p-4 bg-brand-cream border border-brand-line rounded-xl flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+              <p className="text-xs font-semibold text-brand-muted uppercase tracking-wider mb-1">
                 Faixa provável de módulos
               </p>
-              <p className="text-xl font-bold text-slate-900">
+              <p className="text-xl font-bold text-brand-ink">
                 {faixaMin === faixaMax ? faixaMin : `${faixaMin} a ${faixaMax}`} painéis
               </p>
               <p className="text-xs text-slate-400 mt-0.5">
                 Estimativa para módulos de {PAINEL_MIN_W} W a {PAINEL_MAX_W} W
               </p>
             </div>
-            <div className="text-4xl opacity-20 font-bold text-slate-600 select-none">~</div>
+            <div className="text-4xl opacity-20 font-bold text-brand-muted select-none">~</div>
           </div>
 
           {/* Aviso de hardware */}
@@ -378,10 +378,10 @@ export default function E5Dimensionamento() {
 
           {/* Detalhes colapsáveis */}
           <details className="text-sm">
-            <summary className="cursor-pointer text-slate-500 hover:text-slate-700 font-medium select-none">
+            <summary className="cursor-pointer text-brand-muted hover:text-slate-700 font-medium select-none">
               Ver detalhes do cálculo
             </summary>
-            <div className="mt-3 p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5 font-mono text-xs text-slate-600">
+            <div className="mt-3 p-4 bg-brand-cream rounded-lg border border-brand-line space-y-1.5 font-mono text-xs text-brand-muted">
               <p>Consumo base        = <strong>{consumoBase} kWh/mês</strong></p>
               {(crescimentoManual + crescimentoAparelhos) > 0 && (
                 <p>Crescimento         = +<strong>{crescimentoManual + crescimentoAparelhos} kWh/mês</strong></p>

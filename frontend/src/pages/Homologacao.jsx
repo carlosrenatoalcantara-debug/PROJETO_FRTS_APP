@@ -148,8 +148,8 @@ export default function Homologacao() {
           <ClipboardList size={20} className="text-blue-700" />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Homologação</h1>
-          <p className="text-sm text-slate-500">Documentos para conexão à rede · Lei 14.300/2022</p>
+          <h1 className="text-xl font-bold text-brand-ink">Homologação</h1>
+          <p className="text-sm text-brand-muted">Documentos para conexão à rede · Lei 14.300/2022</p>
         </div>
       </div>
 
@@ -159,7 +159,7 @@ export default function Homologacao() {
           <span className="text-sm text-slate-700 shrink-0">Carregar projeto salvo:</span>
           <select
             onChange={e => aplicarProjeto(proj.find(p => String(p.id) === e.target.value))}
-            className="flex-1 text-sm px-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-400"
+            className="flex-1 text-sm px-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
           >
             <option value="">Selecione um projeto...</option>
             {proj.map(p => (
@@ -170,12 +170,12 @@ export default function Homologacao() {
       )}
 
       {/* Formulário de dados */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-brand-line rounded-xl overflow-hidden">
         <button
           onClick={() => setExpandForm(v => !v)}
-          className="w-full flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors"
+          className="w-full flex items-center justify-between px-6 py-4 hover:bg-brand-cream transition-colors"
         >
-          <span className="font-semibold text-slate-900">Dados do Projeto</span>
+          <span className="font-semibold text-brand-ink">Dados do Projeto</span>
           <ChevronDown size={18} className={`text-slate-400 transition-transform ${expandForm ? 'rotate-180' : ''}`} />
         </button>
 
@@ -188,7 +188,7 @@ export default function Homologacao() {
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Cliente</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase mb-3">Cliente</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Input rotulo="Nome completo"     value={form.clienteNome} onChange={e => f('clienteNome', e.target.value)} />
                 <Input rotulo="CPF / CNPJ"        value={form.clienteCPF}  onChange={e => f('clienteCPF',  e.target.value)} />
@@ -198,7 +198,7 @@ export default function Homologacao() {
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Localização</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase mb-3">Localização</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Input rotulo="Endereço completo" value={form.locEndereco}     onChange={e => f('locEndereco', e.target.value)}    className="sm:col-span-2" />
                 <Input rotulo="Cidade - UF"       value={form.locCidadeEstado} onChange={e => f('locCidadeEstado', e.target.value)} />
@@ -207,7 +207,7 @@ export default function Homologacao() {
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Consumo e Rede</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase mb-3">Consumo e Rede</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Input   rotulo="Consumo mensal (kWh)" type="number" value={form.consumoMensal}  onChange={e => f('consumoMensal', e.target.value)} />
                 <Input   rotulo="Concessionária"       value={form.concessionaria}               onChange={e => f('concessionaria', e.target.value)} />
@@ -217,7 +217,7 @@ export default function Homologacao() {
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Dimensionamento</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase mb-3">Dimensionamento</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 <Input rotulo="Potência (kWp)"    type="number" value={form.potenciaRealKwp}   onChange={e => f('potenciaRealKwp', e.target.value)} />
                 <Input rotulo="Nº painéis"        type="number" value={form.numPaineis}         onChange={e => f('numPaineis', e.target.value)} />
@@ -229,7 +229,7 @@ export default function Homologacao() {
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase mb-3">Equipamentos</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase mb-3">Equipamentos</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 <Input rotulo="Painel - Marca"    value={form.painelMarca}    onChange={e => f('painelMarca', e.target.value)} />
                 <Input rotulo="Painel - Modelo"   value={form.painelModelo}   onChange={e => f('painelModelo', e.target.value)} />
@@ -244,7 +244,7 @@ export default function Homologacao() {
       </div>
 
       {/* Tabs dos documentos */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-brand-line rounded-xl overflow-hidden">
         <div className="px-5 pt-4">
           <Tabs abas={ABAS} abaAtiva={aba} onChange={setAba} />
         </div>

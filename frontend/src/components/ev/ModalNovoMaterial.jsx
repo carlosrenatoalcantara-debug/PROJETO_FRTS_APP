@@ -83,14 +83,14 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
     const numeric = a.tipo === 'number' || a.tipo === 'int'
     return (
       <div key={a.chave}>
-        <label className="block text-xs font-medium text-slate-600 mb-1">
+        <label className="block text-xs font-medium text-brand-muted mb-1">
           {a.chave}{a.unidade ? ` (${a.unidade})` : ''}
         </label>
         <input
           type={numeric ? 'number' : 'text'}
           value={attrs[a.chave] ?? ''}
           onChange={(e) => setAttr(a.chave, e.target.value)}
-          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
       </div>
     )
@@ -99,27 +99,27 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
   return (
     <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 sticky top-0 bg-white">
-          <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+        <div className="flex items-center justify-between p-4 border-b border-brand-line sticky top-0 bg-white">
+          <h3 className="flex items-center gap-2 font-semibold text-brand-ink">
             <PackagePlus size={18} className="text-emerald-600" /> Cadastrar novo material
           </h3>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-lg"><X size={20} className="text-slate-500" /></button>
+          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-lg"><X size={20} className="text-brand-muted" /></button>
         </div>
 
         <div className="p-4 space-y-3">
-          <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
+          <p className="text-[11px] text-brand-muted bg-brand-cream border border-brand-line rounded px-2 py-1.5">
             Gravado no <strong>Cadastro de Materiais</strong> (fonte única) e selecionado automaticamente no orçamento.
           </p>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Categoria</label>
+              <label className="block text-xs font-medium text-brand-muted mb-1">Categoria</label>
               <select value={categoria} onChange={(e) => setCategoria(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white">
                 {categorias.map((c) => <option key={c} value={c}>{NOME_CAT[c] || c}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Unidade</label>
+              <label className="block text-xs font-medium text-brand-muted mb-1">Unidade</label>
               <select value={unidade} onChange={(e) => setUnidade(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white">
                 {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
@@ -131,21 +131,21 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
             <p className="text-[11px] text-slate-400">Carregando atributos da categoria…</p>
           ) : (
             <div className="space-y-3">
-              <p className="text-[11px] text-slate-500 font-semibold uppercase tracking-wide">Identificação do material</p>
+              <p className="text-[11px] text-brand-muted font-semibold uppercase tracking-wide">Identificação do material</p>
               {identidade.map(inputAttr)}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Preço de referência (R$) — opcional</label>
+            <label className="block text-xs font-medium text-brand-muted mb-1">Preço de referência (R$) — opcional</label>
             <input type="number" step="0.01" min="0" value={preco} onChange={(e) => setPreco(e.target.value)}
               placeholder="0,00"
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
           </div>
           {erro && <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5">{erro}</p>}
         </div>
 
-        <div className="flex justify-end gap-2 p-4 border-t border-slate-200 bg-slate-50 sticky bottom-0">
+        <div className="flex justify-end gap-2 p-4 border-t border-brand-line bg-brand-cream sticky bottom-0">
           <button onClick={onClose} disabled={salvando}
             className="text-sm px-3 py-2 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Cancelar</button>
           <button onClick={salvar} disabled={salvando || identidade.length === 0}

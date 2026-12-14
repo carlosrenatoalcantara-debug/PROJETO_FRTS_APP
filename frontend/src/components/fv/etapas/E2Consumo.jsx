@@ -72,16 +72,16 @@ export default function E2Consumo() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Dados de Consumo</h2>
-        <p className="text-sm text-slate-500 mt-1">Preencha os dados da fatura de energia do cliente.</p>
+        <h2 className="text-lg font-semibold text-brand-ink">Dados de Consumo</h2>
+        <p className="text-sm text-brand-muted mt-1">Preencha os dados da fatura de energia do cliente.</p>
       </div>
 
       {/* Modo de entrada */}
-      <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
+      <div className="flex items-center gap-3 p-3 bg-brand-cream rounded-lg border border-brand-line">
         <button
           onClick={() => set('usarMeses', false)}
           className={`flex-1 py-2 text-sm font-medium rounded-md transition-colors ${
-            !d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-slate-500 hover:text-slate-700'
+            !d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-brand-muted hover:text-slate-700'
           }`}
         >
           Média Mensal
@@ -89,7 +89,7 @@ export default function E2Consumo() {
         <button
           onClick={() => set('usarMeses', true)}
           className={`flex-1 py-2 text-sm font-medium rounded-md transition-colors ${
-            d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-slate-500 hover:text-slate-700'
+            d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-brand-muted hover:text-slate-700'
           }`}
         >
           Por Mês (12 meses)
@@ -105,7 +105,7 @@ export default function E2Consumo() {
           </div>
           {d.mediaAnual && (
             <div className="p-3 bg-white border border-blue-300 rounded-lg">
-              <p className="text-sm text-slate-600">Média calculada:</p>
+              <p className="text-sm text-brand-muted">Média calculada:</p>
               <p className="text-2xl font-bold text-blue-600">{d.mediaAnual} kWh/mês</p>
             </div>
           )}
@@ -116,12 +116,12 @@ export default function E2Consumo() {
                 className="flex-1 flex flex-col items-center gap-1"
                 title={`${m.mes}: ${m.consumo} kWh`}
               >
-                <span className="text-[10px] text-slate-600 font-mono">{m.consumo}</span>
+                <span className="text-[10px] text-brand-muted font-mono">{m.consumo}</span>
                 <div
                   className="w-full bg-blue-400 rounded-t-sm transition-all"
                   style={{ height: `${(m.consumo / (d.mediaAnual * 1.3)) * 100}%`, minHeight: '4px' }}
                 />
-                <span className="text-[9px] text-slate-500 font-semibold">{m.mes}</span>
+                <span className="text-[9px] text-brand-muted font-semibold">{m.mes}</span>
               </div>
             ))}
           </div>
@@ -148,14 +148,14 @@ export default function E2Consumo() {
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             {MESES_LABELS.map((mes, i) => (
               <div key={mes}>
-                <label className="text-xs text-slate-500 block mb-1">{mes}</label>
+                <label className="text-xs text-brand-muted block mb-1">{mes}</label>
                 <input
                   type="number"
                   min="0"
                   placeholder="0"
                   value={d.consumosMensais[i]}
                   onChange={e => setMes(i, e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-400"
+                  className="w-full px-2 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 />
               </div>
             ))}
@@ -179,26 +179,26 @@ export default function E2Consumo() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {d.grupoTarifario && (
               <div className="p-3 bg-white rounded-lg border border-blue-100">
-                <p className="text-xs text-slate-500 mb-1">Grupo Tarifário</p>
-                <p className="text-sm font-medium text-slate-900">{d.grupoTarifario}</p>
+                <p className="text-xs text-brand-muted mb-1">Grupo Tarifário</p>
+                <p className="text-sm font-medium text-brand-ink">{d.grupoTarifario}</p>
               </div>
             )}
             {d.fase && (
               <div className="p-3 bg-white rounded-lg border border-blue-100">
-                <p className="text-xs text-slate-500 mb-1">Fase</p>
-                <p className="text-sm font-medium text-slate-900">{d.fase}</p>
+                <p className="text-xs text-brand-muted mb-1">Fase</p>
+                <p className="text-sm font-medium text-brand-ink">{d.fase}</p>
               </div>
             )}
             {d.valorKwh && (
               <div className="p-3 bg-white rounded-lg border border-blue-100">
-                <p className="text-xs text-slate-500 mb-1">Tarifa (R$/kWh)</p>
-                <p className="text-sm font-medium text-slate-900">R$ {parseFloat(d.valorKwh).toFixed(5)}</p>
+                <p className="text-xs text-brand-muted mb-1">Tarifa (R$/kWh)</p>
+                <p className="text-sm font-medium text-brand-ink">R$ {parseFloat(d.valorKwh).toFixed(5)}</p>
               </div>
             )}
             {d.irradiancia && (
               <div className="p-3 bg-white rounded-lg border border-blue-100">
-                <p className="text-xs text-slate-500 mb-1">Irradiância da cidade</p>
-                <p className="text-sm font-medium text-slate-900">{d.irradiancia.toFixed(2)} kWh/m²/dia</p>
+                <p className="text-xs text-brand-muted mb-1">Irradiância da cidade</p>
+                <p className="text-sm font-medium text-brand-ink">{d.irradiancia.toFixed(2)} kWh/m²/dia</p>
               </div>
             )}
           </div>

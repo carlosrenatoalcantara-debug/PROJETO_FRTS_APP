@@ -110,24 +110,24 @@ export default function DadosART({ projetoId, projeto, estado }) {
       ) : (
         <>
           {/* Campos do documento de responsabilidade */}
-          <div className="border border-slate-200 rounded-lg bg-white p-6 space-y-4">
-            <h4 className="font-semibold text-slate-900 mb-4">Informações para Preenchimento da {docRT.sigla}</h4>
+          <div className="border border-brand-line rounded-lg bg-white p-6 space-y-4">
+            <h4 className="font-semibold text-brand-ink mb-4">Informações para Preenchimento da {docRT.sigla}</h4>
 
             {Object.entries(dados).map(([chave, valor]) => (
               <div key={chave} className="border-b border-slate-100 pb-3 last:border-0">
-                <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide">
                   {chave.replace(/_/g, ' ')}
                 </p>
                 {Array.isArray(valor) ? (
                   <div className="mt-1 space-y-1">
                     {valor.map((item, idx) => (
-                      <p key={idx} className="text-sm text-slate-900">
+                      <p key={idx} className="text-sm text-brand-ink">
                         • {item}
                       </p>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm font-medium text-slate-900 mt-1">{valor}</p>
+                  <p className="text-sm font-medium text-brand-ink mt-1">{valor}</p>
                 )}
               </div>
             ))}

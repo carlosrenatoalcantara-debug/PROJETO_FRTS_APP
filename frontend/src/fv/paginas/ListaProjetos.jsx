@@ -23,7 +23,7 @@ function Conteudo() {
   const { lista, total, carregando, erro } = useProjetos()
   const navegar = useNavigate()
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando projetos…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando projetos…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">Erro ao carregar: {erro}</p>
 
   const entradas = agruparPropostas(lista)
@@ -33,8 +33,8 @@ function Conteudo() {
     <section className="mx-auto max-w-4xl p-6">
       <header className="flex items-baseline justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Projetos Fotovoltaicos</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-semibold text-brand-ink">Projetos Fotovoltaicos</h1>
+          <p className="text-sm text-brand-muted">
             {total} projeto(s)
             {resumo.propostas > 0 &&
               ` · ${resumo.propostas} proposta(s) com ${resumo.opcoes} opção(ões)`}
@@ -45,7 +45,7 @@ function Conteudo() {
       </header>
 
       {total === 0 ? (
-        <p className="mt-6 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-brand-muted">
           Nenhum projeto encontrado. Crie o primeiro para iniciar o fluxo.
         </p>
       ) : (
@@ -56,14 +56,14 @@ function Conteudo() {
             const p = e.projeto
             const badge = badgeDe(paraDisplay(p.status))
             return (
-              <li key={e.chave} className="rounded border border-slate-200 bg-white">
+              <li key={e.chave} className="rounded border border-brand-line bg-white">
                 <Link
                   to={`/fv/projetos/${p._id}`}
-                  className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50"
+                  className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-brand-cream"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-900">{p.nome || 'Sem nome'}</p>
-                    <p className="truncate text-xs text-slate-500">
+                    <p className="truncate font-medium text-brand-ink">{p.nome || 'Sem nome'}</p>
+                    <p className="truncate text-xs text-brand-muted">
                       {p.clienteId?.nome || 'Sem cliente'}
                     </p>
                   </div>

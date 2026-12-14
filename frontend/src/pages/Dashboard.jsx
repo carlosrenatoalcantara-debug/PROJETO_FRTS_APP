@@ -110,8 +110,8 @@ export default function Dashboard() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-slate-900">Projetos Recentes</h2>
-              <p className="text-sm text-slate-500 mt-0.5">Últimas atualizações nos projetos</p>
+              <h2 className="font-semibold text-brand-ink">Projetos Recentes</h2>
+              <p className="text-sm text-brand-muted mt-0.5">Últimas atualizações nos projetos</p>
             </div>
             <Button icone={Plus} tamanho="sm" onClick={() => navigate('/fv/projetos')}>
               Novo Projeto
@@ -120,10 +120,10 @@ export default function Dashboard() {
         </CardHeader>
         <CardBody className="p-0">
           {carregando ? (
-            <div className="p-6 text-center text-slate-500">Carregando projetos...</div>
+            <div className="p-6 text-center text-brand-muted">Carregando projetos...</div>
           ) : recentes.length === 0 ? (
             <div className="p-8 text-center">
-              <p className="text-slate-500 mb-3">Nenhum projeto cadastrado ainda.</p>
+              <p className="text-brand-muted mb-3">Nenhum projeto cadastrado ainda.</p>
               <Button icone={Plus} tamanho="sm" onClick={() => navigate('/fv/projetos')}>
                 Criar primeiro projeto
               </Button>
@@ -133,22 +133,22 @@ export default function Dashboard() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100">
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Projeto</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Cliente</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipo</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                    <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Data</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Projeto</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Cliente</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Tipo</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Status</th>
+                    <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Data</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {recentes.map((p) => (
                     <tr
                       key={p.id}
-                      className="hover:bg-slate-50 transition-colors cursor-pointer"
+                      className="hover:bg-brand-cream transition-colors cursor-pointer"
                       onClick={() => navigate(`/projetos-${p.tipo.toLowerCase()}/${p.id}`)}
                     >
-                      <td className="px-6 py-4 font-medium text-slate-900">{p.nome}</td>
-                      <td className="px-6 py-4 text-slate-600">{p.cliente}</td>
+                      <td className="px-6 py-4 font-medium text-brand-ink">{p.nome}</td>
+                      <td className="px-6 py-4 text-brand-muted">{p.cliente}</td>
                       <td className="px-6 py-4">
                         <Badge cor={p.tipo === 'FV' ? 'amarelo' : 'azul'}>{p.tipo}</Badge>
                       </td>
@@ -157,7 +157,7 @@ export default function Dashboard() {
                           {labelStatus[p.status] || p.status}
                         </Badge>
                       </td>
-                      <td className="px-6 py-4 text-slate-500">
+                      <td className="px-6 py-4 text-brand-muted">
                         <span className="flex items-center gap-1.5">
                           <Clock size={13} />
                           {formatarData(p.data)}

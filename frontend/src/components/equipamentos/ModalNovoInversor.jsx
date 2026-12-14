@@ -218,8 +218,8 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
               <Zap size={20} className="text-blue-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Novo Inversor</h2>
-              <p className="text-xs text-slate-500">Importe um datasheet ou preencha manualmente</p>
+              <h2 className="text-xl font-bold text-brand-ink">Novo Inversor</h2>
+              <p className="text-xs text-brand-muted">Importe um datasheet ou preencha manualmente</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded">
@@ -255,21 +255,21 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
                 placeholder="Fabricante *"
                 value={formManual.fabricante}
                 onChange={e => setFormManual(f => ({ ...f, fabricante: e.target.value }))}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <input
                 type="text"
                 placeholder="Modelo *"
                 value={formManual.modelo}
                 onChange={e => setFormManual(f => ({ ...f, modelo: e.target.value }))}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <input
                 type="number"
                 placeholder="Preço (R$)"
                 value={formManual.preco_sugerido}
                 onChange={e => setFormManual(f => ({ ...f, preco_sugerido: parseFloat(e.target.value) || 0 }))}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <div className="col-span-2 space-y-4">
                 <CamposAgrupados tipo="inversor" campos={camposManual}
@@ -297,16 +297,16 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
             onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
             onClick={() => !processando && inputRef.current?.click()}
             className={`border-2 border-dashed rounded-xl p-10 text-center transition-all cursor-pointer select-none
-              ${arrastando ? 'border-blue-500 bg-blue-50 scale-[1.02]' : 'border-slate-300 hover:border-blue-400 hover:bg-slate-50'}
+              ${arrastando ? 'border-blue-500 bg-blue-50 scale-[1.02]' : 'border-slate-300 hover:border-blue-400 hover:bg-brand-cream'}
               ${processando ? 'opacity-50 pointer-events-none' : ''}`}
           >
             <div className={`inline-flex p-4 rounded-full mb-3 ${arrastando ? 'bg-blue-100' : 'bg-slate-100'}`}>
-              <Upload size={32} className={arrastando ? 'text-blue-600' : 'text-slate-500'} />
+              <Upload size={32} className={arrastando ? 'text-blue-600' : 'text-brand-muted'} />
             </div>
             <p className="font-semibold text-slate-700">
               {arrastando ? 'Solte os datasheets aqui' : 'Arraste os datasheets de inversores'}
             </p>
-            <p className="text-sm text-slate-500 mt-1">ou clique para selecionar • PDF • múltiplos aceitos</p>
+            <p className="text-sm text-brand-muted mt-1">ou clique para selecionar • PDF • múltiplos aceitos</p>
             <input ref={inputRef} type="file" accept=".pdf" multiple className="hidden"
               onChange={e => { adicionarArquivos(e.target.files); e.target.value = '' }} />
           </div>
@@ -316,7 +316,7 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
           {/* Fila */}
           {fila.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Fila de processamento</p>
+              <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide">Fila de processamento</p>
               <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
                 {fila.map(item => (
                   <div key={item.id}
@@ -324,8 +324,8 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
                       ${item.status === 'salvo' && !item.duplicata ? 'bg-emerald-50 border-emerald-200'
                       : item.status === 'erro'                     ? 'bg-red-50 border-red-200'
                       : item.status === 'processando'              ? 'bg-blue-50 border-blue-200'
-                      : item.duplicata                             ? 'bg-slate-50 border-slate-200'
-                      : 'bg-white border-slate-200'}`}
+                      : item.duplicata                             ? 'bg-brand-cream border-brand-line'
+                      : 'bg-white border-brand-line'}`}
                   >
                     <div className="shrink-0">{statusIcon(item)}</div>
                     <span className="flex-1 truncate font-medium text-slate-700">{item.nome}</span>
@@ -338,9 +338,9 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
 
           {/* Resumo pós-processamento */}
           {concluido && (
-            <div className="bg-slate-50 rounded-xl p-4 space-y-1 text-sm">
+            <div className="bg-brand-cream rounded-xl p-4 space-y-1 text-sm">
               {totalSalvos   > 0 && <p className="text-emerald-700">✓ {totalSalvos} inversor{totalSalvos > 1 ? 'es' : ''} cadastrado{totalSalvos > 1 ? 's' : ''}</p>}
-              {totalIgnorados > 0 && <p className="text-slate-500">— {totalIgnorados} já existia{totalIgnorados > 1 ? 'm' : ''} no sistema</p>}
+              {totalIgnorados > 0 && <p className="text-brand-muted">— {totalIgnorados} já existia{totalIgnorados > 1 ? 'm' : ''} no sistema</p>}
               {totalErros    > 0 && <p className="text-red-600">✗ {totalErros} com erro — verifique e tente novamente</p>}
             </div>
           )}

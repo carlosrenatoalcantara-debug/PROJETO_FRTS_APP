@@ -61,7 +61,7 @@ function Botao({ children, tom = 'neutro', ...props }) {
   const tons = {
     primario: 'bg-slate-900 text-white hover:bg-slate-700 disabled:bg-slate-400',
     perigo: 'border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:text-slate-400',
-    neutro: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:text-slate-400',
+    neutro: 'border border-slate-300 bg-white text-brand-ink hover:bg-brand-cream disabled:text-slate-400',
   }
   return (
     <button type="button" {...props}
@@ -78,8 +78,8 @@ function Canais({ prefixo, ocupado, aoEscolher, testid }) {
       {CANAIS.map(([canal, rotulo]) => (
         <button key={canal} type="button" onClick={() => aoEscolher(canal)}
           disabled={ocupado !== null}
-          className="rounded border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800
-            hover:bg-slate-50 disabled:text-slate-400">
+          className="rounded border border-slate-300 bg-white px-3 py-1 text-sm text-brand-ink
+            hover:bg-brand-cream disabled:text-slate-400">
           {ocupado === `${prefixo}${canal}` ? 'Enviando…' : rotulo}
         </button>
       ))}
@@ -279,9 +279,9 @@ export default function EtapaProposta() {
     }
   }
 
-  if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
+  if (carregando) return <p className="p-6 text-sm text-brand-muted">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
-  if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+  if (!projeto) return <p className="p-6 text-sm text-brand-muted">Projeto não encontrado.</p>
 
   const opcoes = grupo?.opcoes ?? []
   const aceita = grupo?.aceita ?? null
@@ -293,8 +293,8 @@ export default function EtapaProposta() {
     <section className="mx-auto max-w-3xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Proposta</h2>
-          <p className="mt-1 text-sm text-slate-500">Envie ao cliente, acompanhe e registre a opção aceita.</p>
+          <h2 className="text-lg font-semibold text-brand-ink">Proposta</h2>
+          <p className="mt-1 text-sm text-brand-muted">Envie ao cliente, acompanhe e registre a opção aceita.</p>
         </div>
         {opcoes.length > 0 && (
           <button type="button" onClick={() => abrirPdf(null, 'completa')} disabled={ocupado !== null}
@@ -307,14 +307,14 @@ export default function EtapaProposta() {
         )}
       </div>
 
-      {carregandoGrupo && !grupo && <p className="mt-4 text-sm text-slate-500">Carregando opções…</p>}
+      {carregandoGrupo && !grupo && <p className="mt-4 text-sm text-brand-muted">Carregando opções…</p>}
 
       {!carregandoGrupo && opcoes.length === 0 && (
-        <div className="mt-4 rounded border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded border border-brand-line bg-brand-cream p-4">
           <p className="text-sm text-slate-700">Este projeto ainda não tem opções de proposta.</p>
-          <p className="mt-1 text-xs text-slate-500">As opções são criadas e editadas no Orçamento.</p>
+          <p className="mt-1 text-xs text-brand-muted">As opções são criadas e editadas no Orçamento.</p>
           <button type="button" onClick={() => navegar(`/fv/projetos/${id}/orcamentos`)}
-            className="mt-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
+            className="mt-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
             Ir para o Orçamento
           </button>
         </div>
@@ -322,19 +322,19 @@ export default function EtapaProposta() {
 
       {/* ── Opções, com o envio completo como cabeçalho ──────────────────── */}
       {opcoes.length > 0 && (
-        <div className="mt-4 rounded border border-slate-200 bg-white" data-testid="opcoes-da-proposta">
+        <div className="mt-4 rounded border border-brand-line bg-white" data-testid="opcoes-da-proposta">
           <div className={`rounded-t border-b p-4 ${
             envio?.enviada ? 'border-sky-200 bg-sky-50' : 'border-amber-200 bg-amber-50'}`}>
-            <p className="text-sm font-medium text-slate-800">
+            <p className="text-sm font-medium text-brand-ink">
               {envio?.enviada ? 'Proposta enviada ao cliente' : 'Proposta ainda não enviada'}
             </p>
             {!envio?.enviada && (
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-brand-muted">
                 O aceite só é possível depois do envio. O link cobre as {opcoes.length} opções de uma vez.
               </p>
             )}
             {envio?.enviada && ult && (
-              <div className="mt-2 space-y-1 text-xs text-slate-600">
+              <div className="mt-2 space-y-1 text-xs text-brand-muted">
                 <p>
                   {soUmaNoEnvio ? 'Último envio (só uma opção): ' : 'Link do cliente: '}
                   <a href={ult.url} target="_blank" rel="noreferrer"
@@ -381,14 +381,14 @@ export default function EtapaProposta() {
                 <li key={o._id} data-testid={`cartao-${o._id}`}
                   className={`flex flex-col gap-3 rounded border p-4 sm:flex-row ${
                     escolhida ? 'border-emerald-400 bg-emerald-50'
-                      : apagada ? 'border-slate-200 bg-slate-50 text-slate-500'
-                        : ehAtual ? 'border-slate-900 bg-white' : 'border-slate-200 bg-white'}`}>
+                      : apagada ? 'border-brand-line bg-brand-cream text-brand-muted'
+                        : ehAtual ? 'border-slate-900 bg-white' : 'border-brand-line bg-white'}`}>
                   {/* Dados */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
-                      <p className={`font-medium ${apagada ? 'text-slate-500' : 'text-slate-900'}`}>
+                      <p className={`font-medium ${apagada ? 'text-brand-muted' : 'text-brand-ink'}`}>
                         {rotulo}
-                        {ehAtual && <span className="ml-2 text-xs font-normal text-slate-500">(em edição)</span>}
+                        {ehAtual && <span className="ml-2 text-xs font-normal text-brand-muted">(em edição)</span>}
                       </p>
                       {escolhida && (
                         <span className="shrink-0 rounded bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">aceita</span>
@@ -419,7 +419,7 @@ export default function EtapaProposta() {
                         <p className="text-xs font-medium text-slate-700">Enviar só a {rotulo} por</p>
                         <Canais prefixo={`canal:${o._id}:`} ocupado={ocupado}
                           aoEscolher={(c) => enviarPor(c, o)} testid={`canais-${o._id}`} />
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-brand-muted">
                           Gera um link e um PDF só com esta opção; passa a ser o envio que vale para o aceite.
                         </p>
                       </div>
@@ -432,7 +432,7 @@ export default function EtapaProposta() {
                           histórico, revogada) e o orçamento volta a ser editável.
                         </p>
                         <label className="mt-2 block">
-                          <span className="text-[11px] text-slate-500">Motivo (opcional)</span>
+                          <span className="text-[11px] text-brand-muted">Motivo (opcional)</span>
                           <input type="text" value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)}
                             className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-xs" />
                         </label>
@@ -442,7 +442,7 @@ export default function EtapaProposta() {
                             {ocupado === 'cancelar-aceite' ? 'Cancelando…' : 'Confirmar cancelamento'}
                           </button>
                           <button type="button" onClick={() => { setCancelandoAceite(false); setMotivoCancelamento('') }}
-                            className="rounded border border-slate-300 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                            className="rounded border border-slate-300 px-3 py-1 text-xs text-slate-700 hover:bg-brand-cream">
                             Voltar
                           </button>
                         </div>

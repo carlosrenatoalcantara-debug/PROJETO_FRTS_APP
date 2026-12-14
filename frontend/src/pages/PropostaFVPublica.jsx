@@ -97,12 +97,12 @@ export default function PropostaFVPublica() {
   }
 
   if (carregando && !dados) {
-    return <p className="p-8 text-center text-sm text-slate-500">Carregando proposta…</p>
+    return <p className="p-8 text-center text-sm text-brand-muted">Carregando proposta…</p>
   }
   if (erro && !dados) {
     return (
       <main className="mx-auto max-w-lg p-8 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">Proposta indisponível</h1>
+        <h1 className="text-lg font-semibold text-brand-ink">Proposta indisponível</h1>
         <p className="mt-2 text-sm text-red-700">{erro}</p>
       </main>
     )
@@ -116,14 +116,14 @@ export default function PropostaFVPublica() {
 
   return (
     <main className="mx-auto max-w-4xl p-4 sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-line pb-4">
         <div>
           {dados?.empresa?.nome && (
-            <p className="text-xs uppercase tracking-wide text-slate-500">{dados.empresa.nome}</p>
+            <p className="text-xs uppercase tracking-wide text-brand-muted">{dados.empresa.nome}</p>
           )}
-          <h1 className="mt-1 text-xl font-semibold text-slate-900">Sua proposta de energia solar</h1>
-          {snap.cliente?.nome && <p className="mt-1 text-sm text-slate-600">{snap.cliente.nome}</p>}
-          <p className="mt-1 text-xs text-slate-500">
+          <h1 className="mt-1 text-xl font-semibold text-brand-ink">Sua proposta de energia solar</h1>
+          {snap.cliente?.nome && <p className="mt-1 text-sm text-brand-muted">{snap.cliente.nome}</p>}
+          <p className="mt-1 text-xs text-brand-muted">
             {opcoes.length > 1 ? `${opcoes.length} opções` : '1 opção'}
             {dados?.validade && ` · válida até ${new Date(dados.validade).toLocaleDateString('pt-BR')}`}
           </p>
@@ -137,15 +137,15 @@ export default function PropostaFVPublica() {
       {/* 1 · O documento. Celular não exibe PDF embutido: lá vale o botão. */}
       <section className="mt-4">
         <iframe title="Proposta em PDF" src={urlPdf} data-testid="pdf-proposta"
-          className="hidden h-[80vh] w-full rounded border border-slate-200 sm:block" />
-        <p className="text-sm text-slate-600 sm:hidden">
+          className="hidden h-[80vh] w-full rounded border border-brand-line sm:block" />
+        <p className="text-sm text-brand-muted sm:hidden">
           Toque em <strong>Abrir PDF da proposta</strong> para ler o documento completo.
         </p>
       </section>
 
       {/* 2 · Termo de aceite, no fim. */}
       <section className="mt-6 rounded-lg border border-slate-300 bg-white p-5" data-testid="termo-de-aceite">
-        <h2 className="text-base font-semibold text-slate-900">Termo de aceite</h2>
+        <h2 className="text-base font-semibold text-brand-ink">Termo de aceite</h2>
 
         {aceita ? (
           <p className="mt-3 rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
@@ -165,12 +165,12 @@ export default function PropostaFVPublica() {
                 return (
                   <label key={id}
                     className={`flex cursor-pointer items-start gap-3 rounded border p-3 text-sm ${
-                      escolha === id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200'}`}>
+                      escolha === id ? 'border-emerald-500 bg-emerald-50' : 'border-brand-line'}`}>
                     <input type="radio" name="opcao" value={id} checked={escolha === id}
                       onChange={() => setEscolha(id)} className="mt-1" />
                     <span>
-                      <span className="font-medium text-slate-900">{rotulo(o)}</span>
-                      <span className="block text-xs text-slate-600">{resumoDaOpcao(o)}</span>
+                      <span className="font-medium text-brand-ink">{rotulo(o)}</span>
+                      <span className="block text-xs text-brand-muted">{resumoDaOpcao(o)}</span>
                     </span>
                   </label>
                 )
@@ -190,7 +190,7 @@ export default function PropostaFVPublica() {
         {erro && <p role="alert" className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
       </section>
 
-      <footer className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-400">
+      <footer className="mt-8 border-t border-brand-line pt-4 text-xs text-slate-400">
         Proposta emitida em{' '}
         {dados?.criado_em ? new Date(dados.criado_em).toLocaleDateString('pt-BR') : '—'}.
         Documento de referência {dados?.snapshot_hash?.slice(0, 12)}.

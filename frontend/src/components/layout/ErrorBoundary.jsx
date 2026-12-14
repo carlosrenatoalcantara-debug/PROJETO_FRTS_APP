@@ -34,15 +34,15 @@ export default class ErrorBoundary extends React.Component {
         <div className="p-6">
           <div className="max-w-2xl mx-auto bg-white border border-amber-200 rounded-lg p-8 text-center shadow-sm">
             <div className="text-3xl mb-2">⚠️</div>
-            <h2 className="text-xl font-bold text-slate-900 mb-2">
+            <h2 className="text-xl font-bold text-brand-ink mb-2">
               Algo deu errado nesta página
             </h2>
-            <p className="text-slate-500 text-sm mb-4">
+            <p className="text-brand-muted text-sm mb-4">
               O restante do app continua funcionando. Você pode tentar recarregar esta página
               ou navegar para outra seção pelo menu lateral.
             </p>
-            <details className="text-left text-xs text-slate-400 mb-4 bg-slate-50 p-3 rounded">
-              <summary className="cursor-pointer text-slate-600 font-medium">
+            <details className="text-left text-xs text-slate-400 mb-4 bg-brand-cream p-3 rounded">
+              <summary className="cursor-pointer text-brand-muted font-medium">
                 Detalhes técnicos
               </summary>
               <pre className="mt-2 whitespace-pre-wrap break-all">
@@ -52,7 +52,7 @@ export default class ErrorBoundary extends React.Component {
             <div className="flex gap-2 justify-center">
               <button
                 onClick={this.reset}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm font-medium"
+                className="px-4 py-2 bg-brand-forest text-white rounded hover:bg-brand-forestHover text-sm font-medium"
               >
                 Tentar novamente
               </button>

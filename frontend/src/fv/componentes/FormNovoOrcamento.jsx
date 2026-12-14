@@ -79,11 +79,11 @@ export default function FormNovoOrcamento() {
 
   return (
     <form onSubmit={enviar} className="rounded border border-slate-300 bg-white p-4">
-      <h3 className="text-sm font-semibold text-slate-900">Novo orçamento</h3>
+      <h3 className="text-sm font-semibold text-brand-ink">Novo orçamento</h3>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
-          <span className="text-slate-600">Cotação de origem</span>
+          <span className="text-brand-muted">Cotação de origem</span>
           <select
             value={cotacaoRef} onChange={(e) => setCotacaoRef(e.target.value)}
             className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
@@ -95,7 +95,7 @@ export default function FormNovoOrcamento() {
           </select>
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Número</span>
+          <span className="text-brand-muted">Número</span>
           <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="ORC-001"
             className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
         </label>
@@ -124,7 +124,7 @@ export default function FormNovoOrcamento() {
         ))}
       </ul>
       <button type="button" onClick={() => setItens((a) => [...a, { ...ITEM_VAZIO }])}
-        className="mt-2 text-xs text-slate-600 underline hover:text-slate-900">
+        className="mt-2 text-xs text-brand-muted underline hover:text-brand-ink">
         Adicionar item
       </button>
 
@@ -136,7 +136,7 @@ export default function FormNovoOrcamento() {
           {enviando ? 'Criando…' : 'Criar orçamento'}
         </button>
         <button type="button" onClick={() => { setAberto(false); setErro(null) }}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream">
           Cancelar
         </button>
       </div>

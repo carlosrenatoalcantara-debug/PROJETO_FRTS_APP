@@ -99,7 +99,7 @@ export default function UnifilarEV({ dadosSimulacao, projetoId }) {
       ) : (
         <>
           {/* SVG Container */}
-          <div className="border border-slate-200 rounded-lg overflow-auto bg-white">
+          <div className="border border-brand-line rounded-lg overflow-auto bg-white">
             <div dangerouslySetInnerHTML={{ __html: svg }} />
           </div>
 
@@ -117,32 +117,32 @@ export default function UnifilarEV({ dadosSimulacao, projetoId }) {
           </div>
 
           {/* Especificações */}
-          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-            <h4 className="font-semibold text-slate-900 mb-3">Especificações do Diagrama</h4>
+          <div className="bg-brand-cream border border-brand-line rounded-lg p-4">
+            <h4 className="font-semibold text-brand-ink mb-3">Especificações do Diagrama</h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-slate-600">Potência Carregador</p>
-                <p className="font-bold text-slate-900">{dadosSimulacao?.potencia_carregador || 0} kW</p>
+                <p className="text-brand-muted">Potência Carregador</p>
+                <p className="font-bold text-brand-ink">{dadosSimulacao?.potencia_carregador || 0} kW</p>
               </div>
               <div>
-                <p className="text-slate-600">Tensão</p>
-                <p className="font-bold text-slate-900">{dadosSimulacao?.tensao === 'monofasico' ? '127V' : '220/380V'}</p>
+                <p className="text-brand-muted">Tensão</p>
+                <p className="font-bold text-brand-ink">{dadosSimulacao?.tensao === 'monofasico' ? '127V' : '220/380V'}</p>
               </div>
               <div>
-                <p className="text-slate-600">Bitola Cabo</p>
-                <p className="font-bold text-slate-900">{dadosSimulacao?.bitola_cabo || '6mm²'}</p>
+                <p className="text-brand-muted">Bitola Cabo</p>
+                <p className="font-bold text-brand-ink">{dadosSimulacao?.bitola_cabo || '6mm²'}</p>
               </div>
               <div>
-                <p className="text-slate-600">Comprimento</p>
-                <p className="font-bold text-slate-900">{dadosSimulacao?.comprimento_cabo || '10m'}</p>
+                <p className="text-brand-muted">Comprimento</p>
+                <p className="font-bold text-brand-ink">{dadosSimulacao?.comprimento_cabo || '10m'}</p>
               </div>
               <div>
-                <p className="text-slate-600">Disjuntor</p>
-                <p className="font-bold text-slate-900">{dadosSimulacao?.corrente_disjuntor || '32A'}</p>
+                <p className="text-brand-muted">Disjuntor</p>
+                <p className="font-bold text-brand-ink">{dadosSimulacao?.corrente_disjuntor || '32A'}</p>
               </div>
               <div>
-                <p className="text-slate-600">DR</p>
-                <p className="font-bold text-slate-900">30mA</p>
+                <p className="text-brand-muted">DR</p>
+                <p className="font-bold text-brand-ink">30mA</p>
               </div>
             </div>
           </div>

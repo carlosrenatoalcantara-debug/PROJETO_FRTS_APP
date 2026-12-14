@@ -302,8 +302,8 @@ export default function E7Equipamentos() {
 
       {/* Cabeçalho */}
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Seleção de Equipamentos</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Seleção de Equipamentos</h2>
+        <p className="text-sm text-brand-muted mt-1">
           Sistema estimado em{' '}
           <strong data-testid="kwp-cabecalho">{kwpConfigurado ?? dim.potenciaKwp ?? '?'} kWp</strong>
           {' '}· {numPaineisReal > 0 ? `${numPaineisReal} módulos configurados` : `~${estimativaE5 ?? '?'} módulos estimados`}
@@ -337,8 +337,8 @@ export default function E7Equipamentos() {
       <section className="border border-emerald-200 rounded-2xl bg-emerald-50/40 p-4 space-y-6">
         <div className="flex items-center gap-2">
           <Layers size={18} className="text-emerald-700" />
-          <h3 className="text-base font-bold text-slate-900">Sistema FV</h3>
-          <span className="text-[10px] text-slate-500">Arranjos do sistema (A, B, C, D…)</span>
+          <h3 className="text-base font-bold text-brand-ink">Sistema FV</h3>
+          <span className="text-[10px] text-brand-muted">Arranjos do sistema (A, B, C, D…)</span>
         </div>
 
       {/* ── Arranjo A (principal) — P2-FV-MULTIARRANJO-UX-01 ────────────── */}
@@ -346,10 +346,10 @@ export default function E7Equipamentos() {
         {/* Header Arranjo A */}
         <div className="flex items-center gap-2 flex-wrap">
           <Layers size={18} className="text-emerald-600" />
-          <span className="font-bold text-slate-900">Arranjo A</span>
+          <span className="font-bold text-brand-ink">Arranjo A</span>
           <span className="text-[10px] text-emerald-700 font-bold tracking-widest bg-emerald-100 border border-emerald-200 rounded-full px-2 py-0.5">PRINCIPAL</span>
           {(equipamentos.painel || equipamentos.inversor || equipamentos.estrutura) && (
-            <span className="text-[10px] text-slate-500 ml-auto">
+            <span className="text-[10px] text-brand-muted ml-auto">
               {[
                 equipamentos.painel  && `${equipamentos.painel.marca} ${equipamentos.painel.modelo}`,
                 equipamentos.inversor && `${equipamentos.inversor.marca} ${equipamentos.inversor.modelo}`,
@@ -368,7 +368,7 @@ export default function E7Equipamentos() {
           >
             <div className="flex items-center gap-2 flex-wrap">
               <Sun size={18} className="text-amber-600" />
-              <h3 className="font-semibold text-slate-900">Módulos Fotovoltaicos</h3>
+              <h3 className="font-semibold text-brand-ink">Módulos Fotovoltaicos</h3>
               {equipamentos.painel
                 ? <span className="text-xs text-amber-700 font-medium bg-amber-100 border border-amber-200 rounded-full px-2 py-0.5">
                     ✓ {equipamentos.painel.marca} {equipamentos.painel.modelo} · {equipamentos.painel.potenciaW}W
@@ -392,7 +392,7 @@ export default function E7Equipamentos() {
         <section className="border border-amber-200 rounded-xl bg-white px-5 py-4">
           <div className="flex items-center gap-3 flex-wrap">
             <Sun size={16} className="text-amber-500" />
-            <label htmlFor="qtd-modulos-a" className="font-semibold text-slate-900 text-sm">Quantidade de módulos</label>
+            <label htmlFor="qtd-modulos-a" className="font-semibold text-brand-ink text-sm">Quantidade de módulos</label>
             <input
               id="qtd-modulos-a"
               type="number"
@@ -400,7 +400,7 @@ export default function E7Equipamentos() {
               value={numPaineisReal || ''}
               onChange={e => alterarQuantidade(e.target.value)}
               placeholder={estimativaE5 ? String(estimativaE5) : '0'}
-              className="w-28 px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="w-28 px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-semibold text-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
             <span className="text-[11px] text-slate-400">
               estimativa E5: ~{estimativaE5 ?? '?'} un. · você define a quantidade real
@@ -422,7 +422,7 @@ export default function E7Equipamentos() {
           >
             <div className="flex items-center gap-2 flex-wrap">
               <Zap size={18} className="text-blue-600" />
-              <h3 className="font-semibold text-slate-900">Inversores</h3>
+              <h3 className="font-semibold text-brand-ink">Inversores</h3>
               <Badge cor="azul">~{dim.numInversores ?? '?'} un. (estimativa E5)</Badge>
               {equipamentos.inversor && (
                 <>
@@ -452,24 +452,24 @@ export default function E7Equipamentos() {
         <section className="border border-violet-200 rounded-xl bg-violet-50 p-5 space-y-3">
           <div className="flex items-center gap-2 flex-wrap">
             <Zap size={18} className="text-violet-600" />
-            <h3 className="font-semibold text-slate-900">Configuração Elétrica do Arranjo</h3>
+            <h3 className="font-semibold text-brand-ink">Configuração Elétrica do Arranjo</h3>
             <span className="text-[10px] text-violet-500 font-bold tracking-widest bg-violet-100 border border-violet-200 rounded-full px-2 py-0.5">
               TEMPO REAL
             </span>
             {engenhariaInicial?.compatibilidade?.analisado_em && (
-              <span className="text-[10px] text-slate-400 bg-slate-50 border border-slate-200 rounded-full px-2 py-0.5">
+              <span className="text-[10px] text-slate-400 bg-brand-cream border border-brand-line rounded-full px-2 py-0.5">
                 Salvo: {new Date(engenhariaInicial.compatibilidade.analisado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
               </span>
             )}
           </div>
           {carregandoProjeto && (
-            <div className="flex items-center gap-2 text-sm text-slate-500 py-2">
+            <div className="flex items-center gap-2 text-sm text-brand-muted py-2">
               <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
               Recuperando configuração elétrica salva...
             </div>
           )}
           {!ambosSelecionados && !carregandoProjeto ? (
-            <p className="text-sm text-slate-500 py-2">
+            <p className="text-sm text-brand-muted py-2">
               Selecione um módulo e um inversor acima para configurar as strings e
               ver a análise de compatibilidade elétrica em tempo real.
             </p>
@@ -492,15 +492,15 @@ export default function E7Equipamentos() {
         </section>
 
         {/* 5) Estrutura de Fixação */}
-        <section className="border border-slate-300 rounded-xl overflow-hidden bg-slate-50">
+        <section className="border border-slate-300 rounded-xl overflow-hidden bg-brand-cream">
           <button
             className="w-full flex items-center justify-between px-5 py-4"
             onClick={() => setEstruturaExp(v => !v)}
             aria-expanded={estruturaExp}
           >
             <div className="flex items-center gap-2 flex-wrap">
-              <Layers size={18} className="text-slate-600" />
-              <h3 className="font-semibold text-slate-900">Estrutura de Fixação</h3>
+              <Layers size={18} className="text-brand-muted" />
+              <h3 className="font-semibold text-brand-ink">Estrutura de Fixação</h3>
               {equipamentos.estrutura && (
                 <span className="text-xs text-slate-700 font-medium bg-slate-100 border border-slate-300 rounded-full px-2 py-0.5">
                   ✓ {equipamentos.estrutura.tipo}
@@ -512,7 +512,7 @@ export default function E7Equipamentos() {
               : <ChevronDown size={16} className="text-slate-400 shrink-0" />}
           </button>
           {estruturaExp && (
-            <div className="px-5 pb-5 border-t border-slate-200">
+            <div className="px-5 pb-5 border-t border-brand-line">
               <SeletorEstrutura onSelecionar={selecionarEstrutura} selecionado={equipamentos.estrutura} />
             </div>
           )}
@@ -554,11 +554,11 @@ export default function E7Equipamentos() {
       {/* P0-E7-UX-CLEANUP-01 (BUG-02): "Sugestões Técnicas" — card recolhido,
           só quando concessionária = COSERN, e NUNCA acima do Arranjo A. */}
       {ehCosern && (
-        <div className="border border-slate-200 rounded-xl bg-white overflow-hidden">
+        <div className="border border-brand-line rounded-xl bg-white overflow-hidden">
           <button
             type="button"
             onClick={() => setSugestoesAberto(v => !v)}
-            className="w-full flex items-center justify-between px-5 py-3 hover:bg-slate-50"
+            className="w-full flex items-center justify-between px-5 py-3 hover:bg-brand-cream"
             aria-expanded={sugestoesAberto}
           >
             <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">

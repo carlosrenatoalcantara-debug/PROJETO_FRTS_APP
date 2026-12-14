@@ -157,8 +157,8 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
       <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
         {/* Cabeçalho */}
         <div className="flex items-center justify-between px-5 py-4 border-b">
-          <h2 className="font-semibold text-slate-900">Importação Assistida de Datasheet</h2>
-          <button onClick={onFechar} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+          <h2 className="font-semibold text-brand-ink">Importação Assistida de Datasheet</h2>
+          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
         </div>
 
         <div className="p-5 overflow-auto">
@@ -168,9 +168,9 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
 
           {/* ── FASE UPLOAD ── */}
           {fase === 'upload' && (
-            <label className="block border-2 border-dashed border-slate-300 rounded-lg p-10 text-center cursor-pointer hover:bg-slate-50">
+            <label className="block border-2 border-dashed border-slate-300 rounded-lg p-10 text-center cursor-pointer hover:bg-brand-cream">
               <Upload size={28} className="mx-auto text-slate-400 mb-2" />
-              <p className="text-sm text-slate-600">{carregando ? 'Extraindo modelos…' : 'Envie o datasheet (PDF)'}</p>
+              <p className="text-sm text-brand-muted">{carregando ? 'Extraindo modelos…' : 'Envie o datasheet (PDF)'}</p>
               <input type="file" accept="application/pdf" className="hidden" onChange={aoSelecionarArquivo} disabled={carregando} />
             </label>
           )}
@@ -178,15 +178,15 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
           {/* ── FASE CONFIRMAR ── */}
           {fase === 'confirmar' && (
             <div className="text-center py-4">
-              <p className="text-sm text-slate-500 mb-1">Fabricante: <strong>{fabricante}</strong> {provider && <span className="text-xs text-slate-400">· via {provider}</span>}</p>
-              <p className="text-lg font-semibold text-slate-900 mb-3">Encontramos {itens.length} modelo(s) neste datasheet</p>
+              <p className="text-sm text-brand-muted mb-1">Fabricante: <strong>{fabricante}</strong> {provider && <span className="text-xs text-slate-400">· via {provider}</span>}</p>
+              <p className="text-lg font-semibold text-brand-ink mb-3">Encontramos {itens.length} modelo(s) neste datasheet</p>
               <ul className="inline-block text-left text-sm text-slate-700 mb-5 space-y-1">
                 {itens.map((it, i) => <li key={i}>• {it.modelo}</li>)}
               </ul>
-              <p className="text-sm text-slate-500 mb-4">Deseja iniciar a importação assistida?</p>
+              <p className="text-sm text-brand-muted mb-4">Deseja iniciar a importação assistida?</p>
               <div className="flex gap-2 justify-center">
-                <button onClick={onFechar} className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50">Cancelar</button>
-                <button onClick={() => setFase('assistente')} className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">Iniciar</button>
+                <button onClick={onFechar} className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-brand-cream">Cancelar</button>
+                <button onClick={() => setFase('assistente')} className="px-4 py-2 text-sm bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover">Iniciar</button>
               </div>
             </div>
           )}
@@ -195,16 +195,16 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
           {fase === 'assistente' && itens[indice] && (
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-500">Modelo {indice + 1} de {itens.length}</span>
+                <span className="text-xs font-medium text-brand-muted">Modelo {indice + 1} de {itens.length}</span>
                 <span className={`text-xs font-semibold ${qualidade.percentual >= 80 ? 'text-emerald-600' : qualidade.percentual >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
                   Qualidade: {qualidade.percentual}%
                 </span>
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1">{itens[indice].modelo}</h3>
+              <h3 className="text-lg font-bold text-brand-ink mb-1">{itens[indice].modelo}</h3>
               <p className="text-xs text-slate-400 mb-3">{itens[indice].fabricante}</p>
 
               {/* Alerta de qualidade da extração */}
-              <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="mb-3 p-3 rounded-lg bg-brand-cream border border-brand-line">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-semibold text-slate-700">Qualidade da extração</span>
                   <span className={`text-sm font-bold ${qualidade.percentual >= 80 ? 'text-emerald-600' : qualidade.percentual >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{qualidade.percentual}%</span>
@@ -215,11 +215,11 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
                   <span className="flex items-center gap-1 text-red-700"><AlertCircle size={13} /> Pendentes: <strong>{qualidade.pendentes}</strong></span>
                 </div>
                 {qualidade.faltantes.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-slate-200">
-                    <p className="text-[11px] font-medium text-slate-500 mb-1">Campos não encontrados:</p>
+                  <div className="mt-2 pt-2 border-t border-brand-line">
+                    <p className="text-[11px] font-medium text-brand-muted mb-1">Campos não encontrados:</p>
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5">
                       {qualidade.faltantes.map(f => (
-                        <label key={f} className="flex items-center gap-1 text-[11px] text-slate-600">
+                        <label key={f} className="flex items-center gap-1 text-[11px] text-brand-muted">
                           <input type="checkbox" disabled className="accent-red-500" /> {f}
                         </label>
                       ))}
@@ -254,21 +254,21 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
                       )}
                     </>
                   )}
-                  classeEntrada={(c) => `w-full px-2.5 py-1.5 text-sm border rounded-lg focus:ring-1 focus:ring-blue-400 outline-none ${
+                  classeEntrada={(c) => `w-full px-2.5 py-1.5 text-sm border rounded-lg focus:ring-1 focus:ring-brand-forest outline-none ${
                     c.proveniencia === PROVENIENCIA.FALTANTE && c.obrigatorio ? 'border-red-300 bg-red-50'
                       : c.proveniencia === PROVENIENCIA.INFERIDO ? 'border-amber-200 bg-amber-50'
-                        : c.proveniencia === PROVENIENCIA.FALTANTE ? 'border-amber-200' : 'border-slate-200'
+                        : c.proveniencia === PROVENIENCIA.FALTANTE ? 'border-amber-200' : 'border-brand-line'
                   }`}
                 />
               </div>
 
               <div className="flex items-center justify-between gap-2 mt-5 pt-4 border-t">
                 <button onClick={voltar} disabled={indice === 0 || carregando}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1">
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg hover:bg-brand-cream disabled:opacity-40 flex items-center gap-1">
                   <ChevronLeft size={15} /> Voltar
                 </button>
                 <button onClick={ignorarModelo} disabled={carregando}
-                  className="px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg flex items-center gap-1">
+                  className="px-3 py-2 text-sm text-brand-muted hover:bg-slate-100 rounded-lg flex items-center gap-1">
                   <SkipForward size={15} /> Ignorar Modelo
                 </button>
                 <button onClick={salvarEProximo} disabled={carregando || !qualidade.podeSalvar}
@@ -283,25 +283,25 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
           {/* ── FASE RESUMO ── */}
           {fase === 'resumo' && (
             <div className="py-2">
-              <h3 className="text-lg font-bold text-slate-900 mb-3">Importação concluída</h3>
+              <h3 className="text-lg font-bold text-brand-ink mb-3">Importação concluída</h3>
               <ul className="space-y-1 mb-4">
                 {resultados.sort((a, b) => a.indice - b.indice).map(r => (
                   <li key={r.indice} className="flex items-center gap-2 text-sm">
                     {r.status === 'salvo' && <CheckCircle size={15} className="text-emerald-500" />}
                     {r.status === 'ignorado' && <SkipForward size={15} className="text-slate-400" />}
                     {r.status === 'erro' && <AlertCircle size={15} className="text-red-500" />}
-                    <span className={r.status === 'ignorado' ? 'text-slate-400' : 'text-slate-800'}>{r.modelo}</span>
+                    <span className={r.status === 'ignorado' ? 'text-slate-400' : 'text-brand-ink'}>{r.modelo}</span>
                     {r.status === 'salvo' && <span className="text-xs text-slate-400">· {r.percentual}%</span>}
                   </li>
                 ))}
               </ul>
               <div className="grid grid-cols-3 gap-3 text-center mb-5">
-                <div className="bg-slate-50 rounded-lg p-3"><p className="text-xs text-slate-500">Qualidade média</p><p className="text-xl font-bold text-slate-900">{resumo.media}%</p></div>
-                <div className="bg-slate-50 rounded-lg p-3"><p className="text-xs text-slate-500">Corrigidos</p><p className="text-xl font-bold text-slate-900">{resumo.corrigidos}</p></div>
-                <div className="bg-slate-50 rounded-lg p-3"><p className="text-xs text-slate-500">Ignorados</p><p className="text-xl font-bold text-slate-900">{resumo.ignorados.length}</p></div>
+                <div className="bg-brand-cream rounded-lg p-3"><p className="text-xs text-brand-muted">Qualidade média</p><p className="text-xl font-bold text-brand-ink">{resumo.media}%</p></div>
+                <div className="bg-brand-cream rounded-lg p-3"><p className="text-xs text-brand-muted">Corrigidos</p><p className="text-xl font-bold text-brand-ink">{resumo.corrigidos}</p></div>
+                <div className="bg-brand-cream rounded-lg p-3"><p className="text-xs text-brand-muted">Ignorados</p><p className="text-xl font-bold text-brand-ink">{resumo.ignorados.length}</p></div>
               </div>
               <button onClick={() => { onConcluido?.(resumo); onFechar?.() }}
-                className="w-full px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">Concluir</button>
+                className="w-full px-4 py-2 text-sm bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover">Concluir</button>
             </div>
           )}
         </div>

@@ -41,12 +41,12 @@ export default function RedefinirSenha() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-brand-line overflow-hidden">
         <div className="bg-slate-900 px-6 py-4">
           <span className="text-white text-lg font-bold">Forte&nbsp;<span className="text-orange-500">Solar</span></span>
         </div>
         <form onSubmit={submeter} className="p-6 space-y-4">
-          <div className="flex items-center gap-2 text-slate-900">
+          <div className="flex items-center gap-2 text-brand-ink">
             <KeyRound size={18} className="text-orange-500" />
             <h1 className="text-lg font-semibold">Definir nova senha</h1>
           </div>
@@ -58,14 +58,14 @@ export default function RedefinirSenha() {
           ) : (
             <>
               <label className="block text-sm">
-                <span className="text-slate-600">Nova senha</span>
+                <span className="text-brand-muted">Nova senha</span>
                 <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required
-                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </label>
               <label className="block text-sm">
-                <span className="text-slate-600">Confirmar senha</span>
+                <span className="text-brand-muted">Confirmar senha</span>
                 <input type="password" value={confirma} onChange={(e) => setConfirma(e.target.value)} required
-                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </label>
               <p className="text-[11px] text-slate-400">Mínimo 12 caracteres, com maiúscula, minúscula, número e caractere especial.</p>
 

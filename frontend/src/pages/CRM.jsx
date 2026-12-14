@@ -255,7 +255,7 @@ export default function CRM() {
               onClick={() => setFunilSelecionado(f.id)}
               className={`px-4 py-2 rounded-lg font-medium transition-all ${
                 funilSelecionado === f.id
-                  ? 'bg-white text-slate-900'
+                  ? 'bg-white text-brand-ink'
                   : 'bg-white/10 text-white hover:bg-white/20'
               }`}
             >
@@ -410,7 +410,7 @@ export default function CRM() {
                               </p>
                               <button
                                 onClick={() => navigate(`/propostas/nova?leadId=${lead.id}`)}
-                                className="mt-2 text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded transition-colors"
+                                className="mt-2 text-xs bg-brand-forest hover:bg-brand-forestHover text-white px-2 py-1 rounded transition-colors"
                               >
                                 Criar Proposta
                               </button>

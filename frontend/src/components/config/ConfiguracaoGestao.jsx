@@ -13,7 +13,7 @@ import { usePermissao } from '../../hooks/usePermissao'
  * ativar-inativar (soft). Usuários e Vendedores = edição inline. Técnicos = MODAL
  * com campos agrupados (Dados pessoais / Registro profissional / Atribuições).
  */
-const inp = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500'
+const inp = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 // S8.3: cargo = função (≠ perfil = permissão)
 const CARGOS = ['Diretor', 'Gerente', 'Comercial', 'Engenheiro Eletricista', 'Engenheiro Civil', 'Eletrotécnico', 'Instalador', 'Projetista', 'Administrativo', 'Financeiro']
 
@@ -36,14 +36,14 @@ export default function ConfiguracaoGestao() {
     <Card>
       <CardHeader className="flex items-center gap-2">
         <Users size={18} className="text-indigo-600" />
-        <h3 className="font-semibold text-slate-900">Equipe & Permissões</h3>
+        <h3 className="font-semibold text-brand-ink">Equipe & Permissões</h3>
       </CardHeader>
       <CardBody>
-        <div className="flex gap-1 border-b border-slate-200 mb-4 overflow-x-auto">
+        <div className="flex gap-1 border-b border-brand-line mb-4 overflow-x-auto">
           {abas.map((a) => (
             <button key={a.id} onClick={() => setAba(a.id)}
               className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${
-                aba === a.id ? 'text-indigo-600 border-indigo-600' : 'text-slate-500 border-transparent hover:text-slate-700'
+                aba === a.id ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-slate-700'
               }`}>
               <a.icone size={15} /> {a.label}
             </button>
@@ -67,7 +67,7 @@ export default function ConfiguracaoGestao() {
         )}
         {aba === 'empresas' && (
           <div className="space-y-3">
-            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded p-2">
+            <p className="text-xs text-brand-muted bg-brand-cream border border-slate-100 rounded p-2">
               <strong>Organizações</strong> são ambientes independentes da plataforma (tenants) — não são fornecedores.
               Cada organização isola usuários, projetos e configurações.
             </p>
@@ -171,7 +171,7 @@ function CrudLista({ api, campos, colunas, editaveis = [], acaoExtra = null }) {
       <form onSubmit={criar} className="flex flex-wrap items-end gap-2">
         {campos.map((c) => (
           <div key={c.k}>
-            <label className="text-[11px] text-slate-500 block mb-0.5">{c.label}{c.req ? ' *' : ''}</label>
+            <label className="text-[11px] text-brand-muted block mb-0.5">{c.label}{c.req ? ' *' : ''}</label>
             {c.type === 'select' ? (
               <select className={inp} value={form[c.k] ?? c.def ?? ''} onChange={(e) => setForm((f) => ({ ...f, [c.k]: e.target.value }))}>
                 {(c.opcoes || []).map((o) => <option key={o} value={o}>{c.labels?.[o] || o}</option>)}
@@ -191,7 +191,7 @@ function CrudLista({ api, campos, colunas, editaveis = [], acaoExtra = null }) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-xs text-slate-500 border-b border-slate-100">
+            <tr className="text-xs text-brand-muted border-b border-slate-100">
               {colunas.map((c) => <th key={c} className="text-left py-1.5 pr-3 capitalize">{c.replace('_', ' ')}</th>)}
               <th className="text-right">Ações</th>
             </tr>
@@ -222,7 +222,7 @@ function CrudLista({ api, campos, colunas, editaveis = [], acaoExtra = null }) {
                     {emEdicao ? (
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => salvarEdicao(it._id)} className="text-emerald-600 hover:text-emerald-700" title="Salvar"><Check size={15} /></button>
-                        <button onClick={cancelarEdicao} className="text-slate-400 hover:text-slate-600" title="Cancelar"><X size={15} /></button>
+                        <button onClick={cancelarEdicao} className="text-slate-400 hover:text-brand-muted" title="Cancelar"><X size={15} /></button>
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-2">
@@ -327,7 +327,7 @@ function TecnicosPainel() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-xs text-slate-500 border-b border-slate-100">
+            <tr className="text-xs text-brand-muted border-b border-slate-100">
               {['Nome', 'Registro', 'Nº', 'UF', 'Limite (kW)'].map((c) => <th key={c} className="text-left py-1.5 pr-3">{c}</th>)}
               <th className="text-right">Ações</th>
             </tr>
@@ -384,7 +384,7 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
 
   const Campo = ({ label, k, type = 'text', span = 1 }) => (
     <div className={span === 2 ? 'col-span-2' : ''}>
-      <label className="text-[11px] text-slate-500 block mb-0.5">{label}</label>
+      <label className="text-[11px] text-brand-muted block mb-0.5">{label}</label>
       <input className={`${inp} w-full`} type={type} value={t[k] ?? ''} onChange={(e) => set(k, e.target.value)} />
     </div>
   )
@@ -392,14 +392,14 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onFechar}>
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 sticky top-0 bg-white">
-          <h4 className="font-semibold text-slate-900 flex items-center gap-2"><HardHat size={16} className="text-indigo-600" />{novo ? 'Novo técnico' : `Editar — ${tecnico.nome || ''}`}</h4>
-          <button onClick={onFechar} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-brand-line sticky top-0 bg-white">
+          <h4 className="font-semibold text-brand-ink flex items-center gap-2"><HardHat size={16} className="text-indigo-600" />{novo ? 'Novo técnico' : `Editar — ${tecnico.nome || ''}`}</h4>
+          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
         </div>
 
         <div className="p-5 space-y-5">
           <div className="space-y-2">
-            <h5 className="text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-100 pb-1">Dados pessoais</h5>
+            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-slate-100 pb-1">Dados pessoais</h5>
             <div className="grid grid-cols-2 gap-3">
               <Campo label="Nome *" k="nome" span={2} />
               <Campo label="Telefone" k="telefone" />
@@ -409,10 +409,10 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
           </div>
 
           <div className="space-y-2">
-            <h5 className="text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-100 pb-1">Registro profissional</h5>
+            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-slate-100 pb-1">Registro profissional</h5>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] text-slate-500 block mb-0.5">Tipo de registro</label>
+                <label className="text-[11px] text-brand-muted block mb-0.5">Tipo de registro</label>
                 <select className={`${inp} w-full`} value={t.tipo_registro ?? 'CREA'} onChange={(e) => set('tipo_registro', e.target.value)}>
                   {['CREA', 'CFT', 'CFMV'].map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
@@ -426,11 +426,11 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
           </div>
 
           <div className="space-y-2">
-            <h5 className="text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-100 pb-1">Atribuições</h5>
+            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-slate-100 pb-1">Atribuições</h5>
             <div className="grid grid-cols-2 gap-3">
               <Campo label="Potência máxima (kW)" k="potencia_max_kw" type="number" />
               <div>
-                <label className="text-[11px] text-slate-500 block mb-0.5">Especialidades</label>
+                <label className="text-[11px] text-brand-muted block mb-0.5">Especialidades</label>
                 <div className="flex gap-3 pt-1.5">
                   {ESPECIALIDADES.map((e) => (
                     <label key={e} className="flex items-center gap-1 text-sm text-slate-700">
@@ -446,8 +446,8 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
           {erro && <p className="text-xs text-red-600">{erro}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200 sticky bottom-0 bg-white">
-          <button onClick={onFechar} className="px-3 py-1.5 text-sm text-slate-600 hover:text-slate-800">Cancelar</button>
+        <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-brand-line sticky bottom-0 bg-white">
+          <button onClick={onFechar} className="px-3 py-1.5 text-sm text-brand-muted hover:text-brand-ink">Cancelar</button>
           <button onClick={salvar} disabled={salvando} className="flex items-center gap-1 px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded text-sm font-medium">
             <Check size={14} /> {salvando ? 'Salvando…' : 'Salvar'}
           </button>

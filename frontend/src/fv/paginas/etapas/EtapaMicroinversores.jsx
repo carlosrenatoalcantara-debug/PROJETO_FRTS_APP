@@ -45,7 +45,7 @@ const COR_CRITERIO = {
   [STATUS_ENTRADA.OK]: 'text-emerald-700',
   [STATUS_ENTRADA.ATENCAO]: 'text-amber-700',
   [STATUS_ENTRADA.INCOMPATIVEL]: 'text-red-700',
-  [STATUS_ENTRADA.NAO_AVALIADO]: 'text-slate-500',
+  [STATUS_ENTRADA.NAO_AVALIADO]: 'text-brand-muted',
 }
 const SUFIXO_CRITERIO = {
   [STATUS_ENTRADA.OK]: '', [STATUS_ENTRADA.ATENCAO]: ' — atenção',
@@ -219,7 +219,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
           e.preventDefault()
           setCorrigindo(equipamento)
         }}
-        className="underline hover:text-slate-900"
+        className="underline hover:text-brand-ink"
       >
         Corrigir no cadastro
       </a>
@@ -232,14 +232,14 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       value={valor === null || valor === undefined ? '' : String(valor)}
       onChange={(e) => aoMudar(e.target.value)}
       className={`w-20 rounded border px-2 py-1 text-sm ${
-        editavel ? 'border-slate-300' : 'border-slate-200 bg-slate-50 text-slate-500'}`}
+        editavel ? 'border-slate-300' : 'border-brand-line bg-brand-cream text-brand-muted'}`}
     />
   )
 
   return (
     <section className="mx-auto max-w-3xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Topologia — microinversores</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="text-lg font-semibold text-brand-ink">Topologia — microinversores</h2>
+      <p className="mt-1 text-sm text-brand-muted">
         Microinversor não tem MPPT nem string: tem entradas, e cada entrada
         recebe módulos. Informe quantos módulos vão para cada modelo.
       </p>
@@ -280,12 +280,12 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
         const entrada = avaliacoes[i].entrada
         const proc = procedenciaDaCapacidade(b)
         return (
-          <article key={b.equipamento_id ?? i} className="mt-4 rounded border border-slate-200 bg-white p-4">
+          <article key={b.equipamento_id ?? i} className="mt-4 rounded border border-brand-line bg-white p-4">
             <header className="flex items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-brand-ink">
                 {[b.marca, b.modelo].filter(Boolean).join(' ') || '—'}
               </h3>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-brand-muted">
                 {b._potencia_kw === null ? 'potência não declarada' : `${b._potencia_kw} kW CA`}
                 {b._oversizing_max === null ? '' : ` · CC/CA máx. ${b._oversizing_max}×`}
               </span>
@@ -293,19 +293,19 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
             <div className="mt-3 flex flex-wrap items-end gap-4 text-sm">
               <label>
-                <span className="block text-slate-600">Microinversores</span>
+                <span className="block text-brand-muted">Microinversores</span>
                 {campo(b.quantidade, (v) => mudar(i, 'quantidade', v), `Quantidade de microinversores ${i + 1}`)}
               </label>
               <label>
-                <span className="block text-slate-600">Entradas por micro</span>
+                <span className="block text-brand-muted">Entradas por micro</span>
                 {campo(b.entradas_por_micro, (v) => mudar(i, 'entradas_por_micro', v), `Entradas por micro ${i + 1}`)}
               </label>
               <label>
-                <span className="block text-slate-600">Módulos por entrada</span>
+                <span className="block text-brand-muted">Módulos por entrada</span>
                 {campo(b.modulos_por_entrada, (v) => mudar(i, 'modulos_por_entrada', v), `Módulos por entrada ${i + 1}`)}
               </label>
               <label>
-                <span className="block text-slate-600">Módulos neste modelo</span>
+                <span className="block text-brand-muted">Módulos neste modelo</span>
                 {campo(b.modulos, (v) => mudar(i, 'modulos', v), `Módulos do modelo ${i + 1}`)}
               </label>
             </div>
@@ -330,7 +330,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             {(b._conflitos ?? []).filter((c) => c.tipo === 'so_em_specs_canonicas').length > 0 && (
               <div
                 aria-label={`Dado fora do alcance ${i + 1}`}
-                className="mt-2 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600"
+                className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted"
               >
                 {b._conflitos
                   .filter((c) => c.tipo === 'so_em_specs_canonicas')
@@ -353,12 +353,12 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
               {(proc === null || proc === 'manual') && <> {linkCadastro(b)}</>}
             </p>
 
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600 sm:grid-cols-3">
-              <div><dt className="inline text-slate-500">Capacidade total: </dt>
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-brand-muted sm:grid-cols-3">
+              <div><dt className="inline text-brand-muted">Capacidade total: </dt>
                 <dd className="inline">{capacidade === null ? '—' : `${capacidade} módulos`}</dd></div>
-              <div><dt className="inline text-slate-500">Micros necessários: </dt>
+              <div><dt className="inline text-brand-muted">Micros necessários: </dt>
                 <dd className="inline">{necessarios === null ? '—' : necessarios}</dd></div>
-              <div><dt className="inline text-slate-500">CC/CA no mais carregado: </dt>
+              <div><dt className="inline text-brand-muted">CC/CA no mais carregado: </dt>
                 <dd className="inline">
                   {r?.resumo?.oversizing_mais_carregado === null || r?.resumo?.oversizing_mais_carregado === undefined
                     ? '—' : `${r.resumo.oversizing_mais_carregado.toFixed(2)}×`}
@@ -366,14 +366,14 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             </dl>
 
             {necessarios !== null && inteiro(b.quantidade) !== necessarios && (
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-2 text-xs text-brand-muted">
                 <button
                   type="button" onClick={() => mudar(i, 'quantidade', necessarios)}
-                  className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                  className="rounded border border-slate-300 px-2 py-1 hover:bg-brand-cream"
                 >
                   Usar {necessarios} microinversor(es)
                 </button>
-                <span className="ml-2 text-slate-500">
+                <span className="ml-2 text-brand-muted">
                   é o que os {b.modulos ?? '—'} módulo(s) ocupam nesta capacidade.
                 </span>
               </p>
@@ -387,15 +387,15 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                 ? 0 : Math.min(faltam, capacidade - (inteiro(b.modulos) ?? 0))
               if (cabem <= 0) return null
               return (
-                <p className="mt-2 text-xs text-slate-600">
+                <p className="mt-2 text-xs text-brand-muted">
                   <button
                     type="button"
                     onClick={() => mudar(i, 'modulos', (inteiro(b.modulos) ?? 0) + cabem)}
-                    className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-50"
+                    className="rounded border border-slate-300 px-2 py-1 hover:bg-brand-cream"
                   >
                     Atribuir {cabem} módulo(s) a este modelo
                   </button>
-                  <span className="ml-2 text-slate-500">
+                  <span className="ml-2 text-brand-muted">
                     {cabem === faltam
                       ? 'são os módulos da composição ainda sem microinversor.'
                       : `cabem ${cabem} dos ${faltam} ainda sem microinversor.`}
@@ -407,7 +407,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             {/* ── Micro 1..N — identificação explícita (Sprint E, §3) ──────── */}
             {distribuicao && plano && (
               <div className="mt-3">
-                <p className="text-xs font-medium text-slate-600">Microinversores</p>
+                <p className="text-xs font-medium text-brand-muted">Microinversores</p>
                 <ul className="mt-1 flex flex-wrap gap-2">
                   {distribuicao.map((mods, k) => {
                     const entradas = plano.entradas_por_micro_usadas?.[k] ?? null
@@ -416,13 +416,13 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                       <li
                         key={k}
                         aria-label={`Micro ${k + 1}`}
-                        className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+                        className="rounded border border-brand-line bg-brand-cream px-2 py-1 text-xs text-slate-700"
                       >
                         <span className="font-medium">Micro {k + 1}</span>
-                        <span className="text-slate-500"> · {mods} módulo(s)</span>
+                        <span className="text-brand-muted"> · {mods} módulo(s)</span>
                         {entradas && <span className="text-slate-400"> · entradas {entradas.join('/')}</span>}
                         {arranjoDoMicro && (
-                          <span className="text-slate-500">
+                          <span className="text-brand-muted">
                             {' '}· Arranjo {arranjoDoMicro.indice}
                             {arranjoDoMicro.fase ? ` · ${arranjoDoMicro.fase}` : ''}
                           </span>
@@ -436,7 +436,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
             {/* ── Arranjos (ramais CA) e a regra que os formou ─────────────── */}
             <div className="mt-3">
-              <p className="text-xs font-medium text-slate-600">Arranjos</p>
+              <p className="text-xs font-medium text-brand-muted">Arranjos</p>
               {!plano || plano.arranjos === null ? (
                 <p className="mt-1 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                   Regra de arranjo não declarada no SSOT — limite de microinversores por ramal ausente
@@ -454,7 +454,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                         className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
                       >
                         <span className="font-medium">Arranjo {a.indice}</span>
-                        <span className="text-slate-500">
+                        <span className="text-brand-muted">
                           {' '}· {a.micros.length} micro(s) ({a.micros.map((n) => `Micro ${n}`).join(', ')})
                         </span>
                         {a.modulos !== null && <span className="text-slate-400"> · {a.modulos} módulo(s)</span>}
@@ -462,7 +462,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-brand-muted">
                     Máximo de {plano.regra.max_por_cabo_tronco} microinversor(es) por
                     arranjo — {plano.regra.fonte === 'catalogo'
                       ? 'declarado no catálogo deste modelo'
@@ -475,14 +475,14 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
             {/* ── Módulo × entrada: o que o datasheet do micro limita ─────────── */}
             <div className="mt-3" aria-label={`Entrada CC ${i + 1}`}>
-              <p className="text-xs font-medium text-slate-600">Entrada CC — módulo × micro</p>
+              <p className="text-xs font-medium text-brand-muted">Entrada CC — módulo × micro</p>
               <dl className="mt-1 space-y-1 text-xs">
                 {CRITERIOS_ENTRADA.map(([chave, titulo, partes]) => {
                   const c = entrada.criterios[chave]
                   const [valor, limite, un] = partes(c)
                   return (
                     <div key={chave}>
-                      <dt className="inline text-slate-500">{titulo}: </dt>
+                      <dt className="inline text-brand-muted">{titulo}: </dt>
                       <dd className={`inline ${COR_CRITERIO[c.status]}`}>
                         {valor === null || valor === undefined ? 'sem valor' : `${valor} ${un}`}
                         {limite === null ? ' · limite não cadastrado' : ` · ${limite} ${un}`}
@@ -496,9 +496,9 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
             {/* ── Corrente (Sprint E2, §3) — motor separado, veredito próprio ── */}
             <div className="mt-3" aria-label={`Corrente ${i + 1}`}>
-              <p className="text-xs font-medium text-slate-600">Corrente</p>
+              <p className="text-xs font-medium text-brand-muted">Corrente</p>
               {!corrente ? (
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-brand-muted">
                   Sem plano de arranjos, não há corrente de ramal a informar.
                 </p>
               ) : (
@@ -506,11 +506,11 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                   {/* Operação e curto-circuito são critérios DIFERENTES, com
                       pesos diferentes: um adverte, o outro impede. */}
                   <div aria-label={`Corrente de operação ${i + 1}`}>
-                    <dt className="inline text-slate-500">Corrente de operação (Impp): </dt>
+                    <dt className="inline text-brand-muted">Corrente de operação (Impp): </dt>
                     <dd className={`inline ${
                       corrente.entrada.operacao.status === VEREDITO.ATENCAO ? 'text-amber-700'
                         : corrente.entrada.operacao.status === VEREDITO.OK ? 'text-emerald-700'
-                          : 'text-slate-500'}`}
+                          : 'text-brand-muted'}`}
                     >
                       {corrente.entrada.operacao.corrente_a === null
                         ? 'não avaliada'
@@ -522,11 +522,11 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     </dd>
                   </div>
                   <div aria-label={`Corrente de curto-circuito ${i + 1}`}>
-                    <dt className="inline text-slate-500">Corrente de curto-circuito (Isc): </dt>
+                    <dt className="inline text-brand-muted">Corrente de curto-circuito (Isc): </dt>
                     <dd className={`inline ${
                       corrente.entrada.curto_circuito.status === VEREDITO.EXCEDIDA ? 'text-red-700'
                         : corrente.entrada.curto_circuito.status === VEREDITO.OK ? 'text-emerald-700'
-                          : 'text-slate-500'}`}
+                          : 'text-brand-muted'}`}
                     >
                       {corrente.entrada.curto_circuito.corrente_a === null
                         ? 'não avaliada'
@@ -538,8 +538,8 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     </dd>
                   </div>
                   <div>
-                    <dt className="inline text-slate-500">Corrente de projeto (NBR 16690 §5.2): </dt>
-                    <dd className="inline text-slate-500">
+                    <dt className="inline text-brand-muted">Corrente de projeto (NBR 16690 §5.2): </dt>
+                    <dd className="inline text-brand-muted">
                       {corrente.entrada.projeto_normativa.corrente_a === null
                         ? 'não calculada'
                         : `${aBr(corrente.entrada.projeto_normativa.corrente_a)} A = Isc × ` +
@@ -553,7 +553,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                   {/* Com divisão entre fases, saída e ramais aparecem só no quadro Fases. */}
                   {sugestoes.length === 0 && (<>
                     <div>
-                      <dt className="inline text-slate-500">Saída CA de cada micro: </dt>
+                      <dt className="inline text-brand-muted">Saída CA de cada micro: </dt>
                       <dd className="inline text-slate-700">
                         {corrente.micro.corrente_a === null
                           ? `não avaliada — ${corrente.micro.motivo}`
@@ -562,7 +562,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     </div>
                     {(corrente.ramais ?? []).map((ra) => (
                       <div key={ra.arranjo}>
-                        <dt className="inline text-slate-500">Ramal do arranjo {ra.arranjo}: </dt>
+                        <dt className="inline text-brand-muted">Ramal do arranjo {ra.arranjo}: </dt>
                         <dd className="inline text-amber-700">
                           {ra.corrente_a === null
                             ? 'não avaliada — limite do ramal não cadastrado'
@@ -584,7 +584,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             )}
 
             {(plano?.avisos ?? []).map((m) => (
-              <p key={m} className="mt-2 text-xs text-slate-500">{m}</p>
+              <p key={m} className="mt-2 text-xs text-brand-muted">{m}</p>
             ))}
 
             {r?.lacunas?.length > 0 && (
@@ -598,7 +598,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
               </p>
             ))}
             {r?.avisos?.map((m) => (
-              <p key={m} className="mt-2 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <p key={m} className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
                 {comRotulos(m)}
               </p>
             ))}
@@ -608,15 +608,15 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
       {/* ── Fases da COMPOSIÇÃO (Sprint E2, §5 e §6) ──────────────────────── */}
       {atual.length > 0 && (
-        <section className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Fases da composição">
-          <h3 className="text-sm font-semibold text-slate-900">Fases</h3>
-          <p className="mt-1 text-xs text-slate-500">
+        <section className="mt-6 rounded border border-brand-line bg-white p-4" aria-label="Fases da composição">
+          <h3 className="text-sm font-semibold text-brand-ink">Fases</h3>
+          <p className="mt-1 text-xs text-brand-muted">
             O balanceamento olha os arranjos de <strong>todos</strong> os modelos de uma vez.
             Repartir cada modelo em separado empilharia todos em L1 e cada um se
             declararia equilibrado.
           </p>
 
-          {ligacaoNormal && <p className="mt-2 text-xs text-slate-600">{ligacaoNormal}</p>}
+          {ligacaoNormal && <p className="mt-2 text-xs text-brand-muted">{ligacaoNormal}</p>}
           {avisoFase && (
             <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               ⚠ {avisoFase}
@@ -634,7 +634,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
               declarado.
             </p>
           ) : composicao.fases.fases === null ? (
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-brand-muted">
               {composicao.fases.rotulo}: uma única fase viva. Não há balanceamento a
               definir e nenhum foi fabricado.
             </p>
@@ -675,12 +675,12 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
           {/* ── Sugestões: a escolha é do projetista e só grava ao salvar ── */}
           {sugestoes.length > 0 && (
             <fieldset className="mt-3" aria-label="Arranjos sugeridos">
-              <legend className="text-xs font-medium text-slate-600">Arranjos sugeridos</legend>
+              <legend className="text-xs font-medium text-brand-muted">Arranjos sugeridos</legend>
               {sugestoes.map((o, i) => (
                 <label
                   key={o.politica.id}
                   className={`mt-2 flex gap-2 rounded border px-3 py-2 text-xs text-slate-700 ${
-                    o.limite_declarado && o.politica.id === politica ? 'border-slate-900' : 'border-slate-200'}`}
+                    o.limite_declarado && o.politica.id === politica ? 'border-slate-900' : 'border-brand-line'}`}
                 >
                   {o.limite_declarado && (
                     <input
@@ -704,7 +704,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                       </span>
                     ))}
                     {o.juncao && (
-                      <span className="block text-slate-500" data-testid="juncao-ramais">
+                      <span className="block text-brand-muted" data-testid="juncao-ramais">
                         Junção dos {o.ramais.length} ramais → circuito único até o quadro
                         {composicao?.fases?.n === 1 ? '' : ' (fase mais carregada)'}: {aBr(o.juncao.corrente_a)} A
                         {o.juncao.cabo_mm2 === null ? ' · cabo acima da tabela'
@@ -717,7 +717,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                   </span>
                 </label>
               ))}
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-brand-muted">
                 Cabo e disjuntor mínimos por aquecimento e coordenação (NBR 5410, eletroduto aparente B1: corrente + 5 % ≤ disjuntor ≤ cabo); confira queda de tensão e agrupamento.
               </p>
               {!sugestoes[0].limite_declarado && (
@@ -730,27 +730,27 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
           )}
 
           {!composicao.homogenea && (
-            <p className="mt-2 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <p className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
               Composição com modelos diferentes: capacidade e regra de arranjo são
               avaliadas por modelo, nunca uniformizadas.
             </p>
           )}
           {composicao.avisos.map((m) => (
-            <p key={m} className="mt-2 text-xs text-slate-500">{m}</p>
+            <p key={m} className="mt-2 text-xs text-brand-muted">{m}</p>
           ))}
         </section>
       )}
 
       {/* ── Fechamento com a composição ───────────────────────────────────── */}
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
+      <dl className="mt-6 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
         {[
           ['Microinversores', `${totalDeMicros(atual)} un.`],
           ['Módulos atribuídos', `${atribuidos} de ${totalModulos === null ? '—' : totalModulos}`],
           ['Potência CA', veredito.resumo.potencia_ca_kw ? `${veredito.resumo.potencia_ca_kw} kW` : '—'],
         ].map(([k, v]) => (
           <div key={k} className="flex gap-2 px-4 py-2">
-            <dt className="w-52 shrink-0 text-slate-500">{k}</dt>
-            <dd className="text-slate-900">{v}</dd>
+            <dt className="w-52 shrink-0 text-brand-muted">{k}</dt>
+            <dd className="text-brand-ink">{v}</dd>
           </div>
         ))}
       </dl>
@@ -764,7 +764,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       )}
 
       {coerencia.map((c) => (
-        <p key={c.rotulo} className="mt-3 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <p key={c.rotulo} className="mt-3 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
           {c.rotulo}: a topologia usa {c.naTopologia} microinversor(es) e a
           composição tem {c.previsto}. A composição é a fonte da opção — ajuste
           uma das duas na etapa Equipamentos ou aqui.
@@ -809,14 +809,14 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
         {alterado && !salvando && (
           <button
             type="button" onClick={() => { setConfig(null); setPolitica(null); setErroSalvar(null) }}
-            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
           >
             Descartar alterações
           </button>
         )}
       </div>
       {!veredito.valido && atual.length > 0 && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-brand-muted">
           Salvar é permitido mesmo com reprovação — o registro é do projetista.
           O que não acontece é a reprovação sumir.
         </p>

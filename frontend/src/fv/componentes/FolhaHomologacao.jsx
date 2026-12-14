@@ -41,7 +41,7 @@ const LARGOS = new Set(['titular', 'email_titular', 'uc_logradouro', 'cnae_descr
 const ACAO = {
   preencher: { texto: 'preencher', card: 'border-l-amber-400 bg-amber-50/40' },
   conferir: { texto: 'conferir', card: 'border-l-sky-400 bg-white' },
-  portal: { texto: 'portal preenche', card: 'border-l-slate-300 bg-slate-50 opacity-70' },
+  portal: { texto: 'portal preenche', card: 'border-l-slate-300 bg-brand-cream opacity-70' },
 }
 
 /** Valor bruto → texto do campo (número com vírgula). */
@@ -53,7 +53,7 @@ function Editor({ campo, def, folha, salvar, desabilitado }) {
   const efetivo = atual ?? campo.padrao ?? null
   const [valor, setValor] = useState(paraTexto(efetivo, def.tipo))
   useEffect(() => { setValor(paraTexto(efetivo, def.tipo)) }, [efetivo, def.tipo])
-  const cls = 'w-full min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-[15px] font-medium text-slate-900 disabled:bg-slate-50'
+  const cls = 'w-full min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-[15px] font-medium text-brand-ink disabled:bg-brand-cream'
   const rotulo = `Editar ${campo.rotulo}`
 
   if (def.tipo === 'opcao') {
@@ -90,7 +90,7 @@ function BotaoCopiar({ rotulo, valor, copiado, copiar, id }) {
   return (
     <button type="button" aria-label={`Copiar ${rotulo}`} title={copiado === id ? 'Copiado' : `Copiar ${rotulo}`}
       disabled={valor === null || valor === undefined}
-      className={`shrink-0 rounded p-0.5 hover:bg-slate-200 disabled:opacity-30 ${copiado === id ? 'text-emerald-600' : 'text-slate-500'}`}
+      className={`shrink-0 rounded p-0.5 hover:bg-slate-200 disabled:opacity-30 ${copiado === id ? 'text-emerald-600' : 'text-brand-muted'}`}
       onClick={() => copiar(id, valor)}>
       {copiado === id ? (
         <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7" /></svg>
@@ -132,9 +132,9 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
 
   if (!folha) {
     return (
-      <div className="mt-6 rounded border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-800">Folha de homologação</h3>
-        <p className="mt-2 text-xs text-slate-500">{erro ?? 'Carregando…'}</p>
+      <div className="mt-6 rounded border border-brand-line bg-white p-4">
+        <h3 className="text-sm font-semibold text-brand-ink">Folha de homologação</h3>
+        <p className="mt-2 text-xs text-brand-muted">{erro ?? 'Carregando…'}</p>
       </div>
     )
   }
@@ -142,22 +142,22 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
   const sugerido = folha.motivos.find((m) => m.chave === folha.motivo_sugerido)
   const escolhido = folha.motivos.find((m) => m.chave === folha.motivo)
   return (
-    <div className="mt-6 rounded border border-slate-200 bg-white p-4" aria-label="Folha de homologação">
-      <h3 className="text-sm font-semibold text-slate-800">Folha de homologação</h3>
-      <p className="mt-1 text-xs text-slate-500">
+    <div className="mt-6 rounded border border-brand-line bg-white p-4" aria-label="Folha de homologação">
+      <h3 className="text-sm font-semibold text-brand-ink">Folha de homologação</h3>
+      <p className="mt-1 text-xs text-brand-muted">
         Mesma ordem, títulos e rótulos do portal. Faixa à esquerda:{' '}
         <span className="border-l-4 border-amber-400 pl-1 text-amber-800">preencher</span> = digitar;{' '}
         <span className="border-l-4 border-sky-400 pl-1 text-sky-700">conferir</span> = veio pronto, só confira;{' '}
-        <span className="border-l-4 border-slate-300 pl-1 text-slate-600">portal preenche</span> = o portal traz pelo código da UC.
+        <span className="border-l-4 border-slate-300 pl-1 text-brand-muted">portal preenche</span> = o portal traz pelo código da UC.
       </p>
 
       {/* Motivo: escolhido pelo comercial no Projeto › Cadastro; aqui só aparece. */}
-      <div className="mt-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm" aria-label="Motivo da solicitação">
-        <span className="text-[11px] uppercase tracking-wide text-slate-500">Motivo da solicitação</span>
-        <p className={escolhido ? 'text-[15px] font-medium text-slate-900' : 'font-medium text-amber-800'}>
+      <div className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-sm" aria-label="Motivo da solicitação">
+        <span className="text-[11px] uppercase tracking-wide text-brand-muted">Motivo da solicitação</span>
+        <p className={escolhido ? 'text-[15px] font-medium text-brand-ink' : 'font-medium text-amber-800'}>
           {escolhido ? escolhido.rotulo : `Não escolhido — sugestão: ${sugerido?.rotulo ?? '—'}`}
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-brand-muted">
           {escolhido ? escolhido.ajuda : 'O comercial escolhe no Projeto.'}{' '}
           <a className="font-medium text-orange-700 underline" href={`/fv/projetos/${projetoId}/projeto`}>
             {escolhido ? 'Alterar no Projeto' : 'Escolher no Projeto'}
@@ -201,11 +201,11 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
         const continua = !b.titulo && bi > 0
         return (
         <section key={b.chave} data-bloco={b.chave} className={`min-w-0 ${continua ? 'mt-1.5' : 'mt-6'}`}>
-          {b.titulo && <h4 className="border-b border-slate-300 pb-1 text-[15px] font-semibold text-slate-800">{b.titulo}</h4>}
+          {b.titulo && <h4 className="border-b border-slate-300 pb-1 text-[15px] font-semibold text-brand-ink">{b.titulo}</h4>}
           {/* Equipamento novo sem toda a ficha: a Safira pesquisa e propõe (marca, modelo e dados). */}
           {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" projetoId={projetoId} ids={b.campos.map((c) => c.equipamento_id)} />}
           {b.chave === 'uc' && folha.padrao_entrada && (
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-brand-muted">
               {folha.padrao_entrada.motivo_sugestao}
               {folha.padrao_entrada.potencia_disponivel_kw ? ` Padrão ${folha.padrao_entrada.categoria} disponibiliza ${String(folha.padrao_entrada.potencia_disponivel_kw).replace('.', ',')} kW.` : ''}
               {folha.padrao_entrada.fonte ? ` Carga e disjuntor = máximo da categoria. Fonte: ${folha.padrao_entrada.fonte}.` : ''}
@@ -231,20 +231,20 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                 <Fragment key={c.chave}>
                 {novoGrupo && (
                   <li className={`col-span-full ${idx > 0 ? 'mt-2' : ''} text-[11px] font-semibold uppercase tracking-wide ${
-                    c.grupo.startsWith('Existente') ? 'text-slate-600' : 'text-orange-700'}`}>
+                    c.grupo.startsWith('Existente') ? 'text-brand-muted' : 'text-orange-700'}`}>
                     {c.grupo}
                   </li>
                 )}
                 <li data-acao={c.acao} data-portal-id={c.portal_id ?? undefined} data-portal-escopo={c.portal_escopo ?? undefined} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
-                  className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
-                    c.grupo?.startsWith('Existente') ? 'bg-slate-50' : ''}`}>
+                  className={`rounded border border-l-4 border-brand-line px-2 py-1 ${a.card} ${largura} ${
+                    c.grupo?.startsWith('Existente') ? 'bg-brand-cream' : ''}`}>
                   {comPartes ? (
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-500">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
+                      <span className="text-[10px] uppercase tracking-wide text-brand-muted">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                       {c.partes.map((p) => (
                         <span key={p.rotulo} data-portal-id={p.portal_id ?? undefined} className="flex items-center gap-0.5">
-                          <span className="text-[10px] text-slate-500">{p.rotulo}</span>
-                          <span className="rounded bg-slate-100 px-1 font-mono text-slate-900">{p.valor}</span>
+                          <span className="text-[10px] text-brand-muted">{p.rotulo}</span>
+                          <span className="rounded bg-slate-100 px-1 font-mono text-brand-ink">{p.valor}</span>
                           <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
                         </span>
                       ))}
@@ -252,7 +252,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                   ) : (
                     <>
                       <div className="flex items-start justify-between gap-1">
-                        <span className="line-clamp-2 text-[10px] uppercase leading-tight tracking-wide text-slate-500" title={c.rotulo}>
+                        <span className="line-clamp-2 text-[10px] uppercase leading-tight tracking-wide text-brand-muted" title={c.rotulo}>
                           {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
                         </span>
                         <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />
@@ -261,9 +261,9 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                         {def ? (
                           <Editor campo={c} def={def} folha={folha} salvar={salvar} desabilitado={!podeEditar || salvando} />
                         ) : c.valor !== null ? (
-                          <span className="block break-words text-[15px] font-medium leading-snug text-slate-900">{c.valor}</span>
+                          <span className="block break-words text-[15px] font-medium leading-snug text-brand-ink">{c.valor}</span>
                         ) : (
-                          <span className={`text-xs ${c.acao === 'portal' ? 'text-slate-500' : 'text-red-600'}`}>
+                          <span className={`text-xs ${c.acao === 'portal' ? 'text-brand-muted' : 'text-red-600'}`}>
                             {c.acao === 'portal' ? 'vem do portal' : c.obrigatorio ? 'falta no cadastro' : '—'}
                           </span>
                         )}
@@ -271,9 +271,9 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                     </>
                   )}
                   {c.chave === 'modalidade' && (folha.modalidades ?? []).find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao))?.ajuda && (
-                    <p className="mt-1 text-[11px] text-slate-500">{folha.modalidades.find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao)).ajuda}</p>
+                    <p className="mt-1 text-[11px] text-brand-muted">{folha.modalidades.find((m) => m.chave === (folha.dados?.modalidade ?? c.padrao)).ajuda}</p>
                   )}
-                  {c.nota && <p className="mt-0.5 text-[11px] leading-snug text-slate-500">Sugestão: {c.nota}</p>}
+                  {c.nota && <p className="mt-0.5 text-[11px] leading-snug text-brand-muted">Sugestão: {c.nota}</p>}
                 </li>
                 </Fragment>
               )
@@ -284,7 +284,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
       })}
       </div>
 
-      {!folha.motivo && <p className="mt-3 text-xs text-slate-500">Escolha o motivo para ver os demais blocos.</p>}
+      {!folha.motivo && <p className="mt-3 text-xs text-brand-muted">Escolha o motivo para ver os demais blocos.</p>}
       {erro && <p className="mt-3 text-xs text-red-600">{erro}</p>}
       {folha.atualizado_em && (
         <p className="mt-3 text-[11px] text-slate-400">

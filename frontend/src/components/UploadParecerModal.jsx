@@ -85,8 +85,8 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Upload Parecer de Acesso</h2>
-              <p className="text-sm text-slate-500 mt-1">
+              <h2 className="text-xl font-bold text-brand-ink">Upload Parecer de Acesso</h2>
+              <p className="text-sm text-brand-muted mt-1">
                 Selecione um Parecer PDF da Cosern para criar projeto automaticamente
               </p>
             </div>
@@ -94,7 +94,7 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
               onClick={onClose}
               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
             >
-              <X size={20} className="text-slate-600" />
+              <X size={20} className="text-brand-muted" />
             </button>
           </div>
 
@@ -119,8 +119,8 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
                 className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
               >
                 <Upload size={32} className="mx-auto text-slate-400 mb-2" />
-                <p className="font-semibold text-slate-900">Clique para selecionar PDF</p>
-                <p className="text-sm text-slate-500 mt-1">ou arraste e solte aqui</p>
+                <p className="font-semibold text-brand-ink">Clique para selecionar PDF</p>
+                <p className="text-sm text-brand-muted mt-1">ou arraste e solte aqui</p>
                 <p className="text-xs text-slate-400 mt-2">
                   Suporta: PARECER DE ACESSO PARA CONEXÃO DE MINI E MICROGERAÇÃO (PDF)
                 </p>
@@ -180,16 +180,16 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
           {resultado && (
             <div className="space-y-6">
               {/* Project Info */}
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <h3 className="font-semibold text-slate-900 mb-3">Projeto Criado</h3>
+              <div className="bg-brand-cream border border-brand-line rounded-lg p-4">
+                <h3 className="font-semibold text-brand-ink mb-3">Projeto Criado</h3>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <p className="text-slate-600">Nome</p>
-                    <p className="font-semibold text-slate-900">{resultado.projeto.nome}</p>
+                    <p className="text-brand-muted">Nome</p>
+                    <p className="font-semibold text-brand-ink">{resultado.projeto.nome}</p>
                   </div>
                   <div>
-                    <p className="text-slate-600">Cliente</p>
-                    <p className="font-semibold text-slate-900">{resultado.cliente.nome}</p>
+                    <p className="text-brand-muted">Cliente</p>
+                    <p className="font-semibold text-brand-ink">{resultado.cliente.nome}</p>
                   </div>
                   {resultado.cliente.novo && (
                     <div className="col-span-2 bg-blue-50 text-blue-700 p-2 rounded">
@@ -200,12 +200,12 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
               </div>
 
               {/* Extracted Equipment */}
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <h3 className="font-semibold text-slate-900 mb-3">Equipamentos Extraídos</h3>
+              <div className="bg-brand-cream border border-brand-line rounded-lg p-4">
+                <h3 className="font-semibold text-brand-ink mb-3">Equipamentos Extraídos</h3>
                 <div className="space-y-2 text-sm">
                   <div>
-                    <p className="text-slate-600">Painéis Solares</p>
-                    <p className="font-semibold text-slate-900">
+                    <p className="text-brand-muted">Painéis Solares</p>
+                    <p className="font-semibold text-brand-ink">
                       {resultado.extractedData.equipamento.paineis.marca || 'Não identificado'} -{' '}
                       {resultado.extractedData.equipamento.paineis.modelo || 'N/A'} (
                       {resultado.extractedData.equipamento.paineis.potencia_w || 'N/A'}W x{
@@ -214,16 +214,16 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-600">Inversor</p>
-                    <p className="font-semibold text-slate-900">
+                    <p className="text-brand-muted">Inversor</p>
+                    <p className="font-semibold text-brand-ink">
                       {resultado.extractedData.equipamento.inversor.marca || 'Não identificado'} -{' '}
                       {resultado.extractedData.equipamento.inversor.modelo || 'N/A'} (
                       {resultado.extractedData.equipamento.inversor.potencia_kw || 'N/A'}kW)
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-600">Rede</p>
-                    <p className="font-semibold text-slate-900">
+                    <p className="text-brand-muted">Rede</p>
+                    <p className="font-semibold text-brand-ink">
                       {resultado.extractedData.instalacao.fase_tensao || 'N/A'} -{' '}
                       {resultado.extractedData.instalacao.distribuidora || 'Cosern'}
                     </p>
@@ -232,8 +232,8 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
               </div>
 
               {/* Database Status */}
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <h3 className="font-semibold text-slate-900 mb-3">Status de Busca em BD</h3>
+              <div className="bg-brand-cream border border-brand-line rounded-lg p-4">
+                <h3 className="font-semibold text-brand-ink mb-3">Status de Busca em BD</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center gap-2">
                     <span className={`inline-block w-2 h-2 rounded-full ${resultado.resumo.painel_encontrado_db ? 'bg-green-500' : 'bg-yellow-500'}`}></span>
@@ -248,14 +248,14 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
 
               {/* Unifilar Diagram */}
               {resultado.svg && resultado.resumo.unifilar_gerado && (
-                <div className="border border-slate-200 rounded-lg overflow-hidden">
-                  <h3 className="font-semibold text-slate-900 p-4 bg-slate-50 border-b">
+                <div className="border border-brand-line rounded-lg overflow-hidden">
+                  <h3 className="font-semibold text-brand-ink p-4 bg-brand-cream border-b">
                     Diagrama Unifilar
                   </h3>
                   <div className="p-4 bg-white overflow-auto max-h-96">
                     <div dangerouslySetInnerHTML={{ __html: resultado.svg }} />
                   </div>
-                  <div className="p-4 bg-slate-50 border-t flex gap-2">
+                  <div className="p-4 bg-brand-cream border-t flex gap-2">
                     <Button onClick={downloadUnifilar} icone={Download} variante="secundario">
                       Baixar SVG
                     </Button>

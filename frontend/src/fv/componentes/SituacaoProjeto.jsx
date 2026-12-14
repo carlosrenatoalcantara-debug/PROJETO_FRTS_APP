@@ -41,8 +41,8 @@ function Linha({ passos, aoClicar = null, testid, aberto = null }) {
               {!ultimo && <span aria-hidden className={`hidden h-0.5 flex-1 md:block ${p.feito ? 'bg-emerald-500' : 'bg-slate-200'}`} />}
             </span>
             <span className="min-w-0 md:mt-1 md:pr-2">
-              <span className={`block text-xs font-medium leading-tight ${p.feito ? 'text-slate-900' : 'text-slate-500'}`}>{p.rotulo}</span>
-              {p.detalhe && <span className="block text-[11px] leading-tight text-slate-500">{p.detalhe}</span>}
+              <span className={`block text-xs font-medium leading-tight ${p.feito ? 'text-brand-ink' : 'text-brand-muted'}`}>{p.rotulo}</span>
+              {p.detalhe && <span className="block text-[11px] leading-tight text-brand-muted">{p.detalhe}</span>}
             </span>
           </>
         )
@@ -51,7 +51,7 @@ function Linha({ passos, aoClicar = null, testid, aberto = null }) {
             {aoClicar ? (
               <button type="button" onClick={() => aoClicar(p)} title={p.ajuda ?? undefined}
                 aria-expanded={aberto === p.chave}
-                className={`flex w-full items-start gap-2 rounded text-left hover:bg-slate-50 md:flex-col md:gap-0
+                className={`flex w-full items-start gap-2 rounded text-left hover:bg-brand-cream md:flex-col md:gap-0
                   ${aberto === p.chave ? 'bg-sky-50' : ''}`}>
                 {conteudo}
               </button>
@@ -72,10 +72,10 @@ function EditorDoPasso({ trilha, passo, ocupado, aoSalvar, aoFechar }) {
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2 rounded border border-sky-200 bg-sky-50 p-2 text-xs"
       data-testid={`editor-${trilha}-${passo.chave}`}>
-      <span className="w-full font-medium text-slate-800">{passo.rotulo}{passo.ajuda ? ` — ${passo.ajuda}` : ''}</span>
+      <span className="w-full font-medium text-brand-ink">{passo.rotulo}{passo.ajuda ? ` — ${passo.ajuda}` : ''}</span>
       {passo.feito ? (
         <>
-          <span className="text-slate-600">
+          <span className="text-brand-muted">
             Feito em {dataDoFato(passo.feito_em)}{passo.por_nome ? ` por ${passo.por_nome}` : ''}
             {passo.observacao ? ` · ${passo.observacao}` : ''}
           </span>
@@ -86,13 +86,13 @@ function EditorDoPasso({ trilha, passo, ocupado, aoSalvar, aoFechar }) {
         </>
       ) : (
         <>
-          <label className="flex flex-col gap-0.5 text-slate-600">Data
+          <label className="flex flex-col gap-0.5 text-brand-muted">Data
             <input type="date" value={data} max={hojeLocal()} onChange={(e) => setData(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900" />
+              className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
           </label>
-          <label className="flex min-w-[10rem] flex-1 flex-col gap-0.5 text-slate-600">Observação (opcional)
+          <label className="flex min-w-[10rem] flex-1 flex-col gap-0.5 text-brand-muted">Observação (opcional)
             <input type="text" value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900" />
+              className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
           </label>
           <button type="button" disabled={ocupado || !data} onClick={() => aoSalvar({ feito: true, data, observacao: obs.trim() || null })}
             className="rounded bg-emerald-700 px-2 py-1 font-medium text-white hover:bg-emerald-800 disabled:bg-slate-400">
@@ -100,7 +100,7 @@ function EditorDoPasso({ trilha, passo, ocupado, aoSalvar, aoFechar }) {
           </button>
         </>
       )}
-      <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-slate-600 hover:bg-white">Fechar</button>
+      <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-brand-muted hover:bg-white">Fechar</button>
     </div>
   )
 }
@@ -164,14 +164,14 @@ export default function SituacaoProjeto({ projeto, projetoId }) {
   const foraDaAceita = aceitaId && String(aceitaId) !== String(projetoId)
 
   return (
-    <section className="mx-4 mt-3 rounded border border-slate-200 bg-white p-3" data-testid="situacao-projeto"
+    <section className="mx-4 mt-3 rounded border border-brand-line bg-white p-3" data-testid="situacao-projeto"
       aria-label="Situação do projeto">
       <Linha passos={linha} testid="situacao-linha-principal" />
 
       {trilhas?.liberado && (
         <div className="mt-3 space-y-3 border-t border-slate-100 pt-3" data-testid="situacao-trilhas">
           {foraDaAceita && (
-            <p className="text-[11px] text-slate-500">Trilhas da {aceita.opcao_rotulo ?? 'opção aceita'}.</p>
+            <p className="text-[11px] text-brand-muted">Trilhas da {aceita.opcao_rotulo ?? 'opção aceita'}.</p>
           )}
           {trilhas.trilhas.map((t) => {
             const edita = pode(t.bloco, 'editar')
@@ -184,8 +184,8 @@ export default function SituacaoProjeto({ projeto, projetoId }) {
             return (
               <div key={t.chave} className="md:grid md:grid-cols-[9rem_1fr] md:gap-3" data-testid={`trilha-${t.chave}`}>
                 <div className="mb-1 md:mb-0 md:pt-0.5">
-                  <p className="text-xs font-semibold text-slate-800">{t.rotulo}</p>
-                  <p className="text-[11px] text-slate-500">{feitos} de {t.passos.length}{edita ? '' : ' · só leitura'}</p>
+                  <p className="text-xs font-semibold text-brand-ink">{t.rotulo}</p>
+                  <p className="text-[11px] text-brand-muted">{feitos} de {t.passos.length}{edita ? '' : ' · só leitura'}</p>
                   {t.chave === 'financeiro' && (
                     <Link to={`/fv/projetos/${aceitaId}/caixa`} className="text-[11px] text-sky-700 underline">Livro caixa</Link>
                   )}

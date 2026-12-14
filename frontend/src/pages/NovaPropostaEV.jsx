@@ -611,7 +611,7 @@ export default function NovaPropostaEV() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-slate-900">{modoEdicaoProjeto ? 'Editar Projeto EV' : 'Nova Proposta EV'}</h1>
+        <h1 className="text-2xl font-bold text-brand-ink">{modoEdicaoProjeto ? 'Editar Projeto EV' : 'Nova Proposta EV'}</h1>
         <Button variante="secundario" onClick={() => navigate(modoEdicaoProjeto ? `/projetos-ev/${projetoIdParam}` : '/projetos-ev')}>Cancelar</Button>
       </div>
 
@@ -694,9 +694,9 @@ export default function NovaPropostaEV() {
               : <Input rotulo="Número CFT"  value={dados.tecnico_cft}  onChange={(e) => setDados(p => ({ ...p, tecnico_cft: e.target.value }))}  placeholder="Ex: CFT 123456" />
             }
 
-            {rtCarregando && <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded border border-slate-200">⏳ Carregando responsáveis técnicos…</p>}
+            {rtCarregando && <p className="text-xs text-brand-muted bg-brand-cream p-2 rounded border border-brand-line">⏳ Carregando responsáveis técnicos…</p>}
             {!rtCarregando && responsaveisTecnicos.length === 0 && (
-              <p className="text-xs text-slate-600 bg-yellow-50 p-2 rounded border border-yellow-200">
+              <p className="text-xs text-brand-muted bg-yellow-50 p-2 rounded border border-yellow-200">
                 ⚠️ Nenhum responsável técnico cadastrado.<br />
                 Acesse <strong>Configurações → Equipe & Permissões → Técnicos</strong>.
               </p>
@@ -740,7 +740,7 @@ export default function NovaPropostaEV() {
                         <input type="number" min="1" value={c.quantidade}
                           onChange={(e) => atualizarQtd(idx, parseInt(e.target.value) || 1)}
                           className="w-14 px-2 py-1 border border-blue-300 rounded text-center text-sm" />
-                        <span className="text-xs text-slate-500">un</span>
+                        <span className="text-xs text-brand-muted">un</span>
                         <button onClick={() => removerCarregador(idx)} className="text-slate-400 hover:text-red-500">
                           <X size={16} />
                         </button>
@@ -752,7 +752,7 @@ export default function NovaPropostaEV() {
 
               {/* Banco de carregadores */}
               <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Banco de Carregadores</p>
+                <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-2">Banco de Carregadores</p>
                 {carregadoresErro && (
                   <p className="text-xs text-red-700 bg-red-50 px-3 py-1.5 rounded mb-2">
                     ❌ {carregadoresErro}
@@ -760,19 +760,19 @@ export default function NovaPropostaEV() {
                   </p>
                 )}
                 {carregadoresDisponiveis.length === 0 && !carregadoresErro && (
-                  <p className="text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded">
+                  <p className="text-xs text-brand-muted bg-brand-cream px-3 py-1.5 rounded">
                     💡 Catálogo vazio. Use "Adicionar datasheet" para importar um PDF.
                   </p>
                 )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
                   {carregadoresDisponiveis.map((c) => (
-                    <div key={c._id} className="p-3 border border-slate-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 cursor-pointer transition-colors"
+                    <div key={c._id} className="p-3 border border-brand-line rounded-lg hover:border-blue-300 hover:bg-blue-50 cursor-pointer transition-colors"
                       onClick={() => adicionarCarregador(c)}>
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
-                          <p className="font-semibold text-sm text-slate-800">{c.marca} {c.modelo}</p>
-                          <p className="text-xs text-slate-500">{c.tipo} · {c.potencia_kw}kW</p>
-                          <p className="text-xs text-slate-500">{c.numero_fases}F · {c.tensao_entrada_v}V · {c.corrente_entrada_a}A</p>
+                          <p className="font-semibold text-sm text-brand-ink">{c.marca} {c.modelo}</p>
+                          <p className="text-xs text-brand-muted">{c.tipo} · {c.potencia_kw}kW</p>
+                          <p className="text-xs text-brand-muted">{c.numero_fases}F · {c.tensao_entrada_v}V · {c.corrente_entrada_a}A</p>
                         </div>
                         <Plus size={16} className="text-blue-500 mt-1 flex-shrink-0" />
                       </div>
@@ -807,7 +807,7 @@ export default function NovaPropostaEV() {
           <Card className="border-2 border-blue-300 bg-blue-50">
             <CardBody>
               <div className="flex items-start gap-3">
-                <div className="bg-blue-600 rounded-lg p-2 flex-shrink-0">
+                <div className="bg-brand-forest rounded-lg p-2 flex-shrink-0">
                   <Ruler size={20} className="text-white" />
                 </div>
                 <div className="flex-1">
@@ -821,7 +821,7 @@ export default function NovaPropostaEV() {
                       min="1"
                       value={dados.comprimento_cabo_m}
                       onChange={(e) => { hidratandoEdicao.current = false; setDados(p => ({ ...p, comprimento_cabo_m: parseFloat(e.target.value) || 0 })) }}
-                      className="w-28 px-3 py-2 border-2 border-blue-400 rounded-lg text-center text-lg font-bold text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-28 px-3 py-2 border-2 border-blue-400 rounded-lg text-center text-lg font-bold text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
                     />
                     <span className="text-blue-700 font-semibold">metros de percurso</span>
                   </div>
@@ -846,7 +846,7 @@ export default function NovaPropostaEV() {
                         min="0"
                         value={dados.corrente_aferida_a ?? ''}
                         onChange={(e) => { hidratandoEdicao.current = false; setDados(p => ({ ...p, corrente_aferida_a: e.target.value === '' ? null : parseFloat(e.target.value) })) }}
-                        className="w-28 px-3 py-2 border-2 border-blue-400 rounded-lg text-center text-lg font-bold text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-28 px-3 py-2 border-2 border-blue-400 rounded-lg text-center text-lg font-bold text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
                       />
                       <span className="text-blue-700 font-semibold">A (opcional)</span>
                     </div>
@@ -935,13 +935,13 @@ export default function NovaPropostaEV() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold">Especificação Executiva</h2>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-brand-muted">
                     Memorial, Unifilar, Materiais e PDFs usam <strong>exatamente</strong> o que está aqui
                   </span>
                 </div>
               </CardHeader>
               <CardBody>
-                <p className="text-xs text-slate-500 mb-4">
+                <p className="text-xs text-brand-muted mb-4">
                   O Motor dimensionou os valores abaixo. Ajuste o que será <strong>efetivamente instalado</strong> —
                   os componentes são obrigatórios (não podem ser removidos) e são definidos apenas por características
                   técnicas, sem fabricante ou modelo.
@@ -950,37 +950,37 @@ export default function NovaPropostaEV() {
                 {/* Componentes obrigatórios */}
                 <div className="grid md:grid-cols-3 gap-4 mb-6">
                   {/* Disjuntor */}
-                  <div className="border border-slate-200 rounded-lg p-3">
+                  <div className="border border-brand-line rounded-lg p-3">
                     <div className="text-sm font-semibold mb-2">Disjuntor</div>
-                    <label className="block text-xs text-slate-500 mb-1">Corrente (A)</label>
+                    <label className="block text-xs text-brand-muted mb-1">Corrente (A)</label>
                     <input type="number" min="0" className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-2"
                       value={especificacao.componentes.disjuntor.corrente_a ?? ''}
                       onChange={(e) => editarComponente('disjuntor', 'corrente_a', num(e.target.value))} />
-                    <label className="block text-xs text-slate-500 mb-1">Curva</label>
+                    <label className="block text-xs text-brand-muted mb-1">Curva</label>
                     <select className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-2"
                       value={especificacao.componentes.disjuntor.curva || 'C'}
                       onChange={(e) => editarComponente('disjuntor', 'curva', e.target.value)}>
                       <option value="B">B</option><option value="C">C</option><option value="D">D</option>
                     </select>
-                    <label className="block text-xs text-slate-500 mb-1">Polos</label>
-                    <input readOnly className="w-full px-2 py-1.5 border border-slate-200 bg-slate-50 rounded text-sm text-slate-600"
+                    <label className="block text-xs text-brand-muted mb-1">Polos</label>
+                    <input readOnly className="w-full px-2 py-1.5 border border-brand-line bg-brand-cream rounded text-sm text-brand-muted"
                       value={`${especificacao.componentes.disjuntor.polos}P`} />
                   </div>
 
                   {/* IDR */}
-                  <div className="border border-slate-200 rounded-lg p-3">
+                  <div className="border border-brand-line rounded-lg p-3">
                     <div className="text-sm font-semibold mb-2">IDR (Dispositivo DR)</div>
-                    <label className="block text-xs text-slate-500 mb-1">Corrente (A)</label>
+                    <label className="block text-xs text-brand-muted mb-1">Corrente (A)</label>
                     <input type="number" min="0" className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-2"
                       value={especificacao.componentes.idr.corrente_a ?? ''}
                       onChange={(e) => editarComponente('idr', 'corrente_a', num(e.target.value))} />
-                    <label className="block text-xs text-slate-500 mb-1">Sensibilidade (mA)</label>
+                    <label className="block text-xs text-brand-muted mb-1">Sensibilidade (mA)</label>
                     <input type="number" min="0" className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm mb-2"
                       value={especificacao.componentes.idr.sensibilidade_ma ?? ''}
                       onChange={(e) => editarComponente('idr', 'sensibilidade_ma', num(e.target.value))} />
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-xs text-slate-500 mb-1">Tipo</label>
+                        <label className="block text-xs text-brand-muted mb-1">Tipo</label>
                         <select className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"
                           value={especificacao.componentes.idr.tipo || 'A'}
                           onChange={(e) => editarComponente('idr', 'tipo', e.target.value)}>
@@ -988,23 +988,23 @@ export default function NovaPropostaEV() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-500 mb-1">Polos</label>
-                        <input readOnly className="w-full px-2 py-1.5 border border-slate-200 bg-slate-50 rounded text-sm text-slate-600"
+                        <label className="block text-xs text-brand-muted mb-1">Polos</label>
+                        <input readOnly className="w-full px-2 py-1.5 border border-brand-line bg-brand-cream rounded text-sm text-brand-muted"
                           value={`${especificacao.componentes.idr.polos}P`} />
                       </div>
                     </div>
                   </div>
 
                   {/* DPS */}
-                  <div className="border border-slate-200 rounded-lg p-3">
+                  <div className="border border-brand-line rounded-lg p-3">
                     <div className="text-sm font-semibold mb-2">
-                      DPS <span className="text-xs font-normal text-slate-500">
+                      DPS <span className="text-xs font-normal text-brand-muted">
                         ({especificacao.fases >= 3 ? 4 : 2} un — 1 por condutor vivo)
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 mb-2">
                       <div>
-                        <label className="block text-xs text-slate-500 mb-1">Classe</label>
+                        <label className="block text-xs text-brand-muted mb-1">Classe</label>
                         <select className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"
                           value={especificacao.componentes.dps.classe || 'II'}
                           onChange={(e) => editarComponente('dps', 'classe', e.target.value)}>
@@ -1012,7 +1012,7 @@ export default function NovaPropostaEV() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-500 mb-1">Tensão (V)</label>
+                        <label className="block text-xs text-brand-muted mb-1">Tensão (V)</label>
                         <input type="number" min="0" className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"
                           value={especificacao.componentes.dps.tensao_v ?? ''}
                           onChange={(e) => editarComponente('dps', 'tensao_v', num(e.target.value))} />
@@ -1020,14 +1020,14 @@ export default function NovaPropostaEV() {
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-xs text-slate-500 mb-1">Imax (kA)</label>
+                        <label className="block text-xs text-brand-muted mb-1">Imax (kA)</label>
                         <input type="number" min="0" className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm"
                           value={especificacao.componentes.dps.imax_ka ?? ''}
                           onChange={(e) => editarComponente('dps', 'imax_ka', num(e.target.value))} />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-500 mb-1">Polos</label>
-                        <input readOnly className="w-full px-2 py-1.5 border border-slate-200 bg-slate-50 rounded text-sm text-slate-600"
+                        <label className="block text-xs text-brand-muted mb-1">Polos</label>
+                        <input readOnly className="w-full px-2 py-1.5 border border-brand-line bg-brand-cream rounded text-sm text-brand-muted"
                           value={`${especificacao.componentes.dps.polos}P`} />
                       </div>
                     </div>
@@ -1036,14 +1036,14 @@ export default function NovaPropostaEV() {
 
                 {/* Condutores — identidade permanente */}
                 <div className="text-sm font-semibold mb-2">
-                  Condutores <span className="text-xs font-normal text-slate-500">
+                  Condutores <span className="text-xs font-normal text-brand-muted">
                     (identidade fixa — altere apenas bitola e comprimento)
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
+                      <tr className="text-left text-xs text-brand-muted border-b border-brand-line">
                         <th className="py-2 pr-3">Condutor</th>
                         <th className="py-2 pr-3">Função</th>
                         <th className="py-2 pr-3">Bitola (mm²)</th>
@@ -1054,7 +1054,7 @@ export default function NovaPropostaEV() {
                       {especificacao.condutores.map((c) => (
                         <tr key={c.id} className="border-b border-slate-100">
                           <td className="py-2 pr-3 font-semibold text-slate-700">{c.id}</td>
-                          <td className="py-2 pr-3 text-slate-500 text-xs">
+                          <td className="py-2 pr-3 text-brand-muted text-xs">
                             {c.id === 'PE' ? 'Proteção (terra)' : c.id === 'N' ? 'Neutro' : 'Fase'}
                           </td>
                           <td className="py-2 pr-3">
@@ -1082,7 +1082,7 @@ export default function NovaPropostaEV() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold">Materiais &amp; Custos</h2>
-                  <span className="text-xs text-slate-500">Lista gerada automaticamente · ajuste quantidades e preços</span>
+                  <span className="text-xs text-brand-muted">Lista gerada automaticamente · ajuste quantidades e preços</span>
                 </div>
               </CardHeader>
               <CardBody>
@@ -1162,7 +1162,7 @@ export default function NovaPropostaEV() {
           <CardBody className="space-y-4">
             {!unifilar ? (
               <div className="text-center py-8">
-                <p className="text-slate-500 mb-4">Gerando unifilar…</p>
+                <p className="text-brand-muted mb-4">Gerando unifilar…</p>
                 <Button onClick={gerarUnifilar}>Gerar Unifilar</Button>
               </div>
             ) : (
@@ -1180,7 +1180,7 @@ export default function NovaPropostaEV() {
                   </div>
                 ) : (
                   <div
-                    className="border-2 border-slate-200 rounded-lg overflow-auto bg-white"
+                    className="border-2 border-brand-line rounded-lg overflow-auto bg-white"
                     dangerouslySetInnerHTML={{ __html: unifilar }}
                     style={{ maxHeight: '600px' }}
                   />
@@ -1230,7 +1230,7 @@ const COR_MAP = {
   purple: { bg: 'bg-purple-50', brd: 'border-purple-200', text: 'text-purple-900', sub: 'text-purple-600' },
   orange: { bg: 'bg-orange-50', brd: 'border-orange-200', text: 'text-orange-900', sub: 'text-orange-600' },
   red:    { bg: 'bg-red-50',    brd: 'border-red-200',    text: 'text-red-900',    sub: 'text-red-600'    },
-  slate:  { bg: 'bg-slate-50',  brd: 'border-slate-200',  text: 'text-slate-900',  sub: 'text-slate-600'  },
+  slate:  { bg: 'bg-brand-cream',  brd: 'border-brand-line',  text: 'text-brand-ink',  sub: 'text-brand-muted'  },
 }
 
 function Metric({ label, value, cor = 'blue', nota }) {

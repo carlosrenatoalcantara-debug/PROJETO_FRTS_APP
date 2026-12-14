@@ -92,8 +92,8 @@ export default function E4Irradiancia() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Irradiância Solar</h2>
-        <p className="text-sm text-slate-500 mt-1">
+        <h2 className="text-lg font-semibold text-brand-ink">Irradiância Solar</h2>
+        <p className="text-sm text-brand-muted mt-1">
           {mediaAnual == null
             ? 'Nenhuma fonte aplicada ainda'
             : <>Dados de irradiância via{' '}
@@ -109,7 +109,7 @@ export default function E4Irradiancia() {
 
       {/* FASE 2: seletor explícito de fonte de irradiância */}
       <div>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Fonte de dados</p>
+        <p className="text-xs font-semibold text-brand-muted uppercase tracking-wider mb-2">Fonte de dados</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {FONTES.map((f) => {
             const ativo = fonteEscolhida === f.id
@@ -122,7 +122,7 @@ export default function E4Irradiancia() {
                 onClick={() => escolherFonte(f.id)}
                 className={[
                   'text-left p-3 rounded-xl border transition-all flex items-start gap-3',
-                  ativo ? 'border-amber-400 bg-amber-50 ring-1 ring-amber-300' : 'border-slate-200 bg-white hover:border-slate-300',
+                  ativo ? 'border-amber-400 bg-amber-50 ring-1 ring-amber-300' : 'border-brand-line bg-white hover:border-slate-300',
                 ].join(' ')}
               >
                 <span className={[
@@ -132,8 +132,8 @@ export default function E4Irradiancia() {
                   {ativo && <span className="w-2 h-2 rounded-full bg-amber-500" />}
                 </span>
                 <span>
-                  <span className="block text-sm font-semibold text-slate-800">{f.rotulo}</span>
-                  <span className="block text-xs text-slate-500 mt-0.5">{f.desc}</span>
+                  <span className="block text-sm font-semibold text-brand-ink">{f.rotulo}</span>
+                  <span className="block text-xs text-brand-muted mt-0.5">{f.desc}</span>
                 </span>
               </button>
             )
@@ -179,9 +179,9 @@ export default function E4Irradiancia() {
               <Sun size={24} className="text-amber-600" />
             </div>
             <div>
-              <p className="text-sm text-slate-600">Irradiância Média Anual</p>
-              <p className="text-3xl font-bold text-slate-900">{mediaAnual} <span className="text-base font-normal text-slate-500">kWh/m²/dia</span></p>
-              <p className="text-xs text-slate-500 mt-0.5" data-testid="origem-irradiancia">
+              <p className="text-sm text-brand-muted">Irradiância Média Anual</p>
+              <p className="text-3xl font-bold text-brand-ink">{mediaAnual} <span className="text-base font-normal text-brand-muted">kWh/m²/dia</span></p>
+              <p className="text-xs text-brand-muted mt-0.5" data-testid="origem-irradiancia">
                 {irradiancia.fonte === 'nasa'
                   ? 'NASA POWER — satélite, pelas coordenadas do projeto'
                   : irradiancia.fonte === 'cresesb'
@@ -200,8 +200,8 @@ export default function E4Irradiancia() {
 
           {/* Série mensal: só quando existe de verdade (NASA). */}
           {temSerieMensal(mensal) ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">
+            <div className="bg-white rounded-xl border border-brand-line p-4">
+              <p className="text-xs font-semibold text-brand-muted uppercase tracking-wider mb-4">
                 Irradiância mensal (kWh/m²/dia)
               </p>
               {/* Altura DEFINIDA na coluna: `height: %` num filho flex sem altura
@@ -212,7 +212,7 @@ export default function E4Irradiancia() {
                   const cor = m.valor >= mediaAnual ? 'bg-amber-400' : 'bg-slate-300'
                   return (
                     <div key={m.mes} className="flex flex-col items-center justify-end gap-1 h-full min-h-0">
-                      <span className="text-[9px] font-mono text-slate-600 leading-none">{m.valor.toFixed(1)}</span>
+                      <span className="text-[9px] font-mono text-brand-muted leading-none">{m.valor.toFixed(1)}</span>
                       <div className="w-full flex-1 min-h-0 flex items-end">
                         <div
                           data-testid="barra-mensal"
@@ -231,7 +231,7 @@ export default function E4Irradiancia() {
               </p>
             </div>
           ) : (
-            <p data-testid="sem-serie-mensal" className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3">
+            <p data-testid="sem-serie-mensal" className="text-xs text-brand-muted bg-brand-cream border border-brand-line rounded-lg p-3">
               Sem série mensal: a fonte aplicada fornece só a média anual. A série mês a mês
               está disponível na NASA POWER.
             </p>

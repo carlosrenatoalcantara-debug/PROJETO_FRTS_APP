@@ -117,7 +117,7 @@ function paraContrato(f) {
 
 const Campo = ({ rotulo, valor, onChange, tipo = 'text', dica = null }) => (
   <label className="block">
-    <span className="text-xs text-slate-500">{rotulo}</span>
+    <span className="text-xs text-brand-muted">{rotulo}</span>
     <input
       type={tipo}
       value={valor}
@@ -131,8 +131,8 @@ const Campo = ({ rotulo, valor, onChange, tipo = 'text', dica = null }) => (
 /** Um valor do parecer, exibido como veio. Ausente é "—", nunca preenchido. */
 const Linha = ({ rotulo, valor }) => (
   <div className="flex justify-between gap-3 text-sm">
-    <dt className="text-slate-500">{rotulo}</dt>
-    <dd className={valor == null || valor === '' ? 'text-slate-400' : 'text-slate-800'}>
+    <dt className="text-brand-muted">{rotulo}</dt>
+    <dd className={valor == null || valor === '' ? 'text-slate-400' : 'text-brand-ink'}>
       {valor == null || valor === '' ? '—' : String(valor)}
     </dd>
   </div>
@@ -200,9 +200,9 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
 
   if (carregando) {
     return (
-      <div className="mt-4 rounded border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-slate-800">Parecer de Acesso</h3>
-        <p className="mt-2 text-xs text-slate-500">Carregando…</p>
+      <div className="mt-4 rounded border border-brand-line bg-white p-4">
+        <h3 className="text-sm font-semibold text-brand-ink">Parecer de Acesso</h3>
+        <p className="mt-2 text-xs text-brand-muted">Carregando…</p>
       </div>
     )
   }
@@ -214,9 +214,9 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
 
   return (
     <div className={`mt-4 rounded border p-4 ${
-      confirmado ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
+      confirmado ? 'border-emerald-200 bg-emerald-50' : 'border-brand-line bg-white'}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-800">Parecer de Acesso</h3>
+        <h3 className="text-sm font-semibold text-brand-ink">Parecer de Acesso</h3>
         {registrado && (
           <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-medium ${
             confirmado ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}`}>
@@ -232,11 +232,11 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
       {/* ── Estado 1 · Nenhum parecer ─────────────────────────────────────── */}
       {!registrado && !abrindoForm && (
         <>
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-brand-muted">
             Nenhum parecer registrado. O documento da concessionária pode ser
             registrado aqui para conferência.
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-brand-muted">
             A leitura automática de PDF não está disponível: o registro é manual,
             e o arquivo não é enviado a nenhum serviço externo.
           </p>
@@ -250,7 +250,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             Registrar parecer manualmente
           </button>
           {!liberado && (
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-brand-muted">
               O Gate bloqueia esta fase — o registro fica indisponível.
             </p>
           )}
@@ -265,15 +265,15 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             documento, para rastreabilidade. O conteúdo não é lido nem enviado.
           </p>
           <label className="block">
-            <span className="text-xs text-slate-500">Documento de origem</span>
+            <span className="text-xs text-brand-muted">Documento de origem</span>
             <input
               type="file"
               accept="application/pdf"
               onChange={(e) => editar('arquivo_original_nome')(e.target.files?.[0]?.name ?? '')}
-              className="mt-0.5 block w-full text-xs text-slate-600"
+              className="mt-0.5 block w-full text-xs text-brand-muted"
             />
             {form.arquivo_original_nome && (
-              <span className="mt-1 block text-xs text-slate-500">
+              <span className="mt-1 block text-xs text-brand-muted">
                 Registrado como: {form.arquivo_original_nome}
               </span>
             )}
@@ -302,8 +302,8 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
               onChange={editar('modalidade_gd')} dica="GD II / GD III" />
           </div>
 
-          <fieldset className="rounded border border-slate-200 p-2">
-            <legend className="px-1 text-xs font-medium text-slate-600">Módulos</legend>
+          <fieldset className="rounded border border-brand-line p-2">
+            <legend className="px-1 text-xs font-medium text-brand-muted">Módulos</legend>
             <div className="grid gap-2 sm:grid-cols-4">
               <Campo rotulo="Marca" valor={form.modulo_marca} onChange={editar('modulo_marca')} />
               <Campo rotulo="Modelo" valor={form.modulo_modelo} onChange={editar('modulo_modelo')} />
@@ -314,8 +314,8 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             </div>
           </fieldset>
 
-          <fieldset className="rounded border border-slate-200 p-2">
-            <legend className="px-1 text-xs font-medium text-slate-600">Inversores</legend>
+          <fieldset className="rounded border border-brand-line p-2">
+            <legend className="px-1 text-xs font-medium text-brand-muted">Inversores</legend>
             <div className="grid gap-2 sm:grid-cols-4">
               <Campo rotulo="Marca" valor={form.inversor_marca} onChange={editar('inversor_marca')} />
               <Campo rotulo="Modelo" valor={form.inversor_modelo} onChange={editar('inversor_modelo')} />
@@ -346,7 +346,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             <button
               type="button"
               onClick={() => { setAbrindoForm(false); setForm(FORM_VAZIO); setErro(null) }}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
             >
               Cancelar
             </button>
@@ -419,13 +419,13 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
           )}
 
           {validacao?.lacunas?.length > 0 && (
-            <details className="rounded border border-slate-200 bg-slate-50 p-2">
-              <summary className="cursor-pointer text-xs text-slate-600">
+            <details className="rounded border border-brand-line bg-brand-cream p-2">
+              <summary className="cursor-pointer text-xs text-brand-muted">
                 {validacao.lacunas.length} dado(s) que o documento não informou
               </summary>
               <ul className="mt-1 flex flex-wrap gap-1">
                 {validacao.lacunas.map((l) => (
-                  <li key={l} className="rounded bg-white px-1.5 py-0.5 text-xs text-slate-600">
+                  <li key={l} className="rounded bg-white px-1.5 py-0.5 text-xs text-brand-muted">
                     {rotular(l)}
                   </li>
                 ))}
@@ -444,7 +444,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
               >
                 {ocupado === 'confirmar' ? 'Confirmando…' : 'Confirmar conferência'}
               </button>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-brand-muted">
                 Confirmar registra que você conferiu o documento. Nenhum dado é
                 copiado para o projeto — levar qualquer valor para equipamentos,
                 arranjos ou fatura continua sendo ato explícito seu.
