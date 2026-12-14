@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { obterPastaClienteHomologacao, registrarPastaClienteHomologacao } from '../api/agregadosFvApi'
 import { criarCaminho, pastasSuportadas } from '../utils/pastaClienteOneDrive'
+import EnviarDocumentos from './EnviarDocumentos'
 
 /**
  * Pasta do cliente no OneDrive: o sistema mostra o caminho pronto, o operador
@@ -62,6 +63,7 @@ export default function PastaClienteOneDrive({ projetoId }) {
         ) : <span className="text-xs text-slate-500">Abra no Chrome ou no Edge para criar as pastas.</span>}
         {msg && <span className="text-xs text-slate-600" role="status">{msg}</span>}
       </div>
+      {plano.gravado && <EnviarDocumentos projetoId={projetoId} />}
     </div>
   )
 }

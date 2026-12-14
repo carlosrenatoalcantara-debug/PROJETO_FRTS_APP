@@ -33,6 +33,8 @@ import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
 import { planoPastaCliente } from '../dominio/homologacao/pastaCliente.js'
+import { validarEnvio, montarMensagem } from '../dominio/formalizacao/envioDocumentos.js'
+import { enviarEmail } from '../services/mailService.js'
 
 const router = Router({ mergeParams: true })
 
@@ -198,6 +200,7 @@ async function _planoPasta(req) {
   const inicio = projeto?.createdAt ? new Date(projeto.createdAt) : null
   return {
     projeto,
+    cliente: r._ctx?.cliente ?? null,
     plano: planoPastaCliente({
       // Sem motivo escolhido a folha não traz o bloco do titular: cai no cadastro do cliente.
       nome: campo('titular', 'titular') ?? r._ctx?.cliente?.nome ?? null,
@@ -217,7 +220,9 @@ router.get('/pasta', async (req, res) => {
     if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
     // `gravado`: caminho já guardado no projeto (vale sobre o plano, que muda se o nome mudar).
     const g = r.projeto?.documentacao_externa?.pasta_principal ?? null
-    res.json({ ...r.plano, gravado: g && !/^https?:/i.test(g) ? g : null, link_existente: !!(g && /^https?:/i.test(g)) })
+    const cli = r.cliente
+    res.json({ ...r.plano, gravado: g && !/^https?:/i.test(g) ? g : null, link_existente: !!(g && /^https?:/i.test(g)),
+      contato: { email: cli?.email ?? null, telefone: cli?.telefone ?? cli?.whatsapp ?? null, nome: cli?.nome ?? null } })
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })
@@ -250,6 +255,33 @@ router.put('/pasta', async (req, res) => {
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })
+  }
+})
+
+/**
+ * Envia por e-mail os documentos escolhidos pelo operador na pasta do projeto. O servidor não guarda
+ * os arquivos: repassa ao ZeptoMail e esquece. Só e-mail; WhatsApp é um aviso curto feito pelo operador.
+ */
+router.post('/documentos/enviar', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const v = validarEnvio({ para: req.body?.para, arquivos: req.body?.arquivos })
+    if (!v.ok) return res.status(400).json({ erro: v.erros.join(' '), codigo: 'ENVIO_INVALIDO', erros: v.erros })
+    const r = await _folha(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const empresa = await EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean()
+    const ec = empresa?.empresa_config ?? {}
+    const empresaNome = ec.nomeFantasia || ec.razaoSocial || 'Forte Solar'
+    const m = montarMensagem({ clienteNome: r._ctx?.cliente?.nome ?? null, projetoNome: r._ctx?.projeto?.nome ?? null, empresaNome,
+      mensagem: typeof req.body?.mensagem === 'string' ? req.body.mensagem.slice(0, 2000) : null, nomes: v.anexos.map((a) => a.nome) })
+    const out = await enviarEmail({ to: v.para, subject: m.assunto, html: m.html, text: m.text, replyTo: ec.email || null, anexos: v.anexos })
+    if (!out.enviado) return res.status(502).json({ erro: out.motivo || 'O e-mail não foi enviado.', codigo: 'EMAIL_NAO_ENVIADO' })
+    // Auditoria: só nomes e destino, nunca o conteúdo.
+    _auditar(req, 'DOCUMENTOS_ENVIADOS_EMAIL', req.params.projetoId, `${v.para} · ${v.anexos.map((a) => a.nome).join(', ')}`)
+    res.json({ sucesso: true, enviado: true, arquivos: v.anexos.length })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(502).json({ erro: `Falha ao enviar: ${err.message}`, codigo: 'EMAIL_FALHOU' })
   }
 })
 

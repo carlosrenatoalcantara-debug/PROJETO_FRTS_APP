@@ -563,6 +563,10 @@ export const obterPastaClienteHomologacao = (projetoId) => enviar(`${base(projet
 /** Grava no projeto o caminho da pasta do cliente (o servidor calcula). 409 se `pasta_principal` já guarda um link. */
 export const registrarPastaClienteHomologacao = (projetoId) => enviar(`${base(projetoId)}/homologacao/pasta`, { method: 'PUT' }, 'registrarPastaClienteHomologacao')
 
+/** Envia por e-mail os arquivos escolhidos (`[{ nome, base64 }]`). O servidor não guarda nada. */
+export const enviarDocumentosPorEmail = (projetoId, { para, mensagem = null, arquivos }) =>
+  enviar(`${base(projetoId)}/homologacao/documentos/enviar`, { method: 'POST', body: json({ para, mensagem, arquivos }) }, 'enviarDocumentosPorEmail')
+
 /** Pede ao comercial o que bloqueia a homologação (vira alerta até ser atendido). */
 export const pedirAoComercialHomologacao = (projetoId, observacao = null) =>
   enviar(`${base(projetoId)}/homologacao/folha/pedido-comercial`, { method: 'POST', body: json({ observacao }) }, 'pedirAoComercialHomologacao')

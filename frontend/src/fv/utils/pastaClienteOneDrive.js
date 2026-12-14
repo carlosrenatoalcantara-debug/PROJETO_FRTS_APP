@@ -55,3 +55,49 @@ export async function salvarArquivosNaPastaDoProjeto(projetoId, arquivos) {
 export async function salvarNaPastaDoCliente(projetoId, nomeArquivo, blob) {
   return (await salvarArquivosNaPastaDoProjeto(projetoId, [{ nome: nomeArquivo, blob }]))[0]
 }
+
+const EXT_ENVIAVEIS = ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'docx']
+const extDe = (nome) => (nome.includes('.') ? nome.split('.').pop().toLowerCase() : '')
+
+/**
+ * Lista os arquivos enviáveis da pasta do projeto (raiz e `Concessionária/Assunto`).
+ * Procura o caminho gravado a partir da pasta escolhida ("3 - Projetos" ou "4 - Instalados").
+ * @returns {Promise<{nome:string, rotulo:string, tamanho:number, handle:any}[]>}
+ */
+export async function listarArquivosDoProjeto(raiz, caminho) {
+  let dir = raiz
+  for (const parte of caminho.split('/')) {
+    try { dir = await dir.getDirectoryHandle(parte) } catch (e) {
+      if (e?.name === 'NotFoundError') throw new Error(`Pasta não encontrada: ${caminho}. Escolha a pasta “3 - Projetos” (ou “4 - Instalados”).`)
+      throw e
+    }
+  }
+  const achados = []
+  async function varrer(d, prefixo, nivel) {
+    for await (const [nome, h] of d.entries()) {
+      if (h.kind === 'file') {
+        if (!EXT_ENVIAVEIS.includes(extDe(nome))) continue
+        const f = await h.getFile()
+        achados.push({ nome, rotulo: `${prefixo}${nome}`, tamanho: f.size, handle: h })
+      } else if (nivel < 2) await varrer(h, `${prefixo}${nome}/`, nivel + 1)
+    }
+  }
+  await varrer(dir, '', 0)
+  return achados.sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'))
+}
+
+export async function arquivoParaBase64(handle) {
+  const buf = new Uint8Array(await (await handle.getFile()).arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
+/** Link do WhatsApp com aviso curto (sem anexo: o anexo vai por e-mail). `null` se o telefone não servir. */
+export function linkWhatsAppAviso(telefone, { nome = null, projeto = null, email = null } = {}) {
+  let d = String(telefone ?? '').replace(/\D/g, '')
+  if (d.startsWith('55') && d.length > 11) d = d.slice(2)
+  if (d.length !== 10 && d.length !== 11) return null
+  const texto = `Olá${nome ? `, ${nome.split(' ')[0]}` : ''}! Enviamos um e-mail${email ? ` para ${email}` : ''} com a documentação${projeto ? ` do projeto ${projeto}` : ''}. Se não encontrar, olhe também a caixa de spam. Qualquer dúvida, é só chamar.`
+  return `https://wa.me/55${d}?text=${encodeURIComponent(texto)}`
+}

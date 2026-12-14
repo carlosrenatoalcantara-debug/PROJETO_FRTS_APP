@@ -138,7 +138,9 @@ export async function verificarTransporte() {
  * `replyTo` (opcional): endereço que recebe a resposta.
  * @returns {Promise<{enviado:boolean, messageId?, motivo?}>}
  */
-export async function enviarEmail({ to, subject, html, text, replyTo = null }) {
+export async function enviarEmail({ to, subject, html, text, replyTo = null, anexos = [] }) {
+  // Anexos (2026-12-14): só o ZeptoMail leva (base64 no corpo). Sem ele, não envia sem os arquivos em silêncio.
+  if (anexos.length && !(TOKEN && FROM)) return { enviado: false, motivo: 'Envio com anexos exige o ZeptoMail configurado' }
   if (!smtpConfigurado()) {
     console.warn(`[mailService] canal de e-mail não configurado — e-mail para ${to} NÃO enviado ("${subject}")`)
     return { enviado: false, motivo: 'Canal de e-mail não configurado' }
@@ -147,15 +149,15 @@ export async function enviarEmail({ to, subject, html, text, replyTo = null }) {
   // Sem ZeptoMail (ou com ele recusando, ex.: créditos esgotados), usa a API do Zoho Mail.
   if (!(TOKEN && FROM)) return enviarPorZohoMail({ to, subject, html, text })
   try {
-    return await enviarPeloZeptoMail({ to, subject, html, text, replyTo })
+    return await enviarPeloZeptoMail({ to, subject, html, text, replyTo, anexos })
   } catch (e) {
-    if (!zohoMailApiConfigurado()) throw e
+    if (anexos.length || !zohoMailApiConfigurado()) throw e
     console.warn(`[mailService] ${e.message} — tentando pela API do Zoho Mail`)
     return enviarPorZohoMail({ to, subject, html, text })
   }
 }
 
-async function enviarPeloZeptoMail({ to, subject, html, text, replyTo }) {
+async function enviarPeloZeptoMail({ to, subject, html, text, replyTo, anexos = [] }) {
 
   const payload = {
     from: parseRemetente(FROM),
@@ -165,6 +167,7 @@ async function enviarPeloZeptoMail({ to, subject, html, text, replyTo }) {
     ...(text ? { textbody: text } : {}),
     // Responder vai para quem pediu (ex.: visitante do site), não para o remetente automático.
     ...(replyTo ? { reply_to: [{ address: String(replyTo) }] } : {}),
+    ...(anexos.length ? { attachments: anexos.map((a) => ({ name: a.nome, mime_type: a.tipo, content: a.base64 })) } : {}),
   }
 
   const { status, corpo } = await chamarApi(payload)

@@ -43,7 +43,7 @@ app.use('/p/:projetoId/homologacao', homologacaoRouter)
 const srv = http.createServer(app)
 await new Promise((r) => srv.listen(0, '127.0.0.1', r))
 const base = `http://127.0.0.1:${srv.address().port}/p`
-const req = async (m, path) => { const r = await fetch(base + path, { method: m }); return { s: r.status, b: await r.json().catch(() => null) } }
+const req = async (m, path, corpo) => { const r = await fetch(base + path, { method: m, headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined }); return { s: r.status, b: await r.json().catch(() => null) } }
 
 let r = await req('GET', `/${a}/homologacao/pasta`)
 ok(r.s === 200 && r.b.ok && r.b.caminho_projeto === '2026/Fulano de Tal - 11144477735/Casa da Praia', 'GET: ano do início do projeto (2026), nome - CPF, pasta do projeto')
@@ -70,8 +70,18 @@ ok((await ProjetoFV.collection.findOne({ _id: comLink })).documentacao_externa.p
 r = await req('GET', `/${comLink}/homologacao/pasta`)
 ok(r.b.gravado === null && r.b.link_existente === true, 'GET sinaliza link existente e não o trata como caminho')
 
+// Envio de documentos por e-mail (sem ZeptoMail configurado no teste: não pode fingir que enviou).
+const pdf = Buffer.from('%PDF-1.4 teste').toString('base64')
+r = await req('POST', `/${a}/homologacao/documentos/enviar`, { para: 'ruim', arquivos: [] })
+ok(r.s === 400 && r.b.codigo === 'ENVIO_INVALIDO', 'envio inválido: 400')
+r = await req('POST', `/${a}/homologacao/documentos/enviar`, { para: 'cliente@teste.invalid', arquivos: [{ nome: 'Contrato 1.pdf', base64: pdf }] })
+ok(r.s === 502 && r.b.codigo === 'EMAIL_NAO_ENVIADO', 'canal de e-mail não configurado: 502, nunca diz que enviou')
+r = await req('GET', `/${a}/homologacao/pasta`)
+ok(r.b.contato && r.b.contato.nome === 'Fulano de Tal', 'GET /pasta traz o contato do cliente para a tela de envio')
+
 authAtual = { id: 'u-2', nome: 'Intruso', empresa_id: outro }
 ok((await req('GET', `/${a}/homologacao/pasta`)).s === 404 && (await req('PUT', `/${a}/homologacao/pasta`)).s === 404, 'outro tenant: projeto não existe')
+ok((await req('POST', `/${a}/homologacao/documentos/enviar`, { para: 'cliente@teste.invalid', arquivos: [{ nome: 'a.pdf', base64: pdf }] })).s === 404, 'outro tenant: não envia')
 
 srv.close()
 await mongoose.disconnect()
