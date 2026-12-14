@@ -604,6 +604,11 @@ export const desfazerPassoContrato = (projetoId, docId, motivo) =>
 export const salvarItensPacote = (projetoId, docId, itens) =>
   enviar(`${base(projetoId)}/contrato/${docId}/itens`, { method: 'PUT', body: json({ itens }) }, 'salvarItensPacote')
 
+/** PDF do As-Built já emitido (só equipamentos comissionados). */
+export async function pdfDoAsBuilt(projetoId) {
+  return blobOuErro(await apiFetch(`${base(projetoId)}/asbuilt/pdf`, { method: 'GET' }), 'pdfDoAsBuilt')
+}
+
 export async function pdfDoContrato(projetoId, docId) {
   return blobOuErro(await apiFetch(`${base(projetoId)}/contrato/${docId}/pdf`, { method: 'GET' }), 'pdfDoContrato')
 }

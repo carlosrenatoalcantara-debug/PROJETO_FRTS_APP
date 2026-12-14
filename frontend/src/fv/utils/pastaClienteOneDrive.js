@@ -23,11 +23,12 @@ async function nomeLivre(dir, nome) {
 }
 
 /**
- * Grava `blob` na pasta RAIZ do cliente (`ano/Nome - CPF`) dentro de "3 - Projetos".
- * O operador escolhe "3 - Projetos" no seletor (o navegador lembra). Devolve o caminho gravado.
+ * Grava arquivos na pasta do PROJETO (`ano/Nome - CPF/Projeto`) dentro de "3 - Projetos".
+ * O operador escolhe "3 - Projetos" no seletor (uma vez por gravação). Nunca sobrescreve.
+ * `arquivos`: [{ nome, blob }]. Devolve os caminhos gravados.
  */
-export async function salvarNaPastaDoCliente(projetoId, nomeArquivo, blob) {
-  if (!pastasSuportadas()) throw new Error('Abra no Chrome ou no Edge para salvar na pasta do cliente.')
+export async function salvarArquivosNaPastaDoProjeto(projetoId, arquivos) {
+  if (!pastasSuportadas()) throw new Error('Abra no Chrome ou no Edge para salvar na pasta do projeto.')
   const plano = await obterPastaClienteHomologacao(projetoId)
   if (!plano.ok) throw new Error(`Pasta do cliente: faltam ${plano.faltando.map((f) => (f === 'cpf_cnpj' ? 'CPF/CNPJ' : f)).join(' e ')}.`)
   // O caminho gravado no projeto vale sobre o plano: não "anda" se o nome do titular mudar depois.
@@ -38,9 +39,19 @@ export async function salvarNaPastaDoCliente(projetoId, nomeArquivo, blob) {
   if (!plano.gravado) {
     try { await registrarPastaClienteHomologacao(projetoId) } catch (e) { aviso = ` (caminho não gravado no projeto: ${e.message})` }
   }
-  const nome = await nomeLivre(dir, nomeArquivo)
-  const w = await (await dir.getFileHandle(nome, { create: true })).createWritable()
-  await w.write(blob)
-  await w.close()
-  return `${caminho}/${nome}${aviso}`
+  const gravados = []
+  for (const { nome: pedido, blob } of arquivos) {
+    const nome = await nomeLivre(dir, pedido)
+    const w = await (await dir.getFileHandle(nome, { create: true })).createWritable()
+    await w.write(blob)
+    await w.close()
+    gravados.push(`${caminho}/${nome}`)
+  }
+  if (aviso && gravados.length) gravados[gravados.length - 1] += aviso
+  return gravados
+}
+
+/** Um arquivo só (contrato, unifilar…). Devolve o caminho gravado. */
+export async function salvarNaPastaDoCliente(projetoId, nomeArquivo, blob) {
+  return (await salvarArquivosNaPastaDoProjeto(projetoId, [{ nome: nomeArquivo, blob }]))[0]
 }

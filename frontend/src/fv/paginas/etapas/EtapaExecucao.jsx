@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { comissionarAtivoObra, emitirAsBuilt, obterDocumentoTecnico, obterEntrega, reabrirListaObra, salvarExecucaoObra } from '../../api/agregadosFvApi'
+import { comissionarAtivoObra, emitirAsBuilt, obterDocumentoTecnico, obterEntrega, pdfDoAsBuilt, reabrirListaObra, salvarExecucaoObra } from '../../api/agregadosFvApi'
+import { salvarArquivosNaPastaDoProjeto } from '../../utils/pastaClienteOneDrive'
 
 /**
  * Entrega — 2026-12-08. Uma página, três seções (o que se faz na obra, em ordem):
@@ -225,6 +226,53 @@ function ListaObra({ projetoId, lista, onMudou }) {
   )
 }
 
+/** As-Built na pasta do projeto: PDF (equipamentos comissionados) e fotos opcionais. Fotos NÃO vão ao sistema. */
+function AsBuiltNaPasta({ projetoId, revisao }) {
+  const [fotos, setFotos] = useState([])
+  const [msg, setMsg] = useState(null)
+  const [erro, setErro] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  async function gravar(arquivos, rotulo) {
+    setOcupado(true); setErro(null); setMsg(null)
+    try {
+      const g = await salvarArquivosNaPastaDoProjeto(projetoId, arquivos)
+      setMsg(`${rotulo}: ${g.length} arquivo(s) em ${g[0].split('/').slice(0, -1).join('/')}`)
+      return true
+    } catch (e) { if (e?.name !== 'AbortError') setErro(e.message); return false } finally { setOcupado(false) }
+  }
+  async function salvarPdf() {
+    setOcupado(true)
+    let blob
+    try { blob = await pdfDoAsBuilt(projetoId) } catch (e) { setErro(e.message); setOcupado(false); return }
+    await gravar([{ nome: `As-Built ${rev(revisao)}.pdf`, blob }], 'As-Built')
+  }
+  async function gravarFotos() {
+    const ok = await gravar(fotos.map((f) => ({ nome: `As-Built foto - ${f.name}`, blob: f })), 'Fotos')
+    if (ok) setFotos([])
+  }
+  return (
+    <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm" aria-label="As-Built na pasta do projeto">
+      <p className="text-xs text-slate-500">Guarda no OneDrive, na pasta do projeto. As fotos não ficam gravadas no sistema.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <button type="button" disabled={ocupado} onClick={salvarPdf} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          Salvar As-Built ({rev(revisao)}) na pasta do projeto
+        </button>
+        <label className="text-sm text-slate-700">
+          Fotos da instalação{' '}
+          <input type="file" multiple accept="image/*" aria-label="Fotos da instalação" onChange={(e) => setFotos([...e.target.files])} />
+        </label>
+        {fotos.length > 0 && (
+          <button type="button" disabled={ocupado} onClick={gravarFotos} className="rounded border border-slate-400 px-3 py-1.5 text-sm font-medium disabled:opacity-50">
+            Gravar {fotos.length} foto(s) na pasta do projeto
+          </button>
+        )}
+      </div>
+      {msg && <p className="mt-2 text-xs text-emerald-700" role="status">{msg}</p>}
+      {erro && <p className="mt-2 text-xs text-red-700" role="alert">{erro}</p>}
+    </div>
+  )
+}
+
 function AsBuilt({ projetoId, estado, onMudou }) {
   const [emitindo, setEmitindo] = useState(false)
   const [erro, setErro] = useState(null)
@@ -246,6 +294,7 @@ function AsBuilt({ projetoId, estado, onMudou }) {
         {emitindo ? 'Emitindo…' : `Emitir As-Built (${rev(proxima)})`}
       </button>
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
+      {estado.asbuilts.length > 0 && <AsBuiltNaPasta projetoId={projetoId} revisao={Math.max(...estado.asbuilts.map((d) => d.revisao))} />}
       {estado.asbuilts.length > 0 && (
         <table className="mt-3 w-full text-sm">
           <thead><tr className="text-left text-[11px] uppercase tracking-wide text-slate-500"><th className="pr-3">Revisão</th><th className="pr-3">Emitido</th><th className="pr-3">Do Executivo</th><th /></tr></thead>

@@ -3460,6 +3460,25 @@ export const reabrirListaObra = (req, res) => _entrega(req, res, async (svc, p) 
   await auditarCiclo(req, 'entrega.lista_obra_reaberta', p._id, String(req.body?.motivo ?? '').slice(0, 120))
   return r
 })
+/** PDF do As-Built já emitido (último congelamento), só equipamentos comissionados. */
+export const pdfAsBuilt = async (req, res) => {
+  try {
+    const p = await _projetoNoEscopo(req)
+    if (!p) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const { CongelamentoTecnico } = await import('../models/CongelamentoTecnico.js')
+    const c = await CongelamentoTecnico.findOne({ projeto_id: p._id, marco: 'as_built', empresa_id: p.empresa_id ?? null }).sort({ revisao: -1 }).lean()
+    if (!c) return res.status(404).json({ codigo: 'SEM_ASBUILT', erro: 'O As-Built ainda não foi emitido.' })
+    const { renderizarAsBuiltPdf } = await import('../services/asBuiltPdf.js')
+    const pdf = await renderizarAsBuiltPdf({ projetoNome: p.nome, revisao: c.revisao, emitidoEm: c.criado_em, emitidoPor: c.criado_por,
+      hash: c.hash, conversores: c.ativos?.conversores ?? [] })
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `inline; filename="as-built-rev${c.revisao}.pdf"`)
+    res.send(pdf)
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+}
 export const emitirAsBuilt = (req, res) => _entrega(req, res, async (_svc, p) => {
   await _exigirObra(req, p)
   const { congelarDocumentosTecnicos } = await import('../services/documentosTecnicosService.js')
