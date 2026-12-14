@@ -42,6 +42,26 @@ async function chamar(url, opcoes = {}) {
 // Nome antigo de entradas por MPPT: propostas feitas antes de 14/12 ainda o trazem como linha duplicada.
 const CAMPOS_OCULTOS = new Set(['strings_por_mppt'])
 
+/**
+ * Documento que o usuário deu (PDF enviado, link colado, ficha já guardada no
+ * cadastro). Busca na web e ficha de outro modelo da série NÃO entram.
+ */
+const ORIGENS_CONFIAVEIS = new Set(['ficha_enviada', 'pdf_enviado', 'url_informada', 'datasheet_do_catalogo', 'url_do_cadastro', 'ficha_guardada'])
+
+/**
+ * A Safira pode garantir esta linha? (fundo verde na tela, 14/12)
+ *  - correção que o próprio cadastro prova; ou
+ *  - campo VAZIO no cadastro, lido de documento confiável, sem outra versão da
+ *    ficha discordando e sem alerta de leitura na proposta.
+ * Valor que diverge do cadastro nunca é "certo": alguém está errado e o operador decide.
+ */
+export function campoCerto(p, c) {
+  if (!p || !c || c.key === 'fabricante' || c.key === 'modelo') return false
+  const origem = p.fonte?.origem
+  if (origem === 'correcao_interna') return true
+  return ORIGENS_CONFIAVEIS.has(origem) && c.situacao === 'novo' && !c.outra_versao_diz && !(p.alertas?.length)
+}
+
 function Proposta({ p: original, aoDecidir }) {
   const p = { ...original, campos: (original.campos || []).filter((c) => !CAMPOS_OCULTOS.has(c.key)) }
   // Novo vem marcado; divergente só quando a auditoria já apontou o valor do cadastro como incoerente.
@@ -112,7 +132,7 @@ function Proposta({ p: original, aoDecidir }) {
             </tr></thead>
             <tbody>
               {p.campos.map((c) => (
-                <tr key={c.key} className="border-t border-slate-100">
+                <tr key={c.key} className={`border-t border-slate-100 ${campoCerto(p, c) ? 'bg-emerald-50 text-emerald-800' : ''}`} data-certo={campoCerto(p, c) ? 'sim' : undefined}>
                   {aberta && p.status === 'pendente' && (
                     <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
                   )}
@@ -128,6 +148,7 @@ function Proposta({ p: original, aoDecidir }) {
                   </td>
                   <td>
                     {c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}
+                    {campoCerto(p, c) && <div className="text-xs font-medium text-emerald-700">✓ garantido pela {p.fonte?.origem === 'correcao_interna' ? 'correção do próprio cadastro' : 'ficha do fabricante'}</div>}
                     {c.suspeito && <div className="text-xs text-red-700">cadastro incoerente: {c.suspeito}</div>}
                   </td>
                 </tr>

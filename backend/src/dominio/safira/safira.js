@@ -9,7 +9,7 @@
 import {
   compararComFicha, lacunasDoEquipamento, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS,
 } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
-import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL } from '../../equipamentos/inversores/index.js'
+import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL, mpptsDosGrupos } from '../../equipamentos/inversores/index.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 import { fabricanteAusente, chaveModelo } from '../equipamento/identidade.js'
 
@@ -69,8 +69,21 @@ export function valoresSuspeitos(eq) {
       if (c.situacao === SITUACAO_TOTAL.MENOR_QUE_UM_MPPT) add('corrente_max_entrada', `corrente total ${fmtA(total)} A menor que a de um MPPT (${fmtA(c.maior)} A)`)
       else if (c.situacao === SITUACAO_TOTAL.IGUAL_A_UM_MPPT) add('corrente_max_entrada', `corrente total ${fmtA(total)} A igual à de um MPPT com ${num(e.n_mppts) ?? 'vários'} MPPTs — parece o valor por MPPT, não o total`)
       else if (c.situacao === SITUACAO_TOTAL.MAIOR_QUE_SOMA) add('corrente_max_entrada', `corrente total ${fmtA(total)} A maior que a soma dos MPPTs (${fmtA(c.soma)} A)`)
-      for (const a of vg.avisos.filter((x) => /Isc/.test(x))) add('grupos_mppt', a)
-    } else if (total && porMppt.length) {
+      for (const a of vg.avisos.filter((x) => /menor que a corrente/.test(x))) add('grupos_mppt', a)
+    }
+    // MPPT sem corrente/Isc próprio (grupos, 2026-12-14): o motor confere contra o do
+    // maior MPPT — a Safira vai à ficha buscar o valor de cada um.
+    if (vg?.ok) {
+      const linhas = mpptsDosGrupos(vg.grupos)
+      const semC = linhas.map((l, i) => (l.corrente_max == null ? i + 1 : null)).filter(Boolean)
+      const semI = linhas.map((l, i) => (l.isc_max == null ? i + 1 : null)).filter(Boolean)
+      const partes = [
+        semC.length ? `corrente máx. do(s) MPPT ${semC.join(', ')}` : null,
+        semI.length ? `Isc máx. do(s) MPPT ${semI.join(', ')}` : null,
+      ].filter(Boolean)
+      if (partes.length) add('grupos_mppt', `o cadastro não declara ${partes.join(' nem ')}`)
+    }
+    if (!vg?.ok && total && porMppt.length) {
       const maior = Math.max(...porMppt)
       const soma = porMppt.length > 1 ? porMppt.reduce((a, x) => a + x, 0) : (nm ? maior * nm : null)
       const fmt = (x) => String(Math.round(x * 10) / 10).replace('.', ',')

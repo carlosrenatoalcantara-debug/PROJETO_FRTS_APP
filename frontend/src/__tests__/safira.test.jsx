@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Safira, { textoUnificacao } from '../pages/Safira'
+import Safira, { textoUnificacao, campoCerto } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
 
 /** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
@@ -187,5 +187,24 @@ describe('Safira — cadastrar por ficha', () => {
     const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/ficha')
     expect(chamada[1].body instanceof FormData).toBe(true)
     expect(chamada[1].body.get('tipo')).toBe('inversor')
+  })
+})
+
+describe('Safira — linhas garantidas (verde)', () => {
+  const linha = (extra = {}) => ({ key: 'tensao_max_entrada', situacao: 'novo', outra_versao_diz: null, ...extra })
+  it('correção do próprio cadastro é garantida', () => {
+    expect(campoCerto({ fonte: { origem: 'correcao_interna' } }, linha({ situacao: 'diverge' }))).toBe(true)
+  })
+  it('campo vazio lido de ficha enviada, sem conflito, é garantido', () => {
+    expect(campoCerto({ fonte: { origem: 'ficha_enviada' }, alertas: [] }, linha())).toBe(true)
+    expect(campoCerto({ fonte: { origem: 'pdf_enviado' } }, linha())).toBe(true)
+  })
+  it('busca na web, ficha da série, divergência, outra versão ou alerta: não', () => {
+    expect(campoCerto({ fonte: { origem: 'busca_web' } }, linha())).toBe(false)
+    expect(campoCerto({ fonte: { origem: 'ficha_da_serie' } }, linha())).toBe(false)
+    expect(campoCerto({ fonte: { origem: 'ficha_enviada' } }, linha({ situacao: 'diverge' }))).toBe(false)
+    expect(campoCerto({ fonte: { origem: 'ficha_enviada' } }, linha({ outra_versao_diz: { valor: 1 } }))).toBe(false)
+    expect(campoCerto({ fonte: { origem: 'ficha_enviada' }, alertas: ['correntes diferentes'] }, linha())).toBe(false)
+    expect(campoCerto({ fonte: { origem: 'ficha_enviada' } }, linha({ key: 'modelo' }))).toBe(false)
   })
 })

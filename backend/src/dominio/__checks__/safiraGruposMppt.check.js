@@ -47,6 +47,14 @@ ok(susp.some((s) => s.campo === 'corrente_max_entrada' && /37,5/.test(s.motivo))
 const okTot = valoresSuspeitos({ tipo: 'inversor', especificacoes: { n_mppts: 2, corrente_max_por_mppt: 25, corrente_max_entrada: 37.5, grupos_mppt: grupos } })
 ok(!okTot.some((s) => s.campo === 'corrente_max_entrada'), 'total = soma real não é apontado')
 
+// MPPT sem corrente/Isc próprio → a Safira vai atrás (pendência)
+const lac = valoresSuspeitos({ tipo: 'inversor', especificacoes: { n_mppts: 2, corrente_max_por_mppt: 30, grupos_mppt: [{ mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 30, isc_max_mppt: 37.5 }, { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: null, isc_max_mppt: null }] } })
+const lg2 = lac.find((s) => s.campo === 'grupos_mppt')
+ok(lg2 && /corrente máx\. do\(s\) MPPT 2/.test(lg2.motivo) && /Isc máx\. do\(s\) MPPT 2/.test(lg2.motivo), `MPPT 2 sem corrente/Isc vira pendência: ${lg2?.motivo}`)
+const kehua = valoresSuspeitos({ tipo: 'inversor', especificacoes: { n_mppts: 2, corrente_max_por_mppt: 15, grupos_mppt: [{ mppts: 2, strings_por_mppt: 1, corrente_max_mppt: 15, isc_max_mppt: null }] } })
+ok(kehua.some((s) => s.campo === 'grupos_mppt' && /Isc máx\. do\(s\) MPPT 1, 2/.test(s.motivo)), 'Kehua sem Isc vira pendência')
+ok(!valoresSuspeitos({ tipo: 'inversor', especificacoes: { n_mppts: 2, grupos_mppt: grupos } }).some((s) => s.campo === 'grupos_mppt'), 'grupos completos: sem pendência')
+
 // Leitor: mppts_detalhe → grupos_mppt
 const esp = mapearEspecificacoes({ n_mppts: 2, mppts_detalhe: [{ strings: 2, corrente_max_a: 25, isc_max_a: 32 }, { strings: 1, corrente_max_a: 12.5, isc_max_a: 16 }] })
 ok(Array.isArray(esp.grupos_mppt) && esp.grupos_mppt[1].corrente_max_mppt === 12.5, 'leitor grava grupos a partir do detalhe por MPPT')
