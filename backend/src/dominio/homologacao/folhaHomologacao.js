@@ -386,10 +386,24 @@ export function separarEndereco(texto) {
 const GRUPO_EXISTENTE = 'Existente (já instalado e homologado)'
 const GRUPO_NOVO = 'Novo (esta solicitação)'
 const desinst = (x) => x?.situacao === 'desinstalado'
-/** Situação do equipamento existente, para o operador e a Alice: continua ou saiu. */
-const situacaoDe = (x, prefixo) => (prefixo !== 'existente_' ? {} : desinst(x)
-  ? { situacao: 'desinstalado', situacao_rotulo: 'Desinstalado (retirado ou substituído)' }
-  : { situacao: 'mantido', situacao_rotulo: 'Mantido (continua instalado)' })
+/**
+ * Situação do equipamento existente, para o operador e a Alice: continua ou saiu.
+ * No portal, o existente se preenche como o novo, com "(existente)" ou "(desinstalado)" depois do modelo.
+ * Sem confirmação no Projeto, conta como existente e a folha avisa.
+ */
+const SITUACAO_EXISTENTE = Object.freeze({
+  mantido: { situacao_rotulo: 'Continua instalado', sufixo: '(existente)' },
+  desinstalado: { situacao_rotulo: 'Desinstalado', sufixo: '(desinstalado)' },
+  a_confirmar: { situacao_rotulo: 'A confirmar em Projeto › Sistema existente', sufixo: '(existente)' },
+})
+const situacaoDe = (x, prefixo) => {
+  if (prefixo !== 'existente_') return {}
+  const situacao = desinst(x) ? 'desinstalado' : x?.situacao === 'mantido' ? 'mantido' : 'a_confirmar'
+  const { situacao_rotulo, sufixo } = SITUACAO_EXISTENTE[situacao]
+  return { situacao, situacao_rotulo, sufixo }
+}
+const semSufixo = ({ sufixo, ...resto }) => resto
+const comSufixo = (modelo, sit) => (modelo && sit.sufixo ? `${modelo} ${sit.sufixo}` : modelo ?? null)
 
 /** Campos de módulos e inversores de uma composição; `grupo` separa existente × novo. */
 function camposEquipamentos(comp, prefixo, grupo, areaCampo = null) {
@@ -416,11 +430,11 @@ function camposEquipamentos(comp, prefixo, grupo, areaCampo = null) {
       const kwp = num(m.potencia_w) !== null && num(m.potencia_w) > 0 ? br(num(m.potencia_w) / 1000, 3) : null
       const sit = situacaoDe(m, prefixo)
       return campo(`${prefixo}modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
-        [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`, sit.situacao === 'desinstalado' ? 'DESINSTALADO' : null].filter(Boolean).join(' · '),
-        { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
+        [m.marca, comSufixo(m.modelo, sit), kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '),
+        { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: comSufixo(m.modelo, sit) },
           { rotulo: 'potência unitária (kWp)', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
         // Safira: o botão da folha pesquisa a ficha destes cadastros.
-        equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo', ...sit })
+        equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo', ...semSufixo(sit) })
     }),
     ...(modulos.length ? [] : [campo(`${prefixo}modulo_1`, 'Módulo', null, {})]),
     ...(!modulos.length && areaCampo ? [areaCampo] : []),
@@ -456,12 +470,12 @@ function secaoConversores(lista, todos, { prefixo, campo, nome, plural, chave })
     const fase = chave === 'micro' ? (rotuloF[fasesDe(v.fases)] ?? null) : null
     const sit = situacaoDe(v, prefixo)
     return campo(`${prefixo}${chave}_${pos}`, `${nome} ${lista.length > 1 ? i + 1 : ''}`.trim(),
-      [v.marca, v.modelo, kwUn ? `${kwUn} kW` : null, `${v.quantidade} un.`, sit.situacao === 'desinstalado' ? 'DESINSTALADO' : null].filter(Boolean).join(' · '),
-      { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
+      [v.marca, comSufixo(v.modelo, sit), kwUn ? `${kwUn} kW` : null, `${v.quantidade} un.`].filter(Boolean).join(' · '),
+      { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: comSufixo(v.modelo, sit) },
         { rotulo: 'potência unitária (kW)', valor: kwUn }, { rotulo: 'fase', valor: fase },
         { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
       nota: kwUn ? null : 'Sem potência unitária no cadastro do equipamento: informe.',
-      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor', ...sit })
+      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor', ...semSufixo(sit) })
   })
   const ficam = lista.filter((v) => !desinst(v))
   const qtd = ficam.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)

@@ -65,17 +65,26 @@ ok(venda.potencia_ca_kw === 4.5, `proposta/contrato vendem só o novo (4,5 kW; v
   ok(sep.existente.modulos.length === 2 && sep.existente.inversores[0].situacao === 'desinstalado', 'existente: mostra também o desinstalado, marcado')
   ok(sep.total.modulos.every((m) => m.modelo !== 'CS340') && sep.total.inversores.length === 1 && sep.total.inversores[0].modelo === 'SPI40K-B X2', 'total (instalação final): sem o desinstalado')
   ok(composicaoDoProjeto(proj).total_modulos === 60, 'composição do projeto: 20 mantidos + 40 novos')
+  const projConf = { arranjos: proj.arranjos.map((a) => (a.tipo !== 'existente' ? a : { ...a, paineis: a.paineis.map((p) => (p.situacao ? p : { ...p, situacao: 'mantido' })) })) }
+  ok(composicaoSeparada(projConf).existente.modulos.find((m) => m.modelo === 'JKM550').situacao === 'mantido', 'mantido confirmado chega à folha')
   const f = montarFolha({ dados: { motivo: 'modificacao_projeto' }, composicao: sep.novo, composicaoExistente: sep.existente })
   const eq = f.blocos.find((b) => b.chave === 'equipamentos').campos
   const ex = eq.filter((c) => c.chave.startsWith('existente_'))
   const linhaDes = ex.find((c) => c.valor?.includes('CS340'))
-  ok(linhaDes?.situacao === 'desinstalado' && /DESINSTALADO/.test(linhaDes.valor), 'linha desinstalada: situação para a Alice e texto para o operador')
-  ok(ex.find((c) => c.valor?.includes('JKM550'))?.situacao === 'mantido', 'linha mantida: situação "mantido"')
+  ok(linhaDes?.situacao === 'desinstalado' && linhaDes.situacao_rotulo === 'Desinstalado', 'linha desinstalada: situação para a Alice e rótulo "Desinstalado"')
+  ok(linhaDes.partes.find((p) => p.rotulo === 'modelo').valor === 'CS340 (desinstalado)' && !!linhaDes.partes.find((p) => p.rotulo === 'modelo').portal_id,
+    'portal: desinstalado se preenche como o novo, modelo com "(desinstalado)"')
+  const linhaSem = ex.find((c) => c.valor?.includes('JKM550'))
+  ok(linhaSem?.situacao === 'a_confirmar' && linhaSem.partes.find((p) => p.rotulo === 'modelo').valor === 'JKM550 (existente)', 'sem confirmação: conta como existente, "(existente)", e pede confirmar')
+  const confirmado = montarFolha({ dados: { motivo: 'modificacao_projeto' }, composicao: sep.novo,
+    composicaoExistente: { ...sep.existente, modulos: sep.existente.modulos.map((m) => (m.situacao ? m : { ...m, situacao: 'mantido' })) } })
+  const lm = confirmado.blocos.find((b) => b.chave === 'equipamentos').campos.find((c) => c.valor?.includes('JKM550'))
+  ok(lm.situacao === 'mantido' && lm.situacao_rotulo === 'Continua instalado' && lm.valor.includes('JKM550 (existente)'), 'mantido: "Continua instalado" e modelo "(existente)"')
+  ok(!eq.find((c) => c.chave === 'modulo_1').partes.some((p) => /\(existente\)|\(desinstalado\)/.test(p.valor)), 'equipamento novo sem sufixo')
   ok(ex.find((c) => c.chave === 'existente_modulos_qtd').valor === '20', 'quantidade existente soma só o mantido (20, não 30)')
   ok(/1 item\(ns\) desinstalado|2 item\(ns\) desinstalado/.test(ex[0].grupo) && /2 item/.test(ex[0].grupo), 'título do grupo avisa os desinstalados fora da soma')
   const kwEx = ex.find((c) => c.chave === 'existente_inversor_kw_total')
   ok(!kwEx || kwEx.valor === null, 'inversor existente desinstalado não soma potência')
-  ok(eq.every((c) => !c.chave.startsWith('existente_') || c.portal_id == null), 'existente segue sem id de portal (só conferência)')
 }
 
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }

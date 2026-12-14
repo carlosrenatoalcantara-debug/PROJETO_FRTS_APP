@@ -39,14 +39,20 @@ export function totaisExistente(arranjos) {
 
 /** Situação do equipamento existente: continua (mantido) ou sai (retirado/substituído). */
 export const SITUACOES = [
-  { chave: 'mantido', rotulo: 'Mantido' },
+  { chave: 'mantido', rotulo: 'Continua instalado' },
   { chave: 'desinstalado', rotulo: 'Desinstalado' },
 ]
 const desinstalado = (it) => it.situacao === 'desinstalado'
+const confirmada = (it) => it.situacao === 'mantido' || it.situacao === 'desinstalado'
+const ETIQUETA = {
+  mantido: ['Continua instalado', 'bg-emerald-100 text-emerald-800'],
+  desinstalado: ['Desinstalado', 'bg-red-100 text-red-800'],
+  a_confirmar: ['A confirmar', 'bg-amber-100 text-amber-900'],
+}
 
 function Linhas({ itens, potencia, onQtd, onRemover, onSituacao }) {
   return itens.map((it, idx) => (
-    <li key={`${it.equipamento_id ?? it.modelo}-${idx}`} data-situacao={desinstalado(it) ? 'desinstalado' : 'mantido'} className="flex flex-wrap items-center gap-2 py-0.5">
+    <li key={`${it.equipamento_id ?? it.modelo}-${idx}`} data-situacao={confirmada(it) ? it.situacao : 'a_confirmar'} className="flex flex-wrap items-center gap-2 py-0.5">
       {onQtd ? (
         <input aria-label={`Quantidade ${it.modelo}`} className="w-14 rounded border border-slate-300 px-1 text-right" inputMode="numeric"
           value={it.quantidade ?? ''} onChange={(e) => onQtd(idx, e.target.value)} />
@@ -54,13 +60,14 @@ function Linhas({ itens, potencia, onQtd, onRemover, onSituacao }) {
       <span>×</span>
       <span className={`flex-1 ${desinstalado(it) ? 'text-slate-500 line-through' : ''}`}>{[it.marca, it.modelo].filter(Boolean).join(' ')} <span className="text-slate-500">({potencia(it)})</span></span>
       {onSituacao ? (
-        <select aria-label={`Situação ${it.modelo}`} className="rounded border border-slate-300 px-1 py-0.5 text-xs"
-          value={desinstalado(it) ? 'desinstalado' : 'mantido'} onChange={(e) => onSituacao(idx, e.target.value)}>
+        <select aria-label={`Situação ${it.modelo}`} className={`rounded border px-1 py-0.5 text-xs ${confirmada(it) ? 'border-slate-300' : 'border-amber-500 bg-amber-50'}`}
+          value={confirmada(it) ? it.situacao : ''} onChange={(e) => onSituacao(idx, e.target.value || null)}>
+          <option value="">— continua ou sai? —</option>
           {SITUACOES.map((s) => <option key={s.chave} value={s.chave}>{s.rotulo}</option>)}
         </select>
       ) : (
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${desinstalado(it) ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
-          {desinstalado(it) ? 'Desinstalado' : 'Mantido'}
+        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${ETIQUETA[confirmada(it) ? it.situacao : 'a_confirmar'][1]}`}>
+          {ETIQUETA[confirmada(it) ? it.situacao : 'a_confirmar'][0]}
         </span>
       )}
       {onRemover && <button type="button" className="text-xs text-red-700 underline" onClick={() => onRemover(idx)}>remover</button>}
@@ -104,6 +111,10 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
     setNovo({ tipo: novo.tipo, id: '', q: '' })
   }
   async function gravar() {
+    if ([...rasc.paineis, ...rasc.inversores].some((x) => !confirmada(x))) {
+      setEstado({ salvando: false, erro: 'Confirme em cada equipamento se continua instalado ou se será desinstalado.' })
+      return
+    }
     setEstado({ salvando: true, erro: null })
     try {
       const base = existentes[0] ?? {}
@@ -112,8 +123,8 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
         // `origem` no banco só aceita 'original' | 'ampliacao' ('manual' derrubava o save inteiro).
         // Usina de outra empresa = 'original'; quem diz que é existente é `tipo`.
         origem: ORIGENS_VALIDAS.has(base.origem) ? base.origem : 'original', somente_leitura: false,
-        paineis: rasc.paineis.map((p) => ({ ...p, quantidade: quantidade(p.quantidade), situacao: desinstalado(p) ? 'desinstalado' : 'mantido' })),
-        inversores: rasc.inversores.map((i) => ({ ...i, quantidade: quantidade(i.quantidade), situacao: desinstalado(i) ? 'desinstalado' : 'mantido' })),
+        paineis: rasc.paineis.map((p) => ({ ...p, quantidade: quantidade(p.quantidade) })),
+        inversores: rasc.inversores.map((i) => ({ ...i, quantidade: quantidade(i.quantidade) })),
       }
       const outros = (projeto?.arranjos ?? []).filter((a) => !ehExistente(a))
       const vazioNovo = !arranjo.paineis.length && !arranjo.inversores.length

@@ -18,17 +18,22 @@ describe('SistemaExistente: salvar', () => {
     fireEvent.change(screen.getByLabelText('Quantidade existente'), { target: { value: '20' } })
     fireEvent.click(screen.getByText('Adicionar'))
     fireEvent.click(screen.getByText('Salvar sistema existente'))
+    expect(await screen.findByText(/Confirme em cada equipamento/)).toBeTruthy()
+    expect(salvarEtapa).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Situação JKM550'), { target: { value: 'mantido' } })
+    fireEvent.click(screen.getByText('Salvar sistema existente'))
     await waitFor(() => expect(salvarEtapa).toHaveBeenCalledTimes(1))
     const [etapa, { lista }] = salvarEtapa.mock.calls[0]
     expect(etapa).toBe('arranjos')
     expect(lista[0].tipo).toBe('existente')
     expect(ORIGENS_VALIDAS.has(lista[0].origem)).toBe(true)
     expect(lista[0].paineis[0].quantidade).toBe(20)
+    expect(lista[0].paineis[0].situacao).toBe('mantido')
     expect(lista[1].id).toBe('a1')   // arranjo novo preservado
   })
   it('origem inválida já gravada é corrigida no próximo save', async () => {
     const salvarEtapa = vi.fn().mockResolvedValue({})
-    const ex = { id: 'existente', tipo: 'existente', origem: 'manual', paineis: [{ marca: 'Jinko', modelo: 'JKM550', potencia_w: 550, quantidade: 10 }], inversores: [] }
+    const ex = { id: 'existente', tipo: 'existente', origem: 'manual', paineis: [{ marca: 'Jinko', modelo: 'JKM550', potencia_w: 550, quantidade: 10, situacao: 'mantido' }], inversores: [] }
     render(<SistemaExistente projeto={{ _id: 'p1', arranjos: [ex] }} salvarEtapa={salvarEtapa} editavel />)
     fireEvent.click(screen.getByText('Editar sistema existente'))
     fireEvent.click(screen.getByText('Salvar sistema existente'))
@@ -45,7 +50,9 @@ describe('SistemaExistente: mantido × desinstalado', () => {
       { marca: 'Canadian', modelo: 'CS340', potencia_w: 340, quantidade: 10 } ], inversores: [] }
     render(<SistemaExistente projeto={{ _id: 'p1', arranjos: [ex] }} salvarEtapa={salvarEtapa} editavel />)
     expect(screen.getByText(/30 módulo\(s\)/)).toBeTruthy()
+    expect(screen.getAllByText('A confirmar').length).toBe(2)
     fireEvent.click(screen.getByText('Editar sistema existente'))
+    fireEvent.change(screen.getByLabelText('Situação JKM550'), { target: { value: 'mantido' } })
     fireEvent.change(screen.getByLabelText('Situação CS340'), { target: { value: 'desinstalado' } })
     fireEvent.click(screen.getByText('Salvar sistema existente'))
     await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
@@ -59,6 +66,6 @@ describe('SistemaExistente: mantido × desinstalado', () => {
     render(<SistemaExistente projeto={{ _id: 'p1', arranjos: [ex] }} />)
     expect(screen.getByText(/20 módulo\(s\)/)).toBeTruthy()
     expect(screen.getByText('Desinstalado')).toBeTruthy()
-    expect(screen.getByText('Mantido')).toBeTruthy()
+    expect(screen.getByText('Continua instalado')).toBeTruthy()
   })
 })

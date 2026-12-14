@@ -248,7 +248,8 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                     <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
                       <span className="w-full text-xs font-semibold uppercase tracking-wide text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
                         {c.situacao && (
-                          <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] normal-case ${c.situacao === 'desinstalado' ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                          <span className={`ml-2 rounded px-1.5 py-0.5 text-xs normal-case ${
+                            c.situacao === 'desinstalado' ? 'bg-red-100 text-red-800' : c.situacao === 'mantido' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
                             {c.situacao_rotulo}
                           </span>
                         )}</span>

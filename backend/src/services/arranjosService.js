@@ -383,7 +383,8 @@ export function composicaoDoProjeto(projeto, { incluirDesinstalados = false } = 
     for (const it of itens) {
       if (!(it?.marca ?? it?.fabricante) && !it?.modelo) continue
       // Mantido e desinstalado do mesmo modelo são linhas diferentes.
-      const chave = `${it?.marca ?? it?.fabricante ?? ''}|${it?.modelo ?? ''}|${ehDesinstalado(it) ? 'd' : ''}`
+      const sit = it?.situacao === 'mantido' || it?.situacao === 'desinstalado' ? it.situacao : null
+      const chave = `${it?.marca ?? it?.fabricante ?? ''}|${it?.modelo ?? ''}|${sit ?? ''}`
       const atual = mapa.get(chave)
       const qtd = Number(it?.quantidade) || (chaveExtra === 'inversor' ? 1 : 0)
       if (atual) { atual.quantidade += qtd; continue }
@@ -392,7 +393,7 @@ export function composicaoDoProjeto(projeto, { incluirDesinstalados = false } = 
         modelo: it?.modelo ?? null,
         quantidade: qtd,
         equipamento_id: it?.equipamento_id ?? null,
-        ...(ehDesinstalado(it) ? { situacao: 'desinstalado' } : {}),
+        ...(sit ? { situacao: sit } : {}),
         ...(chaveExtra === 'inversor'
           ? { potencia_kw: it?.potencia_kw ?? it?.potenciaKW ?? null,
             tipo: it?.tipo ?? null, fases: it?.fases ?? null }
