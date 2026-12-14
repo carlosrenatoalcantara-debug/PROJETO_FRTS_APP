@@ -358,21 +358,32 @@ export function composicaoSeparada(projeto) {
   if (!existentes.length) return { existente: null, novo: composicaoDoProjeto(projeto), total: composicaoDoProjeto(projeto) }
   const semLegado = { ...projeto, equipamentos: { ...(projeto?.equipamentos ?? {}), paineis: [], inversor: {} } }
   return {
-    existente: composicaoDoProjeto({ ...semLegado, arranjos: existentes }),
+    // Existente: mostra TUDO, com a situação (mantido × desinstalado). `total` = só o que fica instalado.
+    existente: composicaoDoProjeto({ ...semLegado, arranjos: existentes }, { incluirDesinstalados: true }),
     novo: composicaoDoProjeto({ ...semLegado, arranjos: lista.filter((a) => !ehEx(a)) }),
     total: composicaoDoProjeto(projeto),
   }
 }
 
-export function composicaoDoProjeto(projeto) {
-  const arranjos = normalizarArranjos(projeto)
+/** Equipamento do sistema existente marcado como retirado/substituído. */
+export const ehDesinstalado = (it) => it?.situacao === 'desinstalado'
+
+/**
+ * @param {{ incluirDesinstalados?: boolean }} [opts] por padrão o equipamento desinstalado NÃO entra:
+ *   a composição é a da instalação final. Só a folha (existente) pede todos, para mostrar a situação.
+ */
+export function composicaoDoProjeto(projeto, { incluirDesinstalados = false } = {}) {
+  const arranjos = normalizarArranjos(projeto).map((a) => (incluirDesinstalados ? a : {
+    ...a, paineis: (a.paineis ?? []).filter((p) => !ehDesinstalado(p)), inversores: (a.inversores ?? []).filter((i) => !ehDesinstalado(i)),
+  }))
 
   /** Agrupa por modelo somando quantidades — o mesmo modelo em dois arranjos é um item só. */
   const agrupar = (itens, chaveExtra) => {
     const mapa = new Map()
     for (const it of itens) {
-      const chave = `${it?.marca ?? it?.fabricante ?? ''}|${it?.modelo ?? ''}`
-      if (chave === '|') continue
+      if (!(it?.marca ?? it?.fabricante) && !it?.modelo) continue
+      // Mantido e desinstalado do mesmo modelo são linhas diferentes.
+      const chave = `${it?.marca ?? it?.fabricante ?? ''}|${it?.modelo ?? ''}|${ehDesinstalado(it) ? 'd' : ''}`
       const atual = mapa.get(chave)
       const qtd = Number(it?.quantidade) || (chaveExtra === 'inversor' ? 1 : 0)
       if (atual) { atual.quantidade += qtd; continue }
@@ -381,6 +392,7 @@ export function composicaoDoProjeto(projeto) {
         modelo: it?.modelo ?? null,
         quantidade: qtd,
         equipamento_id: it?.equipamento_id ?? null,
+        ...(ehDesinstalado(it) ? { situacao: 'desinstalado' } : {}),
         ...(chaveExtra === 'inversor'
           ? { potencia_kw: it?.potencia_kw ?? it?.potenciaKW ?? null,
             tipo: it?.tipo ?? null, fases: it?.fases ?? null }

@@ -36,3 +36,29 @@ describe('SistemaExistente: salvar', () => {
     expect(salvarEtapa.mock.calls[0][1].lista[0].origem).toBe('original')
   })
 })
+
+describe('SistemaExistente: mantido × desinstalado', () => {
+  it('marca a linha como desinstalada, grava a situação e tira da soma', async () => {
+    const salvarEtapa = vi.fn().mockResolvedValue({})
+    const ex = { id: 'existente', tipo: 'existente', origem: 'original', paineis: [
+      { marca: 'Jinko', modelo: 'JKM550', potencia_w: 550, quantidade: 20 },
+      { marca: 'Canadian', modelo: 'CS340', potencia_w: 340, quantidade: 10 } ], inversores: [] }
+    render(<SistemaExistente projeto={{ _id: 'p1', arranjos: [ex] }} salvarEtapa={salvarEtapa} editavel />)
+    expect(screen.getByText(/30 módulo\(s\)/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Editar sistema existente'))
+    fireEvent.change(screen.getByLabelText('Situação CS340'), { target: { value: 'desinstalado' } })
+    fireEvent.click(screen.getByText('Salvar sistema existente'))
+    await waitFor(() => expect(salvarEtapa).toHaveBeenCalled())
+    const p = salvarEtapa.mock.calls[0][1].lista[0].paineis
+    expect(p.map((x) => x.situacao)).toEqual(['mantido', 'desinstalado'])
+  })
+  it('fora da edição mostra a etiqueta e não soma o desinstalado', () => {
+    const ex = { id: 'existente', tipo: 'existente', paineis: [
+      { marca: 'Jinko', modelo: 'JKM550', potencia_w: 550, quantidade: 20, situacao: 'mantido' },
+      { marca: 'Canadian', modelo: 'CS340', potencia_w: 340, quantidade: 10, situacao: 'desinstalado' } ], inversores: [] }
+    render(<SistemaExistente projeto={{ _id: 'p1', arranjos: [ex] }} />)
+    expect(screen.getByText(/20 módulo\(s\)/)).toBeTruthy()
+    expect(screen.getByText('Desinstalado')).toBeTruthy()
+    expect(screen.getByText('Mantido')).toBeTruthy()
+  })
+})

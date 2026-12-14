@@ -241,12 +241,17 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                     {c.grupo}
                   </li>
                 )}
-                <li data-acao={c.acao} data-portal-id={c.portal_id ?? undefined} data-portal-escopo={c.portal_escopo ?? undefined} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
+                <li data-acao={c.acao} data-portal-id={c.portal_id ?? undefined} data-portal-escopo={c.portal_escopo ?? undefined} data-situacao={c.situacao ?? undefined} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
                   className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
                     c.grupo?.startsWith('Existente') ? 'bg-white' : ''}`}>
                   {comPartes ? (
                     <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-                      <span className="w-full text-xs font-semibold uppercase tracking-wide text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
+                      <span className="w-full text-xs font-semibold uppercase tracking-wide text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
+                        {c.situacao && (
+                          <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] normal-case ${c.situacao === 'desinstalado' ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                            {c.situacao_rotulo}
+                          </span>
+                        )}</span>
                       {c.partes.map((p) => (
                         <span key={p.rotulo} data-portal-id={p.portal_id ?? undefined} className="flex flex-col">
                           <span className="text-xs text-slate-500">{p.rotulo}</span>

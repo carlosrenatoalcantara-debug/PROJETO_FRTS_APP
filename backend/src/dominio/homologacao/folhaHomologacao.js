@@ -385,30 +385,42 @@ export function separarEndereco(texto) {
 
 const GRUPO_EXISTENTE = 'Existente (já instalado e homologado)'
 const GRUPO_NOVO = 'Novo (esta solicitação)'
+const desinst = (x) => x?.situacao === 'desinstalado'
+/** Situação do equipamento existente, para o operador e a Alice: continua ou saiu. */
+const situacaoDe = (x, prefixo) => (prefixo !== 'existente_' ? {} : desinst(x)
+  ? { situacao: 'desinstalado', situacao_rotulo: 'Desinstalado (retirado ou substituído)' }
+  : { situacao: 'mantido', situacao_rotulo: 'Mantido (continua instalado)' })
 
 /** Campos de módulos e inversores de uma composição; `grupo` separa existente × novo. */
 function camposEquipamentos(comp, prefixo, grupo, areaCampo = null) {
-  const modulos = comp?.modulos ?? []
-  const inversores = comp?.inversores ?? []
+  // Existente: linhas desinstaladas aparecem (com a situação) mas não somam; ficam por último.
+  const ordem = (l) => [...l.filter((x) => !desinst(x)), ...l.filter(desinst)]
+  const modulos = ordem(comp?.modulos ?? [])
+  const inversores = ordem(comp?.inversores ?? [])
+  const modF = modulos.filter((x) => !desinst(x))
+  const invF = inversores.filter((x) => !desinst(x))
+  const nDes = [...modulos, ...inversores].filter(desinst).length
   // Totais no título do grupo: o operador compara existente × novo sem outra caixa.
-  const nMod = modulos.reduce((t, m) => t + (num(m.quantidade) ?? 0), 0)
-  const kwp = modulos.reduce((t, m) => t + (num(m.quantidade) ?? 0) * (num(m.potencia_w) ?? 0), 0) / 1000
-  const nInv = inversores.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)
-  const kw = inversores.reduce((t, v) => t + (num(v.quantidade) ?? 0) * (num(v.potencia_kw) ?? 0), 0)
+  const nMod = modF.reduce((t, m) => t + (num(m.quantidade) ?? 0), 0)
+  const kwp = modF.reduce((t, m) => t + (num(m.quantidade) ?? 0) * (num(m.potencia_w) ?? 0), 0) / 1000
+  const nInv = invF.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)
+  const kw = invF.reduce((t, v) => t + (num(v.quantidade) ?? 0) * (num(v.potencia_kw) ?? 0), 0)
   const totais = [nMod ? `${nMod} módulos` : null, kwp ? `${br(kwp)} kWp` : null,
-    nInv ? `${nInv} inversor(es)` : null, kw ? `${br(kw)} kW` : null].filter(Boolean).join(' · ')
+    nInv ? `${nInv} inversor(es)` : null, kw ? `${br(kw)} kW` : null,
+    nDes ? `${nDes} item(ns) desinstalado(s), fora da soma` : null].filter(Boolean).join(' · ')
   const g = grupo ? { grupo: totais ? `${grupo} — ${totais}` : grupo } : {}
   const campo = (chave, rotulo, valor, extra) => ({ chave, rotulo, valor: valor || null, origem: 'sistema', obrigatorio: true, ...g, ...extra })
   return [
     ...modulos.map((m, i) => {
       // Portal: "potência de geração unitária (kWp)" — 645 W → 0,645.
       const kwp = num(m.potencia_w) !== null && num(m.potencia_w) > 0 ? br(num(m.potencia_w) / 1000, 3) : null
+      const sit = situacaoDe(m, prefixo)
       return campo(`${prefixo}modulo_${i + 1}`, `Módulo ${modulos.length > 1 ? i + 1 : ''}`.trim(),
-        [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`].filter(Boolean).join(' · '),
+        [m.marca, m.modelo, kwp ? `${kwp} kWp` : null, `${m.quantidade} un.`, sit.situacao === 'desinstalado' ? 'DESINSTALADO' : null].filter(Boolean).join(' · '),
         { partes: [{ rotulo: 'fabricante', valor: m.marca ?? null }, { rotulo: 'modelo', valor: m.modelo ?? null },
           { rotulo: 'potência unitária (kWp)', valor: kwp }, { rotulo: 'quantidade', valor: String(m.quantidade ?? '') || null }].filter((x) => x.valor),
         // Safira: o botão da folha pesquisa a ficha destes cadastros.
-        equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo' })
+        equipamento_id: m.equipamento_id ? String(m.equipamento_id) : null, equipamento_tipo: 'modulo', ...sit })
     }),
     ...(modulos.length ? [] : [campo(`${prefixo}modulo_1`, 'Módulo', null, {})]),
     ...(!modulos.length && areaCampo ? [areaCampo] : []),
@@ -442,17 +454,19 @@ function secaoConversores(lista, todos, { prefixo, campo, nome, plural, chave })
     const pos = chave === 'inversor' ? todos.indexOf(v) + 1 : i + 1
     const kwUn = num(v.potencia_kw) !== null && num(v.potencia_kw) > 0 ? br(num(v.potencia_kw), 3) : null
     const fase = chave === 'micro' ? (rotuloF[fasesDe(v.fases)] ?? null) : null
+    const sit = situacaoDe(v, prefixo)
     return campo(`${prefixo}${chave}_${pos}`, `${nome} ${lista.length > 1 ? i + 1 : ''}`.trim(),
-      [v.marca, v.modelo, kwUn ? `${kwUn} kW` : null, `${v.quantidade} un.`].filter(Boolean).join(' · '),
+      [v.marca, v.modelo, kwUn ? `${kwUn} kW` : null, `${v.quantidade} un.`, sit.situacao === 'desinstalado' ? 'DESINSTALADO' : null].filter(Boolean).join(' · '),
       { partes: [{ rotulo: 'fabricante', valor: v.marca ?? null }, { rotulo: 'modelo', valor: v.modelo ?? null },
         { rotulo: 'potência unitária (kW)', valor: kwUn }, { rotulo: 'fase', valor: fase },
         { rotulo: 'quantidade', valor: String(v.quantidade ?? '') || null }].filter((x) => x.valor),
       nota: kwUn ? null : 'Sem potência unitária no cadastro do equipamento: informe.',
-      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor' })
+      equipamento_id: v.equipamento_id ? String(v.equipamento_id) : null, equipamento_tipo: 'inversor', ...sit })
   })
-  const qtd = lista.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)
-  const kw = lista.reduce((t, v) => t + (num(v.quantidade) ?? 0) * (num(v.potencia_kw) ?? 0), 0)
-  const semPot = lista.some((v) => !(num(v.potencia_kw) > 0))
+  const ficam = lista.filter((v) => !desinst(v))
+  const qtd = ficam.reduce((t, v) => t + (num(v.quantidade) ?? 0), 0)
+  const kw = ficam.reduce((t, v) => t + (num(v.quantidade) ?? 0) * (num(v.potencia_kw) ?? 0), 0)
+  const semPot = ficam.some((v) => !(num(v.potencia_kw) > 0))
   return [
     ...linhas,
     campo(`${prefixo}${chave}_qtd`, `Quantidade de ${plural}`, qtd ? String(qtd) : null, { origem: 'derivado' }),

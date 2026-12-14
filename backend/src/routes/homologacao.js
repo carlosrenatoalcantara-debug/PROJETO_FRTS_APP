@@ -139,7 +139,7 @@ async function _folha(req) {
   // Equipamentos: o NOVO (esta solicitação) e, numa ampliação, o EXISTENTE à parte.
   const composicao = separada?.novo ?? null
   const composicaoExistente = separada?.existente ?? null
-  const { area: areaModulosM2, semDimensao: modulosSemDimensao } = await _areaModulos([...(composicaoExistente?.modulos ?? []), ...(composicao?.modulos ?? [])])
+  const { area: areaModulosM2, semDimensao: modulosSemDimensao } = await _areaModulos([...(composicaoExistente?.modulos ?? []).filter((m) => m.situacao !== 'desinstalado'), ...(composicao?.modulos ?? [])])
   // Cadastro dos inversores: corrente CC por MPPT e corrente CA de saída.
   const idsInv = (composicao?.inversores ?? []).map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
   const catalogoInversores = {}

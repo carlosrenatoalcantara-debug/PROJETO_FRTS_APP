@@ -24,10 +24,12 @@ export function totaisExistente(arranjos) {
   let kwp = 0; let kw = 0; let modulos = 0; let inversores = 0
   for (const a of arranjos) {
     for (const p of a.paineis ?? []) {
+      if (p.situacao === 'desinstalado') continue
       const q = quantidade(p.quantidade) ?? 0
       modulos += q; kwp += (q * (num(p.potencia_w) ?? 0)) / 1000
     }
     for (const i of a.inversores ?? []) {
+      if (i.situacao === 'desinstalado') continue
       const q = quantidade(i.quantidade) ?? 0
       inversores += q; kw += q * (num(i.potencia_kw) ?? 0)
     }
@@ -35,15 +37,32 @@ export function totaisExistente(arranjos) {
   return { kwp, kw, modulos, inversores }
 }
 
-function Linhas({ itens, potencia, onQtd, onRemover }) {
+/** Situação do equipamento existente: continua (mantido) ou sai (retirado/substituído). */
+export const SITUACOES = [
+  { chave: 'mantido', rotulo: 'Mantido' },
+  { chave: 'desinstalado', rotulo: 'Desinstalado' },
+]
+const desinstalado = (it) => it.situacao === 'desinstalado'
+
+function Linhas({ itens, potencia, onQtd, onRemover, onSituacao }) {
   return itens.map((it, idx) => (
-    <li key={`${it.equipamento_id ?? it.modelo}-${idx}`} className="flex items-center gap-2 py-0.5">
+    <li key={`${it.equipamento_id ?? it.modelo}-${idx}`} data-situacao={desinstalado(it) ? 'desinstalado' : 'mantido'} className="flex flex-wrap items-center gap-2 py-0.5">
       {onQtd ? (
         <input aria-label={`Quantidade ${it.modelo}`} className="w-14 rounded border border-slate-300 px-1 text-right" inputMode="numeric"
           value={it.quantidade ?? ''} onChange={(e) => onQtd(idx, e.target.value)} />
       ) : <span className="w-10 text-right font-semibold">{it.quantidade ?? '?'}</span>}
       <span>×</span>
-      <span className="flex-1">{[it.marca, it.modelo].filter(Boolean).join(' ')} <span className="text-slate-500">({potencia(it)})</span></span>
+      <span className={`flex-1 ${desinstalado(it) ? 'text-slate-500 line-through' : ''}`}>{[it.marca, it.modelo].filter(Boolean).join(' ')} <span className="text-slate-500">({potencia(it)})</span></span>
+      {onSituacao ? (
+        <select aria-label={`Situação ${it.modelo}`} className="rounded border border-slate-300 px-1 py-0.5 text-xs"
+          value={desinstalado(it) ? 'desinstalado' : 'mantido'} onChange={(e) => onSituacao(idx, e.target.value)}>
+          {SITUACOES.map((s) => <option key={s.chave} value={s.chave}>{s.rotulo}</option>)}
+        </select>
+      ) : (
+        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${desinstalado(it) ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
+          {desinstalado(it) ? 'Desinstalado' : 'Mantido'}
+        </span>
+      )}
       {onRemover && <button type="button" className="text-xs text-red-700 underline" onClick={() => onRemover(idx)}>remover</button>}
     </li>
   ))
@@ -93,8 +112,8 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
         // `origem` no banco só aceita 'original' | 'ampliacao' ('manual' derrubava o save inteiro).
         // Usina de outra empresa = 'original'; quem diz que é existente é `tipo`.
         origem: ORIGENS_VALIDAS.has(base.origem) ? base.origem : 'original', somente_leitura: false,
-        paineis: rasc.paineis.map((p) => ({ ...p, quantidade: quantidade(p.quantidade) })),
-        inversores: rasc.inversores.map((i) => ({ ...i, quantidade: quantidade(i.quantidade) })),
+        paineis: rasc.paineis.map((p) => ({ ...p, quantidade: quantidade(p.quantidade), situacao: desinstalado(p) ? 'desinstalado' : 'mantido' })),
+        inversores: rasc.inversores.map((i) => ({ ...i, quantidade: quantidade(i.quantidade), situacao: desinstalado(i) ? 'desinstalado' : 'mantido' })),
       }
       const outros = (projeto?.arranjos ?? []).filter((a) => !ehExistente(a))
       const vazioNovo = !arranjo.paineis.length && !arranjo.inversores.length
@@ -131,13 +150,15 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
             <p className="text-[11px] uppercase tracking-wide text-slate-500">Módulos</p>
             <ul><Linhas itens={lista.paineis} potencia={potModulo}
               onQtd={editando ? (i, v) => setRasc((r) => ({ ...r, paineis: r.paineis.map((p, k) => (k === i ? { ...p, quantidade: v } : p)) })) : null}
-              onRemover={editando ? (i) => setRasc((r) => ({ ...r, paineis: r.paineis.filter((_, k) => k !== i) })) : null} /></ul>
+              onRemover={editando ? (i) => setRasc((r) => ({ ...r, paineis: r.paineis.filter((_, k) => k !== i) })) : null}
+              onSituacao={editando ? (i, v) => setRasc((r) => ({ ...r, paineis: r.paineis.map((p, k) => (k === i ? { ...p, situacao: v } : p)) })) : null} /></ul>
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-wide text-slate-500">Inversores</p>
             <ul><Linhas itens={lista.inversores} potencia={potInv}
               onQtd={editando ? (i, v) => setRasc((r) => ({ ...r, inversores: r.inversores.map((p, k) => (k === i ? { ...p, quantidade: v } : p)) })) : null}
-              onRemover={editando ? (i) => setRasc((r) => ({ ...r, inversores: r.inversores.filter((_, k) => k !== i) })) : null} /></ul>
+              onRemover={editando ? (i) => setRasc((r) => ({ ...r, inversores: r.inversores.filter((_, k) => k !== i) })) : null}
+              onSituacao={editando ? (i, v) => setRasc((r) => ({ ...r, inversores: r.inversores.map((p, k) => (k === i ? { ...p, situacao: v } : p)) })) : null} /></ul>
           </div>
         </div>
       )}

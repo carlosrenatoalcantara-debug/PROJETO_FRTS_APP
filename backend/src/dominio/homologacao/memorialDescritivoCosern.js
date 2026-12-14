@@ -120,8 +120,10 @@ export function montarMemorialCosern({ folha, composicao = null, composicaoExist
   }
 
   // 2 · Geração: existente (ampliação) primeiro, depois o novo — a mesma ordem da folha.
-  const modulos = [...(composicaoExistente?.modulos ?? []), ...(composicao?.modulos ?? [])]
-  const inversores = [...(composicaoExistente?.inversores ?? []), ...(composicao?.inversores ?? [])]
+  // Memorial = instalação final: equipamento existente desinstalado não entra.
+  const fica = (x) => x?.situacao !== 'desinstalado'
+  const modulos = [...(composicaoExistente?.modulos ?? []).filter(fica), ...(composicao?.modulos ?? [])]
+  const inversores = [...(composicaoExistente?.inversores ?? []).filter(fica), ...(composicao?.inversores ?? [])]
   const nMod = modulos.reduce((s, m) => s + (num(m.quantidade) ?? 0), 0)
   const kwp = modulos.reduce((s, m) => s + (num(m.quantidade) ?? 0) * (num(m.potencia_w) ?? 0), 0) / 1000
   const area = f('area_modulos_m2')

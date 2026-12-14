@@ -854,12 +854,18 @@ const projetoFVSchema = new mongoose.Schema({
       id: String, marca: String, fabricante: String, modelo: String, tipo: String,
       potencia_w: Number, quantidade: Number,
       origem_bind: { type: String, default: null },
+      // Só no sistema EXISTENTE (14/12/2026): 'mantido' continua instalado; 'desinstalado' sai (retirado ou
+      // substituído). null = mantido (legado). Desinstalado não soma na instalação final.
+      situacao: { type: String, enum: ['mantido', 'desinstalado', null], default: null },
       equipamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Equipamento', default: null },
     }],
     inversores: [{                                       // múltiplos inversores por arranjo
       id: String, marca: String, fabricante: String, modelo: String, tipo: String,
       potencia_kw: Number, fases: Number, quantidade: { type: Number, default: 1 },
       origem_bind: { type: String, default: null },
+      // Só no sistema EXISTENTE (14/12/2026): 'mantido' continua instalado; 'desinstalado' sai (retirado ou
+      // substituído). null = mantido (legado). Desinstalado não soma na instalação final.
+      situacao: { type: String, enum: ['mantido', 'desinstalado', null], default: null },
       equipamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Equipamento', default: null },
     }],
     // P1-PROJETO-AMPLIACAO-MULTIINVERSOR-IMPLEMENT-01 — BESS por arranjo (FV+BESS)
