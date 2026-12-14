@@ -109,12 +109,42 @@ export function lerDesconto(texto) {
   return { tipo: pct ? 'pct' : 'r', valor: v }
 }
 
+/**
+ * Linhas digitadas de custo extra → { custos, invalidos }.
+ * Cada linha: { descricao, base: 'fixo'|'por_modulo'|'pct', valor (texto pt-BR) }.
+ * Linha totalmente vazia é ignorada; linha incompleta ou inválida vai em `invalidos`
+ * (índices) e NÃO entra em `custos`, para não gravar lixo.
+ */
+export function lerCustosExtras(linhas) {
+  const custos = []
+  const invalidos = []
+  ;(Array.isArray(linhas) ? linhas : []).forEach((l, i) => {
+    const desc = String(l?.descricao ?? '').trim()
+    const texto = String(l?.valor ?? '').trim()
+    if (desc === '' && texto === '') return
+    let n = texto.replace(/R\$/i, '').replace(/\s/g, '')
+    if (n.includes(',')) n = n.replace(/\./g, '').replace(',', '.')
+    const v = n === '' ? NaN : Number(n)
+    const base = ['fixo', 'por_modulo', 'pct'].includes(l?.base) ? l.base : 'fixo'
+    const ok = desc !== '' && desc.length <= 120 && Number.isFinite(v) && v >= 0 && !(base === 'pct' && v >= 100)
+    if (!ok) { invalidos.push(i); return }
+    custos.push({ descricao: desc, base, valor: v })
+  })
+  return { custos, invalidos }
+}
+
+/** Custo extra gravado → linha editável. */
+export const linhaDeCustoExtra = (c) => ({
+  descricao: c?.descricao ?? '', base: c?.base ?? 'fixo', valor: c?.valor === undefined || c?.valor === null ? '' : String(c.valor).replace('.', ','),
+})
+
 /** Desconto gravado → texto do campo. */
 export const textoDoDesconto = (d) => (!d ? '' : d.tipo === 'pct' ? `${d.valor}%` : String(d.valor))
 
 /** Memória do preço gravada no Orçamento (ver backend dominio/orcamento/precificacao). */
 export function precificacaoDoPreco(preco, {
-  valorKitR, fornecedor = '', desconto = null, comissaoAtiva = true, ajustePacotePct = null, em = new Date(),
+  valorKitR, fornecedor = '', desconto = null, comissaoAtiva = true, ajustePacotePct = null,
+  custosExtras = [], em = new Date(),
 } = {}) {
   const m = preco?.margem ?? null
   const mem = preco?.memoria ?? {}
@@ -124,6 +154,7 @@ export function precificacaoDoPreco(preco, {
     desconto: desconto || null,
     comissao_ativa: comissaoAtiva !== false,
     ajuste_pacote_pct: ajustePacotePct ?? null,
+    custos_extras: custosExtras.length ? custosExtras : null,
     resultado: {
       faixa: m?.faixa ?? null,
       lucro_r: m?.lucro_r ?? null,
@@ -152,9 +183,10 @@ export function kitDoOrcamento(orcamento) {
       desconto: p.desconto ?? null,
       comissaoAtiva: p.comissao_ativa !== false,
       ajustePacotePct: p.ajuste_pacote_pct ?? null,
+      custosExtras: Array.isArray(p.custos_extras) ? p.custos_extras : [],
     }
   }
-  const vazio = { valorKitR: null, fornecedor: '', desconto: null, comissaoAtiva: true, ajustePacotePct: null }
+  const vazio = { valorKitR: null, fornecedor: '', desconto: null, comissaoAtiva: true, ajustePacotePct: null, custosExtras: [] }
   const item = (orcamento?.itens ?? []).find((i) => String(i?.descricao ?? '').startsWith(PREFIXO_KIT))
   if (!item) return vazio
   const [, fornecedor = ''] = String(item.descricao).split(' — ')

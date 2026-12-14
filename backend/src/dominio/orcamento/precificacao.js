@@ -12,12 +12,16 @@
  *   desconto             { tipo: 'pct'|'r', valor ≥ 0 } ou null
  *   comissao_ativa       booleano
  *   ajuste_pacote_pct    número ≥ 0 ou null   (% Forte Solar só desta opção)
+ *   custos_extras        [{ descricao, base: 'fixo'|'por_modulo'|'pct', valor ≥ 0 }] ou null
+ *                        (custos só desta opção; entram no preço do cliente)
  *   resultado            { faixa, lucro_r, lucro_pct, lucro_minimo_pct, custo_base_r,
  *                          piso_r, impostos_r, comissao_r, desconto_r } — números ou null
  *   calculado_em         data ISO
  */
 export const FAIXAS_MARGEM = Object.freeze(['ok', 'laranja', 'vermelho'])
-const CHAVES = ['valor_kit_r', 'fornecedor', 'desconto', 'comissao_ativa', 'ajuste_pacote_pct', 'resultado', 'calculado_em']
+const CHAVES = ['valor_kit_r', 'fornecedor', 'desconto', 'comissao_ativa', 'ajuste_pacote_pct', 'custos_extras', 'resultado', 'calculado_em']
+const BASES_CUSTO_EXTRA = ['fixo', 'por_modulo', 'pct']
+const LIMITE_CUSTOS_EXTRAS = 30
 const NUMEROS_RESULTADO = ['lucro_r', 'lucro_pct', 'lucro_minimo_pct', 'custo_base_r', 'piso_r', 'impostos_r', 'comissao_r', 'desconto_r']
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -44,6 +48,22 @@ export function validarPrecificacao(p) {
   if ('comissao_ativa' in p && typeof p.comissao_ativa !== 'boolean') erros.push(e('comissao_ativa deve ser booleano.'))
   if (p.ajuste_pacote_pct != null && !(num(p.ajuste_pacote_pct) && p.ajuste_pacote_pct >= 0)) {
     erros.push(e('ajuste_pacote_pct deve ser número ≥ 0.'))
+  }
+  if (p.custos_extras != null) {
+    const l = p.custos_extras
+    if (!Array.isArray(l)) erros.push(e('custos_extras deve ser uma lista.'))
+    else if (l.length > LIMITE_CUSTOS_EXTRAS) erros.push(e(`no máximo ${LIMITE_CUSTOS_EXTRAS} custos extras.`))
+    else {
+      for (const [i, it] of l.entries()) {
+        if (!objeto(it)) { erros.push(e(`custo extra ${i + 1} inválido.`)); continue }
+        if (typeof it.descricao !== 'string' || it.descricao.trim() === '' || it.descricao.length > 120) {
+          erros.push(e(`custo extra ${i + 1}: descrição obrigatória (até 120 caracteres).`))
+        }
+        if (!BASES_CUSTO_EXTRA.includes(it.base)) erros.push(e(`custo extra ${i + 1}: base deve ser ${BASES_CUSTO_EXTRA.join(', ')}.`))
+        if (!(num(it.valor) && it.valor >= 0)) erros.push(e(`custo extra ${i + 1}: valor deve ser número ≥ 0.`))
+        else if (it.base === 'pct' && it.valor >= 100) erros.push(e(`custo extra ${i + 1}: % deve ser menor que 100.`))
+      }
+    }
   }
   if (p.resultado != null) {
     const r = p.resultado
