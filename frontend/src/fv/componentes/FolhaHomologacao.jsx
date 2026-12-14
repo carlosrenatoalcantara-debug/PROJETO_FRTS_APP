@@ -213,8 +213,14 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
           )}
           {/* items-start: cada cartão tem a altura do próprio conteúdo — uma nota
               longa num cartão não estica a linha inteira. */}
+          {(() => {
+            const visiveis = b.campos.filter((c) => c.chave !== 'motivo')
+            // Equipamento pré-existente (ampliação/modificação): caixa própria, logo abaixo do título e da Safira.
+            const ehEx = (c) => b.chave === 'equipamentos' && !!c.grupo?.startsWith('Existente')
+            const existentes = visiveis.filter(ehEx)
+            const grade = (campos) => (
           <ul className="mt-1.5 grid grid-flow-row-dense grid-cols-1 items-start gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {b.campos.filter((c) => c.chave !== 'motivo').map((c, idx, lista) => {
+            {campos.map((c, idx, lista) => {
               // O que o portal traz e trava não se edita aqui.
               const def = c.acao === 'portal' ? null : EDITAVEIS[c.chave]
               const a = ACAO[c.acao] ?? ACAO.conferir
@@ -231,13 +237,13 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                 <Fragment key={c.chave}>
                 {novoGrupo && (
                   <li className={`col-span-full ${idx > 0 ? 'mt-3' : ''} text-sm font-semibold uppercase tracking-wide ${
-                    c.grupo.startsWith('Existente') ? 'text-slate-600' : 'text-orange-700'}`}>
+                    c.grupo.startsWith('Existente') ? 'text-sky-800' : 'text-orange-700'}`}>
                     {c.grupo}
                   </li>
                 )}
                 <li data-acao={c.acao} data-portal-id={c.portal_id ?? undefined} data-portal-escopo={c.portal_escopo ?? undefined} title={`${a.texto} · ${ORIGEM[c.origem] ?? c.origem ?? ''}`}
                   className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
-                    c.grupo?.startsWith('Existente') ? 'bg-slate-50' : ''}`}>
+                    c.grupo?.startsWith('Existente') ? 'bg-white' : ''}`}>
                   {comPartes ? (
                     <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
                       <span className="w-full text-xs font-semibold uppercase tracking-wide text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
@@ -281,6 +287,21 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
               )
             })}
           </ul>
+            )
+            return (
+              <>
+                {existentes.length > 0 && (
+                  <div data-bloco="equipamentos_existentes" role="group" aria-label="Equipamento pré-existente"
+                    className="mt-2 rounded-md border-2 border-sky-500 bg-sky-50 p-2">
+                    <p className="text-sm font-semibold text-sky-900">Equipamento pré-existente
+                      <span className="ml-1 font-normal text-sky-800">· já instalado e homologado; não é desta solicitação</span></p>
+                    {grade(existentes)}
+                  </div>
+                )}
+                {grade(visiveis.filter((c) => !ehEx(c)))}
+              </>
+            )
+          })()}
         </section>
         )
       })}

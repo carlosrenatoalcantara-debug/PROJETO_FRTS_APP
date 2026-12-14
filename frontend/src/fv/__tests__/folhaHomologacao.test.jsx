@@ -108,3 +108,29 @@ describe('FolhaHomologacao', () => {
     await waitFor(() => expect(api.salvarFolhaHomologacao).toHaveBeenCalledWith('p1', { uc_numero: '12' }))
   })
 })
+
+describe('equipamento pré-existente', () => {
+  it('fica numa caixa própria, antes do equipamento novo; sem existente, não há caixa', async () => {
+    vi.mock('../../components/equipamentos/BotaoSafira', () => ({ default: () => null }))
+    const ex = 'Existente (já instalado e homologado) — 20 módulos'
+    const nv = 'Novo (esta solicitação) — 40 módulos'
+    api.obterFolhaHomologacao.mockResolvedValue(base({ motivo: 'modificacao_contratual_conexao', blocos: [{ chave: 'equipamentos', titulo: 'Dados da Solicitação', campos: [
+      { chave: 'existente_modulo_1', rotulo: 'Módulo', valor: 'Jinko · JKM550 · 20 un.', origem: 'sistema', obrigatorio: true, grupo: ex, partes: [{ rotulo: 'modelo', valor: 'JKM550' }] },
+      { chave: 'modulo_1', rotulo: 'Módulo', valor: 'Osda · ODA620 · 40 un.', origem: 'sistema', obrigatorio: true, grupo: nv, partes: [{ rotulo: 'modelo', valor: 'ODA620' }] },
+    ] }] }))
+    const { container } = render(<FolhaHomologacao projetoId="p1" />)
+    const caixa = await screen.findByRole('group', { name: 'Equipamento pré-existente' })
+    expect(caixa.textContent).toContain('JKM550')
+    expect(caixa.textContent).not.toContain('ODA620')
+    const secao = container.querySelector('[data-bloco="equipamentos"]')
+    expect(secao.textContent.indexOf('JKM550')).toBeLessThan(secao.textContent.indexOf('ODA620'))
+  })
+  it('sem equipamento existente não mostra a caixa', async () => {
+    api.obterFolhaHomologacao.mockResolvedValue(base({ motivo: 'ligacao_nova', blocos: [{ chave: 'equipamentos', titulo: 'Dados da Solicitação', campos: [
+      { chave: 'modulo_1', rotulo: 'Módulo', valor: 'Osda · ODA620 · 40 un.', origem: 'sistema', obrigatorio: true, partes: [{ rotulo: 'modelo', valor: 'ODA620' }] },
+    ] }] }))
+    render(<FolhaHomologacao projetoId="p1" />)
+    await screen.findByText('ODA620')
+    expect(screen.queryByRole('group', { name: 'Equipamento pré-existente' })).toBeNull()
+  })
+})
