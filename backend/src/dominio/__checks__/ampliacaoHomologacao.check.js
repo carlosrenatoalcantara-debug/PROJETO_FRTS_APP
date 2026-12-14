@@ -40,5 +40,15 @@ ok(new Set(eq.map((c) => c.chave)).size === eq.length, 'chaves únicas na folha'
 const venda = arranjoDaOpcao(projeto)
 ok(venda.potencia_ca_kw === 4.5, `proposta/contrato vendem só o novo (4,5 kW; veio ${venda.potencia_ca_kw})`)
 
+// Área dos módulos: com a dimensão puxa sozinha; sem ela, a nota diz QUAL modelo falta (não estima).
+{
+  const comp = { modulos: [{ marca: 'Osda', modelo: 'ODA620', potencia_w: 620, quantidade: 40 }], inversores: [] }
+  const area = (f) => f.blocos.find((b) => b.chave === 'equipamentos').campos.find((c) => c.chave === 'area_modulos_m2')
+  const a1 = area(montarFolha({ dados: { motivo: 'ligacao_nova' }, composicao: comp, areaModulosM2: 112.3 }))
+  ok(a1.valor === '112,3' && a1.origem === 'derivado', 'área vem do cadastro × quantidade (origem derivado)')
+  const a2 = area(montarFolha({ dados: { motivo: 'ligacao_nova' }, composicao: comp, areaModulosM2: null, modulosSemDimensao: ['Osda ODA620'] }))
+  ok(a2.valor === null && /Osda ODA620/.test(a2.nota), 'sem dimensão: não estima e nomeia o módulo que falta')
+}
+
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
 console.log('Todas as verificações passaram.')

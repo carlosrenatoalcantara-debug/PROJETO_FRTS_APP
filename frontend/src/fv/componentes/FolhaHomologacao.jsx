@@ -230,7 +230,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
               return (
                 <Fragment key={c.chave}>
                 {novoGrupo && (
-                  <li className={`col-span-full ${idx > 0 ? 'mt-2' : ''} text-[11px] font-semibold uppercase tracking-wide ${
+                  <li className={`col-span-full ${idx > 0 ? 'mt-3' : ''} text-sm font-semibold uppercase tracking-wide ${
                     c.grupo.startsWith('Existente') ? 'text-slate-600' : 'text-orange-700'}`}>
                     {c.grupo}
                   </li>
@@ -239,20 +239,22 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                   className={`rounded border border-l-4 border-slate-200 px-2 py-1 ${a.card} ${largura} ${
                     c.grupo?.startsWith('Existente') ? 'bg-slate-50' : ''}`}>
                   {comPartes ? (
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-500">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
+                    <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+                      <span className="w-full text-xs font-semibold uppercase tracking-wide text-slate-600">{c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}</span>
                       {c.partes.map((p) => (
-                        <span key={p.rotulo} data-portal-id={p.portal_id ?? undefined} className="flex items-center gap-0.5">
-                          <span className="text-[10px] text-slate-500">{p.rotulo}</span>
-                          <span className="rounded bg-slate-100 px-1 font-mono text-slate-900">{p.valor}</span>
-                          <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
+                        <span key={p.rotulo} data-portal-id={p.portal_id ?? undefined} className="flex flex-col">
+                          <span className="text-xs text-slate-500">{p.rotulo}</span>
+                          <span className="flex items-center gap-1">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-base font-semibold text-slate-900">{p.valor}</span>
+                            <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
+                          </span>
                         </span>
                       ))}
                     </div>
                   ) : (
                     <>
                       <div className="flex items-start justify-between gap-1">
-                        <span className="line-clamp-2 text-[10px] uppercase leading-tight tracking-wide text-slate-500" title={c.rotulo}>
+                        <span className="line-clamp-2 text-xs uppercase leading-tight tracking-wide text-slate-600" title={c.rotulo}>
                           {c.rotulo}{c.obrigatorio && c.acao !== 'portal' && <span className="text-red-600"> *</span>}
                         </span>
                         <BotaoCopiar rotulo={c.rotulo} valor={c.valor} id={c.chave} copiado={copiado} copiar={copiar} />

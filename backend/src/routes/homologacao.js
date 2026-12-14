@@ -92,19 +92,32 @@ function _potenciaCa(projeto) {
  * `null` se algum modelo não tiver dimensão: não estima.
  */
 async function _areaModulos(modulos) {
-  const ids = modulos.map((m) => m.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
-  if (!modulos.length || ids.length !== modulos.length) return null
-  const docs = new Map((await Equipamento.find({ _id: { $in: ids } }, { especificacoes: 1, ficha_fabricante: 1 }).lean()).map((d) => [String(d._id), d]))
-  let total = 0
+  if (!modulos.length) return { area: null, semDimensao: [] }
+  // Casa pelo id; sem id (digitado à mão), pelo fabricante + modelo do catálogo.
+  const porId = modulos.map((m) => m.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
+  const docs = new Map((porId.length ? await Equipamento.find({ _id: { $in: porId } }, { especificacoes: 1, ficha_fabricante: 1 }).lean() : []).map((d) => [String(d._id), d]))
+  const esc = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   for (const m of modulos) {
-    const d = docs.get(String(m.equipamento_id))
-    const txt = String(d?.especificacoes?.dimensoes ?? d?.ficha_fabricante?.especificacoes?.dimensoes ?? '')
-    const x = txt.match(/(\d{3,4})\s*[x×*]\s*(\d{3,4})/i)
-    const qtd = Number(m.quantidade)
-    if (!x || !Number.isFinite(qtd) || qtd <= 0) return null
-    total += (Number(x[1]) / 1000) * (Number(x[2]) / 1000) * qtd
+    if (docs.has(String(m.equipamento_id)) || !m.modelo) continue
+    const d = await Equipamento.findOne({ tipo: 'modulo', modelo: new RegExp(`^${esc(String(m.modelo).trim())}$`, 'i') }, { especificacoes: 1, ficha_fabricante: 1 }).lean()
+    if (d) docs.set(String(m.equipamento_id ?? m.modelo), d)
   }
-  return Math.round(total * 10) / 10
+  let total = 0
+  const semDimensao = []
+  for (const m of modulos) {
+    const d = docs.get(String(m.equipamento_id)) ?? docs.get(String(m.modelo))
+    const esp = d?.especificacoes ?? {}
+    const txt = String(esp.dimensoes ?? d?.ficha_fabricante?.especificacoes?.dimensoes ?? '')
+    const x = txt.match(/(\d{3,4})\s*[x×*]\s*(\d{3,4})/i)
+    // Cadastros que guardam comprimento e largura em campos separados (mm).
+    const c = Number(esp.comprimento_mm ?? esp.altura_mm), l = Number(esp.largura_mm)
+    const dim = x ? [Number(x[1]), Number(x[2])] : (c > 0 && l > 0 ? [c, l] : null)
+    const qtd = Number(m.quantidade)
+    if (!dim || !Number.isFinite(qtd) || qtd <= 0) { semDimensao.push([m.marca, m.modelo].filter(Boolean).join(' ') || 'módulo'); continue }
+    total += (dim[0] / 1000) * (dim[1] / 1000) * qtd
+  }
+  // Não estima: se algum modelo não tem dimensão, não há área (e a folha diz qual).
+  return { area: semDimensao.length ? null : Math.round(total * 10) / 10, semDimensao }
 }
 
 async function _folha(req) {
@@ -122,7 +135,7 @@ async function _folha(req) {
   // Equipamentos: o NOVO (esta solicitação) e, numa ampliação, o EXISTENTE à parte.
   const composicao = separada?.novo ?? null
   const composicaoExistente = separada?.existente ?? null
-  const areaModulosM2 = await _areaModulos([...(composicaoExistente?.modulos ?? []), ...(composicao?.modulos ?? [])])
+  const { area: areaModulosM2, semDimensao: modulosSemDimensao } = await _areaModulos([...(composicaoExistente?.modulos ?? []), ...(composicao?.modulos ?? [])])
   // Cadastro dos inversores: corrente CC por MPPT e corrente CA de saída.
   const idsInv = (composicao?.inversores ?? []).map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
   const catalogoInversores = {}
@@ -154,7 +167,7 @@ async function _folha(req) {
     protecaoCc = { tipo: e?.protecao_cc ?? null, fusivel_a: Number(e?.fusivel_string_a) || null }
   } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
-    composicao, composicaoExistente, catalogoInversores, protecaoCa, protecaoCc, areaModulosM2 })
+    composicao, composicaoExistente, catalogoInversores, protecaoCa, protecaoCc, areaModulosM2, modulosSemDimensao })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {
