@@ -82,6 +82,11 @@ rel.then((r) => {
   const f2 = { blocos: [{ chave: 'x', campos: [c('modalidade', 'Mod', 'Geração compartilhada X', 'conferir', { portal_id: 'modalidadeUC' })] }] }
   return motor.preencher(doc, f2, { esperar: () => Promise.resolve() })
 }).then((r2) => {
+  const ex = motor.existentes({ blocos: [{ chave: 'equipamentos', campos: [
+    { chave: 'existente_modulo_1', valor: 'Jinko · JKM550 · 20 un.', situacao: 'mantido' },
+    { chave: 'existente_modulo_2', valor: 'Canadian · CS340 · 10 un. · DESINSTALADO', situacao: 'desinstalado' },
+    { chave: 'modulo_1', valor: 'Osda · ODA620' } ] }] })
+  ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)

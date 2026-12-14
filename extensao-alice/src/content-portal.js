@@ -35,6 +35,7 @@
     rel.innerHTML = lista('Faltou preencher (digite)', r.digitar.map(esc))
       + lista('Não consegui', r.falhas.map((f) => `${esc(f.chave)} (${esc(f.motivo)}): ${esc(f.valor)}`))
       + lista('O portal mostra diferente do esperado', div.map((x) => `${esc(x.chave)}: esperado ${esc(x.esperado)}, portal ${esc(x.lido)}`))
+      + lista('Sistema existente', M.existentes(d.folha).map((x) => `${x.situacao === 'desinstalado' ? '<b style="color:#b91c1c">DESINSTALADO</b>' : '<b style="color:#047857">MANTIDO</b>'} ${esc(x.descricao)}`))
       + `<p style="margin:6px 0 0;color:#6b7280">${r.feitos.length} campos preenchidos. O portal traz sozinho: ${r.portal.length} campos.</p>`
   }
 })()

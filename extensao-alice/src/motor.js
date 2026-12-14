@@ -32,6 +32,20 @@
     return itens
   }
 
+  /**
+   * Equipamento do sistema existente (ampliação/modificação), com a situação: 'mantido' continua
+   * instalado e soma; 'desinstalado' foi retirado ou substituído e não soma. Só conferência (sem portal_id).
+   */
+  function existentes(folha) {
+    const out = []
+    for (const b of folha?.blocos ?? []) {
+      for (const c of b.campos ?? []) {
+        if (c.situacao) out.push({ chave: c.chave, descricao: c.valor, situacao: c.situacao })
+      }
+    }
+    return out
+  }
+
   /** O que é para digitar (sem valor e que o portal não traz) e o que o portal traz sozinho. */
   function classificar(itens) {
     const digitar = []; const portal = []; const preencher = []
@@ -139,7 +153,7 @@
     return divergencias
   }
 
-  const api = { itensDaFolha, classificar, preencher, verificar, achar, norm }
+  const api = { itensDaFolha, classificar, preencher, verificar, achar, norm, existentes }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else raiz.AliceMotor = api
 })(typeof globalThis !== 'undefined' ? globalThis : this)
