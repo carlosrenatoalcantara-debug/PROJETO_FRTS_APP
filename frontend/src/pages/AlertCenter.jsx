@@ -170,7 +170,7 @@ export default function AlertCenter() {
                           <span className={`px-1.5 py-0.5 rounded ${cfg.cor.split(' ').slice(0, 2).join(' ')}`}>{cfg.label}</span>
                           <span className="px-1.5 py-0.5 rounded bg-brand-subtle text-brand-muted">{ORIGEM_LABEL[a.origem] || a.origem}</span>
                           {a.status === 'resolvido' && <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">resolvido</span>}
-                          {a.status === 'arquivado' && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-brand-muted">arquivado</span>}
+                          {a.status === 'arquivado' && <span className="px-1.5 py-0.5 rounded bg-brand-subtle text-brand-muted">arquivado</span>}
                         </div>
                       </div>
                       <p className="text-xs text-brand-muted mt-0.5">{a.descricao}</p>

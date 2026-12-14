@@ -102,7 +102,7 @@ export default function Login() {
 
   if (telaReset) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-deep via-brand-ink to-brand-deep px-4">
         {/* Background decorativo */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
@@ -113,9 +113,9 @@ export default function Login() {
         <div className="relative w-full max-w-md">
           <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
             {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-orange-500 px-8 py-12 text-center">
+            <div className="bg-gradient-to-r from-brand-deep to-brand-forest px-8 py-12 text-center">
               <h1 className="text-2xl font-bold text-white mb-2">Reset de Senha</h1>
-              <p className="text-blue-100">Digite seu email para receber instruções</p>
+              <p className="text-brand-subtle">Digite seu email para receber instruções</p>
             </div>
 
             {/* Form */}
@@ -145,7 +145,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={carregando}
-                className="w-full bg-gradient-to-r from-blue-600 to-orange-500 text-white font-semibold py-3 rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-gradient-to-r from-brand-sun to-brand-sunHover text-brand-sunInk font-semibold py-3 rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {carregando ? 'Enviando...' : 'Enviar Link de Reset'}
               </button>
@@ -155,7 +155,7 @@ export default function Login() {
             <div className="px-8 py-6 bg-brand-cream border-t border-brand-line text-center">
               <button
                 onClick={() => setTelaReset(false)}
-                className="text-sm text-blue-600 hover:text-blue-700 font-semibold"
+                className="text-sm text-brand-forest hover:text-brand-forestHover font-semibold"
               >
                 ← Voltar para Login
               </button>
@@ -181,7 +181,7 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-deep via-brand-ink to-brand-deep px-4">
       {/* Background decorativo */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
@@ -193,14 +193,14 @@ export default function Login() {
         <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
 
           {/* Header */}
-          <div className="bg-gradient-to-r from-blue-600 to-orange-500 px-8 py-12 text-center">
+          <div className="bg-gradient-to-r from-brand-deep to-brand-forest px-8 py-12 text-center">
             <div className="flex items-center justify-center gap-3 mb-2">
               <svg className="w-8 h-8 text-white" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z" />
               </svg>
               <h1 className="text-2xl font-bold text-white">Forte Solar</h1>
             </div>
-            <p className="text-blue-100">Sistema de Gestão</p>
+            <p className="text-brand-subtle">Sistema de Gestão</p>
           </div>
 
           {/* Form */}
@@ -237,7 +237,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setTelaReset(true)}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-semibold"
+                  className="text-xs text-brand-forest hover:text-brand-forestHover font-semibold"
                 >
                   Esqueci a senha?
                 </button>
@@ -265,7 +265,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={carregando}
-              className="w-full bg-gradient-to-r from-blue-600 to-orange-500 text-white font-semibold py-3 rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-gradient-to-r from-brand-sun to-brand-sunHover text-brand-sunInk font-semibold py-3 rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {carregando ? 'Entrando...' : 'Entrar no Sistema'}
             </button>
@@ -275,7 +275,7 @@ export default function Login() {
           <div className="px-8 py-6 bg-brand-cream border-t border-brand-line text-center">
             <p className="text-sm text-brand-muted">
               Primeira vez?{' '}
-              <a href="https://www.fortesolar.com.br" className="text-blue-600 hover:text-blue-700 font-semibold">
+              <a href="https://www.fortesolar.com.br" className="text-brand-forest hover:text-brand-forestHover font-semibold">
                 Conheça nossos serviços
               </a>
             </p>

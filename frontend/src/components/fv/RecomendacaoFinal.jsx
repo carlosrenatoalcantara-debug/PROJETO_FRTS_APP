@@ -95,7 +95,7 @@ export default function RecomendacaoFinal({ dadosSimulacao, onAceitar, onPersona
       )}
 
       {/* Card Principal - Sistema Recomendado */}
-      <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-blue-50">
+      <Card className="border-2 border-green-200 bg-gradient-to-br from-brand-subtle to-brand-cream">
         <CardHeader className="flex items-center gap-2">
           <CheckCircle className="text-green-600" size={24} />
           <div>

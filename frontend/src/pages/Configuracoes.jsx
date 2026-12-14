@@ -982,7 +982,7 @@ export default function Configuracoes() {
                           href={api.docs}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-700 flex items-center gap-1 text-sm"
+                          className="text-brand-forest hover:text-brand-forestHover flex items-center gap-1 text-sm"
                         >
                           Acessar
                           <ExternalLink size={14} />

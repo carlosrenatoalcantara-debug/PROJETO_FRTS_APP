@@ -179,7 +179,7 @@ export default function EtapaHomologacao() {
                   <li key={valor} className="relative flex flex-1 flex-col items-center">
                     {i > 0 && (
                       <span aria-hidden className={`absolute right-1/2 top-3.5 h-0.5 w-full ${
-                        situacao === 'falta' ? 'bg-slate-200' : 'bg-emerald-400'}`} />
+                        situacao === 'falta' ? 'bg-brand-subtle' : 'bg-emerald-400'}`} />
                     )}
                     <button type="button" onClick={() => mudarEstado(valor)}
                       disabled={!fase.liberada || valor === atual}

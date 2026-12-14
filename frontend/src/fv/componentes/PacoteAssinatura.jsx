@@ -38,7 +38,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
     <div className="mt-2 rounded border border-brand-line bg-brand-cream p-3" aria-label={`Pacote do contrato nº ${doc.numero}`}>
       <ol className="flex flex-wrap items-center gap-2 text-xs">
         {PASSOS.map(([chave, nome], i) => (
-          <li key={chave} className={`rounded-full px-2 py-0.5 ${i <= passo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-brand-muted'}`}>
+          <li key={chave} className={`rounded-full px-2 py-0.5 ${i <= passo ? 'bg-emerald-100 text-emerald-800' : 'bg-brand-subtle text-brand-muted'}`}>
             {i <= passo ? '✓ ' : ''}{nome}
           </li>
         ))}

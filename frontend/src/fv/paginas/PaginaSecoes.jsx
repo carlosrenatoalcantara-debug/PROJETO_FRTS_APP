@@ -32,7 +32,7 @@ function PaginaSecoes({ secoes, foco = null, atalhos = [] }) {
         <ul className="mx-auto flex max-w-3xl flex-wrap gap-2 px-6 py-2 text-xs">
           {[...secoes, ...atalhos].map((s) => (
             <li key={s.chave}>
-              <a href={`#secao-${s.chave}`} className="rounded px-2 py-1 text-brand-muted hover:bg-slate-200 hover:text-brand-ink">
+              <a href={`#secao-${s.chave}`} className="rounded px-2 py-1 text-brand-muted hover:bg-brand-line hover:text-brand-ink">
                 {s.rotulo}
               </a>
             </li>

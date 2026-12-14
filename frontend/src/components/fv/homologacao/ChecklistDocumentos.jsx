@@ -131,7 +131,7 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
 
         {/* Barra de Progresso */}
         <div className="mt-4">
-          <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div className="h-2 bg-brand-subtle rounded-full overflow-hidden">
             <div
               className="h-full bg-green-500 transition-all"
               style={{ width: `${percentualConcluido}%` }}

@@ -175,7 +175,7 @@ export default function EtapaUnifilar() {
 
       {/* ── Especificações (números do servidor, sem recálculo) ─────────────── */}
       {!mostrandoSnapshot && especificacoes && (
-        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-brand-line bg-slate-200 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-brand-line bg-brand-subtle sm:grid-cols-4">
           {(topologiaMicro ? ESPECIFICACOES_MICRO : ESPECIFICACOES).map(([chave, rotulo, unidade]) => (
             <div key={chave} className="bg-white p-3">
               <p className="text-xs text-brand-muted">{rotulo}</p>

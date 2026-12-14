@@ -253,7 +253,7 @@ export default function E2BBeneficiarias() {
           </p>
           {somaPercentuais > 0 && (
             <div className="mt-2 flex items-center gap-2">
-              <div className="flex-1 bg-slate-200 rounded-full h-2">
+              <div className="flex-1 bg-brand-subtle rounded-full h-2">
                 <div
                   className="bg-blue-500 h-2 rounded-full transition-all"
                   style={{ width: `${Math.min(somaPercentuais, 100)}%` }}
@@ -315,7 +315,7 @@ export default function E2BBeneficiarias() {
                         <div className="flex gap-2 justify-end">
                           <button
                             onClick={() => abrirModalEditar(b)}
-                            className="p-1 rounded hover:bg-slate-200"
+                            className="p-1 rounded hover:bg-brand-line"
                             title="Editar"
                           >
                             <Edit2 size={16} className="text-brand-muted" />

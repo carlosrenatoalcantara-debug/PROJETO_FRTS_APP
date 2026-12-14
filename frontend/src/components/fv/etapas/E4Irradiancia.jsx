@@ -209,7 +209,7 @@ export default function E4Irradiancia() {
               <div className="grid grid-cols-12 gap-1 h-32" data-testid="grafico-mensal">
                 {mensal.map((m) => {
                   const pct = Math.max(2, Math.min(100, (m.valor / MAX_BARRA) * 100))
-                  const cor = m.valor >= mediaAnual ? 'bg-amber-400' : 'bg-slate-300'
+                  const cor = m.valor >= mediaAnual ? 'bg-amber-400' : 'bg-brand-subtle'
                   return (
                     <div key={m.mes} className="flex flex-col items-center justify-end gap-1 h-full min-h-0">
                       <span className="text-[9px] font-mono text-brand-muted leading-none">{m.valor.toFixed(1)}</span>

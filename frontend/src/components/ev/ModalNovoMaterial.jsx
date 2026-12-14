@@ -147,7 +147,7 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
 
         <div className="flex justify-end gap-2 p-4 border-t border-brand-line bg-brand-cream sticky bottom-0">
           <button onClick={onClose} disabled={salvando}
-            className="text-sm px-3 py-2 rounded-lg bg-slate-200 text-brand-ink hover:bg-slate-300">Cancelar</button>
+            className="text-sm px-3 py-2 rounded-lg bg-brand-subtle text-brand-ink hover:bg-brand-line">Cancelar</button>
           <button onClick={salvar} disabled={salvando || identidade.length === 0}
             className="text-sm px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">
             {salvando ? 'Cadastrando…' : 'Cadastrar e selecionar'}

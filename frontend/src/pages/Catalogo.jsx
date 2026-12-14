@@ -1048,7 +1048,7 @@ function AbaEquipamentos({ tipo, equipamentos, carregarDados }) {
           <>
             <span className="text-brand-muted">·</span>
             <span className="font-medium text-brand-ink">{idsSelecionados.length} selecionado(s)</span>
-            <button onClick={() => acaoLote('reprocessar')} disabled={emLote} className="px-2 py-1 bg-brand-subtle hover:bg-slate-200 rounded text-xs">Reprocessar</button>
+            <button onClick={() => acaoLote('reprocessar')} disabled={emLote} className="px-2 py-1 bg-brand-subtle hover:bg-brand-line rounded text-xs">Reprocessar</button>
             <button onClick={() => acaoLote('validar')} disabled={emLote} className="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-xs">Validar</button>
             <button onClick={() => acaoLote('excluir')} disabled={emLote} className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs">Excluir</button>
             <button onClick={limparSelecao} className="text-brand-muted hover:text-brand-muted text-xs">limpar</button>

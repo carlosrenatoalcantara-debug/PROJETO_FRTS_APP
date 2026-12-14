@@ -58,7 +58,7 @@ export default class ErrorBoundary extends React.Component {
               </button>
               <button
                 onClick={() => window.location.href = '/dashboard'}
-                className="px-4 py-2 bg-slate-200 text-brand-ink rounded hover:bg-slate-300 text-sm font-medium"
+                className="px-4 py-2 bg-brand-subtle text-brand-ink rounded hover:bg-brand-line text-sm font-medium"
               >
                 Voltar ao Dashboard
               </button>

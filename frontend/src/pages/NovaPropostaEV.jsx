@@ -1150,7 +1150,7 @@ export default function NovaPropostaEV() {
                   <button
                     onClick={() => setModoEdicao(v => !v)}
                     className={`px-3 py-1 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
-                      modoEdicao ? 'bg-blue-500 text-white' : 'bg-slate-200 text-brand-ink hover:bg-slate-300'
+                      modoEdicao ? 'bg-blue-500 text-white' : 'bg-brand-subtle text-brand-ink hover:bg-brand-line'
                     }`}>
                     <Edit2 size={16} />
                     {modoEdicao ? 'Visualizar SVG' : 'Editor Interativo'}

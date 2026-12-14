@@ -272,7 +272,7 @@ export default function GerenciadorArranjos() {
               <input disabled={ro} value={a.rotulo || `Arranjo ${i + 1}`} onChange={(e) => patch(i, { rotulo: e.target.value })}
                 className="text-sm font-bold text-brand-ink bg-transparent border-b border-transparent focus:border-brand-forest outline-none" />
               <div className="flex items-center gap-1">
-                {ro && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-muted bg-slate-200 border border-brand-line rounded-full px-2 py-0.5"><Lock size={10} /> Existente</span>}
+                {ro && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-muted bg-brand-subtle border border-brand-line rounded-full px-2 py-0.5"><Lock size={10} /> Existente</span>}
                 {!ro && <>
                   <button type="button" onClick={() => dupArranjo(i)} className="p-1 text-brand-muted hover:bg-brand-subtle rounded" title="Duplicar arranjo"><Copy size={14} /></button>
                   <button type="button" onClick={() => delArranjo(i)} className="p-1 text-red-500 hover:bg-red-50 rounded" title="Excluir arranjo"><Trash2 size={14} /></button>

@@ -477,7 +477,7 @@ function WizardInterno() {
                       'w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-150',
                       g.status === 'concluido' ? 'bg-emerald-500 text-white cursor-pointer hover:bg-emerald-600 hover:scale-105' : '',
                       g.status === 'ativo'     ? 'text-white ring-2 ring-offset-2' : '',
-                      g.status === 'futuro'    ? 'bg-slate-200 text-brand-muted cursor-default' : '',
+                      g.status === 'futuro'    ? 'bg-brand-subtle text-brand-muted cursor-default' : '',
                     ].filter(Boolean).join(' ')}
                     style={g.status === 'ativo' ? { backgroundColor: 'var(--cor-primaria, #f97316)', '--tw-ring-color': 'var(--cor-primaria, #f97316)' } : undefined}
                   >

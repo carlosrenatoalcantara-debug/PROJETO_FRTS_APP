@@ -107,7 +107,7 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
     <div className={`rounded border border-brand-line bg-brand-cream ${compacto ? 'p-3' : 'p-4'}`} aria-label="Sistema existente">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-semibold text-brand-ink">
-          Sistema existente {congelado && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-brand-muted">travado · projeto original</span>}
+          Sistema existente {congelado && <span className="ml-1 rounded bg-brand-subtle px-1.5 py-0.5 text-[10px] font-medium uppercase text-brand-muted">travado · projeto original</span>}
         </h4>
         {!vazio && (
           <span className="text-xs text-brand-muted">

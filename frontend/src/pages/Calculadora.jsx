@@ -117,7 +117,7 @@ export default function Calculadora() {
 
   if (etapa === 1) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 py-12 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-brand-cream to-brand-subtle py-12 px-4">
         <div className="max-w-2xl mx-auto">
           {/* Header */}
           <div className="text-center mb-12">
@@ -212,7 +212,7 @@ export default function Calculadora() {
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
                       form.tipoConsumo === 'kwh'
                         ? 'bg-brand-forest text-white'
-                        : 'bg-slate-200 text-brand-ink hover:bg-slate-300'
+                        : 'bg-brand-subtle text-brand-ink hover:bg-brand-line'
                     }`}
                   >
                     kWh/mês
@@ -222,7 +222,7 @@ export default function Calculadora() {
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
                       form.tipoConsumo === 'reais'
                         ? 'bg-brand-forest text-white'
-                        : 'bg-slate-200 text-brand-ink hover:bg-slate-300'
+                        : 'bg-brand-subtle text-brand-ink hover:bg-brand-line'
                     }`}
                   >
                     R$/mês
@@ -250,7 +250,7 @@ export default function Calculadora() {
               {/* Botão */}
               <Button
                 onClick={calcular}
-                className="w-full bg-gradient-to-r from-blue-600 to-orange-500 text-white font-semibold py-4 rounded-lg text-lg hover:shadow-lg transition-all"
+                className="w-full bg-gradient-to-r from-brand-sun to-brand-sunHover text-brand-sunInk font-semibold py-4 rounded-lg text-lg hover:shadow-lg transition-all"
               >
                 Calcular Economia 🔆
               </Button>
@@ -266,7 +266,7 @@ export default function Calculadora() {
   // ─────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-green-50 py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-cream to-brand-subtle py-12 px-4">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
@@ -352,7 +352,7 @@ export default function Calculadora() {
           </Button>
           <Button
             onClick={() => window.location.href = 'https://www.fortesolar.com.br'}
-            className="flex-1 bg-gradient-to-r from-blue-600 to-orange-500 text-white py-3"
+            className="flex-1 bg-gradient-to-r from-brand-sun to-brand-sunHover text-brand-sunInk py-3"
           >
             Voltar ao Site
           </Button>

@@ -190,7 +190,7 @@ export default function ProjetosFV() {
       <DashboardComercial projetos={projetos} />
 
       {/* Parecer Upload Section (preservado) */}
-      <Card className="bg-gradient-to-r from-blue-50 to-cyan-50 border-2 border-blue-200">
+      <Card className="bg-gradient-to-r from-brand-sky to-brand-subtle border-2 border-blue-200">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

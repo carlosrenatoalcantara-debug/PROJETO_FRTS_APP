@@ -103,7 +103,7 @@ export default function CartaoProposta({ proposta }) {
                     </span>
                   )}
                   {naoEscolhida && (
-                    <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-brand-muted">
+                    <span className="shrink-0 rounded bg-brand-subtle px-2 py-0.5 text-[11px] font-medium text-brand-muted">
                       não escolhida
                     </span>
                   )}

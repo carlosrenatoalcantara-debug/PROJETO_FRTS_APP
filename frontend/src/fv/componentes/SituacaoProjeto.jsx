@@ -38,7 +38,7 @@ function Linha({ passos, aoClicar = null, testid, aberto = null }) {
           <>
             <span className="flex items-center md:w-full">
               <Bolinha feito={p.feito} atual={i === iAtual} />
-              {!ultimo && <span aria-hidden className={`hidden h-0.5 flex-1 md:block ${p.feito ? 'bg-emerald-500' : 'bg-slate-200'}`} />}
+              {!ultimo && <span aria-hidden className={`hidden h-0.5 flex-1 md:block ${p.feito ? 'bg-emerald-500' : 'bg-brand-subtle'}`} />}
             </span>
             <span className="min-w-0 md:mt-1 md:pr-2">
               <span className={`block text-xs font-medium leading-tight ${p.feito ? 'text-brand-ink' : 'text-brand-muted'}`}>{p.rotulo}</span>

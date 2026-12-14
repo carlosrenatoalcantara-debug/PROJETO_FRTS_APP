@@ -372,7 +372,7 @@ export default function MapaTelhado({
         <button
           onClick={salvarTelhado}
           disabled={salvando || !usarAreaManual}
-          className="w-full px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-sm font-medium"
+          className="w-full px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:bg-brand-subtle disabled:cursor-not-allowed text-sm font-medium"
         >
           {salvando ? 'Salvando...' : 'Salvar Telhado'}
         </button>

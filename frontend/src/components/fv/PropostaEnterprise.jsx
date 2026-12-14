@@ -503,7 +503,7 @@ export default function PropostaEnterprise({
             <span className="text-xs text-brand-muted">Avançar para:</span>
             {proximosEstados.map((e) => (
               <button key={e} onClick={() => mudarWorkflow(e)} disabled={acao}
-                className="text-xs font-medium px-2.5 py-1 rounded bg-brand-subtle text-brand-ink hover:bg-slate-200 disabled:opacity-50">
+                className="text-xs font-medium px-2.5 py-1 rounded bg-brand-subtle text-brand-ink hover:bg-brand-line disabled:opacity-50">
                 {getEstadoConfig(e).label}
               </button>
             ))}

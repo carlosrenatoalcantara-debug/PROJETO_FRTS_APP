@@ -90,7 +90,7 @@ function BotaoCopiar({ rotulo, valor, copiado, copiar, id }) {
   return (
     <button type="button" aria-label={`Copiar ${rotulo}`} title={copiado === id ? 'Copiado' : `Copiar ${rotulo}`}
       disabled={valor === null || valor === undefined}
-      className={`shrink-0 rounded p-0.5 hover:bg-slate-200 disabled:opacity-30 ${copiado === id ? 'text-emerald-600' : 'text-brand-muted'}`}
+      className={`shrink-0 rounded p-0.5 hover:bg-brand-line disabled:opacity-30 ${copiado === id ? 'text-emerald-600' : 'text-brand-muted'}`}
       onClick={() => copiar(id, valor)}>
       {copiado === id ? (
         <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7" /></svg>

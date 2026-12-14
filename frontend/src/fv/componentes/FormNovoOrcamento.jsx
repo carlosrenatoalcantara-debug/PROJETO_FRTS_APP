@@ -70,7 +70,7 @@ export default function FormNovoOrcamento() {
         onClick={() => setAberto(true)}
         disabled={cotacoes.length === 0}
         title={cotacoes.length === 0 ? 'Crie uma cotação antes — o orçamento deriva dela (M-1)' : undefined}
-        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
+        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-brand-subtle"
       >
         Novo orçamento
       </button>

@@ -75,7 +75,7 @@ function ScoreBar({ valor, max = 100 }) {
   const cor = pct >= 80 ? 'bg-green-500' : pct >= 60 ? 'bg-yellow-500' : pct >= 40 ? 'bg-orange-500' : 'bg-red-500'
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 bg-slate-200 rounded-full h-2">
+      <div className="flex-1 bg-brand-subtle rounded-full h-2">
         <div className={`h-2 rounded-full transition-all ${cor}`} style={{ width: `${pct}%` }} />
       </div>
       <span className="text-sm font-semibold text-brand-ink w-10 text-right">{valor.toFixed(1)}</span>
@@ -222,7 +222,7 @@ export default function AdminCatalogoQualidade() {
             <span className="text-sm font-medium text-brand-ink">Cobertura do backfill de qualidade</span>
             <span className="text-sm font-bold text-brand-ink">{coberturaBackfill}%</span>
           </div>
-          <div className="h-3 bg-slate-200 rounded-full">
+          <div className="h-3 bg-brand-subtle rounded-full">
             <div
               className="h-3 rounded-full bg-orange-400 transition-all"
               style={{ width: `${coberturaBackfill}%` }}
@@ -262,7 +262,7 @@ export default function AdminCatalogoQualidade() {
                     <span className="text-brand-muted ml-1">({pct}%)</span>
                   </span>
                 </div>
-                <div className="h-2 bg-slate-200 rounded-full">
+                <div className="h-2 bg-brand-subtle rounded-full">
                   <div className={`h-2 rounded-full transition-all ${barCls}`} style={{ width: `${pct}%` }} />
                 </div>
               </div>

@@ -114,7 +114,7 @@ export default function CrmPainel({
           {Object.entries(CRM_PIPELINE_CONFIG).map(([k, v]) => (
             <button key={k} onClick={() => mudarPipeline(k)} disabled={acao}
               className={`text-xs font-medium px-2.5 py-1 rounded transition-colors ${
-                pipeline === k ? 'bg-cyan-600 text-white' : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'
+                pipeline === k ? 'bg-cyan-600 text-white' : 'bg-brand-subtle text-brand-muted hover:bg-brand-line'
               }`}>
               {v.label}
             </button>
@@ -128,7 +128,7 @@ export default function CrmPainel({
         <div className="flex flex-wrap items-center gap-1.5">
           {Object.entries(FOLLOWUP_STATUS).map(([k, v]) => (
             <button key={k} onClick={() => salvarFollowup(k)} disabled={acao}
-              className={`text-xs px-2.5 py-1 rounded ${followup.status === k ? 'bg-amber-500 text-white' : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'}`}>
+              className={`text-xs px-2.5 py-1 rounded ${followup.status === k ? 'bg-amber-500 text-white' : 'bg-brand-subtle text-brand-muted hover:bg-brand-line'}`}>
               {v.label}
             </button>
           ))}

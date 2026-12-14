@@ -294,7 +294,7 @@ export default function PropostaComercialEV({
           <Save size={15} /> Salvar proposta
         </button>
         <button type="button" onClick={gerarPDF}
-          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-slate-200 text-brand-ink hover:bg-slate-300">
+          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-brand-subtle text-brand-ink hover:bg-brand-line">
           <FileText size={15} /> Gerar PDF comercial
         </button>
         <button type="button" onClick={enviarWhatsApp}
@@ -302,7 +302,7 @@ export default function PropostaComercialEV({
           <MessageCircle size={15} /> Enviar WhatsApp
         </button>
         <button type="button" onClick={enviarEmail}
-          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-slate-200 text-brand-ink hover:bg-slate-300">
+          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-brand-subtle text-brand-ink hover:bg-brand-line">
           <Mail size={15} /> Enviar e-mail
         </button>
       </div>

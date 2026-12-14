@@ -823,7 +823,7 @@ export default function ConfiguradorArranjoFV({
           {!ehMicro && (
           <button
             onClick={() => autoConfigurar(numPaineis || totalModulosArranjo)}
-            className="text-xs bg-brand-subtle border border-brand-line text-brand-ink hover:bg-slate-200 px-3 py-2 rounded-lg font-medium transition-colors"
+            className="text-xs bg-brand-subtle border border-brand-line text-brand-ink hover:bg-brand-line px-3 py-2 rounded-lg font-medium transition-colors"
           >
             ↺ Auto-configurar pela quantidade
           </button>

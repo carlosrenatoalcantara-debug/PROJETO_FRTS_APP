@@ -47,7 +47,7 @@ export default function Auditoria() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold text-brand-ink flex items-center gap-2"><Shield size={26} className="text-indigo-600" /> Auditoria</h1>
-        <button onClick={exportar} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-subtle hover:bg-slate-200 rounded-lg text-sm font-medium text-brand-ink"><Download size={14} /> CSV</button>
+        <button onClick={exportar} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-subtle hover:bg-brand-line rounded-lg text-sm font-medium text-brand-ink"><Download size={14} /> CSV</button>
       </div>
 
       <Card>

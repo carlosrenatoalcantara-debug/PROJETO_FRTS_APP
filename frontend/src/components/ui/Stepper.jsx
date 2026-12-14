@@ -22,7 +22,7 @@ export default function Stepper({ etapas, etapaAtual, onIrPara }) {
                   'transition-all duration-150',
                   concluida ? 'bg-emerald-500 text-white' + (clicavel ? ' cursor-pointer hover:bg-emerald-600 hover:scale-105' : '') : '',
                   ativa     ? 'text-white ring-2 ring-offset-2' : '',
-                  futura    ? 'bg-slate-200 text-brand-muted cursor-default' : '',
+                  futura    ? 'bg-brand-subtle text-brand-muted cursor-default' : '',
                 ].filter(Boolean).join(' ')}
                 style={ativa ? { backgroundColor: 'var(--cor-primaria, #f97316)', ringColor: 'var(--cor-primaria, #f97316)' } : undefined}
               >

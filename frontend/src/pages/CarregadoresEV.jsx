@@ -190,7 +190,7 @@ export default function CarregadoresEV() {
           className={`px-4 py-2 rounded-lg font-medium transition-all ${
             !modoManual
               ? 'bg-brand-forest text-white'
-              : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'
+              : 'bg-brand-subtle text-brand-muted hover:bg-brand-line'
           }`}
         >
           📄 Upload Datasheet
@@ -200,7 +200,7 @@ export default function CarregadoresEV() {
           className={`px-4 py-2 rounded-lg font-medium transition-all ${
             modoManual
               ? 'bg-brand-forest text-white'
-              : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'
+              : 'bg-brand-subtle text-brand-muted hover:bg-brand-line'
           }`}
         >
           ✏️ Cadastro Manual
