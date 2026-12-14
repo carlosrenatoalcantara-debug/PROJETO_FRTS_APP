@@ -115,7 +115,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest"
       >
         Novo projeto
       </button>
@@ -200,7 +200,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
 
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={enviando || lendo || (clienteId && enderecos === null)}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted">
           {enviando ? 'Criando…' : 'Criar projeto'}
         </button>
         <button type="button" onClick={() => { limpar(); aoCancelar?.() }}

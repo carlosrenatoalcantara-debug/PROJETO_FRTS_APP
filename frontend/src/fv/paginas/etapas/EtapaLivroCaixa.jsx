@@ -52,7 +52,7 @@ function FormRealizar({ l, ocupado, aoSalvar, aoFechar }) {
       <label className={rotuloCampo}>Fornecedor<input value={fornecedor} maxLength={120} onChange={(e) => setFornecedor(e.target.value)} className={campo} /></label>
       <label className={`${rotuloCampo} min-w-[10rem] flex-1`}>Comprovante (nº NF, recibo ou link)
         <input value={comprovante} maxLength={300} onChange={(e) => setComprovante(e.target.value)} className={campo} /></label>
-      <button type="button" disabled={ocupado} className="rounded bg-emerald-700 px-2 py-1 text-xs font-medium text-white disabled:bg-slate-400"
+      <button type="button" disabled={ocupado} className="rounded bg-emerald-700 px-2 py-1 text-xs font-medium text-white disabled:bg-brand-muted"
         onClick={() => aoSalvar({ data, valor_r: lerValor(valor), comprovante: comprovante || null, fornecedor: fornecedor || null })}>
         {ocupado ? 'Salvando…' : 'Confirmar realizado'}
       </button>
@@ -68,7 +68,7 @@ function FormEstorno({ ocupado, aoSalvar, aoFechar, id }) {
       <label className={`${rotuloCampo} min-w-[12rem] flex-1`}>Motivo do estorno
         <input value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} className={campo} /></label>
       <button type="button" disabled={ocupado || !motivo.trim()} onClick={() => aoSalvar(motivo.trim())}
-        className="rounded bg-red-700 px-2 py-1 text-xs font-medium text-white disabled:bg-slate-400">
+        className="rounded bg-red-700 px-2 py-1 text-xs font-medium text-white disabled:bg-brand-muted">
         {ocupado ? 'Estornando…' : 'Estornar'}
       </button>
       <button type="button" onClick={aoFechar} className="rounded px-2 py-1 text-xs text-brand-muted hover:bg-white">Cancelar</button>
@@ -148,7 +148,7 @@ function NovoLancamento({ categorias, ocupado, aoSalvar, aoFechar }) {
       )}
       <div className="col-span-2 flex justify-end gap-2 md:col-span-4">
         <button type="button" onClick={aoFechar} className="rounded px-3 py-1 text-xs text-brand-muted hover:bg-white">Cancelar</button>
-        <button type="button" disabled={ocupado || !f.valor_r} className="rounded bg-brand-deep px-3 py-1 text-xs font-medium text-white disabled:bg-slate-400"
+        <button type="button" disabled={ocupado || !f.valor_r} className="rounded bg-brand-deep px-3 py-1 text-xs font-medium text-white disabled:bg-brand-muted"
           onClick={() => aoSalvar({
             ...f, valor_r: lerValor(f.valor_r),
             data: f.data || null, passo_trilha: f.passo_trilha || null,
@@ -180,7 +180,7 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
           {podeAprovar && (
             <div className="mt-2 flex flex-wrap items-end gap-2">
               <button type="button" disabled={ocupado} onClick={() => acao(() => decidirQuitacaoCaixa(projetoId, pendente.id, true))}
-                className="rounded bg-emerald-700 px-2 py-1 font-medium text-white disabled:bg-slate-400">Aprovar quitação</button>
+                className="rounded bg-emerald-700 px-2 py-1 font-medium text-white disabled:bg-brand-muted">Aprovar quitação</button>
               <label className={`${rotuloCampo} min-w-[10rem] flex-1`}>Motivo da rejeição
                 <input value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} className={campo} /></label>
               <button type="button" disabled={ocupado || !motivo.trim()} onClick={() => acao(() => decidirQuitacaoCaixa(projetoId, pendente.id, false, motivo.trim()))}
@@ -197,7 +197,7 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
           <label className={rotuloCampo}>Total acordado (R$)<input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={`${campo} w-32`} /></label>
           <label className={rotuloCampo}>Data<input type="date" max={hojeLocal()} value={data} onChange={(e) => setData(e.target.value)} className={campo} /></label>
           <label className={`${rotuloCampo} min-w-[10rem] flex-1`}>Observação<input value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)} className={campo} /></label>
-          <button type="button" disabled={ocupado || !valor} className="rounded bg-brand-deep px-2 py-1 text-xs font-medium text-white disabled:bg-slate-400"
+          <button type="button" disabled={ocupado || !valor} className="rounded bg-brand-deep px-2 py-1 text-xs font-medium text-white disabled:bg-brand-muted"
             onClick={() => acao(() => pedirQuitacaoCaixa(projetoId, {
               valor_acordado_r: lerValor(valor), data, observacao: obs || null,
             }))}>Pedir aprovação</button>
@@ -291,7 +291,7 @@ export default function EtapaLivroCaixa() {
           <div className="flex gap-2">
             {!caixa.tem_previsto && (
               <button type="button" disabled={ocupado} onClick={() => acao(() => gerarPrevistoCaixa(alvo.id))}
-                className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white disabled:bg-slate-400"
+                className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white disabled:bg-brand-muted"
                 data-testid="gerar-previsto">Gerar previsto do orçamento</button>
             )}
             <button type="button" onClick={() => setNovo((v) => !v)}

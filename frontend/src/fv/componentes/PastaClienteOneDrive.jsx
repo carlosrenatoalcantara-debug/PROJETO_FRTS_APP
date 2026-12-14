@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { obterPastaClienteHomologacao } from '../api/agregadosFvApi'
+import { obterPastaClienteHomologacao, registrarPastaClienteHomologacao } from '../api/agregadosFvApi'
 import { criarCaminho, pastasSuportadas } from '../utils/pastaClienteOneDrive'
+import EnviarDocumentos from './EnviarDocumentos'
 
 /**
  * Pasta do cliente no OneDrive: o sistema mostra o caminho pronto, o operador
@@ -28,7 +29,8 @@ export default function PastaClienteOneDrive({ projetoId }) {
       </p>
     )
   }
-  const caminho = plano.caminho_solicitacao ?? `${plano.caminho_cliente}/${plano.concessionaria}`
+  const base = plano.gravado || plano.caminho_projeto
+  const caminho = plano.caminho_solicitacao ? plano.caminho_solicitacao.replace(plano.caminho_projeto, base) : `${base}/${plano.concessionaria}`
   const partes = caminho.split('/')
 
   async function confirmar() {
@@ -36,7 +38,11 @@ export default function PastaClienteOneDrive({ projetoId }) {
     try {
       const raiz = await window.showDirectoryPicker({ id: 'fs-projetos', mode: 'readwrite' })
       await criarCaminho(raiz, partes)
-      setMsg(`Pastas criadas (ou já existiam) dentro de "${raiz.name}".`)
+      let extra = ''
+      if (!plano.gravado) {
+        try { const g = await registrarPastaClienteHomologacao(projetoId); setPlano((p) => ({ ...p, gravado: g.gravado })); extra = ' Caminho gravado no projeto.' } catch (e) { extra = ` Caminho não gravado no projeto: ${e.message}` }
+      }
+      setMsg(`Pastas criadas (ou já existiam) dentro de "${raiz.name}".${extra}`)
     } catch (e) {
       setMsg(e?.name === 'AbortError' ? null : `Não foi possível criar: ${e.message}`)
     } finally { setOcupado(false) }
@@ -44,8 +50,9 @@ export default function PastaClienteOneDrive({ projetoId }) {
 
   return (
     <div className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-sm" aria-label="Pasta do cliente no OneDrive">
-      <span className="text-[11px] uppercase tracking-wide text-brand-muted">Pasta do cliente no OneDrive (dentro de “3 - Projetos”)</span>
+      <span className="text-[11px] uppercase tracking-wide text-brand-muted">Pasta do projeto no OneDrive (dentro de “3 - Projetos”)</span>
       <p className="break-all font-mono text-[13px] text-brand-ink">{partes.join(' › ')}</p>
+      <p className="text-xs text-brand-muted">{plano.gravado ? 'Caminho gravado no projeto.' : 'Ainda não criada: o caminho é gravado no projeto ao criar.'}</p>
       {!plano.solicitacao && <p className="text-xs text-amber-800">Sem nº de protocolo: cria só até a concessionária.</p>}
       <div className="mt-1 flex flex-wrap items-center gap-2">
         {suportado ? (
@@ -56,6 +63,7 @@ export default function PastaClienteOneDrive({ projetoId }) {
         ) : <span className="text-xs text-brand-muted">Abra no Chrome ou no Edge para criar as pastas.</span>}
         {msg && <span className="text-xs text-brand-muted" role="status">{msg}</span>}
       </div>
+      {plano.gravado && <EnviarDocumentos projetoId={projetoId} />}
     </div>
   )
 }

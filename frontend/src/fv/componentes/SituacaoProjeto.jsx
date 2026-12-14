@@ -95,7 +95,7 @@ function EditorDoPasso({ trilha, passo, ocupado, aoSalvar, aoFechar }) {
               className="rounded border border-brand-line bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
           </label>
           <button type="button" disabled={ocupado || !data} onClick={() => aoSalvar({ feito: true, data, observacao: obs.trim() || null })}
-            className="rounded bg-emerald-700 px-2 py-1 font-medium text-white hover:bg-emerald-800 disabled:bg-slate-400">
+            className="rounded bg-emerald-700 px-2 py-1 font-medium text-white hover:bg-emerald-800 disabled:bg-brand-muted">
             {ocupado ? 'Salvando…' : 'Marcar como feito'}
           </button>
         </>

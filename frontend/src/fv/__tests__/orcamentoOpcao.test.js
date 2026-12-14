@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   precoDaOpcao, itensDoPreco, kitDoOrcamento, composicaoParaCotacao, planoDeGravacao,
-  lerDesconto, textoDoDesconto, precificacaoDoPreco,
+  lerDesconto, textoDoDesconto, precificacaoDoPreco, lerCustosExtras, linhaDeCustoExtra,
   PREFIXO_KIT, DESCRICAO_PACOTE,
 } from '../orcamentoOpcao'
 
@@ -42,6 +42,40 @@ describe('precoDaOpcao', () => {
     const p = precoDaOpcao({ projeto: PROJETO, valorKitR: 20000, politica: POLITICA, ajustes: { pacote_pct: 50 } })
     expect(p.linhas[2].valor_r).toBe(15100) // 50% de 22.000 = 11.000 + custos 4.100
     expect(POLITICA.pacote_pct).toBe(60)
+  })
+})
+
+describe('custos extras da opção', () => {
+  const sem = () => precoDaOpcao({ projeto: PROJETO, valorKitR: 20000, politica: POLITICA })
+  it('somam à política, entram no preço do cliente e não mexem no lucro', () => {
+    const extras = [{ descricao: 'Hospedagem', base: 'fixo', valor: 800 }, { descricao: 'Madeira', base: 'por_modulo', valor: 10 }]
+    const p = precoDaOpcao({ projeto: PROJETO, valorKitR: 20000, politica: POLITICA, ajustes: { custos_extras: extras } })
+    expect(p.linhas[2].valor_r).toBe(17300 + 800 + 160)
+    expect(p.total_r).toBe(39300 + 960)
+    expect(p.memoria.custos_adicionais).toHaveLength(5)
+    expect(p.margem.lucro_r).toBe(sem().margem.lucro_r)
+    expect(POLITICA.custos_adicionais).toHaveLength(3)
+  })
+  it('lerCustosExtras: ignora linha vazia, aceita vírgula, separa inválidas', () => {
+    const r = lerCustosExtras([
+      { descricao: '', valor: '', base: 'fixo' },
+      { descricao: 'Deslocamento', valor: '1.250,50', base: 'fixo' },
+      { descricao: 'Sem valor', valor: '', base: 'fixo' },
+      { descricao: '', valor: '10', base: 'fixo' },
+      { descricao: 'Muito %', valor: '100', base: 'pct' },
+      { descricao: 'Negativo', valor: '-5', base: 'fixo' },
+    ])
+    expect(r.custos).toEqual([{ descricao: 'Deslocamento', base: 'fixo', valor: 1250.5 }])
+    expect(r.invalidos).toEqual([2, 3, 4, 5])
+  })
+  it('grava na memória e reabre igual', () => {
+    const custos = [{ descricao: 'Hospedagem', base: 'fixo', valor: 800 }]
+    const mem = precificacaoDoPreco(sem(), { valorKitR: 20000, custosExtras: custos })
+    expect(mem.custos_extras).toEqual(custos)
+    expect(kitDoOrcamento({ precificacao: mem }).custosExtras).toEqual(custos)
+    expect(precificacaoDoPreco(sem(), { valorKitR: 20000 }).custos_extras).toBeNull()
+    expect(kitDoOrcamento({ precificacao: { valor_kit_r: 1 } }).custosExtras).toEqual([])
+    expect(linhaDeCustoExtra(custos[0])).toEqual({ descricao: 'Hospedagem', base: 'fixo', valor: '800' })
   })
 })
 
@@ -136,7 +170,7 @@ describe('desconto, comissão e memória do preço (FV-COM-001)', () => {
     expect(mem.resultado.faixa).toBe(p.margem.faixa)
     expect(mem.resultado.comissao_r).toBeNull()
     expect(kitDoOrcamento({ itens: [], precificacao: mem })).toEqual({
-      valorKitR: 20000, fornecedor: 'TVI', desconto, comissaoAtiva: false, ajustePacotePct: null,
+      valorKitR: 20000, fornecedor: 'TVI', desconto, comissaoAtiva: false, ajustePacotePct: null, custosExtras: [],
     })
   })
 

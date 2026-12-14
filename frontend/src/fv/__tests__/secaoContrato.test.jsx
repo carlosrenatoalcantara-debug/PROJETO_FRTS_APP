@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   obterContrato: vi.fn(), previaContrato: vi.fn(), gerarContrato: vi.fn(),
   rascunhoContratoPdf: vi.fn(), pdfDoContrato: vi.fn(),
   registrarEnvioContrato: vi.fn(), registrarAssinaturaContrato: vi.fn(), desfazerPassoContrato: vi.fn(), salvarItensPacote: vi.fn(),
+  obterPastaClienteHomologacao: vi.fn(), registrarPastaClienteHomologacao: vi.fn(),
 }))
 vi.mock('../api/agregadosFvApi', () => api)
 
@@ -33,7 +34,7 @@ const TEMPLATE = {
 }
 const tela = () => render(<MemoryRouter><SecaoContrato /></MemoryRouter>)
 
-beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()) })
+beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()); api.obterPastaClienteHomologacao.mockResolvedValue({ ok: false, faltando: ['cpf_cnpj'] }) })
 
 describe('SecaoContrato', () => {
   it('opção não aceita: explica e não mostra formulário', async () => {

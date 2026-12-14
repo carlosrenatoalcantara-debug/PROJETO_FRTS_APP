@@ -499,7 +499,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         <button
           type="button" onClick={adicionarInversor}
           disabled={!novoInversor.id || quantidade(novoInversor.quantidade) === null || candidatoBloqueado}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           Adicionar inversor
         </button>
@@ -583,7 +583,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         <button
           type="button" onClick={adicionarModulo}
           disabled={!novoModulo.id || quantidade(novoModulo.quantidade) === null}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           Adicionar módulo
         </button>
@@ -707,7 +707,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       <div className="mt-4 flex items-center gap-2">
         <button
           type="button" onClick={salvar} disabled={salvando || !alterado || bloqueioSalvar}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           {salvando ? 'Salvando…' : 'Salvar composição'}
         </button>

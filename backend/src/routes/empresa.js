@@ -25,7 +25,7 @@ function _dbOk(res) {
 
 // Grupos institucionais: um campo preenchido só é apagado com `permitir_limpar`.
 const PROTEGIDOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads']
-const GRUPOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads', 'armazenamento', 'politica_comercial_ev', 'fv_padroes', 'textos_proposta_fv']
+const GRUPOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads', 'armazenamento', 'politica_comercial_ev', 'fv_padroes', 'textos_proposta_fv', 'portais_concessionarias']
 
 async function obterSingleton() {
   let doc = await EmpresaConfig.findOne({ chave: 'default' })
@@ -74,6 +74,19 @@ router.put('/', async (req, res) => {
     // caminho (merge raso preservado, sem checagem de versão).
     const vFv = validarFvPadroes(req.body.fv_padroes)
     if (!vFv.ok) return res.status(400).json({ erro: vFv.erro, mensagem: vFv.erro, codigo: 'FV_PADROES_INVALIDO' })
+    // Conta do portal: só e-mail válido por concessionária (vazio = sem conta). Sem senha.
+    const portais = req.body.portais_concessionarias
+    if (portais && typeof portais === 'object') {
+      for (const [k, v] of Object.entries(portais)) {
+        const em = String(v?.email ?? '').trim()
+        if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+          return res.status(400).json({ erro: `E-mail inválido para ${k}.`, mensagem: `E-mail inválido para ${k}.`, codigo: 'PORTAL_EMAIL_INVALIDO' })
+        }
+        if (v && typeof v === 'object' && Object.keys(v).some((c) => c !== 'email')) {
+          return res.status(400).json({ erro: 'Só o e-mail é guardado; senha não.', mensagem: 'Só o e-mail é guardado; senha não.', codigo: 'PORTAL_SO_EMAIL' })
+        }
+      }
+    }
     const vTx = validarTextosProposta(req.body.textos_proposta_fv)
     if (!vTx.ok) return res.status(400).json({ erro: vTx.erro, mensagem: vTx.erro, codigo: 'TEXTOS_PROPOSTA_INVALIDO' })
     // 2026-12-01 — INCIDENTE: um navegador sem os dados do banco regravou a

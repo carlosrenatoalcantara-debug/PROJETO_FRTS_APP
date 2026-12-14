@@ -802,7 +802,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       <div className="mt-4 flex items-center gap-2">
         <button
           type="button" onClick={salvar} disabled={salvando || atual.length === 0}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           {salvando ? 'Salvando…' : 'Salvar topologia'}
         </button>

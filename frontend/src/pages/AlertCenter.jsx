@@ -262,7 +262,7 @@ function ModalAcao({ alerta, tipo, onFechar, onConfirmar }) {
         <div className="px-5 py-3 border-t border-brand-line flex justify-end gap-2">
           <button onClick={onFechar} className="px-3 py-1.5 text-sm text-brand-muted hover:text-brand-ink">Cancelar</button>
           <button onClick={() => onConfirmar(obs || null)}
-            className={`px-4 py-1.5 rounded text-sm font-medium text-white flex items-center gap-1 ${tipo === 'resolver' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-600 hover:bg-slate-700'}`}>
+            className={`px-4 py-1.5 rounded text-sm font-medium text-white flex items-center gap-1 ${tipo === 'resolver' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-600 hover:bg-brand-forest'}`}>
             <Save size={12} /> Confirmar
           </button>
         </div>

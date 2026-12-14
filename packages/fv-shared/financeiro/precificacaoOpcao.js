@@ -124,8 +124,9 @@ export function parcelarPagamento({ valorR, entradaR = 0, marcos = [] } = {}) {
  * @param {Object}  [p.politica.pagamento]                         { entrada_r, marcos[] }
  * @param {string}  [p.politica.pagador_extra_estrutura]           PAGADOR
  * @param {Object} [p.ajustes]  sobrescrita desta proposta: { pacote_pct?, pacote_valor_r?,
- *   extra_estrutura_r_por_modulo?, custos_adicionais?, pagamento? }. `pacote_valor_r`
- *   põe o pacote em modo FIXO.
+ *   extra_estrutura_r_por_modulo?, custos_adicionais?, custos_extras?, pagamento? }.
+ *   `pacote_valor_r` põe o pacote em modo FIXO. `custos_extras` [{descricao, base, valor}]
+ *   SOMA aos custos da política (não os substitui) e entra no preço do cliente.
  */
 export function precificarOpcao({
   valorKitR, quantidadeModulos, tipoEstrutura = null, politica = {}, ajustes = {},
@@ -174,7 +175,12 @@ export function precificarOpcao({
 
   // ── Custos adicionais (somam no pacote; cliente vê só o total) ───────────
   const custos = []
-  for (const [i, c] of (Array.isArray(pol.custos_adicionais) ? pol.custos_adicionais : []).entries()) {
+  // `ajustes.custos_extras`: custos só desta proposta, somados aos da política.
+  const listaCustos = [
+    ...(Array.isArray(pol.custos_adicionais) ? pol.custos_adicionais : []),
+    ...(Array.isArray(ajustes?.custos_extras) ? ajustes.custos_extras : []),
+  ]
+  for (const [i, c] of listaCustos.entries()) {
     const valor = _num(c?.valor)
     const desc = c?.descricao || `Custo adicional ${i + 1}`
     if (valor === null || valor < 0) { lacunas.push(`${desc}: valor inválido.`); continue }

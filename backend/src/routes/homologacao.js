@@ -33,6 +33,8 @@ import { CATEGORIAS_COSERN } from '../dominio/homologacao/padraoEntradaCosern.js
 import { arranjoDaOpcao } from '../dominio/proposta/arranjoDaOpcao.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
 import { planoPastaCliente } from '../dominio/homologacao/pastaCliente.js'
+import { validarEnvio, montarMensagem } from '../dominio/formalizacao/envioDocumentos.js'
+import { enviarEmail } from '../services/mailService.js'
 
 const router = Router({ mergeParams: true })
 
@@ -161,7 +163,7 @@ async function _folha(req) {
   }
   return {
     // Contexto interno (memorial descritivo); a rota da folha não o devolve.
-    _ctx: { projeto, composicao, composicaoExistente },
+    _ctx: { projeto, composicao, composicaoExistente, cliente },
     pedido_comercial: pedido,
     sucesso: true,
     ...montada,
@@ -185,23 +187,101 @@ router.get('/folha', async (req, res) => {
   }
 })
 
-/** Plano de pastas do cliente no OneDrive (só os nomes; o navegador cria, com confirmação do operador). */
+/**
+ * Plano de pastas do cliente no OneDrive (só os nomes; o navegador cria, com confirmação do operador).
+ * O ano é o do INÍCIO do projeto (createdAt): projeto de 2026 fica em 2026 mesmo que ligue em 2027.
+ */
+async function _planoPasta(req) {
+  const r = await _folha(req)
+  if (!r) return null
+  const campo = (bloco, chave) => r.blocos?.find((b) => b.chave === bloco)?.campos?.find((c) => c.chave === chave)?.valor ?? null
+  const projeto = r._ctx?.projeto
+  const h = projeto?.homologacao ?? {}
+  const inicio = projeto?.createdAt ? new Date(projeto.createdAt) : null
+  return {
+    projeto,
+    cliente: r._ctx?.cliente ?? null,
+    plano: planoPastaCliente({
+      // Sem motivo escolhido a folha não traz o bloco do titular: cai no cadastro do cliente.
+      nome: campo('titular', 'titular') ?? r._ctx?.cliente?.nome ?? null,
+      documento: campo('identificacao', 'documento'),
+      projeto: projeto?.nome ?? null,
+      motivo: h.folha?.motivo ?? null,
+      protocolo: h.numero_protocolo ?? null,
+      ano: inicio && !Number.isNaN(inicio.getTime()) ? inicio.getUTCFullYear() : new Date().getFullYear(),
+    }),
+  }
+}
+
 router.get('/pasta', async (req, res) => {
   try {
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
-    const r = await _folha(req)
+    const r = await _planoPasta(req)
     if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
-    const campo = (bloco, chave) => r.blocos?.find((b) => b.chave === bloco)?.campos?.find((c) => c.chave === chave)?.valor ?? null
-    const h = r._ctx?.projeto?.homologacao ?? {}
-    res.json(planoPastaCliente({
-      nome: campo('titular', 'titular'),
-      documento: campo('identificacao', 'documento'),
-      motivo: h.folha?.motivo ?? null,
-      protocolo: h.numero_protocolo ?? null,
-    }))
+    // `gravado`: caminho já guardado no projeto (vale sobre o plano, que muda se o nome mudar).
+    const g = r.projeto?.documentacao_externa?.pasta_principal ?? null
+    const cli = r.cliente
+    res.json({ ...r.plano, gravado: g && !/^https?:/i.test(g) ? g : null, link_existente: !!(g && /^https?:/i.test(g)),
+      contato: { email: cli?.email ?? null, telefone: cli?.telefone ?? cli?.whatsapp ?? null, nome: cli?.nome ?? null } })
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })
+  }
+})
+
+/**
+ * Grava o caminho da pasta do PROJETO (ano/cliente/projeto) em `documentacao_externa.pasta_principal` (o servidor
+ * calcula; o navegador não manda caminho). Chamado quando a pasta é criada, no acordo aprovado.
+ * Já gravado: não muda (o caminho não "anda" se o nome do titular mudar depois).
+ */
+router.put('/pasta', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const r = await _planoPasta(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    if (!r.plano.ok) return res.status(400).json({ erro: `Faltam dados para a pasta: ${r.plano.faltando.join(', ')}`, codigo: 'PASTA_DADOS_FALTANDO', faltando: r.plano.faltando })
+    const atual = r.projeto?.documentacao_externa?.pasta_principal ?? null
+    // Link antigo em pasta_principal: nunca sobrescreve (o operador decide o que fazer com ele).
+    if (atual && /^https?:/i.test(atual)) return res.status(409).json({ erro: 'A pasta principal do projeto já guarda um link. Remova-o em Documentos externos para gravar o caminho.', codigo: 'PASTA_PRINCIPAL_TEM_LINK' })
+    if (atual) return res.json({ ...r.plano, gravado: atual, ja_gravado: true })
+    // Dois projetos do mesmo cliente/ano com o mesmo nome não podem dividir a pasta.
+    let caminho = r.plano.caminho_projeto
+    const outro = await ProjetoFV.exists(aplicarEscopo({ _id: { $ne: req.params.projetoId }, 'documentacao_externa.pasta_principal': caminho }, req, { contexto: 'homolog.pasta.dup' }))
+    if (outro) caminho = `${caminho} (${String(req.params.projetoId).slice(-4)})`
+    await ProjetoFV.updateOne(aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.pasta' }),
+      { $set: { 'documentacao_externa.pasta_principal': caminho } })
+    _auditar(req, 'PASTA_CLIENTE_REGISTRADA', req.params.projetoId, caminho)
+    res.json({ ...r.plano, gravado: caminho, ja_gravado: false })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+/**
+ * Envia por e-mail os documentos escolhidos pelo operador na pasta do projeto. O servidor não guarda
+ * os arquivos: repassa ao ZeptoMail e esquece. Só e-mail; WhatsApp é um aviso curto feito pelo operador.
+ */
+router.post('/documentos/enviar', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
+    const v = validarEnvio({ para: req.body?.para, arquivos: req.body?.arquivos })
+    if (!v.ok) return res.status(400).json({ erro: v.erros.join(' '), codigo: 'ENVIO_INVALIDO', erros: v.erros })
+    const r = await _folha(req)
+    if (!r) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const empresa = await EmpresaConfig.findOne({ chave: 'default' }, { empresa_config: 1 }).lean()
+    const ec = empresa?.empresa_config ?? {}
+    const empresaNome = ec.nomeFantasia || ec.razaoSocial || 'Forte Solar'
+    const m = montarMensagem({ clienteNome: r._ctx?.cliente?.nome ?? null, projetoNome: r._ctx?.projeto?.nome ?? null, empresaNome,
+      mensagem: typeof req.body?.mensagem === 'string' ? req.body.mensagem.slice(0, 2000) : null, nomes: v.anexos.map((a) => a.nome) })
+    const out = await enviarEmail({ to: v.para, subject: m.assunto, html: m.html, text: m.text, replyTo: ec.email || null, anexos: v.anexos })
+    if (!out.enviado) return res.status(502).json({ erro: out.motivo || 'O e-mail não foi enviado.', codigo: 'EMAIL_NAO_ENVIADO' })
+    // Auditoria: só nomes e destino, nunca o conteúdo.
+    _auditar(req, 'DOCUMENTOS_ENVIADOS_EMAIL', req.params.projetoId, `${v.para} · ${v.anexos.map((a) => a.nome).join(', ')}`)
+    res.json({ sucesso: true, enviado: true, arquivos: v.anexos.length })
+  } catch (err) {
+    if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
+    res.status(502).json({ erro: `Falha ao enviar: ${err.message}`, codigo: 'EMAIL_FALHOU' })
   }
 })
 

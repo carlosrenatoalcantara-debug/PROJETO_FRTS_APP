@@ -11,6 +11,7 @@ import { usePermissao } from '../../../hooks/usePermissao'
 import {
   precoDaOpcao, itensDoPreco, kitDoOrcamento, composicaoDaOpcao, composicaoParaCotacao,
   planoDeGravacao, lerDesconto, textoDoDesconto, precificacaoDoPreco,
+  lerCustosExtras, linhaDeCustoExtra,
 } from '../../orcamentoOpcao'
 
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -96,6 +97,14 @@ export default function SecaoPreco() {
   const pctTexto = rasc.pct ?? (salvo.ajustePacotePct === null ? '' : String(salvo.ajustePacotePct))
   const descontoTexto = rasc.desconto ?? textoDoDesconto(salvo.desconto)
   const comissaoAtiva = rasc.comissao ?? salvo.comissaoAtiva
+  const linhasExtras = rasc.extras ?? salvo.custosExtras.map(linhaDeCustoExtra)
+  const extrasChave = JSON.stringify(linhasExtras)
+  const { custos: custosExtras, invalidos: extrasInvalidos } = useMemo(
+    () => lerCustosExtras(linhasExtras),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [extrasChave],
+  )
+  const mudarExtras = (fn) => editar('extras', fn(linhasExtras))
 
   const pctDigitado = pctTexto.trim() === '' ? null : Number(pctTexto.replace(',', '.'))
   const pctInvalido = pctDigitado !== null && (!Number.isFinite(pctDigitado) || pctDigitado < 0)
@@ -107,9 +116,10 @@ export default function SecaoPreco() {
     const ajustes = { comissao_ativa: comissaoAtiva }
     if (pctDigitado !== null && !pctInvalido) ajustes.pacote_pct = pctDigitado
     if (desconto && !descontoInvalido) ajustes.desconto = desconto
+    if (custosExtras.length) ajustes.custos_extras = custosExtras
     return precoDaOpcao({ projeto, valorKitR: valorKit, politica, ajustes })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projeto, politica, valorKit, pctTexto, descontoTexto, comissaoAtiva])
+  }, [projeto, politica, valorKit, pctTexto, descontoTexto, comissaoAtiva, custosExtras])
 
   const [salvando, setSalvando] = useState(false)
   const [mensagem, setMensagem] = useState(null)
@@ -127,7 +137,8 @@ export default function SecaoPreco() {
   const temComissao = typeof politica?.comissao_pct === 'number' && politica.comissao_pct > 0
   const alterado = Object.keys(rasc).length > 0
     || (preco?.total_r != null && totalSalvo !== null && Math.abs(preco.total_r - totalSalvo) > 0.005)
-  const podeSalvar = podeEditar && !salvando && !pctInvalido && !descontoInvalido && preco?.total_r != null
+  const podeSalvar = podeEditar && !salvando && !pctInvalido && !descontoInvalido
+    && extrasInvalidos.length === 0 && preco?.total_r != null
 
   async function salvar() {
     setSalvando(true); setErroAcao(null); setMensagem(null)
@@ -140,7 +151,7 @@ export default function SecaoPreco() {
         itens: itensDoPreco(preco, { fornecedor: fornecedor ?? '' }),
         precificacao: precificacaoDoPreco(preco, {
           valorKitR: valorKit, fornecedor: fornecedor ?? '', desconto: desconto || null,
-          comissaoAtiva, ajustePacotePct: pctDigitado,
+          comissaoAtiva, ajustePacotePct: pctDigitado, custosExtras,
         }),
       })
       if (passos[0]?.tipo === 'bloqueado') { setErroAcao(passos[0].motivo); return }
@@ -220,6 +231,50 @@ export default function SecaoPreco() {
           </label>
         )}
       </fieldset>
+      <fieldset disabled={!podeEditar} className="mt-4" data-testid="custos-extras">
+        <legend className="text-sm font-medium text-brand-ink">Custos extras desta opção</legend>
+        <p className="text-xs text-brand-muted">
+          Só deste projeto, somados aos de Configurações. Entram no preço do cliente (na linha Forte Solar)
+          sem alterar o lucro. Ex.: estrutura à parte, madeira, mão de obra terceirizada, deslocamento, hospedagem.
+        </p>
+        {linhasExtras.length > 0 && (
+          <ul className="mt-2 space-y-2">
+            {linhasExtras.map((l, i) => {
+              const ruim = extrasInvalidos.includes(i)
+              const mudar = (campo, v) => mudarExtras((ls) => ls.map((x, j) => (j === i ? { ...x, [campo]: v } : x)))
+              return (
+                <li key={i} className="grid items-end gap-2 sm:grid-cols-[1fr_11rem_8rem_auto]">
+                  <input aria-label={`Descrição do custo extra ${i + 1}`} value={l.descricao} placeholder="Descrição"
+                    onChange={(e) => mudar('descricao', e.target.value)} className={`${entrada} ${ruim ? 'border-red-400' : ''}`} />
+                  <select aria-label={`Base do custo extra ${i + 1}`} value={l.base}
+                    onChange={(e) => mudar('base', e.target.value)} className={entrada}>
+                    <option value="fixo">Valor fixo (R$)</option>
+                    <option value="por_modulo">Por módulo (R$)</option>
+                    <option value="pct">% sobre kit + estrutura</option>
+                  </select>
+                  <input aria-label={`Valor do custo extra ${i + 1}`} inputMode="decimal" value={l.valor}
+                    placeholder={l.base === 'pct' ? '%' : 'R$'}
+                    onChange={(e) => mudar('valor', e.target.value)} className={`${entrada} ${ruim ? 'border-red-400' : ''}`} />
+                  <button type="button" aria-label={`Remover custo extra ${i + 1}`}
+                    onClick={() => mudarExtras((ls) => ls.filter((_, j) => j !== i))}
+                    className="rounded border border-brand-line px-2 py-1 text-sm text-red-700 hover:bg-red-50">
+                    Remover
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <button type="button" onClick={() => mudarExtras((ls) => [...ls, { descricao: '', base: 'fixo', valor: '' }])}
+          className="mt-2 rounded border border-brand-line px-3 py-1 text-sm hover:bg-brand-cream">
+          + Adicionar custo
+        </button>
+      </fieldset>
+      {extrasInvalidos.length > 0 && (
+        <p role="alert" className="mt-2 text-xs text-red-600">
+          Custo extra incompleto: informe descrição e um valor válido (em % use menos de 100).
+        </p>
+      )}
       {!podeEditar && <p className="mt-2 text-xs text-brand-muted">Somente leitura: seu acesso ao Comercial é de visualização.</p>}
       {pctInvalido && <p role="alert" className="mt-2 text-xs text-red-600">% Forte Solar inválido.</p>}
       {descontoInvalido && (
@@ -276,7 +331,7 @@ export default function SecaoPreco() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {podeEditar && <button type="button" onClick={salvar} disabled={!podeSalvar}
-          className="rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted">
           {salvando ? 'Salvando…' : 'Salvar orçamento'}
         </button>}
         {vigente && (

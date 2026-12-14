@@ -138,6 +138,7 @@ export function previstoDoOrcamento({ orcamento, quantidadeModulos = null, tipoE
   const ajustes = { comissao_ativa: prec.comissao_ativa !== false }
   if (prec.ajuste_pacote_pct != null) ajustes.pacote_pct = prec.ajuste_pacote_pct
   if (prec.desconto) ajustes.desconto = prec.desconto
+  if (Array.isArray(prec.custos_extras) && prec.custos_extras.length) ajustes.custos_extras = prec.custos_extras
   const preco = precificarOpcao({
     valorKitR: prec.valor_kit_r ?? (kit ? paraReais(valorItem(kit)) : null),
     quantidadeModulos, tipoEstrutura, politica: politica ?? {}, ajustes,

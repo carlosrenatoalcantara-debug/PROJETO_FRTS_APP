@@ -26,7 +26,7 @@ export default function BotaoAcao({ onAcao, children, variante = 'primario', con
   }
 
   const estilo = variante === 'primario'
-    ? 'bg-brand-deep text-white hover:bg-slate-700 disabled:bg-slate-400'
+    ? 'bg-brand-deep text-white hover:bg-brand-forest disabled:bg-brand-muted'
     : 'border border-brand-line text-brand-ink hover:bg-brand-cream disabled:text-brand-muted'
 
   return (

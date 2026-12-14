@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Alice - Forte Solar",
+  "version": "0.1.0",
+  "description": "Preenche o formulário de acesso (GD) no portal da concessionária com a folha de homologação do Forte Solar. Nunca valida nem envia: o operador confirma.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://projeto-frts-app.vercel.app/*",
+    "https://gdneoenergiacosern.neoenergia.com/*"
+  ],
+  "background": { "service_worker": "src/background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://projeto-frts-app.vercel.app/fv/projetos/*"],
+      "js": ["src/content-forte.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://gdneoenergiacosern.neoenergia.com/*"],
+      "js": ["src/motor.js", "src/content-portal.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

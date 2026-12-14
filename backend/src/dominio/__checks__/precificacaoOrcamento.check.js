@@ -32,6 +32,17 @@ ok(validarPrecificacao({ valor_kit_r: 1, resultado: { faixa: 'azul' } }).length 
 ok(validarPrecificacao({ valor_kit_r: 1, resultado: { lucro_r: NaN } }).length > 0, 'NaN no resultado é recusado')
 ok(validarPrecificacao({ valor_kit_r: 1, senha: 'x' }).length > 0, 'campo desconhecido é recusado')
 
+const EXTRA = { descricao: 'Hospedagem', base: 'fixo', valor: 800 }
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: [EXTRA, { descricao: 'Madeira', base: 'por_modulo', valor: 12.5 }] }).length === 0, 'custos_extras válidos são aceitos')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: null }).length === 0, 'custos_extras null é aceito')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: {} }).length > 0, 'custos_extras fora de lista é recusado')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: [{ ...EXTRA, descricao: ' ' }] }).length > 0, 'custo extra sem descrição é recusado')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: [{ ...EXTRA, base: 'x' }] }).length > 0, 'base desconhecida é recusada')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: [{ ...EXTRA, valor: -1 }] }).length > 0, 'custo extra negativo é recusado')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: [{ ...EXTRA, valor: '800' }] }).length > 0, 'custo extra em texto é recusado')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: [{ ...EXTRA, base: 'pct', valor: 100 }] }).length > 0, 'custo extra de 100% é recusado')
+ok(validarPrecificacao({ valor_kit_r: 1, custos_extras: Array(31).fill(EXTRA) }).length > 0, 'mais de 30 custos extras é recusado')
+
 const base = montarConteudoBaseline({
   orcamento: { _id: 'o1', itens: [{ descricao: 'Kit', quantidade: 1, valor_unitario_r: 20000 }], precificacao: VALIDA },
   cotacao: { _id: 'c1', premissas: {} },

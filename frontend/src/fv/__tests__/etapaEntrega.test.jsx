@@ -4,9 +4,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 /** Entrega (2026-12-08): obra, comissionamento e As-Built numa página. */
 const api = vi.hoisted(() => ({
-  obterEntrega: vi.fn(), salvarExecucaoObra: vi.fn(), comissionarAtivoObra: vi.fn(), emitirAsBuilt: vi.fn(), obterDocumentoTecnico: vi.fn(), reabrirListaObra: vi.fn(),
+  obterEntrega: vi.fn(), salvarExecucaoObra: vi.fn(), comissionarAtivoObra: vi.fn(), emitirAsBuilt: vi.fn(), obterDocumentoTecnico: vi.fn(), reabrirListaObra: vi.fn(), pdfDoAsBuilt: vi.fn(),
 }))
 vi.mock('../api/agregadosFvApi', () => api)
+const pasta = vi.hoisted(() => ({ salvar: vi.fn() }))
+vi.mock('../utils/pastaClienteOneDrive', () => ({ salvarArquivosNaPastaDoProjeto: pasta.salvar }))
 import EtapaExecucao from '../paginas/etapas/EtapaExecucao'
 
 const estado = (over = {}) => ({
@@ -27,7 +29,7 @@ const montar = (foco) => render(
   </MemoryRouter>,
 )
 
-beforeEach(() => { for (const f of Object.values(api)) f.mockReset() })
+beforeEach(() => { for (const f of Object.values(api)) f.mockReset(); pasta.salvar.mockReset() })
 
 describe('Entrega', () => {
   it('mostra a revisão do Executivo, o resumo e o que falta para o As-Built', async () => {
@@ -93,5 +95,30 @@ describe('Entrega', () => {
     api.obterEntrega.mockRejectedValue(new Error('Projeto não encontrado'))
     montar()
     expect((await screen.findByRole('alert')).textContent).toMatch(/não encontrado/)
+  })
+
+  it('As-Built na pasta: só depois de emitido; grava o PDF e as fotos (fotos nunca vão ao sistema)', async () => {
+    api.obterEntrega.mockResolvedValue(estado({ pendencias_asbuilt: [], asbuilts: [{ _id: 'd1', revisao: 0, emitido_em: '2026-12-11', por: 'Eng', executivo_revisao: 1 }] }))
+    api.pdfDoAsBuilt.mockResolvedValue(new Blob(['%PDF-x']))
+    pasta.salvar.mockResolvedValue(['2026/Fulano - 11144477735/Casa/As-Built Rev 00.pdf'])
+    montar()
+    fireEvent.click(await screen.findByText(/Salvar As-Built \(Rev 00\) na pasta do projeto/))
+    await waitFor(() => expect(pasta.salvar).toHaveBeenCalledTimes(1))
+    expect(pasta.salvar.mock.calls[0][1][0].nome).toBe('As-Built Rev 00.pdf')
+    expect(await screen.findByText(/1 arquivo\(s\) em 2026\/Fulano - 11144477735\/Casa/)).toBeTruthy()
+
+    const foto = new File(['x'], 'fachada.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Fotos da instalação'), { target: { files: [foto] } })
+    pasta.salvar.mockResolvedValue(['2026/Fulano - 11144477735/Casa/As-Built foto - fachada.jpg'])
+    fireEvent.click(await screen.findByText(/Gravar 1 foto\(s\) na pasta do projeto/))
+    await waitFor(() => expect(pasta.salvar).toHaveBeenCalledTimes(2))
+    expect(pasta.salvar.mock.calls[1][1][0].nome).toBe('As-Built foto - fachada.jpg')
+    expect(api.salvarExecucaoObra).not.toHaveBeenCalled()
+  })
+  it('sem As-Built emitido não oferece salvar na pasta', async () => {
+    api.obterEntrega.mockResolvedValue(estado())
+    montar()
+    await screen.findByText(/1 de 2 com número de série/)
+    expect(screen.queryByText(/na pasta do projeto/)).toBeNull()
   })
 })

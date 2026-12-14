@@ -636,7 +636,7 @@ export default function EtapaDimensionamento() {
           {r && (
             <button
               type="button" onClick={salvar} disabled={salvando}
-              className="mt-3 rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="mt-3 rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {salvando ? 'Salvando…' : emGrupo ? 'Salvar necessidade (todas as opções)' : 'Salvar necessidade'}
             </button>

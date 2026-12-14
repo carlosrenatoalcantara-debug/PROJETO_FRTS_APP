@@ -1,12 +1,14 @@
 /**
  * Plano de pastas do cliente no OneDrive (puro: só monta os caminhos, não toca em disco).
  *
- *   <ano corrente>/                          ← em "3 - Projetos"; na virada do ano a pasta vai para "4 - Instalados"
- *   <Nome> - <CPF/CNPJ só dígitos>/          ← documentos do cliente (unifilar etc.)
- *     <Concessionária>/                      ← o cliente pode ter mais de uma
- *       <Assunto> (<nº da solicitação>)/     ← Homologação, Mudança de rateio…
+ *   <ano em que o projeto começou>/           ← em "3 - Projetos"; depois vai para "4 - Instalados"
+ *     <Nome> - <CPF/CNPJ só dígitos>/         ← RAIZ do cliente: documentos pessoais e afins
+ *       <Nome do projeto>/                    ← um por projeto/endereço (contrato, unifilar, procuração,
+ *                                               retorno da instalação…)
+ *         <Concessionária>/                   ← o cliente pode ter mais de uma
+ *           <Assunto> (<nº da solicitação>)/  ← Homologação, Mudança de rateio…
  *
- * Quem cria as pastas (Alice, na máquina com o OneDrive) segue este plano.
+ * Quem cria as pastas segue este plano. Mesmo cliente, mesmo ano, outro projeto = outra pasta de projeto.
  */
 
 const ASSUNTO_POR_MOTIVO = {
@@ -33,14 +35,16 @@ export function assuntoDoMotivo(motivo) {
 }
 
 /**
- * @param {{ano?:number, nome:string, documento:string, concessionaria?:string, motivo?:string, protocolo?:string}} p
- * @returns {{ok:boolean, faltando:string[], cliente?:string, concessionaria?:string, solicitacao?:string|null, caminho_cliente?:string, caminho_solicitacao?:string|null}}
+ * @param {{ano?:number, nome:string, projeto:string, documento:string, concessionaria?:string, motivo?:string, protocolo?:string}} p
+ * @returns {{ok:boolean, faltando:string[], cliente?:string, concessionaria?:string, solicitacao?:string|null, caminho_cliente?:string, caminho_projeto?:string, caminho_solicitacao?:string|null}}
  */
-export function planoPastaCliente({ nome, documento, concessionaria = 'Cosern', motivo, protocolo, ano = new Date().getFullYear() } = {}) {
+export function planoPastaCliente({ nome, documento, projeto, concessionaria = 'Cosern', motivo, protocolo, ano = new Date().getFullYear() } = {}) {
   const doc = soDigitos(documento)
   const n = limpa(nome)
   const faltando = []
+  const pr = limpa(projeto)
   if (!n) faltando.push('nome')
+  if (!pr) faltando.push('projeto')
   if (doc.length !== 11 && doc.length !== 14) faltando.push('cpf_cnpj')
   if (faltando.length) return { ok: false, faltando }
 
@@ -53,9 +57,11 @@ export function planoPastaCliente({ nome, documento, concessionaria = 'Cosern', 
     faltando: [],
     ano: String(ano),
     cliente,
+    projeto: pr,
     concessionaria: conc,
     solicitacao,
     caminho_cliente: `${ano}/${cliente}`,
-    caminho_solicitacao: solicitacao ? `${ano}/${cliente}/${conc}/${solicitacao}` : null,
+    caminho_projeto: `${ano}/${cliente}/${pr}`,
+    caminho_solicitacao: solicitacao ? `${ano}/${cliente}/${pr}/${conc}/${solicitacao}` : null,
   }
 }

@@ -59,7 +59,7 @@ export { passosDaSituacao }
 /** Botão da coluna da direita — todos do mesmo tamanho. */
 function Botao({ children, tom = 'neutro', ...props }) {
   const tons = {
-    primario: 'bg-brand-deep text-white hover:bg-slate-700 disabled:bg-slate-400',
+    primario: 'bg-brand-deep text-white hover:bg-brand-forest disabled:bg-brand-muted',
     perigo: 'border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:text-brand-muted',
     neutro: 'border border-brand-line bg-white text-brand-ink hover:bg-brand-cream disabled:text-brand-muted',
   }
@@ -300,7 +300,7 @@ export default function EtapaProposta() {
           <button type="button" onClick={() => abrirPdf(null, 'completa')} disabled={ocupado !== null}
             data-testid="pdf-proposta-grupo"
             className="shrink-0 rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white
-              hover:bg-emerald-800 disabled:bg-slate-400">
+              hover:bg-emerald-800 disabled:bg-brand-muted">
             {ocupado === 'pdf:grupo' ? 'Gerando…'
               : opcoes.length > 1 ? `PDF da proposta completa (${opcoes.length} opções)` : 'PDF da proposta completa'}
           </button>
@@ -361,7 +361,7 @@ export default function EtapaProposta() {
                   <button type="button" onClick={gerarLink} disabled={ocupado !== null}
                     className={envio?.enviada
                       ? 'mt-2 block text-xs text-sky-800 underline disabled:text-brand-muted'
-                      : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-400'}>
+                      : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-brand-muted'}>
                     {ocupado === 'enviar' ? 'Gerando…' : envio?.enviada ? 'Gerar novo link' : 'Gerar link da proposta'}
                   </button>
                 )}
@@ -438,7 +438,7 @@ export default function EtapaProposta() {
                         </label>
                         <div className="mt-2 flex gap-2">
                           <button type="button" onClick={cancelar} disabled={ocupado !== null}
-                            className="rounded bg-red-700 px-3 py-1 text-xs font-medium text-white hover:bg-red-800 disabled:bg-slate-400">
+                            className="rounded bg-red-700 px-3 py-1 text-xs font-medium text-white hover:bg-red-800 disabled:bg-brand-muted">
                             {ocupado === 'cancelar-aceite' ? 'Cancelando…' : 'Confirmar cancelamento'}
                           </button>
                           <button type="button" onClick={() => { setCancelandoAceite(false); setMotivoCancelamento('') }}

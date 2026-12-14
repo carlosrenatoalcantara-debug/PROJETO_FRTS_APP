@@ -154,28 +154,28 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
               label="Validar"
               onClick={() => setConfirmacao({ acao: 'validate', label: 'Validar' })}
               disabled={executando}
-              cor="text-emerald-400 hover:bg-slate-700"
+              cor="text-emerald-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={RefreshCw}
               label="Recalcular Score"
               onClick={() => setConfirmacao({ acao: 'recalculate-score', label: 'Recalcular Score' })}
               disabled={executando}
-              cor="text-sky-400 hover:bg-slate-700"
+              cor="text-sky-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={Tag}
               label="Alterar Status"
               onClick={() => setConfirmacao({ acao: 'status', label: 'Alterar Status', body: { novo_status: 'aprovado' } })}
               disabled={executando}
-              cor="text-amber-400 hover:bg-slate-700"
+              cor="text-amber-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={Download}
               label="Exportar"
               onClick={handleExportar}
               disabled={executando}
-              cor="text-violet-400 hover:bg-slate-700"
+              cor="text-violet-400 hover:bg-brand-forest"
             />
             <AcaoBtn
               icone={Trash2}
@@ -190,7 +190,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
         {/* Cancelar seleção */}
         <button
           onClick={onClear}
-          className="ml-auto p-1.5 hover:bg-slate-700 rounded-lg text-brand-muted hover:text-white shrink-0"
+          className="ml-auto p-1.5 hover:bg-brand-forest rounded-lg text-brand-muted hover:text-white shrink-0"
           title="Cancelar seleção"
         >
           <X size={16} />

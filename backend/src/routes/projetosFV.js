@@ -41,7 +41,7 @@ import {
   registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
   obterParecerFV,
   listarInstaladoresCampo, listarEnviosCampo,
-  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, reabrirListaObra,
+  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, pdfAsBuilt, reabrirListaObra,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -160,6 +160,7 @@ router.put('/:id/entrega/execucao',                         salvarExecucaoObra)
 router.post('/:id/entrega/ativos/:ativoId/comissionar',     comissionarAtivoObra)
 router.post('/:id/entrega/lista-obra/reabrir',              reabrirListaObra)
 router.post('/:id/asbuilt/emitir',                          emitirAsBuilt)
+router.get('/:id/asbuilt/pdf',                              pdfAsBuilt)
 router.post('/:id/parecer/confirmar',  confirmarParecerFV)
 
 // FV-DOM-047 — o FATO da conexão. Não altera Gate, Baseline nem projeto.status.

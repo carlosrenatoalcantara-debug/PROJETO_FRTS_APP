@@ -70,7 +70,7 @@ export default function FormNovoOrcamento() {
         onClick={() => setAberto(true)}
         disabled={cotacoes.length === 0}
         title={cotacoes.length === 0 ? 'Crie uma cotação antes — o orçamento deriva dela (M-1)' : undefined}
-        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-brand-subtle"
+        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-subtle"
       >
         Novo orçamento
       </button>
@@ -132,7 +132,7 @@ export default function FormNovoOrcamento() {
 
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={enviando}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted">
           {enviando ? 'Criando…' : 'Criar orçamento'}
         </button>
         <button type="button" onClick={() => { setAberto(false); setErro(null) }}

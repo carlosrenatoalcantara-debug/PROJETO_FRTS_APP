@@ -226,7 +226,7 @@ export default function EtapaHomologacao() {
                 onClick={salvarProtocolo}
                 disabled={!fase.liberada || !editandoProtocolo}
                 className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
-                  hover:bg-slate-700 disabled:bg-slate-400"
+                  hover:bg-brand-forest disabled:bg-brand-muted"
               >
                 Registrar
               </button>

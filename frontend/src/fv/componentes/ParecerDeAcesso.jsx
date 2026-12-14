@@ -245,7 +245,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             onClick={() => setAbrindoForm(true)}
             disabled={!liberado}
             className="mt-3 rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
-              hover:bg-slate-700 disabled:bg-slate-400"
+              hover:bg-brand-forest disabled:bg-brand-muted"
           >
             Registrar parecer manualmente
           </button>
@@ -336,7 +336,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
               onClick={registrar}
               disabled={ocupado !== null}
               className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
-                hover:bg-slate-700 disabled:bg-slate-400"
+                hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {/* Rótulo explícito: a fase já tem um "Registrar" (o do protocolo
                   na concessionária), e dois botões com o mesmo nome na mesma
@@ -440,7 +440,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
                 onClick={confirmar}
                 disabled={!liberado || ocupado !== null || validacao?.confirmavel === false}
                 className="rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white
-                  hover:bg-emerald-800 disabled:bg-slate-400"
+                  hover:bg-emerald-800 disabled:bg-brand-muted"
               >
                 {ocupado === 'confirmar' ? 'Confirmando…' : 'Confirmar conferência'}
               </button>

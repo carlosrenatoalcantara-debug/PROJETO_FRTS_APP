@@ -1,0 +1,88 @@
+/** Motor da Alice contra um formulário simulado no estilo JSF (dados fictícios). node tests/motor.check.cjs */
+const path = require('path')
+const { createRequire } = require('module')
+const req = createRequire(path.join(__dirname, '../../frontend/package.json'))
+const { JSDOM } = req('jsdom')
+const motor = require('../src/motor.js')
+
+let falhas = 0
+const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
+
+const html = `<form id="solicitacao">
+<select id="solicitacao:motivoSolicitacao"><option value="">Nada Selecionado</option><option value="1">1.Ligação Nova - Conexão - MMGD</option><option value="2">2.Modificação Contratual com Conexão MMGD</option></select>
+<input id="solicitacao:codUC"><input id="solicitacao:cadNacional">
+<input id="solicitacao:titular" readonly>
+<select id="solicitacao:modalidadeUC"><option value="">Nada Selecionado</option><option value="L">Compensação Local</option><option value="R">Autoconsumo remoto</option></select>
+<input type="radio" id="solicitacao:tipoFonte:0" name="f"><label for="solicitacao:tipoFonte:0">Hidráulica</label>
+<input type="radio" id="solicitacao:tipoFonte:1" name="f"><label for="solicitacao:tipoFonte:1">Solar</label>
+<select id="solicitacao:j_idt258:0:fabricanteModuloInversor"><option value="">Nada Selecionado</option><option value="K">KEHUA TECH</option><option value="X">OUTRA</option></select>
+<select id="solicitacao:j_idt258:0:modeloModuloInversor"><option value="">Nada Selecionado</option></select>
+<input id="solicitacao:j_idt258:0:Inversor_quantidade">
+<input id="solicitacao:emailSol"><input id="solicitacao:cargaInstalada" readonly>
+<a id="validar" href="#">Validar Dados</a></form>`
+const dom = new JSDOM(`<body>${html}</body>`, { pretendToBeVisual: true })
+const doc = dom.window.document
+let validarClicado = 0
+doc.getElementById('validar').addEventListener('click', () => { validarClicado++ })
+// Lista de modelos chega por ajax (assíncrona) depois de escolher o fabricante, e troca o elemento (JSF).
+doc.getElementById('solicitacao:j_idt258:0:fabricanteModuloInversor').addEventListener('change', (e) => {
+  setTimeout(() => {
+    const velho = doc.getElementById('solicitacao:j_idt258:0:modeloModuloInversor')
+    const novo = velho.cloneNode(false)
+    novo.innerHTML = '<option value="">Nada Selecionado</option><option value="m1">SPI36K-B</option><option value="m2">SPI40K-B X2</option>'
+    velho.replaceWith(novo)
+  }, 20)
+})
+
+const c = (chave, rotulo, valor, acao, extra = {}) => ({ chave, rotulo, valor, acao, ...extra })
+const folha = { blocos: [
+  { chave: 'identificacao', campos: [
+    c('motivo', 'Motivo', '2. Modificação Contratual com Conexão MMGD', 'preencher', { portal_id: 'motivoSolicitacao' }),
+    c('uc_codigo', 'UC', '16751003287', 'preencher', { portal_id: 'codUC' }),
+    c('documento', 'Doc', '11144477735', 'conferir', { portal_id: 'cadNacional' }) ] },
+  { chave: 'titular', campos: [ c('titular', 'Titular', 'FULANO', 'portal', { portal_id: 'titular' }) ] },
+  { chave: 'unidade', campos: [ c('modalidade', 'Modalidade', 'Compensação Local', 'conferir', { portal_id: 'modalidadeUC' }) ] },
+  { chave: 'geracao', campos: [ c('fonte', 'Fonte', 'Solar', 'conferir', { portal_id: 'tipoFonte' }) ] },
+  { chave: 'equipamentos', campos: [
+    c('inversor_1', 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Kehua Tech' },
+      { rotulo: 'modelo', portal_id: 'modeloModuloInversor', valor: 'SPI40K-B X2' },
+      { rotulo: 'quantidade', portal_id: 'Inversor_quantidade', valor: '1' } ] }) ] },
+  { chave: 'uc', campos: [ c('carga', 'Carga', null, 'portal', { portal_id: 'cargaInstalada' }) ] },
+  { chave: 'solicitante', campos: [ c('solicitante_email', 'E-mail', 'cliente@teste.invalid', 'conferir', { portal_id: 'emailSol', alternativas: ['conta@teste.invalid'] }) ] },
+] }
+
+const itens = motor.itensDaFolha(folha)
+ok(itens.some((i) => i.chave === 'inversor_1.modelo' && i.id === 'modeloModuloInversor' && i.escopo === 'linha'), 'itens: partes da linha de equipamento viram itens com o id do portal')
+const cl = motor.classificar(itens)
+ok(cl.portal.some((i) => i.chave === 'titular') && cl.portal.some((i) => i.chave === 'carga'), 'o que o portal traz sozinho não é digitado (titular, carga)')
+ok(cl.digitar.length === 0 && cl.preencher.length >= 8, 'o resto entra na lista de preenchimento')
+
+const rel = await_(motor.preencher(doc, folha, { esperar: (ms = 30) => new Promise((r) => setTimeout(r, Math.min(ms, 30))) }))
+function await_(p) { return p }
+rel.then((r) => {
+  const t = (id) => { const e = doc.getElementById(`solicitacao:${id}`) ?? [...doc.querySelectorAll('input,select')].find((x) => x.id.endsWith(`:${id}`)); return e?.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text : e?.value }
+  ok(t('motivoSolicitacao') === '2.Modificação Contratual com Conexão MMGD', 'motivo: casa "2. Modificação" com "2.Modificação" pelo número')
+  ok(t('codUC') === '16751003287' && t('cadNacional') === '11144477735', 'UC e CPF/CNPJ digitados')
+  ok(t('titular') === '' && t('cargaInstalada') === '', 'campos travados/do portal intocados')
+  ok(t('modalidadeUC') === 'Compensação Local', 'select de modalidade por texto')
+  ok(doc.getElementById('solicitacao:tipoFonte:1').checked === true, 'rádio escolhido pelo texto do label (Solar)')
+  ok(t('fabricanteModuloInversor') === 'KEHUA TECH', 'fabricante casa sem diferença de maiúsculas ("Kehua Tech")')
+  ok(t('modeloModuloInversor') === 'SPI40K-B X2', 'modelo: esperou a lista por ajax, reencontrou o elemento trocado e escolheu')
+  ok(t('Inversor_quantidade') === '1' && t('emailSol') === 'cliente@teste.invalid', 'quantidade e e-mail do solicitante (1ª tentativa = cliente)')
+  ok(r.falhas.length === 0 && r.feitos.length === cl.preencher.length, 'relatório: tudo feito, sem falhas')
+  ok(validarClicado === 0, 'NUNCA clicou em Validar Dados')
+  ok(motor.verificar(doc, folha).length === 0, 'verificação (ler de volta): sem divergência')
+  // Portal corrompe depois de "Voltar e alterar": a verificação pega.
+  const m = [...doc.querySelectorAll('select')].find((x) => x.id.endsWith('modeloModuloInversor'))
+  m.value = 'm1'
+  const div = motor.verificar(doc, folha)
+  ok(div.length === 1 && div[0].chave === 'inversor_1.modelo' && div[0].lido === 'SPI36K-B', 'verificação detecta modelo trocado pelo portal')
+  // Valor sem opção na lista: falha explícita, não finge.
+  const f2 = { blocos: [{ chave: 'x', campos: [c('modalidade', 'Mod', 'Geração compartilhada X', 'conferir', { portal_id: 'modalidadeUC' })] }] }
+  return motor.preencher(doc, f2, { esperar: () => Promise.resolve() })
+}).then((r2) => {
+  ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
+  console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
+  process.exit(falhas ? 1 : 0)
+}).catch((e) => { console.error(e); process.exit(1) })

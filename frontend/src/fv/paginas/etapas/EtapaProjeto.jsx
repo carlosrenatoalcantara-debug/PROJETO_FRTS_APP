@@ -316,7 +316,7 @@ export default function EtapaProjeto() {
           <button
             type="submit"
             disabled={salvando || alterados.length === 0}
-            className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+            className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
           >
             {salvando ? 'Salvando…' : 'Salvar dados técnicos'}
           </button>

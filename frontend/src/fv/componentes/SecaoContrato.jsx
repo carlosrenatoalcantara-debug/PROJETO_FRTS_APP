@@ -5,6 +5,7 @@ import {
   obterContrato, previaContrato, gerarContrato, rascunhoContratoPdf, pdfDoContrato,
 } from '../api/agregadosFvApi'
 import PacoteAssinatura from './PacoteAssinatura'
+import PastaClienteOneDrive from './PastaClienteOneDrive'
 import { salvarNaPastaDoCliente } from '../utils/pastaClienteOneDrive'
 import { useContratoOpcional } from '../providers/ContratoProvider'
 
@@ -132,6 +133,8 @@ export default function SecaoContrato() {
       <p className="mt-1 text-xs text-brand-muted">
         Preenchido com os dados do sistema. O que faltar aparece como pendência — nada sai em branco.
       </p>
+
+      {dados.liberado && <PastaClienteOneDrive projetoId={projetoId} />}
 
       {!dados.liberado && (
         <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

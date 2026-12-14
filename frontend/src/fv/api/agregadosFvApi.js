@@ -557,8 +557,15 @@ export const obterFolhaHomologacao = (projetoId) => enviar(`${base(projetoId)}/h
 export const salvarFolhaHomologacao = (projetoId, dados) =>
   enviar(`${base(projetoId)}/homologacao/folha`, { method: 'PUT', body: json({ dados }) }, 'salvarFolhaHomologacao')
 
-/** Plano de pastas do cliente no OneDrive: `{ ok, faltando[], ano, cliente, concessionaria, solicitacao, caminho_cliente, caminho_solicitacao }`. */
+/** Plano de pastas do cliente no OneDrive: `{ ok, faltando[], ano, cliente, concessionaria, solicitacao, caminho_cliente, caminho_solicitacao, gravado, link_existente }`. */
 export const obterPastaClienteHomologacao = (projetoId) => enviar(`${base(projetoId)}/homologacao/pasta`, {}, 'obterPastaClienteHomologacao')
+
+/** Grava no projeto o caminho da pasta do cliente (o servidor calcula). 409 se `pasta_principal` já guarda um link. */
+export const registrarPastaClienteHomologacao = (projetoId) => enviar(`${base(projetoId)}/homologacao/pasta`, { method: 'PUT' }, 'registrarPastaClienteHomologacao')
+
+/** Envia por e-mail os arquivos escolhidos (`[{ nome, base64 }]`). O servidor não guarda nada. */
+export const enviarDocumentosPorEmail = (projetoId, { para, mensagem = null, arquivos }) =>
+  enviar(`${base(projetoId)}/homologacao/documentos/enviar`, { method: 'POST', body: json({ para, mensagem, arquivos }) }, 'enviarDocumentosPorEmail')
 
 /** Pede ao comercial o que bloqueia a homologação (vira alerta até ser atendido). */
 export const pedirAoComercialHomologacao = (projetoId, observacao = null) =>
@@ -600,6 +607,11 @@ export const desfazerPassoContrato = (projetoId, docId, motivo) =>
   enviar(`${base(projetoId)}/contrato/${docId}/desfazer`, { method: 'POST', body: json({ motivo }) }, 'desfazerPassoContrato')
 export const salvarItensPacote = (projetoId, docId, itens) =>
   enviar(`${base(projetoId)}/contrato/${docId}/itens`, { method: 'PUT', body: json({ itens }) }, 'salvarItensPacote')
+
+/** PDF do As-Built já emitido (só equipamentos comissionados). */
+export async function pdfDoAsBuilt(projetoId) {
+  return blobOuErro(await apiFetch(`${base(projetoId)}/asbuilt/pdf`, { method: 'GET' }), 'pdfDoAsBuilt')
+}
 
 export async function pdfDoContrato(projetoId, docId) {
   return blobOuErro(await apiFetch(`${base(projetoId)}/contrato/${docId}/pdf`, { method: 'GET' }), 'pdfDoContrato')

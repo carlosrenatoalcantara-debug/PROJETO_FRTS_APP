@@ -576,7 +576,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
         <button
           type="button" onClick={salvarPreliminar} disabled={salvandoPrelim}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           {salvandoPrelim ? 'Salvando…' : 'Salvar configuração'}
         </button>
@@ -650,7 +650,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-brand-line bg-brand-cream p-3">
         <button
           type="button" onClick={consultarCompativeis} disabled={!podeConsultar || consultando}
-          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
         >
           {consultando ? 'Consultando…' : 'Consultar inversores compatíveis'}
         </button>
@@ -723,7 +723,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             <button
               type="button" onClick={salvarInversor}
               disabled={!modeloInv || salvandoInv || quantidade(qtdInv) === null}
-              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {salvandoInv ? 'Salvando…' : 'Usar este inversor'}
             </button>
@@ -1023,14 +1023,14 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             <button
               type="button" onClick={validar}
               disabled={validando || lacunas.length > 0 || distribuido === 0}
-              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {validando ? 'Validando…' : 'Validar arranjo'}
             </button>
             <button
               type="button" onClick={salvar}
               disabled={salvando || !validado || temBloqueio}
-              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-forest disabled:bg-brand-muted"
             >
               {salvando ? 'Salvando…' : 'Salvar topologia'}
             </button>
