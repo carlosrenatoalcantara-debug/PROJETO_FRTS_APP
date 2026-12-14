@@ -198,5 +198,17 @@ try {
   await mongo.stop()
 }
 
+
+// Corrente total × por MPPT (2026-12-13)
+{
+  const { valoresSuspeitos } = await import('../safira/safira.js')
+  const cor = (e) => valoresSuspeitos({ tipo: 'inversor', especificacoes: e }).find((x) => x.campo === 'corrente_max_entrada')?.motivo ?? null
+  ok(/maior que a soma/.test(cor({ corrente_max_entrada: 78, corrente_max_por_mppt: 13, n_mppts: 4 }) ?? ''), 'total 78 > 13 × 4: suspeito')
+  ok(/25 \+ 12,5 = 37,5/.test(cor({ corrente_max_entrada: 45, corrente_max_por_mppt: '25/12.5', n_mppts: 2 }) ?? ''), 'MPPTs diferentes "25/12.5": soma 37,5')
+  ok(/parece o valor por MPPT/.test(cor({ corrente_max_entrada: 36, corrente_max_por_mppt: 36, n_mppts: 3 }) ?? ''), 'total = um MPPT com 3 MPPTs: suspeito (erro antigo do cadastro)')
+  ok(cor({ corrente_max_entrada: 108, corrente_max_por_mppt: 36, n_mppts: 3 }) === null && cor({ corrente_max_entrada: 56, corrente_max_por_mppt: 20, n_mppts: 3 }) === null, '108 = 36 × 3 e 56 ≤ 60: coerentes')
+  ok(cor({ corrente_max_entrada: 13, corrente_max_por_mppt: 13, n_mppts: 1 }) === null, '1 MPPT: total = por MPPT é normal')
+}
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os checks passaram.')
 process.exit(falhas ? 1 : 0)

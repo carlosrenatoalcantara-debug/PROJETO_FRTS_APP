@@ -55,6 +55,19 @@ export function valoresSuspeitos(eq) {
     const n = num(e.n_mppts)
     if (ent && ent.some((x) => !Number.isInteger(x) || x < 1 || x > 8)) add('entradas_por_mppt', `entradas por MPPT ${ent.join('/')} fora do possível (1 a 8 por MPPT)`)
     else if (ent && n && ent.length > 1 && ent.length !== n) add('entradas_por_mppt', `${ent.length} valores de entradas para ${n} MPPT(s)`)
+    // Corrente total × por MPPT (2026-12-13): o total fica entre o maior MPPT e a soma de todos.
+    // "25/12.5" = MPPTs diferentes (soma 37,5); um valor só vale para cada MPPT (× nº de MPPTs).
+    const porMppt = String(e.corrente_max_por_mppt ?? '').split(/[\/;,]/).map((x) => num(String(x).replace(',', '.'))).filter((x) => x > 0)
+    const total = num(e.corrente_max_entrada)
+    const nm = num(e.n_mppts) || num(e.entradas)
+    if (total && porMppt.length) {
+      const maior = Math.max(...porMppt)
+      const soma = porMppt.length > 1 ? porMppt.reduce((a, x) => a + x, 0) : (nm ? maior * nm : null)
+      const fmt = (x) => String(Math.round(x * 10) / 10).replace('.', ',')
+      if (total < maior * 0.99) add('corrente_max_entrada', `corrente total ${fmt(total)} A menor que a de um MPPT (${fmt(maior)} A)`)
+      else if ((nm > 1 || porMppt.length > 1) && Math.abs(total - maior) < 0.01) add('corrente_max_entrada', `corrente total ${fmt(total)} A igual à de um MPPT com ${nm || porMppt.length} MPPTs — parece o valor por MPPT, não a soma`)
+      else if (soma && total > soma * 1.01) add('corrente_max_entrada', `corrente total ${fmt(total)} A maior que a soma dos MPPTs (${porMppt.length > 1 ? porMppt.map(fmt).join(' + ') : `${fmt(maior)} × ${nm}`} = ${fmt(soma)} A)`)
+    }
   }
   if (eq?.tipo === 'modulo') {
     const voc = num(e.voc); const vmp = num(e.vmp); const isc = num(e.isc); const imp = num(e.imp); const wp = num(e.potencia_wp)
