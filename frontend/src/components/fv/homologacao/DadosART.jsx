@@ -95,7 +95,7 @@ export default function DadosART({ projetoId, projeto, estado }) {
     <div className="space-y-4">
       {!dados ? (
         <div className="bg-purple-50 border border-purple-200 rounded-lg p-6 space-y-4">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-brand-ink">
             Obtenha todos os dados necessários para preenchimento da {docRT.sigla} ({docRT.nome})
             no {docRT.conselho}. A {docRT.sigla} deve ser registrada ANTES de iniciar a instalação.
           </p>
@@ -114,7 +114,7 @@ export default function DadosART({ projetoId, projeto, estado }) {
             <h4 className="font-semibold text-brand-ink mb-4">Informações para Preenchimento da {docRT.sigla}</h4>
 
             {Object.entries(dados).map(([chave, valor]) => (
-              <div key={chave} className="border-b border-slate-100 pb-3 last:border-0">
+              <div key={chave} className="border-b border-brand-line pb-3 last:border-0">
                 <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide">
                   {chave.replace(/_/g, ' ')}
                 </p>

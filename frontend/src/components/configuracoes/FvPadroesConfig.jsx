@@ -53,7 +53,7 @@ export default function FvPadroesConfig() {
         <h2 className="font-semibold text-brand-ink">Padrões do módulo FV</h2>
       </CardHeader>
       <CardBody>
-        <label className="block text-sm text-slate-700" htmlFor="fv-eficiencia-padrao">
+        <label className="block text-sm text-brand-ink" htmlFor="fv-eficiencia-padrao">
           Eficiência padrão do sistema (%)
         </label>
         <div className="mt-1 flex items-center gap-2">
@@ -62,7 +62,7 @@ export default function FvPadroesConfig() {
             value={valor} disabled={carregando}
             placeholder={pct(EFICIENCIA_FALLBACK)}
             onChange={(e) => { setValor(e.target.value); setSalvo(false) }}
-            className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+            className="w-24 rounded border border-brand-line px-2 py-1 text-sm"
           />
           <span className="text-sm text-brand-muted">entre {EFICIENCIA_MIN * 100} e {EFICIENCIA_MAX * 100}</span>
           <Button icone={Save} tamanho="sm" onClick={() => salvar(false)} disabled={salvando || invalido || n === null}>

@@ -146,7 +146,7 @@ function BadgeTipo({ tecnologia }) {
   return (
     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
       isN ? 'bg-violet-50 border-violet-300 text-violet-700'
-           : 'bg-brand-cream border-slate-300 text-brand-muted'
+           : 'bg-brand-cream border-brand-line text-brand-muted'
     }`}>
       {tecnologia}
     </span>
@@ -256,14 +256,14 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
 
       {/* ── Filtro: Marca ───────────────────────────────────────────────────── */}
       <div>
-        <h4 className="font-semibold text-slate-700 text-sm mb-2">Marca</h4>
+        <h4 className="font-semibold text-brand-ink text-sm mb-2">Marca</h4>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setMarca('')}
             className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
               marca === ''
                 ? 'border-amber-500 bg-amber-50 text-amber-700'
-                : 'border-brand-line text-brand-muted hover:border-slate-300'
+                : 'border-brand-line text-brand-muted hover:border-brand-line'
             }`}
           >
             Todas
@@ -275,7 +275,7 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
               className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
                 marca === m
                   ? 'border-amber-500 bg-amber-50 text-amber-700'
-                  : 'border-brand-line text-brand-muted hover:border-slate-300 hover:bg-brand-cream'
+                  : 'border-brand-line text-brand-muted hover:border-brand-line hover:bg-brand-cream'
               }`}
             >
               {m}
@@ -288,16 +288,16 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
       <div className="flex flex-wrap gap-2 items-center">
         {/* Busca textual */}
         <div className="relative flex-1 min-w-[160px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-muted" />
           <input
             type="text"
             placeholder="Buscar modelo..."
             value={busca}
             onChange={e => setBusca(e.target.value)}
-            className="w-full pl-8 pr-8 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            className="w-full pl-8 pr-8 py-2 text-sm border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
           {busca && (
-            <button onClick={() => setBusca('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-muted">
+            <button onClick={() => setBusca('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-muted hover:text-brand-muted">
               <X size={14} />
             </button>
           )}
@@ -312,7 +312,7 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
               className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                 faixaIdx === i
                   ? 'border-amber-500 bg-amber-50 text-amber-700'
-                  : 'border-brand-line text-brand-muted hover:border-slate-300'
+                  : 'border-brand-line text-brand-muted hover:border-brand-line'
               }`}
             >
               {f.label}
@@ -329,7 +329,7 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
               className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                 filtroTec === t
                   ? 'border-violet-500 bg-violet-50 text-violet-700'
-                  : 'border-brand-line text-brand-muted hover:border-slate-300'
+                  : 'border-brand-line text-brand-muted hover:border-brand-line'
               }`}
             >
               {t || 'N+P'}
@@ -340,7 +340,7 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
 
       {/* ── Lista de modelos ────────────────────────────────────────────────── */}
       {modelos.length === 0 && (
-        <p className="text-sm text-slate-400 text-center py-4">
+        <p className="text-sm text-brand-muted text-center py-4">
           Nenhum módulo encontrado com esses filtros.
         </p>
       )}
@@ -389,7 +389,7 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
               </div>
 
               {/* Linha 2: Parâmetros elétricos */}
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3 text-xs border-t border-slate-100 pt-3">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3 text-xs border-t border-brand-line pt-3">
                 <Param label="Voc" valor={`${painel.voc} V`} />
                 <Param label="Vmpp" valor={`${painel.vmpp} V`} />
                 <Param label="Isc" valor={`${painel.isc} A`} />
@@ -415,7 +415,7 @@ export default function SeletorPaineis({ onSelecionar, selecionado }) {
 function Param({ label, valor }) {
   return (
     <div>
-      <p className="text-slate-400 text-[10px]">{label}</p>
+      <p className="text-brand-muted text-[10px]">{label}</p>
       <p className="font-medium text-brand-ink">{valor}</p>
     </div>
   )

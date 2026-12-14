@@ -114,7 +114,7 @@ export default function CrmPainel({
           {Object.entries(CRM_PIPELINE_CONFIG).map(([k, v]) => (
             <button key={k} onClick={() => mudarPipeline(k)} disabled={acao}
               className={`text-xs font-medium px-2.5 py-1 rounded transition-colors ${
-                pipeline === k ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-brand-muted hover:bg-slate-200'
+                pipeline === k ? 'bg-cyan-600 text-white' : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'
               }`}>
               {v.label}
             </button>
@@ -128,7 +128,7 @@ export default function CrmPainel({
         <div className="flex flex-wrap items-center gap-1.5">
           {Object.entries(FOLLOWUP_STATUS).map(([k, v]) => (
             <button key={k} onClick={() => salvarFollowup(k)} disabled={acao}
-              className={`text-xs px-2.5 py-1 rounded ${followup.status === k ? 'bg-amber-500 text-white' : 'bg-slate-100 text-brand-muted hover:bg-slate-200'}`}>
+              className={`text-xs px-2.5 py-1 rounded ${followup.status === k ? 'bg-amber-500 text-white' : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'}`}>
               {v.label}
             </button>
           ))}
@@ -137,7 +137,7 @@ export default function CrmPainel({
       </div>
 
       {/* Compartilhamento + comunicação */}
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-brand-line pt-3">
         <p className="text-xs font-semibold text-brand-muted mb-2">Comunicação auditável</p>
         {ultimoShare ? (
           <div className="bg-brand-cream rounded-lg p-2.5 text-xs mb-2">
@@ -150,13 +150,13 @@ export default function CrmPainel({
                 <a href={urlPublica(ultimoShare.token)} target="_blank" rel="noopener noreferrer" className="text-brand-muted hover:text-brand-ink" title="Abrir"><ExternalLink size={14} /></a>
               </div>
             </div>
-            <p className="text-slate-400 mt-1">
+            <p className="text-brand-muted mt-1">
               Rev {ultimoShare.revisao} · {ultimoShare.tracking?.visualizacoes || 0} visualizações
               {ultimoShare.tracking?.ultimo_acesso ? ` · últ. acesso ${new Date(ultimoShare.tracking.ultimo_acesso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
             </p>
           </div>
         ) : (
-          <p className="text-xs text-slate-400 mb-2">Crie um link público (abre o snapshot congelado) para compartilhar.</p>
+          <p className="text-xs text-brand-muted mb-2">Crie um link público (abre o snapshot congelado) para compartilhar.</p>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -176,13 +176,13 @@ export default function CrmPainel({
 
       {/* Timeline operacional (mesma fonte: historico) */}
       {timeline.length > 0 && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-brand-line pt-3">
           <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Clock size={12} /> Timeline operacional</p>
           <div className="space-y-1">
             {timeline.slice(0, 6).map((h, i) => (
               <div key={i} className="text-xs text-brand-muted">
                 <span>{h.detalhe || h.acao}</span>
-                {h.timestamp && <span className="text-slate-400 ml-2">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+                {h.timestamp && <span className="text-brand-muted ml-2">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
               </div>
             ))}
           </div>

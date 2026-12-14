@@ -166,7 +166,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
       <Card className="w-full max-w-2xl my-4">
         <CardHeader className="flex items-center justify-between">
           <h3 className="font-semibold text-brand-ink">Novo Cliente</h3>
-          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">
+          <button onClick={onClose} className="text-brand-muted hover:text-brand-ink">
             <X size={18} />
           </button>
         </CardHeader>
@@ -174,7 +174,7 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
           {step === 'upload' ? (
             <div className="space-y-4">
               <div>
-                <p className="text-sm font-medium text-slate-700 mb-2">
+                <p className="text-sm font-medium text-brand-ink mb-2">
                   Anexe a fatura de energia para extrair dados automaticamente:
                 </p>
                 <Dropzone
@@ -377,12 +377,12 @@ function CamposCliente({ formData, handleChange }) {
           <Input rotulo="Nome *" name="nome" value={f.nome || ''} onChange={handleChange} placeholder="Ex: João Silva" />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium text-slate-700">Tipo</label>
+          <label className="text-sm font-medium text-brand-ink">Tipo</label>
           <select
             name="tipo"
             value={f.tipo || 'Pessoa Física'}
             onChange={handleChange}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            className="w-full px-3 py-2 text-sm border border-brand-line rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
           >
             <option>Pessoa Física</option>
             <option>Pessoa Jurídica</option>
@@ -393,7 +393,7 @@ function CamposCliente({ formData, handleChange }) {
         <Input rotulo="Telefone" name="telefone" value={f.telefone || ''} onChange={handleChange} placeholder="Ex: (11) 99999-0000" />
       </div>
 
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-400 pt-1">Endereço</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-brand-muted pt-1">Endereço</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="sm:col-span-2">
           <Input rotulo="Endereço (logradouro e número)" name="endereco_completo" value={f.endereco_completo || ''} onChange={handleChange} placeholder="Rua, número, complemento" />
@@ -404,7 +404,7 @@ function CamposCliente({ formData, handleChange }) {
         <Input rotulo="CEP" name="cep" value={f.cep || ''} onChange={handleChange} placeholder="Ex: 59000-000" />
       </div>
 
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-400 pt-1">Concessionária</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-brand-muted pt-1">Concessionária</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Input rotulo="Distribuidora" name="distribuidora" value={f.distribuidora || ''} onChange={handleChange} placeholder="Ex: Cosern" />
         <Input rotulo="Nº da unidade consumidora (antiga conta contrato)" name="numero_cliente" value={f.numero_cliente || ''} onChange={handleChange} />
@@ -470,7 +470,7 @@ function ModalEditarCliente({ cliente, onClose, onSalvo }) {
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <CardHeader className="flex items-center justify-between">
           <h3 className="font-semibold text-brand-ink">Editar Cliente</h3>
-          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">
+          <button onClick={onClose} className="text-brand-muted hover:text-brand-ink">
             <X size={18} />
           </button>
         </CardHeader>
@@ -553,7 +553,7 @@ function ModalNovoClienteAntigo({ onClose, onSalvo }) {
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <CardHeader className="flex items-center justify-between">
           <h3 className="font-semibold text-brand-ink">Novo Cliente</h3>
-          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">
+          <button onClick={onClose} className="text-brand-muted hover:text-brand-ink">
             <X size={18} />
           </button>
         </CardHeader>
@@ -622,7 +622,7 @@ function TelaDetalhes({ cliente, onVoltar }) {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={onVoltar} className="p-2 rounded-lg hover:bg-slate-100 text-brand-muted transition-colors">
+        <button onClick={onVoltar} className="p-2 rounded-lg hover:bg-brand-subtle text-brand-muted transition-colors">
           <ArrowLeft size={18} />
         </button>
         <div>
@@ -815,7 +815,7 @@ export default function Clientes() {
       <Card>
         <CardHeader>
           <h2 className="font-semibold text-brand-ink">
-            Clientes <span className="text-slate-400 font-normal text-sm ml-1">({clientesFiltrados.length})</span>
+            Clientes <span className="text-brand-muted font-normal text-sm ml-1">({clientesFiltrados.length})</span>
           </h2>
         </CardHeader>
         <CardBody className="p-0">
@@ -829,7 +829,7 @@ export default function Clientes() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
+                  <tr className="border-b border-brand-line">
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Nome</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden md:table-cell">Contato</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden lg:table-cell">Cidade</th>
@@ -887,7 +887,7 @@ export default function Clientes() {
           <Card className="w-full max-w-md">
             <CardHeader className="flex items-center justify-between">
               <h3 className="font-semibold text-brand-ink">Confirmar Exclusão</h3>
-              <button onClick={() => setClienteParaDeletar(null)} className="text-brand-muted hover:text-slate-700">
+              <button onClick={() => setClienteParaDeletar(null)} className="text-brand-muted hover:text-brand-ink">
                 <X size={18} />
               </button>
             </CardHeader>

@@ -13,7 +13,7 @@ import { usePermissao } from '../../hooks/usePermissao'
  * ativar-inativar (soft). Usuários e Vendedores = edição inline. Técnicos = MODAL
  * com campos agrupados (Dados pessoais / Registro profissional / Atribuições).
  */
-const inp = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+const inp = 'px-2 py-1.5 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 // S8.3: cargo = função (≠ perfil = permissão)
 const CARGOS = ['Diretor', 'Gerente', 'Comercial', 'Engenheiro Eletricista', 'Engenheiro Civil', 'Eletrotécnico', 'Instalador', 'Projetista', 'Administrativo', 'Financeiro']
 
@@ -43,7 +43,7 @@ export default function ConfiguracaoGestao() {
           {abas.map((a) => (
             <button key={a.id} onClick={() => setAba(a.id)}
               className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${
-                aba === a.id ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-slate-700'
+                aba === a.id ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-brand-ink'
               }`}>
               <a.icone size={15} /> {a.label}
             </button>
@@ -67,7 +67,7 @@ export default function ConfiguracaoGestao() {
         )}
         {aba === 'empresas' && (
           <div className="space-y-3">
-            <p className="text-xs text-brand-muted bg-brand-cream border border-slate-100 rounded p-2">
+            <p className="text-xs text-brand-muted bg-brand-cream border border-brand-line rounded p-2">
               <strong>Organizações</strong> são ambientes independentes da plataforma (tenants) — não são fornecedores.
               Cada organização isola usuários, projetos e configurações.
             </p>
@@ -191,7 +191,7 @@ function CrudLista({ api, campos, colunas, editaveis = [], acaoExtra = null }) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-xs text-brand-muted border-b border-slate-100">
+            <tr className="text-xs text-brand-muted border-b border-brand-line">
               {colunas.map((c) => <th key={c} className="text-left py-1.5 pr-3 capitalize">{c.replace('_', ' ')}</th>)}
               <th className="text-right">Ações</th>
             </tr>
@@ -216,21 +216,21 @@ function CrudLista({ api, campos, colunas, editaveis = [], acaoExtra = null }) {
                         </td>
                       )
                     }
-                    return <td key={c} className="py-1.5 pr-3 text-slate-700">{cd?.labels?.[it[c]] || it[c] || '—'}</td>
+                    return <td key={c} className="py-1.5 pr-3 text-brand-ink">{cd?.labels?.[it[c]] || it[c] || '—'}</td>
                   })}
                   <td className="text-right whitespace-nowrap">
                     {emEdicao ? (
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => salvarEdicao(it._id)} className="text-emerald-600 hover:text-emerald-700" title="Salvar"><Check size={15} /></button>
-                        <button onClick={cancelarEdicao} className="text-slate-400 hover:text-brand-muted" title="Cancelar"><X size={15} /></button>
+                        <button onClick={cancelarEdicao} className="text-brand-muted hover:text-brand-muted" title="Cancelar"><X size={15} /></button>
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-2">
                         {editaveis.length > 0 && (
-                          <button onClick={() => iniciarEdicao(it)} className="text-slate-400 hover:text-indigo-600" title="Editar"><Pencil size={14} /></button>
+                          <button onClick={() => iniciarEdicao(it)} className="text-brand-muted hover:text-indigo-600" title="Editar"><Pencil size={14} /></button>
                         )}
                         {acaoExtra && acaoExtra(it)}
-                        <button onClick={() => alternarAtivo(it)} className={it.ativo === false ? 'text-slate-400 hover:text-emerald-600' : 'text-slate-400 hover:text-amber-600'} title={it.ativo === false ? 'Reativar' : 'Inativar'}>
+                        <button onClick={() => alternarAtivo(it)} className={it.ativo === false ? 'text-brand-muted hover:text-emerald-600' : 'text-brand-muted hover:text-amber-600'} title={it.ativo === false ? 'Reativar' : 'Inativar'}>
                           {it.ativo === false ? <Power size={14} /> : <PowerOff size={14} />}
                         </button>
                       </div>
@@ -240,7 +240,7 @@ function CrudLista({ api, campos, colunas, editaveis = [], acaoExtra = null }) {
               )
             })}
             {!carregando && itens.length === 0 && (
-              <tr><td colSpan={colunas.length + 1} className="py-4 text-center text-slate-400">Nenhum registro.</td></tr>
+              <tr><td colSpan={colunas.length + 1} className="py-4 text-center text-brand-muted">Nenhum registro.</td></tr>
             )}
           </tbody>
         </table>
@@ -276,7 +276,7 @@ function BotaoResetSenha({ usuario }) {
       <button
         onClick={disparar}
         disabled={estado === 'enviando'}
-        className="text-slate-400 hover:text-amber-600 disabled:opacity-50"
+        className="text-brand-muted hover:text-amber-600 disabled:opacity-50"
         title="Resetar senha / Reenviar convite por e-mail"
         aria-label="Resetar senha"
       >
@@ -327,7 +327,7 @@ function TecnicosPainel() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-xs text-brand-muted border-b border-slate-100">
+            <tr className="text-xs text-brand-muted border-b border-brand-line">
               {['Nome', 'Registro', 'Nº', 'UF', 'Limite (kW)'].map((c) => <th key={c} className="text-left py-1.5 pr-3">{c}</th>)}
               <th className="text-right">Ações</th>
             </tr>
@@ -335,15 +335,15 @@ function TecnicosPainel() {
           <tbody>
             {itens.map((it) => (
               <tr key={it._id} className={`border-b border-slate-50 ${it.ativo === false ? 'opacity-50' : ''}`}>
-                <td className="py-1.5 pr-3 text-slate-700">{it.nome || '—'}</td>
-                <td className="py-1.5 pr-3 text-slate-700">{it.tipo_registro || '—'}</td>
-                <td className="py-1.5 pr-3 text-slate-700">{it.registro || '—'}</td>
-                <td className="py-1.5 pr-3 text-slate-700">{it.uf || '—'}</td>
-                <td className="py-1.5 pr-3 text-slate-700">{it.potencia_max_kw ?? '—'}</td>
+                <td className="py-1.5 pr-3 text-brand-ink">{it.nome || '—'}</td>
+                <td className="py-1.5 pr-3 text-brand-ink">{it.tipo_registro || '—'}</td>
+                <td className="py-1.5 pr-3 text-brand-ink">{it.registro || '—'}</td>
+                <td className="py-1.5 pr-3 text-brand-ink">{it.uf || '—'}</td>
+                <td className="py-1.5 pr-3 text-brand-ink">{it.potencia_max_kw ?? '—'}</td>
                 <td className="text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
-                    <button onClick={() => setModal(it)} className="text-slate-400 hover:text-indigo-600" title="Editar"><Pencil size={14} /></button>
-                    <button onClick={() => alternarAtivo(it)} className={it.ativo === false ? 'text-slate-400 hover:text-emerald-600' : 'text-slate-400 hover:text-amber-600'} title={it.ativo === false ? 'Reativar' : 'Inativar'}>
+                    <button onClick={() => setModal(it)} className="text-brand-muted hover:text-indigo-600" title="Editar"><Pencil size={14} /></button>
+                    <button onClick={() => alternarAtivo(it)} className={it.ativo === false ? 'text-brand-muted hover:text-emerald-600' : 'text-brand-muted hover:text-amber-600'} title={it.ativo === false ? 'Reativar' : 'Inativar'}>
                       {it.ativo === false ? <Power size={14} /> : <PowerOff size={14} />}
                     </button>
                   </div>
@@ -351,7 +351,7 @@ function TecnicosPainel() {
               </tr>
             ))}
             {!carregando && itens.length === 0 && (
-              <tr><td colSpan={6} className="py-4 text-center text-slate-400">Nenhum técnico.</td></tr>
+              <tr><td colSpan={6} className="py-4 text-center text-brand-muted">Nenhum técnico.</td></tr>
             )}
           </tbody>
         </table>
@@ -394,12 +394,12 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-brand-line sticky top-0 bg-white">
           <h4 className="font-semibold text-brand-ink flex items-center gap-2"><HardHat size={16} className="text-indigo-600" />{novo ? 'Novo técnico' : `Editar — ${tecnico.nome || ''}`}</h4>
-          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
+          <button onClick={onFechar} className="text-brand-muted hover:text-brand-muted"><X size={18} /></button>
         </div>
 
         <div className="p-5 space-y-5">
           <div className="space-y-2">
-            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-slate-100 pb-1">Dados pessoais</h5>
+            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-brand-line pb-1">Dados pessoais</h5>
             <div className="grid grid-cols-2 gap-3">
               <Campo label="Nome *" k="nome" span={2} />
               <Campo label="Telefone" k="telefone" />
@@ -409,7 +409,7 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
           </div>
 
           <div className="space-y-2">
-            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-slate-100 pb-1">Registro profissional</h5>
+            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-brand-line pb-1">Registro profissional</h5>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] text-brand-muted block mb-0.5">Tipo de registro</label>
@@ -426,14 +426,14 @@ function TecnicoModal({ tecnico, onFechar, onSalvo }) {
           </div>
 
           <div className="space-y-2">
-            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-slate-100 pb-1">Atribuições</h5>
+            <h5 className="text-xs font-semibold text-brand-muted uppercase tracking-wide border-b border-brand-line pb-1">Atribuições</h5>
             <div className="grid grid-cols-2 gap-3">
               <Campo label="Potência máxima (kW)" k="potencia_max_kw" type="number" />
               <div>
                 <label className="text-[11px] text-brand-muted block mb-0.5">Especialidades</label>
                 <div className="flex gap-3 pt-1.5">
                   {ESPECIALIDADES.map((e) => (
-                    <label key={e} className="flex items-center gap-1 text-sm text-slate-700">
+                    <label key={e} className="flex items-center gap-1 text-sm text-brand-ink">
                       <input type="checkbox" checked={Array.isArray(t.especialidades) && t.especialidades.includes(e)} onChange={() => toggleEsp(e)} /> {e}
                     </label>
                   ))}

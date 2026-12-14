@@ -41,7 +41,7 @@ export default class ErrorBoundary extends React.Component {
               O restante do app continua funcionando. Você pode tentar recarregar esta página
               ou navegar para outra seção pelo menu lateral.
             </p>
-            <details className="text-left text-xs text-slate-400 mb-4 bg-brand-cream p-3 rounded">
+            <details className="text-left text-xs text-brand-muted mb-4 bg-brand-cream p-3 rounded">
               <summary className="cursor-pointer text-brand-muted font-medium">
                 Detalhes técnicos
               </summary>
@@ -58,7 +58,7 @@ export default class ErrorBoundary extends React.Component {
               </button>
               <button
                 onClick={() => window.location.href = '/dashboard'}
-                className="px-4 py-2 bg-slate-200 text-slate-700 rounded hover:bg-slate-300 text-sm font-medium"
+                className="px-4 py-2 bg-slate-200 text-brand-ink rounded hover:bg-slate-300 text-sm font-medium"
               >
                 Voltar ao Dashboard
               </button>

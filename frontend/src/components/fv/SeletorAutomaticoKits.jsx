@@ -154,7 +154,7 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
             <div className="space-y-2 text-sm">
               {orcamentos[selecionado]?.itens.map((item, i) => (
                 <div key={i} className="flex justify-between items-center p-2 border-b last:border-0">
-                  <span className="text-slate-700">{item.descricao}</span>
+                  <span className="text-brand-ink">{item.descricao}</span>
                   <div className="text-right">
                     <p className="font-semibold">R$ {item.valor.toLocaleString('pt-BR')}</p>
                     <p className="text-xs text-brand-muted">{item.percentual}%</p>
@@ -162,7 +162,7 @@ export default function SeletorAutomaticoKits({ potenciakWp, onSelecionarKit }) 
                 </div>
               ))}
 
-              <div className="mt-4 p-4 bg-slate-900 text-white rounded">
+              <div className="mt-4 p-4 bg-brand-deep text-white rounded">
                 <p className="text-sm opacity-75">TOTAL COM MARGEM</p>
                 <p className="text-3xl font-bold">
                   R$ {orcamentos[selecionado]?.total.toLocaleString('pt-BR')}

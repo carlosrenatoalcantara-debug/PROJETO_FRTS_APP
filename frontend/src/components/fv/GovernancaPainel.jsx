@@ -114,13 +114,13 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck size={18} className="text-brand-muted" />
-          <span className="text-sm font-semibold text-slate-700">Governança Técnica</span>
+          <span className="text-sm font-semibold text-brand-ink">Governança Técnica</span>
           <Badge cor={cfg.cor}>{cfg.label}</Badge>
           {gov.revisao_atual && (
-            <span className="text-xs text-slate-400 font-mono">Rev {gov.revisao_atual}</span>
+            <span className="text-xs text-brand-muted font-mono">Rev {gov.revisao_atual}</span>
           )}
         </div>
-        <span className="text-xs text-slate-400 font-mono">
+        <span className="text-xs text-brand-muted font-mono">
           {gov.engineering_version || ENGINEERING_VERSION}
         </span>
       </div>
@@ -137,7 +137,7 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
                 ? <><AlertTriangle size={13} className="text-orange-500" /> Divergência com catálogo</>
                 : <><CheckCircle size={13} className="text-emerald-500" /> Catálogo consistente</>}
             </span>
-            <button onClick={verificarDivergencia} className="text-slate-400 hover:text-brand-muted" title="Reverificar">
+            <button onClick={verificarDivergencia} className="text-brand-muted hover:text-brand-muted" title="Reverificar">
               <RefreshCw size={12} className={verificandoDiv ? 'animate-spin' : ''} />
             </button>
           </div>
@@ -189,9 +189,9 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
                 <div key={i} className="flex items-start gap-2 text-xs">
                   <span>{tc.icon}</span>
                   <div className="flex-1">
-                    <span className="text-slate-700">{h.descricao || tc.label}</span>
+                    <span className="text-brand-ink">{h.descricao || tc.label}</span>
                     {h.timestamp && (
-                      <span className="text-slate-400 ml-2">
+                      <span className="text-brand-muted ml-2">
                         {new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
                       </span>
                     )}
@@ -232,7 +232,7 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
       )}
 
       {/* Ações */}
-      <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
+      <div className="flex flex-wrap gap-2 pt-1 border-t border-brand-line">
         {!congelado ? (
           <>
             {/* P1-FV-FREEZE-TO-ENGINEERING-01: RASCUNHO → APROVADO → CONGELADO */}
@@ -248,7 +248,7 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
               Congelar Proposta
             </Button>
             {!aprovado && (
-              <span className="text-[11px] text-slate-400 self-center">
+              <span className="text-[11px] text-brand-muted self-center">
                 Aprove a proposta para liberar o congelamento.
               </span>
             )}
@@ -276,7 +276,7 @@ export default function GovernancaPainel({ projetoId, governanca, construirSnaps
       </div>
 
       {gov.congelado_em && (
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-brand-muted">
           Congelado em {new Date(gov.congelado_em).toLocaleString('pt-BR')}
           {gov.congelado_por ? ` por ${gov.congelado_por}` : ''}
         </p>

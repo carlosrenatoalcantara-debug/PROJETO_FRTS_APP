@@ -199,7 +199,7 @@ export default function ClienteGerenciamento() {
       <div className="flex items-center gap-4">
         <button
           onClick={() => navigate('/clientes')}
-          className="p-2 rounded-lg hover:bg-slate-100"
+          className="p-2 rounded-lg hover:bg-brand-subtle"
         >
           <ArrowLeft size={20} className="text-brand-muted" />
         </button>
@@ -285,7 +285,7 @@ export default function ClienteGerenciamento() {
                 dragAtivo ? 'border-blue-500 bg-blue-50' : 'border-brand-line'
               }`}
             >
-              <Upload size={32} className="mx-auto text-slate-400 mb-2" />
+              <Upload size={32} className="mx-auto text-brand-muted mb-2" />
               <p className="text-sm text-brand-muted">Arraste a conta (PDF ou imagem) aqui ou use o botão Anexar. Só os dados lidos ficam guardados — o arquivo não.</p>
             </div>
 
@@ -371,7 +371,7 @@ export default function ClienteGerenciamento() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100">
+                    <tr className="border-b border-brand-line">
                       <th className="text-left px-4 py-2">Nome</th>
                       <th className="text-left px-4 py-2">Data</th>
                       <th className="text-left px-4 py-2">Status</th>
@@ -394,7 +394,7 @@ export default function ClienteGerenciamento() {
                           <Badge cor="verde">{p.status || 'rascunho'}</Badge>
                         </td>
                         <td className="px-4 py-2 text-right whitespace-nowrap">
-                          <button type="button" className="mr-2 text-xs font-medium text-slate-700 underline"
+                          <button type="button" className="mr-2 text-xs font-medium text-brand-ink underline"
                             onClick={(e) => { e.stopPropagation(); navigate(`/fv/projetos/${p._id}`) }}>Ver / editar</button>
                           {/* Ampliação: projeto NOVO "Ampliação - …" com o sistema atual como existente
                               (congelado); o original fica intacto para consulta. */}
@@ -446,7 +446,7 @@ export default function ClienteGerenciamento() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100">
+                    <tr className="border-b border-brand-line">
                       <th className="text-left px-4 py-2">Nome</th>
                       <th className="text-left px-4 py-2">Data</th>
                       <th className="text-left px-4 py-2">Status</th>
@@ -485,7 +485,7 @@ export default function ClienteGerenciamento() {
               <h2 className="font-semibold text-brand-ink">Atualizar cliente</h2>
               <button
                 onClick={fecharModal}
-                className="p-1 rounded hover:bg-slate-100"
+                className="p-1 rounded hover:bg-brand-subtle"
               >
                 <X size={20} className="text-brand-muted" />
               </button>

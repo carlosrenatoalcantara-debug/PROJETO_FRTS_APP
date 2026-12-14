@@ -134,7 +134,7 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
                 <p className="text-xs text-brand-muted">{r}</p>
               </div>
               <p className={`text-lg font-bold ${cor}`}>{v}</p>
-              <p className="text-xs text-slate-400 mt-0.5">{sub}</p>
+              <p className="text-xs text-brand-muted mt-0.5">{sub}</p>
             </div>
           ))}
         </div>
@@ -159,7 +159,7 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
             <span>ROI em 25 anos: <strong className="text-brand-ink">{roi25Anos}%</strong></span>
             <span>Payback simples: <strong className="text-brand-ink">{paybackAnos} anos</strong></span>
           </div>
-          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-brand-subtle rounded-full overflow-hidden">
             <div className="h-full rounded-full transition-all"
               style={{
                 width: `${Math.min(100, (Number(paybackAnos) / 25) * 100)}%`,
@@ -167,7 +167,7 @@ export default function SimulacaoFinanceira({ financeiro, corPrimaria = '#f97316
               }}
             />
           </div>
-          <p className="text-xs text-slate-400">Barra = payback simples / vida útil (25 anos)</p>
+          <p className="text-xs text-brand-muted">Barra = payback simples / vida útil (25 anos)</p>
         </div>
 
         {/* Comparativo conta de luz */}

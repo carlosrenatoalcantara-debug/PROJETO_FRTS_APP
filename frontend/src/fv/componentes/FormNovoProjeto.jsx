@@ -27,7 +27,7 @@ const CAMPOS_CONTA = [
   ['cep', 'CEP', ''],
 ]
 const CONTA_VAZIA = Object.fromEntries(CAMPOS_CONTA.map(([k]) => [k, '']))
-const inp = 'mt-1 w-full rounded border border-slate-300 px-2 py-1'
+const inp = 'mt-1 w-full rounded border border-brand-line px-2 py-1'
 
 export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial = null, abertoInicial = false }) {
   const ctx = useProjetosOpcional()
@@ -115,7 +115,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
       >
         Novo projeto
       </button>
@@ -123,7 +123,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
   }
 
   return (
-    <form onSubmit={enviar} className="rounded border border-slate-300 bg-white p-4">
+    <form onSubmit={enviar} className="rounded border border-brand-line bg-white p-4">
       <h3 className="text-sm font-semibold text-brand-ink">Novo projeto FV</h3>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -161,7 +161,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
 
       {clienteId && enderecos?.length > 0 && (
         <fieldset className="mt-3 rounded border border-brand-line p-3" aria-label="Novo endereço da instalação">
-          <legend className="px-1 text-xs font-medium text-slate-700">Novo endereço da instalação</legend>
+          <legend className="px-1 text-xs font-medium text-brand-ink">Novo endereço da instalação</legend>
           <p className="text-xs text-brand-muted">
             Este cliente já tem projeto. Projeto novo é outro endereço com outra unidade consumidora.
             No mesmo endereço, use o botão <strong>Ampliar</strong> no projeto existente.
@@ -174,7 +174,7 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); lerConta(e.dataTransfer?.files?.[0]) }}
                 onPaste={(e) => { const f = e.clipboardData?.files?.[0]; if (f) { e.preventDefault(); lerConta(f) } }}
-                className="rounded border-2 border-dashed border-slate-300 p-3 text-center text-xs text-brand-muted focus:border-slate-500 focus:outline-none"
+                className="rounded border-2 border-dashed border-brand-line p-3 text-center text-xs text-brand-muted focus:border-slate-500 focus:outline-none"
               >
                 {lendo ? 'Lendo a conta…' : 'Arraste a conta de energia aqui, cole (Ctrl+V) ou '}
                 {!lendo && (
@@ -200,11 +200,11 @@ export default function FormNovoProjeto({ aoCriar, aoCancelar, clienteIdInicial 
 
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={enviando || lendo || (clienteId && enderecos === null)}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
           {enviando ? 'Criando…' : 'Criar projeto'}
         </button>
         <button type="button" onClick={() => { limpar(); aoCancelar?.() }}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream">
+          className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
           Cancelar
         </button>
       </div>

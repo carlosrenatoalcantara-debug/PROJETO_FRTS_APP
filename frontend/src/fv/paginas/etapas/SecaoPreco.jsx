@@ -171,7 +171,7 @@ export default function SecaoPreco() {
   const linhas = preco?.linhas ?? []
   const memoria = preco?.memoria ?? null
   const pctPolitica = politica?.pacote_pct ?? null
-  const entrada = 'mt-1 w-full rounded border border-slate-300 px-2 py-1'
+  const entrada = 'mt-1 w-full rounded border border-brand-line px-2 py-1'
 
   return (
     <section className="py-4">
@@ -213,7 +213,7 @@ export default function SecaoPreco() {
             onChange={(e) => editar('desconto', e.target.value)} className={entrada} />
         </label>
         {temComissao && (
-          <label className="flex items-end gap-2 pb-1.5 text-sm text-slate-700">
+          <label className="flex items-end gap-2 pb-1.5 text-sm text-brand-ink">
             <input type="checkbox" aria-label="Comissão" checked={comissaoAtiva}
               onChange={(e) => editar('comissao', e.target.checked)} className="h-4 w-4" />
             Comissão de venda ({pctTxt(politica.comissao_pct)})
@@ -228,7 +228,7 @@ export default function SecaoPreco() {
 
       {/* Visão do operador: inclui comissão e desconto. O cliente vê kit, estrutura,
           Forte Solar (com a comissão embutida), desconto e total. */}
-      <dl className="mt-4 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm" data-testid="linhas-preco">
+      <dl className="mt-4 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm" data-testid="linhas-preco">
         {politica === null && (
           <div className="px-4 py-2 text-xs text-brand-muted">Carregando preço e custos de Configurações…</div>
         )}
@@ -276,7 +276,7 @@ export default function SecaoPreco() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {podeEditar && <button type="button" onClick={salvar} disabled={!podeSalvar}
-          className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
           {salvando ? 'Salvando…' : 'Salvar orçamento'}
         </button>}
         {vigente && (

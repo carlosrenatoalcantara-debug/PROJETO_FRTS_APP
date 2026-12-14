@@ -22,7 +22,7 @@ function Indicador({ titulo, valor, sub, destaque }) {
   return (
     <div className={`rounded border p-4 ${destaque ? 'border-slate-900 bg-brand-cream' : 'border-brand-line bg-white'}`}>
       <p className="text-xs uppercase tracking-wide text-brand-muted">{titulo}</p>
-      <p className={`mt-1 text-xl font-semibold ${valor === '—' ? 'text-slate-400' : 'text-brand-ink'}`}>{valor}</p>
+      <p className={`mt-1 text-xl font-semibold ${valor === '—' ? 'text-brand-muted' : 'text-brand-ink'}`}>{valor}</p>
       {sub && <p className="mt-0.5 text-xs text-brand-muted">{sub}</p>}
     </div>
   )
@@ -159,9 +159,9 @@ export default function EtapaFinanceiro() {
               ['Horizonte', numero(premissas.horizonte_anos, ' anos')],
               ['Tarifa', premissas.tarifa_kwh == null ? '—' : `R$ ${premissas.tarifa_kwh}/kWh`],
             ].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 border-b border-slate-100 pb-1">
+              <div key={k} className="flex justify-between gap-4 border-b border-brand-line pb-1">
                 <dt className="text-brand-muted">{k}</dt>
-                <dd className={`font-medium ${v === '—' || String(v).startsWith('não') ? 'text-slate-400' : 'text-brand-ink'}`}>{v}</dd>
+                <dd className={`font-medium ${v === '—' || String(v).startsWith('não') ? 'text-brand-muted' : 'text-brand-ink'}`}>{v}</dd>
               </div>
             ))}
           </dl>
@@ -200,8 +200,8 @@ export default function EtapaFinanceiro() {
               </thead>
               <tbody>
                 {Object.entries(proveniencia).map(([campo, fonte]) => (
-                  <tr key={campo} className="border-b border-slate-100">
-                    <td className="py-2 text-slate-700">{CAMPO[campo] ?? campo}</td>
+                  <tr key={campo} className="border-b border-brand-line">
+                    <td className="py-2 text-brand-ink">{CAMPO[campo] ?? campo}</td>
                     <td className="py-2 font-mono text-xs text-brand-muted">
                       {fonte ?? <span className="text-amber-700">ausente</span>}
                     </td>
@@ -235,8 +235,8 @@ export default function EtapaFinanceiro() {
                 </thead>
                 <tbody>
                   {fluxoCaixa.map((l) => (
-                    <tr key={l.ano} className="border-b border-slate-100">
-                      <td className="py-1.5 text-slate-700">{l.ano}</td>
+                    <tr key={l.ano} className="border-b border-brand-line">
+                      <td className="py-1.5 text-brand-ink">{l.ano}</td>
                       <td className="py-1.5 text-right text-brand-ink">{moeda(l.economia_r)}</td>
                       <td className="py-1.5 text-right text-brand-muted">{moeda(l.valor_presente_r)}</td>
                     </tr>

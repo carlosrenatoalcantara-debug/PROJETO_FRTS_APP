@@ -38,14 +38,14 @@ function Obra({ projetoId, execucao, onSalvo }) {
       setMsg({ ok: true, texto: 'Salvo.' }); onSalvo()
     } catch (e) { setMsg({ ok: false, texto: e.message }) } finally { setSalvando(false) }
   }
-  const campo = 'mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm'
+  const campo = 'mt-0.5 rounded border border-brand-line px-2 py-1 text-sm'
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
       <div className="flex flex-col text-xs text-brand-muted">Início da obra
         <span className="mt-0.5 py-1 text-sm text-brand-ink" aria-label="Início da obra">
           {execucao?.inicio_em ? new Date(execucao.inicio_em).toLocaleDateString('pt-BR') : 'quando o Executivo for enviado ao instalador'}
         </span>
-        <span className="text-[11px] text-slate-400">= 1º envio do Executivo ao instalador</span>
+        <span className="text-[11px] text-brand-muted">= 1º envio do Executivo ao instalador</span>
       </div>
       <label className="flex flex-col text-xs text-brand-muted">Conclusão
         <input type="date" className={campo} value={fim} onChange={(e) => setFim(e.target.value)} aria-label="Conclusão da obra" />
@@ -53,7 +53,7 @@ function Obra({ projetoId, execucao, onSalvo }) {
       <label className="flex min-w-[16rem] flex-1 flex-col text-xs text-brand-muted">Observações
         <input className={campo} value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observações da obra" />
       </label>
-      <button type="button" onClick={salvar} disabled={salvando} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+      <button type="button" onClick={salvar} disabled={salvando} className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
         {salvando ? 'Salvando…' : 'Salvar'}
       </button>
       {msg && <p className={`w-full text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-700'}`} role={msg.ok ? 'status' : 'alert'}>{msg.texto}</p>}
@@ -75,12 +75,12 @@ function Comissionar({ projetoId, ativo, onFeito, onFechar }) {
       <div className="flex flex-wrap items-end gap-2 text-xs" aria-label={`Comissionar ${ativo.codigo}`}>
         {MEDIDAS.map(([k, r]) => (
           <label key={k} className="flex flex-col text-brand-muted">{r}
-            <input inputMode="decimal" className="mt-0.5 w-20 rounded border border-slate-300 px-2 py-1 text-sm" aria-label={r}
+            <input inputMode="decimal" className="mt-0.5 w-20 rounded border border-brand-line px-2 py-1 text-sm" aria-label={r}
               value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} />
           </label>
         ))}
         <label className="flex min-w-[12rem] flex-1 flex-col text-brand-muted">Observação
-          <input className="mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm" value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observação da medição" />
+          <input className="mt-0.5 rounded border border-brand-line px-2 py-1 text-sm" value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observação da medição" />
         </label>
         <button type="button" onClick={salvar} disabled={salvando} className="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {salvando ? 'Gravando…' : 'Gravar comissionamento'}
@@ -153,7 +153,7 @@ function AsBuiltDoc({ projetoId, doc, onFechar }) {
   }, [projetoId, doc._id])
   const conv = cheio?.ativos?.conversores ?? []
   return (
-    <div className="mt-3 rounded border border-slate-300 p-3" aria-label={`As-Built ${rev(doc.revisao)}`}>
+    <div className="mt-3 rounded border border-brand-line p-3" aria-label={`As-Built ${rev(doc.revisao)}`}>
       <div className="flex justify-between"><h4 className="text-sm font-semibold">As-Built {rev(doc.revisao)} · {dia(doc.emitido_em)}</h4>
         <button type="button" className="text-xs underline" onClick={onFechar}>fechar</button></div>
       {erro && <p className="text-sm text-red-700" role="alert">{erro}</p>}
@@ -172,7 +172,7 @@ function AsBuiltDoc({ projetoId, doc, onFechar }) {
               </tr>))}</tbody>
           </table>
           {cheio.unifilar_svg && <div className="mt-3 overflow-auto rounded border border-brand-line" aria-label="Unifilar do As-Built" dangerouslySetInnerHTML={{ __html: cheio.unifilar_svg }} />}
-          <p className="mt-2 break-all font-mono text-[10px] text-slate-400">hash {cheio.hash}</p>
+          <p className="mt-2 break-all font-mono text-[10px] text-brand-muted">hash {cheio.hash}</p>
         </>
       )}
     </div>
@@ -196,7 +196,7 @@ function ListaObra({ projetoId, lista, onMudou }) {
   const r = lista.resumo ?? {}
   return (
     <>
-      <p className="mt-1 text-sm text-slate-700">
+      <p className="mt-1 text-sm text-brand-ink">
         {lista.fechada
           ? <>Fechada em {dia(lista.fechada.em)} por {String(lista.fechada.por ?? '').replace(/^campo:/, '')}.</>
           : <>Aberta: o instalador ainda está ajustando{lista.atualizado_em ? ` (última mudança ${dia(lista.atualizado_em)})` : ''}.</>}
@@ -242,7 +242,7 @@ function AsBuilt({ projetoId, estado, onMudou }) {
         <ul className="mt-2 list-disc pl-5 text-sm text-amber-800" aria-label="Falta para o As-Built">{falta.map((f) => <li key={f}>{f}</li>)}</ul>
       )}
       <button type="button" onClick={emitir} disabled={emitindo || falta.length > 0}
-        className="mt-3 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+        className="mt-3 rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
         {emitindo ? 'Emitindo…' : `Emitir As-Built (${rev(proxima)})`}
       </button>
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}

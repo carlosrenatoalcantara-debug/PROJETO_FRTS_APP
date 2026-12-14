@@ -38,7 +38,7 @@ const CORES_SELECT_STATUS = {
   amarelo:  'bg-amber-100 text-amber-700',
   vermelho: 'bg-red-100 text-red-700',
   azul:     'bg-blue-100 text-blue-700',
-  cinza:    'bg-slate-100 text-brand-muted',
+  cinza:    'bg-brand-subtle text-brand-muted',
   laranja:  'bg-orange-100 text-orange-700',
 }
 
@@ -414,7 +414,7 @@ export default function ProjetosEVDetalhes() {
   }
 
   const linhaResumo = (label, valor, bold) => (
-    <div className={`flex justify-between text-sm ${bold ? 'font-bold border-t border-slate-300 pt-1' : ''}`}>
+    <div className={`flex justify-between text-sm ${bold ? 'font-bold border-t border-brand-line pt-1' : ''}`}>
       <span className={bold ? 'text-brand-ink' : 'text-brand-muted'}>{label}</span>
       <span className={`font-mono ${bold ? 'text-emerald-700' : ''}`}>{valor}</span>
     </div>
@@ -551,12 +551,12 @@ export default function ProjetosEVDetalhes() {
 
       {/* 6 · EQUIPAMENTOS */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Package size={16} className="text-blue-500" /> Equipamentos <span className="text-slate-400 font-normal text-sm">({brl(resumo.subtotal_equipamentos)})</span></h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Package size={16} className="text-blue-500" /> Equipamentos <span className="text-brand-muted font-normal text-sm">({brl(resumo.subtotal_equipamentos)})</span></h2></CardHeader>
         <CardBody>
-          {equipamentos.length === 0 ? <p className="text-slate-400 text-sm">Nenhum equipamento.</p> : (
-            <ul className="text-sm text-brand-muted divide-y divide-slate-100">
+          {equipamentos.length === 0 ? <p className="text-brand-muted text-sm">Nenhum equipamento.</p> : (
+            <ul className="text-sm text-brand-muted divide-y divide-brand-line">
               {equipamentos.map((it, i) => (
-                <li key={i} className="flex justify-between py-1"><span>{it.descricao} <span className="text-slate-400">· {it.quantidade} {it.unidade}</span></span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
+                <li key={i} className="flex justify-between py-1"><span>{it.descricao} <span className="text-brand-muted">· {it.quantidade} {it.unidade}</span></span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
               ))}
             </ul>
           )}
@@ -565,14 +565,14 @@ export default function ProjetosEVDetalhes() {
 
       {/* 7 · MATERIAIS — respeita o detalhamento (FEATURE-002 ITEM 3) */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Wrench size={16} className="text-blue-500" /> Materiais <span className="text-slate-400 font-normal text-sm">({brl(resumo.materiais_com_margem)})</span></h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Wrench size={16} className="text-blue-500" /> Materiais <span className="text-brand-muted font-normal text-sm">({brl(resumo.materiais_com_margem)})</span></h2></CardHeader>
         <CardBody>
           {!mostrarDetalhes ? (
-            <div className="flex justify-between text-sm text-slate-700"><span>Materiais</span><span className="font-mono font-semibold">{brl(resumo.materiais_com_margem)}</span></div>
-          ) : materiais.length === 0 ? <p className="text-slate-400 text-sm">Nenhum material.</p> : (
-            <ul className="text-sm text-brand-muted divide-y divide-slate-100">
+            <div className="flex justify-between text-sm text-brand-ink"><span>Materiais</span><span className="font-mono font-semibold">{brl(resumo.materiais_com_margem)}</span></div>
+          ) : materiais.length === 0 ? <p className="text-brand-muted text-sm">Nenhum material.</p> : (
+            <ul className="text-sm text-brand-muted divide-y divide-brand-line">
               {materiais.map((it, i) => (
-                <li key={i} className="flex justify-between py-1"><span>{it.descricao} <span className="text-slate-400">· {it.quantidade} {it.unidade}</span></span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
+                <li key={i} className="flex justify-between py-1"><span>{it.descricao} <span className="text-brand-muted">· {it.quantidade} {it.unidade}</span></span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
               ))}
             </ul>
           )}
@@ -581,10 +581,10 @@ export default function ProjetosEVDetalhes() {
 
       {/* 8 · SERVIÇOS */}
       <Card>
-        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Wrench size={16} className="text-blue-500" /> Serviços <span className="text-slate-400 font-normal text-sm">({brl(resumo.subtotal_servicos)})</span></h2></CardHeader>
+        <CardHeader><h2 className="flex items-center gap-2 font-semibold text-brand-ink"><Wrench size={16} className="text-blue-500" /> Serviços <span className="text-brand-muted font-normal text-sm">({brl(resumo.subtotal_servicos)})</span></h2></CardHeader>
         <CardBody>
-          {servicos.length === 0 ? <p className="text-slate-400 text-sm">Nenhum serviço.</p> : (
-            <ul className="text-sm text-brand-muted divide-y divide-slate-100">
+          {servicos.length === 0 ? <p className="text-brand-muted text-sm">Nenhum serviço.</p> : (
+            <ul className="text-sm text-brand-muted divide-y divide-brand-line">
               {servicos.map((it, i) => (
                 <li key={i} className="flex justify-between py-1"><span>{it.descricao}</span><span className="font-mono">{brl(subtotalItem(it))}</span></li>
               ))}
@@ -626,7 +626,7 @@ export default function ProjetosEVDetalhes() {
           {unifilarSVG ? (
             <div className="border border-brand-line rounded-lg overflow-auto bg-white" style={{ maxHeight: 520 }}
               dangerouslySetInnerHTML={{ __html: unifilarSVG }} />
-          ) : <p className="text-slate-400 text-sm">Unifilar indisponível.</p>}
+          ) : <p className="text-brand-muted text-sm">Unifilar indisponível.</p>}
         </CardBody>
       </Card>
 
@@ -639,7 +639,7 @@ export default function ProjetosEVDetalhes() {
               <h2 className="text-xl font-bold text-brand-ink">Editor de Diagrama Técnico</h2>
               <button
                 onClick={fecharEditorDiagrama}
-                className="p-1 hover:bg-slate-100 rounded-lg transition-colors"
+                className="p-1 hover:bg-brand-subtle rounded-lg transition-colors"
                 title="Fechar editor"
               >
                 <X size={24} className="text-brand-muted" />

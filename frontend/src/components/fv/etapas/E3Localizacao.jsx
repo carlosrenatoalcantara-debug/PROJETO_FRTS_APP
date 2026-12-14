@@ -106,7 +106,7 @@ export default function E3Localizacao() {
 
       {/* Busca */}
       <div className="space-y-2">
-        <label className="text-sm font-medium text-slate-700">Endereço completo</label>
+        <label className="text-sm font-medium text-brand-ink">Endereço completo</label>
         <div className="flex gap-2">
           <input
             type="text"
@@ -114,7 +114,7 @@ export default function E3Localizacao() {
             value={loc.endereco}
             onChange={e => { set('endereco', e.target.value); set('lat', null); set('lon', null) }}
             onKeyDown={e => e.key === 'Enter' && buscarEndereco()}
-            className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300
+            className="flex-1 px-3 py-2 text-sm rounded-lg border border-brand-line
                        focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
           <Button
@@ -168,7 +168,7 @@ export default function E3Localizacao() {
 
           {/* Lat/lon manual override */}
           <details className="text-sm">
-            <summary className="cursor-pointer text-brand-muted hover:text-slate-700">
+            <summary className="cursor-pointer text-brand-muted hover:text-brand-ink">
               Ajustar coordenadas manualmente
             </summary>
             <div className="grid grid-cols-2 gap-3 mt-3">

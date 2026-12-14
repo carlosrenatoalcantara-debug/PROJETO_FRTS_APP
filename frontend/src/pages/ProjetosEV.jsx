@@ -105,7 +105,7 @@ export default function ProjetosEV() {
       <Card>
         <CardHeader>
           <h2 className="font-semibold text-brand-ink">
-            Projetos Elétrico-Veicular <span className="text-slate-400 font-normal text-sm ml-1">({projetos.length})</span>
+            Projetos Elétrico-Veicular <span className="text-brand-muted font-normal text-sm ml-1">({projetos.length})</span>
           </h2>
         </CardHeader>
         <CardBody className="p-0">
@@ -140,7 +140,7 @@ export default function ProjetosEV() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
+                  <tr className="border-b border-brand-line">
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Projeto</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Cliente</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider hidden md:table-cell">Pontos</th>
@@ -187,7 +187,7 @@ export default function ProjetosEV() {
                               onClick={() => excluirProjeto(p)}
                               disabled={excluindoId === p._id}
                               title="Excluir projeto"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                              className="p-1.5 rounded-lg text-brand-muted hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
                             >
                               <Trash2 size={16} />
                             </button>

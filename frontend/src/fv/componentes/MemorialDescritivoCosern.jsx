@@ -122,7 +122,7 @@ export default function MemorialDescritivoCosern({ projetoId }) {
         <div className="flex gap-2 text-xs">
           <button type="button" className="underline" onClick={carregar}>atualizar</button>
           {m && <button type="button" className="underline" onClick={() => setAberto((x) => !x)}>{aberto ? 'ocultar' : 'ver documento'}</button>}
-          {m && <button type="button" className="rounded bg-slate-900 px-2 py-1 font-medium text-white" onClick={imprimir}>Imprimir / PDF</button>}
+          {m && <button type="button" className="rounded bg-brand-deep px-2 py-1 font-medium text-white" onClick={imprimir}>Imprimir / PDF</button>}
         </div>
       </div>
       {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}

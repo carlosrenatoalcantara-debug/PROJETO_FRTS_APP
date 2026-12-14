@@ -100,7 +100,7 @@ export default function OpcoesDoOrcamento({ formulario }) {
               <div className="flex items-start gap-3 p-4">
                 <button type="button" onClick={alternar} aria-expanded={expandida}
                   aria-label={`${expandida ? 'Fechar' : 'Abrir'} ${rotulo}`}
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-700 hover:bg-brand-cream">
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-brand-line text-brand-ink hover:bg-brand-cream">
                   <span aria-hidden className={`inline-block transition-transform ${expandida ? 'rotate-180' : ''}`}>▾</span>
                 </button>
                 <div className="min-w-0 flex-1">
@@ -147,7 +147,7 @@ export default function OpcoesDoOrcamento({ formulario }) {
               {excluindo.ocupado ? 'Excluindo…' : 'Excluir opção'}
             </button>
             <button type="button" onClick={() => setExcluindo(null)} disabled={excluindo.ocupado}
-              className="rounded border border-slate-300 bg-white px-3 py-1 text-brand-ink hover:bg-brand-cream">
+              className="rounded border border-brand-line bg-white px-3 py-1 text-brand-ink hover:bg-brand-cream">
               Cancelar
             </button>
           </div>
@@ -157,7 +157,7 @@ export default function OpcoesDoOrcamento({ formulario }) {
 
       <div className="mt-4">
         <button type="button" onClick={novaOpcao} disabled={criando}
-          className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream disabled:text-slate-400">
+          className="rounded border border-brand-line bg-white px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream disabled:text-brand-muted">
           {criando ? 'Criando…' : '+ Nova opção'}
         </button>
         <p className="mt-1 text-xs text-brand-muted">

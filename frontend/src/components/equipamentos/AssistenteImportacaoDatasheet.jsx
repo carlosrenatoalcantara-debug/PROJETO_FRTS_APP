@@ -158,7 +158,7 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
         {/* Cabeçalho */}
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <h2 className="font-semibold text-brand-ink">Importação Assistida de Datasheet</h2>
-          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
+          <button onClick={onFechar} className="text-brand-muted hover:text-brand-muted"><X size={18} /></button>
         </div>
 
         <div className="p-5 overflow-auto">
@@ -168,8 +168,8 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
 
           {/* ── FASE UPLOAD ── */}
           {fase === 'upload' && (
-            <label className="block border-2 border-dashed border-slate-300 rounded-lg p-10 text-center cursor-pointer hover:bg-brand-cream">
-              <Upload size={28} className="mx-auto text-slate-400 mb-2" />
+            <label className="block border-2 border-dashed border-brand-line rounded-lg p-10 text-center cursor-pointer hover:bg-brand-cream">
+              <Upload size={28} className="mx-auto text-brand-muted mb-2" />
               <p className="text-sm text-brand-muted">{carregando ? 'Extraindo modelos…' : 'Envie o datasheet (PDF)'}</p>
               <input type="file" accept="application/pdf" className="hidden" onChange={aoSelecionarArquivo} disabled={carregando} />
             </label>
@@ -178,14 +178,14 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
           {/* ── FASE CONFIRMAR ── */}
           {fase === 'confirmar' && (
             <div className="text-center py-4">
-              <p className="text-sm text-brand-muted mb-1">Fabricante: <strong>{fabricante}</strong> {provider && <span className="text-xs text-slate-400">· via {provider}</span>}</p>
+              <p className="text-sm text-brand-muted mb-1">Fabricante: <strong>{fabricante}</strong> {provider && <span className="text-xs text-brand-muted">· via {provider}</span>}</p>
               <p className="text-lg font-semibold text-brand-ink mb-3">Encontramos {itens.length} modelo(s) neste datasheet</p>
-              <ul className="inline-block text-left text-sm text-slate-700 mb-5 space-y-1">
+              <ul className="inline-block text-left text-sm text-brand-ink mb-5 space-y-1">
                 {itens.map((it, i) => <li key={i}>• {it.modelo}</li>)}
               </ul>
               <p className="text-sm text-brand-muted mb-4">Deseja iniciar a importação assistida?</p>
               <div className="flex gap-2 justify-center">
-                <button onClick={onFechar} className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-brand-cream">Cancelar</button>
+                <button onClick={onFechar} className="px-4 py-2 text-sm border border-brand-line rounded-lg hover:bg-brand-cream">Cancelar</button>
                 <button onClick={() => setFase('assistente')} className="px-4 py-2 text-sm bg-brand-forest text-white rounded-lg hover:bg-brand-forestHover">Iniciar</button>
               </div>
             </div>
@@ -201,12 +201,12 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
                 </span>
               </div>
               <h3 className="text-lg font-bold text-brand-ink mb-1">{itens[indice].modelo}</h3>
-              <p className="text-xs text-slate-400 mb-3">{itens[indice].fabricante}</p>
+              <p className="text-xs text-brand-muted mb-3">{itens[indice].fabricante}</p>
 
               {/* Alerta de qualidade da extração */}
               <div className="mb-3 p-3 rounded-lg bg-brand-cream border border-brand-line">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold text-slate-700">Qualidade da extração</span>
+                  <span className="text-xs font-semibold text-brand-ink">Qualidade da extração</span>
                   <span className={`text-sm font-bold ${qualidade.percentual >= 80 ? 'text-emerald-600' : qualidade.percentual >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{qualidade.percentual}%</span>
                 </div>
                 <div className="flex gap-4 text-xs">
@@ -264,11 +264,11 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
 
               <div className="flex items-center justify-between gap-2 mt-5 pt-4 border-t">
                 <button onClick={voltar} disabled={indice === 0 || carregando}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg hover:bg-brand-cream disabled:opacity-40 flex items-center gap-1">
+                  className="px-3 py-2 text-sm border border-brand-line rounded-lg hover:bg-brand-cream disabled:opacity-40 flex items-center gap-1">
                   <ChevronLeft size={15} /> Voltar
                 </button>
                 <button onClick={ignorarModelo} disabled={carregando}
-                  className="px-3 py-2 text-sm text-brand-muted hover:bg-slate-100 rounded-lg flex items-center gap-1">
+                  className="px-3 py-2 text-sm text-brand-muted hover:bg-brand-subtle rounded-lg flex items-center gap-1">
                   <SkipForward size={15} /> Ignorar Modelo
                 </button>
                 <button onClick={salvarEProximo} disabled={carregando || !qualidade.podeSalvar}
@@ -288,10 +288,10 @@ export default function AssistenteImportacaoDatasheet({ tipoEquipamento = 'inver
                 {resultados.sort((a, b) => a.indice - b.indice).map(r => (
                   <li key={r.indice} className="flex items-center gap-2 text-sm">
                     {r.status === 'salvo' && <CheckCircle size={15} className="text-emerald-500" />}
-                    {r.status === 'ignorado' && <SkipForward size={15} className="text-slate-400" />}
+                    {r.status === 'ignorado' && <SkipForward size={15} className="text-brand-muted" />}
                     {r.status === 'erro' && <AlertCircle size={15} className="text-red-500" />}
-                    <span className={r.status === 'ignorado' ? 'text-slate-400' : 'text-brand-ink'}>{r.modelo}</span>
-                    {r.status === 'salvo' && <span className="text-xs text-slate-400">· {r.percentual}%</span>}
+                    <span className={r.status === 'ignorado' ? 'text-brand-muted' : 'text-brand-ink'}>{r.modelo}</span>
+                    {r.status === 'salvo' && <span className="text-xs text-brand-muted">· {r.percentual}%</span>}
                   </li>
                 ))}
               </ul>

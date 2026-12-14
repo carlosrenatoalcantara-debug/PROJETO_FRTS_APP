@@ -50,7 +50,7 @@ export default function CampoPublico() {
       <header className="rounded border border-brand-line bg-white p-4">
         <p className="text-xs uppercase tracking-wide text-brand-muted">Forte Solar · Projeto Executivo {rev(p.revisao)}</p>
         <h1 className="text-lg font-semibold text-brand-ink">{p.obra.nome}</h1>
-        <p className="text-sm text-slate-700">{[p.obra.endereco, p.obra.cidade].filter(Boolean).join(' — ')}</p>
+        <p className="text-sm text-brand-ink">{[p.obra.endereco, p.obra.cidade].filter(Boolean).join(' — ')}</p>
         {p.obra.latitude && p.obra.longitude && (
           <a className="text-xs text-sky-700 underline" target="_blank" rel="noreferrer"
             href={`https://www.google.com/maps?q=${p.obra.latitude},${p.obra.longitude}`}>abrir no mapa</a>
@@ -81,7 +81,7 @@ export default function CampoPublico() {
             {!parecer.confirmado && <p className="text-xs text-amber-800">Dados ainda não conferidos pela engenharia.</p>}
             <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
               {Object.entries(parecer.dados).map(([k, v]) => (
-                <div key={k} className="flex justify-between border-b border-slate-100 py-1"><dt className="text-brand-muted">{rotulo(k)}</dt><dd className="font-medium">{String(v)}</dd></div>
+                <div key={k} className="flex justify-between border-b border-brand-line py-1"><dt className="text-brand-muted">{rotulo(k)}</dt><dd className="font-medium">{String(v)}</dd></div>
               ))}
             </dl>
           </div>
@@ -96,7 +96,7 @@ export default function CampoPublico() {
         {p.memorial_calculo ? <MemorialCalculo congelado={p.memorial_calculo} /> : <p className="text-sm text-brand-muted">Indisponível.</p>}
       </Secao>
 
-      <p className="mt-4 break-all text-center font-mono text-[10px] text-slate-400">{rev(p.revisao)} · hash {p.hash}</p>
+      <p className="mt-4 break-all text-center font-mono text-[10px] text-brand-muted">{rev(p.revisao)} · hash {p.hash}</p>
     </main>
   )
 }

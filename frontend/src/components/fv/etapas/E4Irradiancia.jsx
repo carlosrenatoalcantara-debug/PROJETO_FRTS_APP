@@ -97,11 +97,11 @@ export default function E4Irradiancia() {
           {mediaAnual == null
             ? 'Nenhuma fonte aplicada ainda'
             : <>Dados de irradiância via{' '}
-                <span className="font-medium text-slate-700" data-testid="fonte-aplicada">
+                <span className="font-medium text-brand-ink" data-testid="fonte-aplicada">
                   {irradiancia.fonte === 'cresesb' ? 'INPE/CRESESB'
                     : irradiancia.fonte === 'nasa' ? 'NASA POWER' : 'fonte não registrada'}
                 </span></>}{' '}para{' '}
-          <span className="font-medium text-slate-700">
+          <span className="font-medium text-brand-ink">
             {localizacao.cidadeEstado || `${localizacao.lat?.toFixed(4)}, ${localizacao.lon?.toFixed(4)}`}
           </span>
         </p>
@@ -122,12 +122,12 @@ export default function E4Irradiancia() {
                 onClick={() => escolherFonte(f.id)}
                 className={[
                   'text-left p-3 rounded-xl border transition-all flex items-start gap-3',
-                  ativo ? 'border-amber-400 bg-amber-50 ring-1 ring-amber-300' : 'border-brand-line bg-white hover:border-slate-300',
+                  ativo ? 'border-amber-400 bg-amber-50 ring-1 ring-amber-300' : 'border-brand-line bg-white hover:border-brand-line',
                 ].join(' ')}
               >
                 <span className={[
                   'mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center',
-                  ativo ? 'border-amber-500' : 'border-slate-300',
+                  ativo ? 'border-amber-500' : 'border-brand-line',
                 ].join(' ')}>
                   {ativo && <span className="w-2 h-2 rounded-full bg-amber-500" />}
                 </span>
@@ -139,11 +139,11 @@ export default function E4Irradiancia() {
             )
           })}
         </div>
-        <div className="flex items-start gap-2 mt-2 text-xs text-slate-400">
+        <div className="flex items-start gap-2 mt-2 text-xs text-brand-muted">
           <Info size={13} className="shrink-0 mt-0.5" />
           <span>
             {fonteEscolhida === 'nasa'
-              ? <>NASA POWER — parâmetro <code className="bg-slate-100 px-1 rounded">ALLSKY_SFC_SW_DWN</code> (irradiância global horizontal).</>
+              ? <>NASA POWER — parâmetro <code className="bg-brand-subtle px-1 rounded">ALLSKY_SFC_SW_DWN</code> (irradiância global horizontal).</>
               : cresesb.valor === null
                 ? <>INPE/CRESESB — sem dado para este local.</>
                 : <>INPE/CRESESB — {cresesb.rotulo}: {cresesb.valor} kWh/m²/dia (só média anual, sem série mensal).</>}
@@ -221,12 +221,12 @@ export default function E4Irradiancia() {
                           title={`${m.mes}: ${m.valor} kWh/m²/dia`}
                         />
                       </div>
-                      <span className="text-[9px] text-slate-400 leading-none">{m.mes}</span>
+                      <span className="text-[9px] text-brand-muted leading-none">{m.mes}</span>
                     </div>
                   )
                 })}
               </div>
-              <p className="text-[10px] text-slate-400 mt-2 text-center">
+              <p className="text-[10px] text-brand-muted mt-2 text-center">
                 Barras em amarelo = acima da média anual
               </p>
             </div>

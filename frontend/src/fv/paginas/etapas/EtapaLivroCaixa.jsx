@@ -37,7 +37,7 @@ function Cartao({ titulo, previsto, realizado, tom = 'slate', testid }) {
   )
 }
 
-const campo = 'rounded border border-slate-300 bg-white px-1.5 py-1 text-xs text-brand-ink'
+const campo = 'rounded border border-brand-line bg-white px-1.5 py-1 text-xs text-brand-ink'
 const rotuloCampo = 'flex flex-col gap-0.5 text-[11px] text-brand-muted'
 
 function FormRealizar({ l, ocupado, aoSalvar, aoFechar }) {
@@ -79,7 +79,7 @@ function FormEstorno({ ocupado, aoSalvar, aoFechar, id }) {
 function Linha({ l, rotuloCat, podeEditar, podeAprovar, aberto, setAberto, ocupado, acao }) {
   const anulado = l.estornado || l.origem === 'estorno'
   return (
-    <li className={`border-b border-slate-100 py-2 last:border-0 ${anulado ? 'opacity-60' : ''}`} data-testid={`lanc-${l._id}`}>
+    <li className={`border-b border-brand-line py-2 last:border-0 ${anulado ? 'opacity-60' : ''}`} data-testid={`lanc-${l._id}`}>
       <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 md:grid-cols-[5.5rem_1fr_8rem_7rem_auto] md:items-center">
         <span className="order-3 text-[11px] text-brand-muted md:order-none">{l.data ? dataDoFato(l.data) : 'sem data'}</span>
         <span className="min-w-0">
@@ -92,14 +92,14 @@ function Linha({ l, rotuloCat, podeEditar, podeAprovar, aberto, setAberto, ocupa
         <span className={`text-right text-sm font-medium ${l.valor_r < 0 ? 'text-red-700' : 'text-brand-ink'}`}>{brl(l.valor_r)}</span>
         <span className="order-4 text-right md:order-none">
           <span className={`rounded-full px-2 py-0.5 text-[11px] ${l.situacao === 'realizado'
-            ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-brand-muted'}`}>
+            ? 'bg-emerald-100 text-emerald-800' : 'bg-brand-subtle text-brand-muted'}`}>
             {l.estornado ? 'estornado' : l.situacao}
           </span>
         </span>
         <span className="order-5 col-span-2 flex justify-end gap-1 md:order-none md:col-span-1">
           {!anulado && l.situacao === 'previsto' && podeEditar && (
             <button type="button" onClick={() => setAberto(aberto === `r:${l._id}` ? null : `r:${l._id}`)}
-              className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-brand-cream">Realizar</button>
+              className="rounded border border-brand-line px-2 py-0.5 text-[11px] text-brand-ink hover:bg-brand-cream">Realizar</button>
           )}
           {!anulado && podeAprovar && (
             <button type="button" onClick={() => setAberto(aberto === `e:${l._id}` ? null : `e:${l._id}`)}
@@ -142,13 +142,13 @@ function NovoLancamento({ categorias, ocupado, aoSalvar, aoFechar }) {
       <label className={rotuloCampo}>Passo do Financeiro<select value={f.passo_trilha} onChange={set('passo_trilha')} className={campo}>
         <option value="">—</option>{passos.map((p) => <option key={p} value={p}>{ROTULO_PASSO[p]}</option>)}</select></label>
       {f.tipo === 'despesa' && (
-        <label className="flex items-center gap-1.5 self-end text-[11px] text-slate-700">
+        <label className="flex items-center gap-1.5 self-end text-[11px] text-brand-ink">
           <input type="checkbox" checked={f.fora_do_caixa} onChange={set('fora_do_caixa')} />Pago direto ao distribuidor
         </label>
       )}
       <div className="col-span-2 flex justify-end gap-2 md:col-span-4">
         <button type="button" onClick={aoFechar} className="rounded px-3 py-1 text-xs text-brand-muted hover:bg-white">Cancelar</button>
-        <button type="button" disabled={ocupado || !f.valor_r} className="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white disabled:bg-slate-400"
+        <button type="button" disabled={ocupado || !f.valor_r} className="rounded bg-brand-deep px-3 py-1 text-xs font-medium text-white disabled:bg-slate-400"
           onClick={() => aoSalvar({
             ...f, valor_r: lerValor(f.valor_r),
             data: f.data || null, passo_trilha: f.passo_trilha || null,
@@ -184,7 +184,7 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
               <label className={`${rotuloCampo} min-w-[10rem] flex-1`}>Motivo da rejeição
                 <input value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} className={campo} /></label>
               <button type="button" disabled={ocupado || !motivo.trim()} onClick={() => acao(() => decidirQuitacaoCaixa(projetoId, pendente.id, false, motivo.trim()))}
-                className="rounded border border-red-300 bg-white px-2 py-1 text-red-700 disabled:text-slate-400">Rejeitar</button>
+                className="rounded border border-red-300 bg-white px-2 py-1 text-red-700 disabled:text-brand-muted">Rejeitar</button>
             </div>
           )}
         </div>
@@ -197,7 +197,7 @@ function Quitacao({ caixa, projetoId, podeEditar, podeAprovar, ocupado, acao }) 
           <label className={rotuloCampo}>Total acordado (R$)<input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={`${campo} w-32`} /></label>
           <label className={rotuloCampo}>Data<input type="date" max={hojeLocal()} value={data} onChange={(e) => setData(e.target.value)} className={campo} /></label>
           <label className={`${rotuloCampo} min-w-[10rem] flex-1`}>Observação<input value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)} className={campo} /></label>
-          <button type="button" disabled={ocupado || !valor} className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white disabled:bg-slate-400"
+          <button type="button" disabled={ocupado || !valor} className="rounded bg-brand-deep px-2 py-1 text-xs font-medium text-white disabled:bg-slate-400"
             onClick={() => acao(() => pedirQuitacaoCaixa(projetoId, {
               valor_acordado_r: lerValor(valor), data, observacao: obs || null,
             }))}>Pedir aprovação</button>
@@ -295,7 +295,7 @@ export default function EtapaLivroCaixa() {
                 data-testid="gerar-previsto">Gerar previsto do orçamento</button>
             )}
             <button type="button" onClick={() => setNovo((v) => !v)}
-              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-brand-cream">
+              className="rounded border border-brand-line bg-white px-3 py-1.5 text-xs font-medium text-brand-ink hover:bg-brand-cream">
               Novo lançamento
             </button>
           </div>

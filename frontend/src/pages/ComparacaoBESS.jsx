@@ -111,11 +111,11 @@ export default function ComparacaoBESS() {
               placeholder="Ex: 1000"
             />
             <div>
-              <label className="text-sm font-semibold text-slate-700 block mb-1">Modo</label>
+              <label className="text-sm font-semibold text-brand-ink block mb-1">Modo</label>
               <select
                 value={modo}
                 onChange={e => setModo(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="w-full px-3 py-2 rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
               >
                 <option value="economia">Economia</option>
                 <option value="backup">Backup</option>

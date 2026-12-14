@@ -80,7 +80,7 @@ export default function AlertCenter() {
           )}
         </h1>
         <button onClick={() => carregar()} disabled={carregando}
-          className="text-sm text-brand-muted hover:text-slate-700 flex items-center gap-1">
+          className="text-sm text-brand-muted hover:text-brand-ink flex items-center gap-1">
           {carregando ? <Loader size={13} className="animate-spin" /> : <RefreshCw size={13} />} Atualizar
         </button>
       </div>
@@ -117,7 +117,7 @@ export default function AlertCenter() {
           { rotulo: 'Doc. faltantes',       valor: cards.documentos_faltantes,   cor: 'bg-violet-50 text-violet-700' },
           { rotulo: 'Faturas inconsist.',   valor: cards.faturas_inconsistentes, cor: 'bg-blue-50 text-blue-700' },
         ].map(c => (
-          <div key={c.rotulo} className={`px-3 py-2 rounded border border-slate-100 ${c.cor}`}>
+          <div key={c.rotulo} className={`px-3 py-2 rounded border border-brand-line ${c.cor}`}>
             <p className="text-[11px]">{c.rotulo}</p>
             <p className="text-lg font-bold">{c.valor ?? '—'}</p>
           </div>
@@ -138,7 +138,7 @@ export default function AlertCenter() {
               <label className="text-[11px] text-brand-muted block mb-0.5">Busca livre</label>
               <input value={filtros.q} onChange={e => setFiltros(f => ({ ...f, q: e.target.value }))}
                 placeholder="filtrar por título/descrição"
-                className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                className="w-full px-2 py-1.5 border border-brand-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             </div>
           </div>
         </CardBody>
@@ -155,7 +155,7 @@ export default function AlertCenter() {
               ✓ Nenhum alerta encontrado com os filtros atuais.
             </p>
           )}
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-brand-line">
             {(dados?.itens || []).map(a => {
               const cfg = SEV_CONFIG[a.severidade] || SEV_CONFIG.info
               const Ic = cfg.icone
@@ -168,7 +168,7 @@ export default function AlertCenter() {
                         <p className="text-sm font-semibold text-brand-ink truncate">{a.titulo}</p>
                         <div className="flex items-center gap-1 text-[10px] shrink-0">
                           <span className={`px-1.5 py-0.5 rounded ${cfg.cor.split(' ').slice(0, 2).join(' ')}`}>{cfg.label}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-brand-muted">{ORIGEM_LABEL[a.origem] || a.origem}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-brand-subtle text-brand-muted">{ORIGEM_LABEL[a.origem] || a.origem}</span>
                           {a.status === 'resolvido' && <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">resolvido</span>}
                           {a.status === 'arquivado' && <span className="px-1.5 py-0.5 rounded bg-slate-200 text-brand-muted">arquivado</span>}
                         </div>
@@ -180,7 +180,7 @@ export default function AlertCenter() {
                       {a.observacao && (
                         <p className="text-[11px] text-brand-muted mt-0.5">📝 {a.observacao}</p>
                       )}
-                      <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                      <div className="flex items-center gap-2 mt-1 text-[10px] text-brand-muted">
                         <span>{a.data ? new Date(a.data).toLocaleDateString('pt-BR') : ''}</span>
                         {a.link && (
                           <button onClick={() => nav(a.link)} className="text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5">
@@ -197,7 +197,7 @@ export default function AlertCenter() {
                             <CheckCircle size={11} /> Resolver
                           </button>
                           <button onClick={() => setAcaoModal({ alerta: a, tipo: 'arquivar' })}
-                            className="text-xs px-2 py-1 text-brand-muted hover:bg-slate-100 rounded flex items-center gap-1">
+                            className="text-xs px-2 py-1 text-brand-muted hover:bg-brand-subtle rounded flex items-center gap-1">
                             <Archive size={11} /> Arquivar
                           </button>
                         </>
@@ -235,7 +235,7 @@ function FiltroSelect({ rotulo, valor, onChange, opcoes }) {
     <div>
       <label className="text-[11px] text-brand-muted block mb-0.5">{rotulo}</label>
       <select value={valor} onChange={e => onChange(e.target.value)}
-        className="px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
+        className="px-2 py-1.5 border border-brand-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
         {opcoes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </div>
@@ -250,14 +250,14 @@ function ModalAcao({ alerta, tipo, onFechar, onConfirmar }) {
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
         <div className="px-5 py-3 border-b border-brand-line flex items-center justify-between">
           <h4 className="font-semibold text-brand-ink">{titulo}</h4>
-          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
+          <button onClick={onFechar} className="text-brand-muted hover:text-brand-muted"><X size={18} /></button>
         </div>
         <div className="p-5 space-y-3 text-sm">
-          <p className="text-slate-700"><strong>{alerta.titulo}</strong></p>
+          <p className="text-brand-ink"><strong>{alerta.titulo}</strong></p>
           <p className="text-xs text-brand-muted">{alerta.descricao}</p>
           <textarea value={obs} onChange={e => setObs(e.target.value)}
             placeholder="Observação (opcional)"
-            className="w-full h-20 px-2 py-1.5 border border-slate-300 rounded text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+            className="w-full h-20 px-2 py-1.5 border border-brand-line rounded text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-forest" />
         </div>
         <div className="px-5 py-3 border-t border-brand-line flex justify-end gap-2">
           <button onClick={onFechar} className="px-3 py-1.5 text-sm text-brand-muted hover:text-brand-ink">Cancelar</button>

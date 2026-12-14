@@ -189,7 +189,7 @@ export default function LayoutTelhado({ projetoId, onSave }) {
         <LoadScript googleMapsApiKey={API_KEY} libraries={['places']}>
           <div className="space-y-3">
             <div>
-              <label className="text-sm font-semibold text-slate-700 block mb-1">Endereco</label>
+              <label className="text-sm font-semibold text-brand-ink block mb-1">Endereco</label>
               <div className="flex gap-2">
                 <StandaloneSearchBox
                   onLoad={ref => (searchBoxRef.current = ref)}
@@ -203,7 +203,7 @@ export default function LayoutTelhado({ projetoId, onSave }) {
                       setEndereco(e.target.value)
                       setAvisoGeocoding('')
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                    className="w-full px-3 py-2 rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
                   />
                 </StandaloneSearchBox>
                 <button

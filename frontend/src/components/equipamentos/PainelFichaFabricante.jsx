@@ -6,7 +6,7 @@ import { compararComFicha, SITUACAO } from './fichaFabricante'
 const ROTULO = { [SITUACAO.NOVO]: 'novo', [SITUACAO.CONFERE]: 'confere', [SITUACAO.DIVERGE]: 'diverge' }
 const COR = {
   [SITUACAO.NOVO]: 'bg-emerald-50 text-emerald-700',
-  [SITUACAO.CONFERE]: 'bg-slate-100 text-brand-muted',
+  [SITUACAO.CONFERE]: 'bg-brand-subtle text-brand-muted',
   [SITUACAO.DIVERGE]: 'bg-amber-50 text-amber-800',
 }
 const ORIGEM = {
@@ -101,7 +101,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
           <label className="block text-xs font-medium text-brand-muted">
             ou link direto do PDF
             <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/datasheet.pdf"
-              className="mt-1 px-3 py-2 border border-slate-300 rounded-lg text-sm w-full" />
+              className="mt-1 px-3 py-2 border border-brand-line rounded-lg text-sm w-full" />
           </label>
           <Button onClick={() => buscar()} disabled={!arquivo && !url.trim()}>Ler ficha</Button>
         </div>
@@ -109,7 +109,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
 
       {estado === 'escolhe' && resp && (
         <div className="space-y-2">
-          <p className="text-sm text-slate-700">{resp.motivo}</p>
+          <p className="text-sm text-brand-ink">{resp.motivo}</p>
           <div className="flex flex-wrap gap-2">
             {resp.variantes.map((v) => (
               <Button key={v} variante="secundario" onClick={() => buscar(v)}>{v}</Button>
@@ -158,7 +158,7 @@ export default function PainelFichaFabricante({ equipamentoId, tipo = 'inversor'
                               onChange={(e) => setLinhas((ls) => ls.map((x, j) => (j === i ? { ...x, marcado: e.target.checked } : x)))} />
                           )}
                         </td>
-                        <td className="py-1.5 pr-2 text-slate-700">{l.campo.label}</td>
+                        <td className="py-1.5 pr-2 text-brand-ink">{l.campo.label}</td>
                         <td className="py-1.5 pr-2 tabular-nums text-brand-muted">{mostrar(l.atual)}</td>
                         <td className="py-1.5 pr-2 tabular-nums font-medium text-brand-ink">{mostrar(l.proposto)}</td>
                         <td className="py-1.5"><span className={`px-1.5 py-0.5 rounded text-xs ${COR[l.situacao]}`}>{ROTULO[l.situacao]}</span></td>

@@ -62,9 +62,9 @@ export function OpcoesDoGrupo({ projetoId, grupoId }) {
             <Link key={o._id} to={rotaNaOpcao(pathname, projetoId, o._id)}
               aria-current={ehAtual ? 'page' : undefined}
               className={`rounded-full border px-2.5 py-0.5 ${
-                ehAtual ? 'border-slate-900 bg-slate-900 text-white'
+                ehAtual ? 'border-slate-900 bg-brand-deep text-white'
                   : ehAceita ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                    : 'border-slate-300 bg-white text-slate-700 hover:bg-brand-cream'}`}>
+                    : 'border-brand-line bg-white text-brand-ink hover:bg-brand-cream'}`}>
               {o.opcao_rotulo ?? o.nome}{ehAceita ? ' ✓ aceita' : ''}
             </Link>
           )

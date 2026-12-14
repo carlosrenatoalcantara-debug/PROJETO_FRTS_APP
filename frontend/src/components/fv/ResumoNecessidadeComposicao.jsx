@@ -79,7 +79,7 @@ function Numero({ rotulo, valor, unidade = '', destaque = false }) {
   return (
     <div className="text-center">
       <p className="text-sm text-brand-muted">{rotulo}</p>
-      <p className={`text-2xl font-bold ${destaque ? 'text-blue-600' : 'text-slate-700'}`}>
+      <p className={`text-2xl font-bold ${destaque ? 'text-blue-600' : 'text-brand-ink'}`}>
         {valor === null || valor === undefined ? '—' : `${valor}${unidade}`}
       </p>
     </div>

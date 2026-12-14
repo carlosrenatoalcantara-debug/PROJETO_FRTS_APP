@@ -62,7 +62,7 @@ export default function ModalBeneficiaria({ onAdicionarBeneficiaria, onClose, be
           <h2 className="text-lg font-semibold text-brand-ink">Adicionar Beneficiária</h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+            className="p-2 hover:bg-brand-subtle rounded-lg transition-colors"
           >
             <X size={20} className="text-brand-muted" />
           </button>
@@ -77,11 +77,11 @@ export default function ModalBeneficiaria({ onAdicionarBeneficiaria, onClose, be
           />
 
           <div>
-            <label className="text-sm font-medium text-slate-700 block mb-2">Tipo de Rateio</label>
+            <label className="text-sm font-medium text-brand-ink block mb-2">Tipo de Rateio</label>
             <select
               value={tipoRateio}
               onChange={(e) => setTipoRateio(e.target.value)}
-              className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
+              className="w-full px-3 py-2 rounded border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
             >
               <option value="percentual">Percentual (%)</option>
               <option value="fixed">Valor Fixo (R$)</option>
@@ -108,7 +108,7 @@ export default function ModalBeneficiaria({ onAdicionarBeneficiaria, onClose, be
             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
               <p className="text-xs text-brand-muted">Rateio Atual:</p>
               {beneficiarias.map((b, idx) => (
-                <p key={idx} className="text-xs text-slate-700">
+                <p key={idx} className="text-xs text-brand-ink">
                   • {b.contaContrato}: {b.valor}%
                 </p>
               ))}

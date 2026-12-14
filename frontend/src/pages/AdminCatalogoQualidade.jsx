@@ -59,8 +59,8 @@ function NivelBadge({ nivel }) {
     orange: 'bg-orange-100 text-orange-800 border-orange-300',
     red:    'bg-red-100 text-red-800 border-red-300',
     purple: 'bg-purple-100 text-purple-800 border-purple-300',
-    slate:  'bg-slate-100 text-brand-muted border-slate-300',
-  }[c] || 'bg-slate-100 text-brand-muted border-slate-300'
+    slate:  'bg-brand-subtle text-brand-muted border-brand-line',
+  }[c] || 'bg-brand-subtle text-brand-muted border-brand-line'
 
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
@@ -78,7 +78,7 @@ function ScoreBar({ valor, max = 100 }) {
       <div className="flex-1 bg-slate-200 rounded-full h-2">
         <div className={`h-2 rounded-full transition-all ${cor}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-sm font-semibold text-slate-700 w-10 text-right">{valor.toFixed(1)}</span>
+      <span className="text-sm font-semibold text-brand-ink w-10 text-right">{valor.toFixed(1)}</span>
     </div>
   )
 }
@@ -98,7 +98,7 @@ function Secao({ titulo, icone: Icon, children, defaultOpen = true }) {
             {Icon && <Icon size={18} className="text-brand-muted" />}
             <h2 className="font-semibold text-brand-ink">{titulo}</h2>
           </div>
-          {aberta ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
+          {aberta ? <ChevronUp size={18} className="text-brand-muted" /> : <ChevronDown size={18} className="text-brand-muted" />}
         </CardHeader>
       </button>
       {aberta && <CardBody>{children}</CardBody>}
@@ -219,7 +219,7 @@ export default function AdminCatalogoQualidade() {
         {/* Cobertura do backfill */}
         <div className="mt-4 p-3 rounded-lg border bg-brand-cream">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-sm font-medium text-slate-700">Cobertura do backfill de qualidade</span>
+            <span className="text-sm font-medium text-brand-ink">Cobertura do backfill de qualidade</span>
             <span className="text-sm font-bold text-brand-ink">{coberturaBackfill}%</span>
           </div>
           <div className="h-3 bg-slate-200 rounded-full">
@@ -259,7 +259,7 @@ export default function AdminCatalogoQualidade() {
                   <NivelBadge nivel={nivel} />
                   <span className="text-sm text-brand-muted">
                     <strong>{n.toLocaleString('pt-BR')}</strong>
-                    <span className="text-slate-400 ml-1">({pct}%)</span>
+                    <span className="text-brand-muted ml-1">({pct}%)</span>
                   </span>
                 </div>
                 <div className="h-2 bg-slate-200 rounded-full">
@@ -273,10 +273,10 @@ export default function AdminCatalogoQualidade() {
         {/* Tabela cruzada tipo × nível */}
         {dados.cruzado_tipo_x_nivel.length > 0 && (
           <div className="mt-6 overflow-x-auto">
-            <p className="text-sm font-semibold text-slate-700 mb-2">Tipo × Nível</p>
+            <p className="text-sm font-semibold text-brand-ink mb-2">Tipo × Nível</p>
             <table className="w-full text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-100">
+                <tr className="bg-brand-subtle">
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Nível</th>
                   <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Qtd</th>
@@ -285,7 +285,7 @@ export default function AdminCatalogoQualidade() {
               <tbody>
                 {dados.cruzado_tipo_x_nivel.map((r, i) => (
                   <tr key={i} className="hover:bg-brand-cream">
-                    <td className="px-3 py-1.5 border border-brand-line text-slate-700">{r.tipo || '—'}</td>
+                    <td className="px-3 py-1.5 border border-brand-line text-brand-ink">{r.tipo || '—'}</td>
                     <td className="px-3 py-1.5 border border-brand-line">
                       <NivelBadge nivel={r.nivel} />
                     </td>
@@ -304,7 +304,7 @@ export default function AdminCatalogoQualidade() {
       <Secao titulo="Scores Médios">
         {dados.scores.geral && (
           <div className="mb-6">
-            <p className="text-sm font-semibold text-slate-700 mb-3">Geral (todos os equipamentos)</p>
+            <p className="text-sm font-semibold text-brand-ink mb-3">Geral (todos os equipamentos)</p>
             <div className="space-y-3">
               <div>
                 <p className="text-xs text-brand-muted mb-1">Score global</p>
@@ -324,11 +324,11 @@ export default function AdminCatalogoQualidade() {
 
         {dados.scores.por_tipo.length > 0 && (
           <>
-            <p className="text-sm font-semibold text-slate-700 mb-3">Por tipo</p>
+            <p className="text-sm font-semibold text-brand-ink mb-3">Por tipo</p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
-                  <tr className="bg-slate-100">
+                  <tr className="bg-brand-subtle">
                     <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
                     <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Qtd</th>
                     <th className="text-right px-3 py-2 border border-brand-line text-brand-muted">Score global</th>
@@ -361,7 +361,7 @@ export default function AdminCatalogoQualidade() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-100">
+                <tr className="bg-brand-subtle">
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">#</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Código</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Severidade</th>
@@ -376,11 +376,11 @@ export default function AdminCatalogoQualidade() {
                     orange: 'bg-orange-100 text-orange-800 border-orange-300',
                     yellow: 'bg-yellow-100 text-yellow-800 border-yellow-300',
                     blue:   'bg-blue-100 text-blue-800 border-blue-300',
-                    slate:  'bg-slate-100 text-brand-muted border-slate-300',
+                    slate:  'bg-brand-subtle text-brand-muted border-brand-line',
                   }[cor]
                   return (
                     <tr key={i} className="hover:bg-brand-cream">
-                      <td className="px-3 py-2 border border-brand-line text-slate-400 text-xs">{i + 1}</td>
+                      <td className="px-3 py-2 border border-brand-line text-brand-muted text-xs">{i + 1}</td>
                       <td className="px-3 py-2 border border-brand-line font-mono text-xs text-brand-ink">{a.codigo}</td>
                       <td className="px-3 py-2 border border-brand-line">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium border ${badgeCls}`}>
@@ -408,7 +408,7 @@ export default function AdminCatalogoQualidade() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-100">
+                <tr className="bg-brand-subtle">
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Fabricante</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Modelo</th>
@@ -432,7 +432,7 @@ export default function AdminCatalogoQualidade() {
                             {c}
                           </span>
                         ))}
-                        {(e.codigos_alerta || []).length === 0 && <span className="text-slate-400 text-xs">—</span>}
+                        {(e.codigos_alerta || []).length === 0 && <span className="text-brand-muted text-xs">—</span>}
                       </div>
                     </td>
                   </tr>
@@ -452,7 +452,7 @@ export default function AdminCatalogoQualidade() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-100">
+                <tr className="bg-brand-subtle">
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Tipo</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Fabricante</th>
                   <th className="text-left px-3 py-2 border border-brand-line text-brand-muted">Modelo</th>
@@ -469,7 +469,7 @@ export default function AdminCatalogoQualidade() {
                     <td className="px-3 py-2 border border-brand-line">
                       <NivelBadge nivel={e.nivel} />
                     </td>
-                    <td className="px-3 py-2 border border-brand-line text-right font-semibold text-slate-700">
+                    <td className="px-3 py-2 border border-brand-line text-right font-semibold text-brand-ink">
                       {e.score_global ?? '—'}
                     </td>
                   </tr>
@@ -481,7 +481,7 @@ export default function AdminCatalogoQualidade() {
       )}
 
       {/* Rodapé informativo */}
-      <div className="text-xs text-slate-400 text-center pb-4">
+      <div className="text-xs text-brand-muted text-center pb-4">
         S2.6.1 — Motor de qualidade v1. Endpoints de reprocessamento e revisão manual disponíveis na S2.6.2.
       </div>
     </div>

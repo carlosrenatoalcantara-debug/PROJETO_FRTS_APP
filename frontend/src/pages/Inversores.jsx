@@ -243,16 +243,16 @@ function SpecGroup({ titulo, specs, espec, payload }) {
   if (!visiveis.length && !comFallback.length) return null
   return (
     <div>
-      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">{titulo}</p>
+      <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-2">{titulo}</p>
       <div className="grid grid-cols-2 gap-x-6 gap-y-1">
         {visiveis.map(s => (
-          <div key={s.key} className="flex justify-between text-xs py-0.5 border-b border-slate-100">
+          <div key={s.key} className="flex justify-between text-xs py-0.5 border-b border-brand-line">
             <span className="text-brand-muted">{s.label}</span>
             <span className="font-semibold text-brand-ink">{Array.isArray(espec[s.key]) ? espec[s.key].join('/') : espec[s.key]}{s.unit && s.unit !== '' ? ` ${s.unit}` : ''}</span>
           </div>
         ))}
         {comFallback.map(s => (
-          <div key={s.key} className="flex justify-between items-center text-xs py-0.5 border-b border-slate-100">
+          <div key={s.key} className="flex justify-between items-center text-xs py-0.5 border-b border-brand-line">
             <span className="text-brand-muted">{s.label}</span>
             <span className="font-semibold text-brand-muted flex items-center gap-1">
               {payload.campos[s.key].valor}{s.unit && s.unit !== '' ? ` ${s.unit}` : ''}
@@ -354,19 +354,19 @@ export default function Inversores() {
         className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all select-none
           ${arrastando
             ? 'border-blue-500 bg-blue-50 scale-[1.01] shadow-lg'
-            : 'border-slate-300 hover:border-blue-400 hover:bg-brand-cream'}`}
+            : 'border-brand-line hover:border-blue-400 hover:bg-brand-cream'}`}
       >
         <div className={`inline-flex p-5 rounded-2xl mb-4 transition-colors
-          ${arrastando ? 'bg-blue-100' : 'bg-slate-100'}`}>
+          ${arrastando ? 'bg-blue-100' : 'bg-brand-subtle'}`}>
           <Upload size={36} className={arrastando ? 'text-blue-600' : 'text-brand-muted'} />
         </div>
-        <p className="text-lg font-semibold text-slate-700">
+        <p className="text-lg font-semibold text-brand-ink">
           {arrastando ? 'Solte os datasheets aqui' : 'Arraste os datasheets de inversores'}
         </p>
         <p className="text-sm text-brand-muted mt-1">
           ou clique para selecionar • PDF • um ou vários ao mesmo tempo
         </p>
-        <div className="flex items-center justify-center gap-6 mt-4 text-xs text-slate-400">
+        <div className="flex items-center justify-center gap-6 mt-4 text-xs text-brand-muted">
           <span className="flex items-center gap-1"><Zap size={12} className="text-blue-400" /> Huawei</span>
           <span className="flex items-center gap-1"><Zap size={12} className="text-blue-400" /> Fronius</span>
           <span className="flex items-center gap-1"><Zap size={12} className="text-blue-400" /> SMA</span>
@@ -390,9 +390,9 @@ export default function Inversores() {
           <div className="flex flex-wrap gap-3">
             <input type="text" placeholder="Buscar por fabricante ou modelo…"
               value={busca} onChange={e => setBusca(e.target.value)}
-              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+              className="flex-1 min-w-48 px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             <select value={ordenar} onChange={e => setOrdenar(e.target.value)}
-              className="px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
+              className="px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
               <option value="data">Mais recentes</option>
               <option value="potencia">Maior potência</option>
               <option value="preco">Menor preço</option>
@@ -410,7 +410,7 @@ export default function Inversores() {
         </p>
       ) : inversores.length === 0 ? (
         <Card><CardBody>
-          <div className="text-center py-8 text-slate-400">
+          <div className="text-center py-8 text-brand-muted">
             <Zap size={40} className="mx-auto mb-3 opacity-30" />
             <p className="font-medium">Nenhum inversor cadastrado</p>
             <p className="text-sm mt-1">Arraste um datasheet acima para começar</p>
@@ -442,7 +442,7 @@ export default function Inversores() {
                       )}
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-brand-muted mt-0.5">
-                      {espec.potencia_kw        && <span className="font-semibold text-slate-700">{espec.potencia_kw} kW</span>}
+                      {espec.potencia_kw        && <span className="font-semibold text-brand-ink">{espec.potencia_kw} kW</span>}
                       {espec.tensao_ac           && <span>{espec.tensao_ac}V CA</span>}
                       {espec.fases               && <span>{espec.fases === 1 ? 'Monofásico' : espec.fases === 3 ? 'Trifásico' : `${espec.fases}F`}</span>}
                       {espec.n_mppts             && <span>{espec.n_mppts} MPPT{espec.n_mppts > 1 ? 's' : ''}</span>}
@@ -453,7 +453,7 @@ export default function Inversores() {
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => setExpandido(aberto ? null : inv._id)}
-                      className="p-2 hover:bg-slate-100 rounded-lg text-brand-muted transition-colors"
+                      className="p-2 hover:bg-brand-subtle rounded-lg text-brand-muted transition-colors"
                       title={aberto ? 'Recolher' : 'Ver todos os dados'}>
                       {aberto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </button>
@@ -470,13 +470,13 @@ export default function Inversores() {
 
                 {/* Painel expandido — todos os dados técnicos */}
                 {aberto && (
-                  <div className="border-t border-slate-100 px-5 py-4 bg-brand-cream space-y-5">
+                  <div className="border-t border-brand-line px-5 py-4 bg-brand-cream space-y-5">
                     <SpecGroup titulo="CA — saída para a rede" specs={SPECS_AC} espec={espec} payload={payloadEng} />
                     <SpecGroup titulo="CC — entrada dos módulos" specs={SPECS_DC} espec={espec} payload={payloadEng} />
                     <SpecGroup titulo="Físico-mecânicas, garantias e certificações" specs={SPECS_EXTRA} espec={espec} payload={payloadEng} />
                     <DimensionamentoEletrico espec={espec} />
                     {Object.keys(espec).length === 0 && (
-                      <p className="text-xs text-slate-400 text-center">Nenhum dado técnico registrado</p>
+                      <p className="text-xs text-brand-muted text-center">Nenhum dado técnico registrado</p>
                     )}
                   </div>
                 )}

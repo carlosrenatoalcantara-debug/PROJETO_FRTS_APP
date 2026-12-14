@@ -328,7 +328,7 @@ export default function ProjetosFVDetalhes() {
               <h2 className="text-xl font-bold text-brand-ink">Editor de Diagrama Técnico</h2>
               <button
                 onClick={fecharEditorDiagrama}
-                className="p-1 hover:bg-slate-100 rounded-lg transition-colors"
+                className="p-1 hover:bg-brand-subtle rounded-lg transition-colors"
                 title="Fechar editor"
               >
                 <X size={24} className="text-brand-muted" />
@@ -451,7 +451,7 @@ function EquipeProjeto({ projeto, onAtualizar }) {
     patch(campo, id)
   }
 
-  const sel = 'w-full px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+  const sel = 'w-full px-2 py-1.5 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
   const optLabel = (t) => {
     const { vencido, acimaLimite } = avaliarTecnico(t)
     let s = `${t.nome}${t.registro ? ` (${t.tipo_registro} ${t.registro})` : ''}`
@@ -491,7 +491,7 @@ function EquipeProjeto({ projeto, onAtualizar }) {
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400 mt-2">
+        <p className="text-[11px] text-brand-muted mt-2">
           RT acima do limite só pode ser atribuído por Admin/Diretor com justificativa (auditada). Registro vencido bloqueia a seleção.
         </p>
       </CardBody>

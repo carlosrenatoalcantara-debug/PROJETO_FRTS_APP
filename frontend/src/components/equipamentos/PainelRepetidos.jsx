@@ -67,7 +67,7 @@ export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar
                       <span className="flex items-center gap-2">
                         <span className={`rounded px-1.5 py-0.5 text-xs ${s?.cor ?? ''}`}>{s?.texto ?? i.sugestao}</span>
                         {i.sugestao === 'manter' && (
-                          <button type="button" className="text-xs underline text-slate-700" onClick={() => aoEditar?.(i._id)}>editar / ficha</button>
+                          <button type="button" className="text-xs underline text-brand-ink" onClick={() => aoEditar?.(i._id)}>editar / ficha</button>
                         )}
                         {i.sugestao !== 'manter' && aoUnificar && (
                           <button type="button" className="text-xs underline text-violet-800" onClick={() => aoUnificar(g.manter, i)}>unificar no que fica</button>

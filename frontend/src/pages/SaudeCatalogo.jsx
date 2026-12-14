@@ -90,10 +90,10 @@ export default function SaudeCatalogo() {
     <div className="space-y-4 max-w-5xl mx-auto">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <button onClick={() => nav(-1)} className="p-1.5 rounded hover:bg-slate-100"><ArrowLeft size={16} /></button>
+          <button onClick={() => nav(-1)} className="p-1.5 rounded hover:bg-brand-subtle"><ArrowLeft size={16} /></button>
           <h1 className="text-xl font-bold text-brand-ink flex items-center gap-2"><BarChart2 size={20} /> Saúde do Catálogo</h1>
         </div>
-        <button onClick={carregar} disabled={loading} className="text-sm text-brand-muted hover:text-slate-700 flex items-center gap-1">
+        <button onClick={carregar} disabled={loading} className="text-sm text-brand-muted hover:text-brand-ink flex items-center gap-1">
           {loading ? <Loader size={13} className="animate-spin" /> : <RefreshCw size={13} />} Atualizar
         </button>
       </div>
@@ -104,7 +104,7 @@ export default function SaudeCatalogo() {
       <div className="flex gap-1 border-b border-brand-line overflow-x-auto">
         {ABAS.map(a => (
           <button key={a.id} onClick={() => setAbaAtiva(a.id)}
-            className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${abaAtiva === a.id ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-slate-700'}`}>
+            className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${abaAtiva === a.id ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-brand-ink'}`}>
             <a.icone size={14} /> {a.label}
           </button>
         ))}
@@ -120,15 +120,15 @@ export default function SaudeCatalogo() {
             <KPI icone={Ban}         cor="bg-red-100 text-red-700"        rotulo="Bloqueados" valor={diag.bloqueados} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <KPI icone={FileX}  cor="bg-slate-100 text-brand-muted" rotulo="Sem datasheet"    valor={diag.sem_datasheet} />
-            <KPI icone={Shield} cor="bg-slate-100 text-brand-muted" rotulo="Sem certificação" valor={diag.sem_certificacao} />
-            <KPI icone={Award}  cor="bg-slate-100 text-brand-muted" rotulo="Sem garantia"     valor={diag.sem_garantia} />
+            <KPI icone={FileX}  cor="bg-brand-subtle text-brand-muted" rotulo="Sem datasheet"    valor={diag.sem_datasheet} />
+            <KPI icone={Shield} cor="bg-brand-subtle text-brand-muted" rotulo="Sem certificação" valor={diag.sem_certificacao} />
+            <KPI icone={Award}  cor="bg-brand-subtle text-brand-muted" rotulo="Sem garantia"     valor={diag.sem_garantia} />
           </div>
           <Card>
             <CardHeader><h3 className="font-semibold text-brand-ink">Completude média</h3></CardHeader>
             <CardBody>
               <div className="flex items-center gap-3">
-                <div className="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                <div className="flex-1 h-3 bg-brand-subtle rounded-full overflow-hidden">
                   <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${diag.completude_media_pct}%` }} />
                 </div>
                 <span className="text-sm font-semibold tabular-nums">{diag.completude_media_pct}%</span>
@@ -189,7 +189,7 @@ export default function SaudeCatalogo() {
             <CardBody className="p-0">
               <div className="overflow-x-auto max-h-96">
                 <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-white border-b border-slate-100">
+                  <thead className="sticky top-0 bg-white border-b border-brand-line">
                     <tr>
                       {['Fabricante', 'Modelo', 'Completude', 'Campos faltando', 'Datasheet'].map(h => (
                         <th key={h} className="text-left px-3 py-2 text-brand-muted font-medium">{h}</th>
@@ -215,7 +215,7 @@ export default function SaudeCatalogo() {
                       </tr>
                     ))}
                     {qaInv.relatorio.lista.length === 0 && (
-                      <tr><td colSpan={5} className="px-3 py-4 text-center text-slate-400">Nenhum inversor cadastrado.</td></tr>
+                      <tr><td colSpan={5} className="px-3 py-4 text-center text-brand-muted">Nenhum inversor cadastrado.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -242,8 +242,8 @@ export default function SaudeCatalogo() {
           </div>
           {msgRep && <div className={`text-sm px-3 py-2 rounded ${msgRep.startsWith('✅') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>{msgRep}</div>}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs border border-slate-100 rounded">
-              <thead className="bg-brand-cream border-b border-slate-100">
+            <table className="w-full text-xs border border-brand-line rounded">
+              <thead className="bg-brand-cream border-b border-brand-line">
                 <tr>
                   <th className="text-left px-2 py-2"><input type="checkbox" onChange={e => setSelecionados(e.target.checked ? new Set(auditoria.lista.map(i => String(i._id))) : new Set())} /></th>
                   {['Tipo', 'Fabricante', 'Modelo', 'Completude', 'Ausentes', 'Datasheet', 'Reprocess.'].map(h => (
@@ -297,15 +297,15 @@ export default function SaudeCatalogo() {
                   {expandidoGrupo === i ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </div>
                 {expandidoGrupo === i && (
-                  <div className="px-4 pb-3 border-t border-slate-100">
+                  <div className="px-4 pb-3 border-t border-brand-line">
                     <table className="w-full text-xs mt-2">
-                      <thead><tr className="text-brand-muted border-b border-slate-100">
+                      <thead><tr className="text-brand-muted border-b border-brand-line">
                         {['Modelo', 'Completude', 'Criado em'].map(h => <th key={h} className="text-left py-1 pr-3">{h}</th>)}
                       </tr></thead>
                       <tbody>
                         {g.docs.map((d, j) => (
                           <tr key={j} className="border-b border-slate-50">
-                            <td className="py-1 pr-3 text-slate-700">{d.modelo}</td>
+                            <td className="py-1 pr-3 text-brand-ink">{d.modelo}</td>
                             <td className="py-1 pr-3"><span className={d.completude_pct >= 70 ? 'text-emerald-600' : 'text-amber-600'}>{d.completude_pct}%</span></td>
                             <td className="py-1 text-brand-muted">{d.createdAt ? new Date(d.createdAt).toLocaleDateString('pt-BR') : '—'}</td>
                           </tr>

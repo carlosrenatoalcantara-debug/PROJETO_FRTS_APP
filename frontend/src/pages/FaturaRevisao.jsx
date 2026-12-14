@@ -83,7 +83,7 @@ export default function FaturaRevisao() {
     <div className="space-y-5 max-w-5xl mx-auto">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-brand-ink flex items-center gap-2"><FileText size={22} /> Revisão de Faturas</h1>
-        <button onClick={() => navigate('/fv/projetos')} className="text-sm text-brand-muted hover:text-slate-700">← Voltar</button>
+        <button onClick={() => navigate('/fv/projetos')} className="text-sm text-brand-muted hover:text-brand-ink">← Voltar</button>
       </div>
 
       {msg && <div className={`px-4 py-2 rounded border text-sm ${msg.tipo === 'erro' ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>{msg.texto}</div>}
@@ -107,14 +107,14 @@ export default function FaturaRevisao() {
         <Card>
           <CardHeader><h3 className="font-semibold">Pendentes de revisão ({pendentes.length})</h3></CardHeader>
           <CardBody className="p-0">
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-brand-line">
               {pendentes.map((p) => (
                 <li key={p._id} className="px-4 py-3 hover:bg-brand-cream flex items-center justify-between cursor-pointer" onClick={() => abrirFatura(p._id)}>
                   <div>
                     <p className="text-sm font-medium text-brand-ink">{p.concessionaria_detectada?.concessionaria || '—'} · UC {p.unidade_consumidora?.numero_uc?.valor || '—'}</p>
                     <p className="text-xs text-brand-muted">{(p.alertas || []).length} alerta(s)</p>
                   </div>
-                  <ChevronRight size={16} className="text-slate-400" />
+                  <ChevronRight size={16} className="text-brand-muted" />
                 </li>
               ))}
             </ul>
@@ -140,13 +140,13 @@ function Detalhe({ fatura, onVoltar, onCorrigir, onAprovar }) {
         <span className="text-xs text-brand-muted w-40">{rotulo}</span>
         {!editando ? (
           <>
-            <span className="text-sm text-slate-700 flex-1">{valor == null ? '—' : String(valor)}</span>
-            <span className="text-[10px] text-slate-400 mr-2">{fonte} · {(confianca * 100).toFixed(0)}%</span>
+            <span className="text-sm text-brand-ink flex-1">{valor == null ? '—' : String(valor)}</span>
+            <span className="text-[10px] text-brand-muted mr-2">{fonte} · {(confianca * 100).toFixed(0)}%</span>
             <button onClick={() => setEditando(true)} className="text-xs text-indigo-600 hover:text-indigo-800">Editar</button>
           </>
         ) : (
           <>
-            <input value={v} onChange={(e) => setV(e.target.value)} className="flex-1 px-2 py-1 border border-slate-300 rounded text-sm" />
+            <input value={v} onChange={(e) => setV(e.target.value)} className="flex-1 px-2 py-1 border border-brand-line rounded text-sm" />
             <button onClick={() => { onCorrigir(caminho, v); setEditando(false) }} className="text-xs text-emerald-700 hover:text-emerald-800"><Save size={12} /> salvar</button>
             <button onClick={() => setEditando(false)} className="text-xs text-brand-muted ml-1">cancelar</button>
           </>
@@ -165,7 +165,7 @@ function Detalhe({ fatura, onVoltar, onCorrigir, onAprovar }) {
       <Card>
         <CardHeader className="flex items-center justify-between">
           <h3 className="font-semibold">{fatura.concessionaria_detectada?.concessionaria || '—'} ({fatura.concessionaria_detectada?.estado || '—'})</h3>
-          <button onClick={onVoltar} className="text-xs text-brand-muted hover:text-slate-700">← lista</button>
+          <button onClick={onVoltar} className="text-xs text-brand-muted hover:text-brand-ink">← lista</button>
         </CardHeader>
         <CardBody>
           {(fatura.alertas || []).map((a, i) => (
@@ -174,7 +174,7 @@ function Detalhe({ fatura, onVoltar, onCorrigir, onAprovar }) {
             </div>
           ))}
 
-          <h4 className="text-sm font-semibold text-slate-700 mt-4 mb-1">Cliente</h4>
+          <h4 className="text-sm font-semibold text-brand-ink mt-4 mb-1">Cliente</h4>
           <Campo rotulo="Nome"     caminho="cliente.nome"     valor={cl.nome?.valor}     fonte={cl.nome?.fonte}     confianca={cl.nome?.confianca || 0} />
           <Campo rotulo="CPF/CNPJ" caminho="cliente.cpf_cnpj" valor={cl.cpf_cnpj?.valor} fonte={cl.cpf_cnpj?.fonte} confianca={cl.cpf_cnpj?.confianca || 0} />
           <Campo rotulo="Endereço" caminho="cliente.endereco" valor={cl.endereco?.valor} fonte={cl.endereco?.fonte} confianca={cl.endereco?.confianca || 0} />
@@ -182,23 +182,23 @@ function Detalhe({ fatura, onVoltar, onCorrigir, onAprovar }) {
           <Campo rotulo="UF"       caminho="cliente.uf"       valor={cl.uf?.valor}       fonte={cl.uf?.fonte}       confianca={cl.uf?.confianca || 0} />
           <Campo rotulo="CEP"      caminho="cliente.cep"      valor={cl.cep?.valor}      fonte={cl.cep?.fonte}      confianca={cl.cep?.confianca || 0} />
 
-          <h4 className="text-sm font-semibold text-slate-700 mt-4 mb-1">Unidade Consumidora</h4>
+          <h4 className="text-sm font-semibold text-brand-ink mt-4 mb-1">Unidade Consumidora</h4>
           <Campo rotulo="UC"             caminho="unidade_consumidora.numero_uc"      valor={uc.numero_uc?.valor}      fonte={uc.numero_uc?.fonte}      confianca={uc.numero_uc?.confianca || 0} />
           <Campo rotulo="Concessionária" caminho="unidade_consumidora.concessionaria" valor={uc.concessionaria?.valor} fonte={uc.concessionaria?.fonte} confianca={uc.concessionaria?.confianca || 0} />
 
-          <h4 className="text-sm font-semibold text-slate-700 mt-4 mb-1">Classificação & Ligação</h4>
+          <h4 className="text-sm font-semibold text-brand-ink mt-4 mb-1">Classificação & Ligação</h4>
           <Campo rotulo="Grupo"       caminho="classificacao.grupo"             valor={cf.grupo?.valor}                fonte={cf.grupo?.fonte}                confianca={cf.grupo?.confianca || 0} />
           <Campo rotulo="Modalidade"  caminho="classificacao.modalidade_tarifaria" valor={cf.modalidade_tarifaria?.valor} fonte={cf.modalidade_tarifaria?.fonte} confianca={cf.modalidade_tarifaria?.confianca || 0} />
           <Campo rotulo="Ligação"     caminho="ligacao.tipo"                    valor={lig.tipo?.valor}               fonte={lig.tipo?.fonte}               confianca={lig.tipo?.confianca || 0} />
 
           {fatura.historico_consumo?.length > 0 && (
             <>
-              <h4 className="text-sm font-semibold text-slate-700 mt-4 mb-1">Histórico ({fatura.historico_consumo.length}/12 meses)</h4>
+              <h4 className="text-sm font-semibold text-brand-ink mt-4 mb-1">Histórico ({fatura.historico_consumo.length}/12 meses)</h4>
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-1 text-xs">
                 {fatura.historico_consumo.map((h, i) => (
                   <div key={i} className="bg-brand-cream px-2 py-1 rounded text-center">
                     <p className="text-brand-muted">{h.mes}/{String(h.ano).slice(-2)}</p>
-                    <p className="font-semibold text-slate-700">{h.kwh} kWh</p>
+                    <p className="font-semibold text-brand-ink">{h.kwh} kWh</p>
                   </div>
                 ))}
               </div>
@@ -259,7 +259,7 @@ function DashboardEnergetico({ fatura }) {
       <div>
         <p className="text-[10px] text-brand-muted">{rotulo}</p>
         <p className="text-sm font-bold text-brand-ink">{valor ?? '—'}</p>
-        {sub && <p className="text-[10px] text-slate-400">{sub}</p>}
+        {sub && <p className="text-[10px] text-brand-muted">{sub}</p>}
       </div>
     </div>
   )
@@ -289,7 +289,7 @@ function DashboardEnergetico({ fatura }) {
         {/* Grupo A — Demanda */}
         {d.aplicavel && d.calculavel && (
           <div className={`rounded-lg border px-3 py-2 ${d.ultrapassou ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`}>
-            <p className="text-xs font-semibold text-slate-700 mb-1">Demanda (Grupo A)</p>
+            <p className="text-xs font-semibold text-brand-ink mb-1">Demanda (Grupo A)</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-xs">
               <span className="text-brand-muted">Contratada: <strong>{d.demanda_contratada} kW</strong></span>
               <span className="text-brand-muted">Medida: <strong>{d.demanda_medida} kW</strong></span>
@@ -304,11 +304,11 @@ function DashboardEnergetico({ fatura }) {
 
         {/* Tarifação ponta/fora-ponta */}
         {t.aplicavel && t.consumo_total && (
-          <div className="rounded-lg border border-slate-100 px-3 py-2">
-            <p className="text-xs font-semibold text-slate-700 mb-1">Tarifação</p>
+          <div className="rounded-lg border border-brand-line px-3 py-2">
+            <p className="text-xs font-semibold text-brand-ink mb-1">Tarifação</p>
             <div className="flex items-center gap-2 text-xs">
               <span className="text-brand-muted">Ponta: <strong>{t.consumo_ponta ?? '—'} kWh ({t.pct_ponta ?? '—'}%)</strong></span>
-              <span className="text-slate-400">|</span>
+              <span className="text-brand-muted">|</span>
               <span className="text-brand-muted">Fora-ponta: <strong>{t.consumo_fora_ponta ?? '—'} kWh ({t.pct_fora_ponta ?? '—'}%)</strong></span>
             </div>
           </div>
@@ -329,8 +329,8 @@ function DashboardEnergetico({ fatura }) {
 
         {/* Consistência */}
         {cons.total_problemas > 0 && (
-          <div className="rounded-lg border border-slate-100 px-3 py-2">
-            <p className="text-xs font-semibold text-slate-700 mb-1">Consistência das leituras ({cons.total_problemas})</p>
+          <div className="rounded-lg border border-brand-line px-3 py-2">
+            <p className="text-xs font-semibold text-brand-ink mb-1">Consistência das leituras ({cons.total_problemas})</p>
             {cons.problemas.map((p, i) => (
               <p key={i} className={`text-[11px] ${p.severidade === 'erro' ? 'text-red-600' : 'text-amber-600'}`}>• {p.detalhe}</p>
             ))}

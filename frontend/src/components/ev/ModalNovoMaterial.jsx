@@ -90,7 +90,7 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
           type={numeric ? 'number' : 'text'}
           value={attrs[a.chave] ?? ''}
           onChange={(e) => setAttr(a.chave, e.target.value)}
-          className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+          className="w-full border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
       </div>
     )
@@ -103,7 +103,7 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
           <h3 className="flex items-center gap-2 font-semibold text-brand-ink">
             <PackagePlus size={18} className="text-emerald-600" /> Cadastrar novo material
           </h3>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-lg"><X size={20} className="text-brand-muted" /></button>
+          <button onClick={onClose} className="p-1 hover:bg-brand-subtle rounded-lg"><X size={20} className="text-brand-muted" /></button>
         </div>
 
         <div className="p-4 space-y-3">
@@ -114,21 +114,21 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
             <div>
               <label className="block text-xs font-medium text-brand-muted mb-1">Categoria</label>
               <select value={categoria} onChange={(e) => setCategoria(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white">
+                className="w-full border border-brand-line rounded-lg px-2 py-2 text-sm bg-white">
                 {categorias.map((c) => <option key={c} value={c}>{NOME_CAT[c] || c}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-brand-muted mb-1">Unidade</label>
               <select value={unidade} onChange={(e) => setUnidade(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white">
+                className="w-full border border-brand-line rounded-lg px-2 py-2 text-sm bg-white">
                 {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
           </div>
 
           {identidade.length === 0 ? (
-            <p className="text-[11px] text-slate-400">Carregando atributos da categoria…</p>
+            <p className="text-[11px] text-brand-muted">Carregando atributos da categoria…</p>
           ) : (
             <div className="space-y-3">
               <p className="text-[11px] text-brand-muted font-semibold uppercase tracking-wide">Identificação do material</p>
@@ -140,14 +140,14 @@ export default function ModalNovoMaterial({ descricaoInicial = '', onClose, onCr
             <label className="block text-xs font-medium text-brand-muted mb-1">Preço de referência (R$) — opcional</label>
             <input type="number" step="0.01" min="0" value={preco} onChange={(e) => setPreco(e.target.value)}
               placeholder="0,00"
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+              className="w-full border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
           </div>
           {erro && <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5">{erro}</p>}
         </div>
 
         <div className="flex justify-end gap-2 p-4 border-t border-brand-line bg-brand-cream sticky bottom-0">
           <button onClick={onClose} disabled={salvando}
-            className="text-sm px-3 py-2 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Cancelar</button>
+            className="text-sm px-3 py-2 rounded-lg bg-slate-200 text-brand-ink hover:bg-slate-300">Cancelar</button>
           <button onClick={salvar} disabled={salvando || identidade.length === 0}
             className="text-sm px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">
             {salvando ? 'Cadastrando…' : 'Cadastrar e selecionar'}

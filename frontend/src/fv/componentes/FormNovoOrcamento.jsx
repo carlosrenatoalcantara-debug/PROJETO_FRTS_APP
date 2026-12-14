@@ -70,7 +70,7 @@ export default function FormNovoOrcamento() {
         onClick={() => setAberto(true)}
         disabled={cotacoes.length === 0}
         title={cotacoes.length === 0 ? 'Crie uma cotação antes — o orçamento deriva dela (M-1)' : undefined}
-        className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
+        className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
       >
         Novo orçamento
       </button>
@@ -78,7 +78,7 @@ export default function FormNovoOrcamento() {
   }
 
   return (
-    <form onSubmit={enviar} className="rounded border border-slate-300 bg-white p-4">
+    <form onSubmit={enviar} className="rounded border border-brand-line bg-white p-4">
       <h3 className="text-sm font-semibold text-brand-ink">Novo orçamento</h3>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -86,7 +86,7 @@ export default function FormNovoOrcamento() {
           <span className="text-brand-muted">Cotação de origem</span>
           <select
             value={cotacaoRef} onChange={(e) => setCotacaoRef(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
           >
             <option value="">— selecione —</option>
             {cotacoes.map((c) => (
@@ -97,29 +97,29 @@ export default function FormNovoOrcamento() {
         <label className="text-sm">
           <span className="text-brand-muted">Número</span>
           <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="ORC-001"
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+            className="mt-1 w-full rounded border border-brand-line px-2 py-1" />
         </label>
       </div>
 
-      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Itens</h4>
+      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-brand-muted">Itens</h4>
       <ul className="mt-2 space-y-2">
         {itens.map((it, i) => (
           <li key={i} className="grid grid-cols-[1fr_7rem_5rem_7rem_2rem] gap-2">
             <input value={it.descricao} onChange={(e) => alterarItem(i, 'descricao', e.target.value)}
-              placeholder="Descrição" className="rounded border border-slate-300 px-2 py-1 text-sm" />
+              placeholder="Descrição" className="rounded border border-brand-line px-2 py-1 text-sm" />
             <select value={it.tipo} onChange={(e) => alterarItem(i, 'tipo', e.target.value)}
-              className="rounded border border-slate-300 px-2 py-1 text-sm">
+              className="rounded border border-brand-line px-2 py-1 text-sm">
               <option value="material">material</option>
               <option value="servico">serviço</option>
             </select>
             <input type="number" min="0" step="any" value={it.quantidade}
               onChange={(e) => alterarItem(i, 'quantidade', e.target.value)}
-              className="rounded border border-slate-300 px-2 py-1 text-sm" />
+              className="rounded border border-brand-line px-2 py-1 text-sm" />
             <input type="number" min="0" step="any" value={it.valor_unitario_r}
               onChange={(e) => alterarItem(i, 'valor_unitario_r', e.target.value)}
-              placeholder="R$" className="rounded border border-slate-300 px-2 py-1 text-sm" />
+              placeholder="R$" className="rounded border border-brand-line px-2 py-1 text-sm" />
             <button type="button" onClick={() => setItens((a) => a.filter((_, n) => n !== i))}
-              aria-label="Remover item" className="text-slate-400 hover:text-red-600">×</button>
+              aria-label="Remover item" className="text-brand-muted hover:text-red-600">×</button>
           </li>
         ))}
       </ul>
@@ -132,11 +132,11 @@ export default function FormNovoOrcamento() {
 
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={enviando}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400">
           {enviando ? 'Criando…' : 'Criar orçamento'}
         </button>
         <button type="button" onClick={() => { setAberto(false); setErro(null) }}
-          className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream">
+          className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
           Cancelar
         </button>
       </div>

@@ -132,7 +132,7 @@ export default function Dashboard() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
+                  <tr className="border-b border-brand-line">
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Projeto</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Cliente</th>
                     <th className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">Tipo</th>

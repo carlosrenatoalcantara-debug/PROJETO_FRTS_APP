@@ -99,7 +99,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
             <AlertTriangle size={22} className="text-red-500 shrink-0" />
             <h3 className="font-bold text-brand-ink text-lg">Confirmar operação</h3>
           </div>
-          <p className="text-slate-700 text-sm mb-6">
+          <p className="text-brand-ink text-sm mb-6">
             {isDelete
               ? <>Tem certeza que deseja <strong>excluir definitivamente {count} {tipoPlural}</strong>? Esta ação não pode ser desfeita.</>
               : <>Confirmar <strong>{confirmacao.label.toLowerCase()}</strong> de {count} {tipoPlural}?</>
@@ -108,7 +108,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
           <div className="flex gap-3">
             <button
               onClick={() => setConfirmacao(null)}
-              className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-brand-cream"
+              className="flex-1 px-4 py-2 rounded-lg border border-brand-line text-brand-ink text-sm font-medium hover:bg-brand-cream"
             >
               Cancelar
             </button>
@@ -130,7 +130,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-3xl px-4">
-      <div className="bg-slate-900 text-white rounded-2xl shadow-2xl px-5 py-3 flex items-center gap-3 flex-wrap">
+      <div className="bg-brand-deep text-white rounded-2xl shadow-2xl px-5 py-3 flex items-center gap-3 flex-wrap">
 
         {/* Contador */}
         <span className="font-semibold text-sm shrink-0">
@@ -190,7 +190,7 @@ export default function BulkActionBar({ tipo, count, ids, onClear, onSuccess }) 
         {/* Cancelar seleção */}
         <button
           onClick={onClear}
-          className="ml-auto p-1.5 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white shrink-0"
+          className="ml-auto p-1.5 hover:bg-slate-700 rounded-lg text-brand-muted hover:text-white shrink-0"
           title="Cancelar seleção"
         >
           <X size={16} />

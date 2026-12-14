@@ -21,7 +21,7 @@ function Bolinha({ feito, atual }) {
   return (
     <span aria-hidden className={`relative z-10 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
       feito ? 'border-emerald-600 bg-emerald-600'
-        : atual ? 'border-sky-600 bg-white' : 'border-slate-300 bg-white'}`}>
+        : atual ? 'border-sky-600 bg-white' : 'border-brand-line bg-white'}`}>
       {feito && <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 text-white"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>}
     </span>
   )
@@ -80,7 +80,7 @@ function EditorDoPasso({ trilha, passo, ocupado, aoSalvar, aoFechar }) {
             {passo.observacao ? ` · ${passo.observacao}` : ''}
           </span>
           <button type="button" disabled={ocupado} onClick={() => aoSalvar({ feito: false })}
-            className="rounded border border-red-300 bg-white px-2 py-1 text-red-700 hover:bg-red-50 disabled:text-slate-400">
+            className="rounded border border-red-300 bg-white px-2 py-1 text-red-700 hover:bg-red-50 disabled:text-brand-muted">
             Desmarcar
           </button>
         </>
@@ -88,11 +88,11 @@ function EditorDoPasso({ trilha, passo, ocupado, aoSalvar, aoFechar }) {
         <>
           <label className="flex flex-col gap-0.5 text-brand-muted">Data
             <input type="date" value={data} max={hojeLocal()} onChange={(e) => setData(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
+              className="rounded border border-brand-line bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
           </label>
           <label className="flex min-w-[10rem] flex-1 flex-col gap-0.5 text-brand-muted">Observação (opcional)
             <input type="text" value={obs} maxLength={500} onChange={(e) => setObs(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
+              className="rounded border border-brand-line bg-white px-1.5 py-0.5 text-xs text-brand-ink" />
           </label>
           <button type="button" disabled={ocupado || !data} onClick={() => aoSalvar({ feito: true, data, observacao: obs.trim() || null })}
             className="rounded bg-emerald-700 px-2 py-1 font-medium text-white hover:bg-emerald-800 disabled:bg-slate-400">
@@ -169,7 +169,7 @@ export default function SituacaoProjeto({ projeto, projetoId }) {
       <Linha passos={linha} testid="situacao-linha-principal" />
 
       {trilhas?.liberado && (
-        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3" data-testid="situacao-trilhas">
+        <div className="mt-3 space-y-3 border-t border-brand-line pt-3" data-testid="situacao-trilhas">
           {foraDaAceita && (
             <p className="text-[11px] text-brand-muted">Trilhas da {aceita.opcao_rotulo ?? 'opção aceita'}.</p>
           )}

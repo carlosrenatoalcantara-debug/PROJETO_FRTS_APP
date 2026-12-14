@@ -33,8 +33,8 @@ function ItemEtapa({ etapa, projetoId }) {
       title={indisponivel ? 'Ainda não disponível' : etapa.rotulo}
       className={({ isActive }) => [
         'rounded px-2.5 py-1 text-sm transition',
-        indisponivel ? 'cursor-not-allowed text-slate-300' : 'text-slate-700 hover:bg-slate-100',
-        (isActive || ativaPorSecao) && !indisponivel ? 'bg-slate-900 text-white hover:bg-slate-900' : '',
+        indisponivel ? 'cursor-not-allowed text-slate-300' : 'text-brand-ink hover:bg-brand-subtle',
+        (isActive || ativaPorSecao) && !indisponivel ? 'bg-brand-deep text-white hover:bg-brand-deep' : '',
       ].join(' ')}
       onClick={(ev) => { if (indisponivel) ev.preventDefault() }}
     >
@@ -68,15 +68,15 @@ export default function FluxoNav({ projetoId }) {
   return (
     // `-top-6`: o <main> do app tem p-6; com top-0 o menu parava 24 px abaixo
     // da borda e o conteúdo aparecia por cima dele ao rolar.
-    <nav aria-label="Menu do projeto" className="sticky -top-6 z-20 bg-slate-100 pt-2" data-testid="menu-projeto">
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-300 px-3">
+    <nav aria-label="Menu do projeto" className="sticky -top-6 z-20 bg-brand-subtle pt-2" data-testid="menu-projeto">
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-brand-line px-3">
         {grupos.map((g) => {
           const on = g.chave === aberta
           return (
             <button key={g.chave} type="button" role="tab" aria-selected={on} onClick={() => clicar(g)}
               className={`-mb-px shrink-0 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-sm transition ${
-                on ? 'border-slate-300 bg-white font-medium text-brand-ink'
-                  : `border-transparent hover:bg-white/60 ${g.alcancado ? 'text-emerald-700' : 'text-slate-400'}`}`}>
+                on ? 'border-brand-line bg-white font-medium text-brand-ink'
+                  : `border-transparent hover:bg-white/60 ${g.alcancado ? 'text-emerald-700' : 'text-brand-muted'}`}`}>
               {g.rotulo}
             </button>
           )

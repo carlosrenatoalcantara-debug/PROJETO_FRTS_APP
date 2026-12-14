@@ -215,7 +215,7 @@ export default function ProjetosFV() {
                 <Upload size={40} className="mx-auto text-blue-400 mb-3" />
                 <p className="font-semibold text-brand-ink text-lg">Clique para selecionar PDF</p>
                 <p className="text-sm text-brand-muted mt-1">ou arraste e solte aqui</p>
-                <p className="text-xs text-slate-400 mt-2">Parecer de Acesso para Conexão de Mini e Microgeração</p>
+                <p className="text-xs text-brand-muted mt-2">Parecer de Acesso para Conexão de Mini e Microgeração</p>
               </div>
               <input ref={fileInputRef} type="file" accept=".pdf" onChange={handleFileSelect} className="hidden" />
               {file && (
@@ -261,7 +261,7 @@ export default function ProjetosFV() {
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
               <h2 className="font-semibold text-brand-ink">
-                Projetos Fotovoltaicos <span className="text-slate-400 font-normal text-sm ml-1">({filtrados.length}{filtro !== 'todos' ? ` de ${projetos.length}` : ''})</span>
+                Projetos Fotovoltaicos <span className="text-brand-muted font-normal text-sm ml-1">({filtrados.length}{filtro !== 'todos' ? ` de ${projetos.length}` : ''})</span>
               </h2>
               {filtro === 'lixeira' && <p className="text-xs text-brand-muted mt-1">🗑️ Lixeira — projetos excluídos. Clique em <strong>Restaurar</strong> para reverter.</p>}
             </div>
@@ -295,7 +295,7 @@ export default function ProjetosFV() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
+                  <tr className="border-b border-brand-line">
                     {['Projeto','Cliente','Potência','Painéis','Inversores','Status','Ações'].map(h => (
                       <th key={h} className="text-left px-6 py-3 text-xs font-semibold text-brand-muted uppercase tracking-wider">{h}</th>
                     ))}
@@ -375,7 +375,7 @@ function MenuAcoes({ projeto, aberto, onToggle, onAbrir, onEditar, onDuplicar, o
   const isLixeira = projeto.excluido === true
   return (
     <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-      <button onClick={onToggle} aria-label="Ações" className="p-1.5 rounded hover:bg-slate-100 text-brand-muted">
+      <button onClick={onToggle} aria-label="Ações" className="p-1.5 rounded hover:bg-brand-subtle text-brand-muted">
         <MoreVertical size={16} />
       </button>
       {aberto && (
@@ -386,7 +386,7 @@ function MenuAcoes({ projeto, aberto, onToggle, onAbrir, onEditar, onDuplicar, o
               <button className={item} onClick={() => { onEditar(); onToggle({ stopPropagation: () => {} }) }}><Pencil size={14} /> Editar</button>
               <button className={item} onClick={() => { onDuplicar(); onToggle({ stopPropagation: () => {} }) }}><Copy size={14} /> Duplicar</button>
               <button className={item} onClick={() => { onAmpliar(); onToggle({ stopPropagation: () => {} }) }}><Maximize2 size={14} /> Ampliar Sistema</button>
-              <div className="my-1 border-t border-slate-100" />
+              <div className="my-1 border-t border-brand-line" />
               <button className={item} onClick={() => { onArquivar(); onToggle({ stopPropagation: () => {} }) }}>
                 <Archive size={14} /> Arquivar
               </button>
@@ -419,9 +419,9 @@ function ModalConfirmacao({ dados, onFechar, onConfirmarExcluir, onConfirmarArqu
           <h4 className="font-semibold text-brand-ink">
             {tipo === 'excluir' ? 'Excluir projeto' : 'Arquivar projeto'}
           </h4>
-          <button onClick={onFechar} className="text-slate-400 hover:text-brand-muted"><X size={18} /></button>
+          <button onClick={onFechar} className="text-brand-muted hover:text-brand-muted"><X size={18} /></button>
         </div>
-        <div className="p-5 space-y-3 text-sm text-slate-700">
+        <div className="p-5 space-y-3 text-sm text-brand-ink">
           {tipo === 'excluir' && (
             <>
               <p>Tem certeza?</p>
@@ -436,7 +436,7 @@ function ModalConfirmacao({ dados, onFechar, onConfirmarExcluir, onConfirmarArqu
             <>
               <p>Informe o motivo do arquivamento de <strong>{projeto.nome}</strong>:</p>
               <select value={motivo} onChange={(e) => setMotivo(e.target.value)}
-                className="w-full px-3 py-2 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
+                className="w-full px-3 py-2 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
                 {MOTIVOS_ARQUIVAMENTO.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
               <p className="text-xs text-brand-muted">O projeto fica visível em <strong>Arquivados</strong> e pode ser restaurado.</p>

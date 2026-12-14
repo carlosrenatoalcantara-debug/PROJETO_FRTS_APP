@@ -156,10 +156,10 @@ export default function Homologacao() {
       {/* Seletor de projeto salvo */}
       {Array.isArray(proj) && proj.length > 0 && (
         <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-          <span className="text-sm text-slate-700 shrink-0">Carregar projeto salvo:</span>
+          <span className="text-sm text-brand-ink shrink-0">Carregar projeto salvo:</span>
           <select
             onChange={e => aplicarProjeto(proj.find(p => String(p.id) === e.target.value))}
-            className="flex-1 text-sm px-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            className="flex-1 text-sm px-3 py-1.5 rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
           >
             <option value="">Selecione um projeto...</option>
             {proj.map(p => (
@@ -176,11 +176,11 @@ export default function Homologacao() {
           className="w-full flex items-center justify-between px-6 py-4 hover:bg-brand-cream transition-colors"
         >
           <span className="font-semibold text-brand-ink">Dados do Projeto</span>
-          <ChevronDown size={18} className={`text-slate-400 transition-transform ${expandForm ? 'rotate-180' : ''}`} />
+          <ChevronDown size={18} className={`text-brand-muted transition-transform ${expandForm ? 'rotate-180' : ''}`} />
         </button>
 
         {expandForm && (
-          <div className="px-6 pb-6 space-y-5 border-t border-slate-100">
+          <div className="px-6 pb-6 space-y-5 border-t border-brand-line">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
               <Input rotulo="Nome do projeto"  value={form.nome}      onChange={e => f('nome', e.target.value)}      placeholder="Ex: Residência Silva" />
               <Input rotulo="Número da UC"     value={form.numeroUC}  onChange={e => f('numeroUC', e.target.value)}  placeholder="Nº da unidade consumidora" />

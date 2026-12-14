@@ -99,7 +99,7 @@ export default function EtapaEstrutura() {
         </div>
 
         {foraDaLista && (
-          <p className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
+          <p className="mt-2 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
             Estrutura gravada como <strong>{atual.tipo}</strong>, valor que não consta
             da lista acima. Está preservado — só muda se um tipo for escolhido.
           </p>
@@ -128,7 +128,7 @@ export default function EtapaEstrutura() {
           placeholder={atual.tipo === TIPO_OUTRO
             ? 'Descreva a estrutura utilizada.'
             : 'Detalhe relevante da fixação, quando houver.'}
-          className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+          className="mt-1 w-full rounded border border-brand-line px-2 py-1"
         />
       </label>
 
@@ -158,14 +158,14 @@ export default function EtapaEstrutura() {
         <button
           type="button" onClick={salvar}
           disabled={salvando || !alterado || !validacao.valida}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           {salvando ? 'Salvando…' : 'Salvar estrutura'}
         </button>
         {alterado && !salvando && (
           <button
             type="button" onClick={() => { setRascunho(null); setErroSalvar(null) }}
-            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+            className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
           >
             Descartar alterações
           </button>

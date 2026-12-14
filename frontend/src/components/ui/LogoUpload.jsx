@@ -35,7 +35,7 @@ export default function LogoUpload({ logo, onLogo, onRemover }) {
         </div>
         <button
           onClick={onRemover}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+          className="p-1.5 rounded-lg text-brand-muted hover:text-red-500 hover:bg-red-50 transition-colors"
         >
           <X size={18} />
         </button>
@@ -48,11 +48,11 @@ export default function LogoUpload({ logo, onLogo, onRemover }) {
       <button
         type="button"
         onClick={() => inputRef.current.click()}
-        className="w-full border-2 border-dashed border-slate-300 rounded-xl p-8 flex flex-col items-center
+        className="w-full border-2 border-dashed border-brand-line rounded-xl p-8 flex flex-col items-center
                    gap-3 hover:border-primary-400 hover:bg-brand-cream transition-colors cursor-pointer"
       >
-        <div className="p-3 rounded-full bg-slate-100">
-          <Image size={24} className="text-slate-400" />
+        <div className="p-3 rounded-full bg-brand-subtle">
+          <Image size={24} className="text-brand-muted" />
         </div>
         <div className="text-center">
           <p className="text-sm font-medium text-brand-ink">Clique para fazer upload do logo</p>

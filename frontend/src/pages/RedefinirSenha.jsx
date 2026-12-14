@@ -40,9 +40,9 @@ export default function RedefinirSenha() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-brand-subtle p-4">
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-brand-line overflow-hidden">
-        <div className="bg-slate-900 px-6 py-4">
+        <div className="bg-brand-deep px-6 py-4">
           <span className="text-white text-lg font-bold">Forte&nbsp;<span className="text-orange-500">Solar</span></span>
         </div>
         <form onSubmit={submeter} className="p-6 space-y-4">
@@ -60,14 +60,14 @@ export default function RedefinirSenha() {
               <label className="block text-sm">
                 <span className="text-brand-muted">Nova senha</span>
                 <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required
-                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </label>
               <label className="block text-sm">
                 <span className="text-brand-muted">Confirmar senha</span>
                 <input type="password" value={confirma} onChange={(e) => setConfirma(e.target.value)} required
-                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </label>
-              <p className="text-[11px] text-slate-400">Mínimo 12 caracteres, com maiúscula, minúscula, número e caractere especial.</p>
+              <p className="text-[11px] text-brand-muted">Mínimo 12 caracteres, com maiúscula, minúscula, número e caractere especial.</p>
 
               {estado === 'erro' && msg && (
                 <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">

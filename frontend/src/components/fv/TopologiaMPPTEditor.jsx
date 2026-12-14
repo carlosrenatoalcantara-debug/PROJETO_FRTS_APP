@@ -117,7 +117,7 @@ export default function TopologiaMPPTEditor({
     <div className="space-y-4">
       <div className="flex items-center gap-2 flex-wrap">
         <GitBranch className="w-4 h-4 text-blue-500" />
-        <h3 className="text-sm font-semibold text-slate-700">Topologia Real (Entradas / Strings)</h3>
+        <h3 className="text-sm font-semibold text-brand-ink">Topologia Real (Entradas / Strings)</h3>
         <span className="text-[10px] font-bold tracking-widest text-blue-600 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5">
           MPPT → ENTRADA → STRING
         </span>
@@ -153,11 +153,11 @@ export default function TopologiaMPPTEditor({
                   const strings = e.strings || []
                   const vazia = strings.every((s) => (s.modulos || 0) === 0)
                   return (
-                    <div key={ei} className={`rounded-lg border p-2.5 space-y-2 ${vazia ? 'border-dashed border-slate-300 bg-white' : 'border-brand-line bg-white'}`}>
+                    <div key={ei} className={`rounded-lg border p-2.5 space-y-2 ${vazia ? 'border-dashed border-brand-line bg-white' : 'border-brand-line bg-white'}`}>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-700">
+                        <span className="text-xs font-bold text-brand-ink">
                           Entrada {LETRAS[ei] ?? ei + 1}
-                          {vazia && <span className="ml-1.5 text-[10px] font-normal text-slate-400">(vazia)</span>}
+                          {vazia && <span className="ml-1.5 text-[10px] font-normal text-brand-muted">(vazia)</span>}
                         </span>
                         <div className="flex items-center gap-1">
                           <button type="button" onClick={() => addString(mi, ei)}
@@ -174,7 +174,7 @@ export default function TopologiaMPPTEditor({
                       </div>
 
                       {strings.length === 0 && (
-                        <p className="text-[11px] text-slate-400">Sem strings — entrada livre. Clique em “+ String”.</p>
+                        <p className="text-[11px] text-brand-muted">Sem strings — entrada livre. Clique em “+ String”.</p>
                       )}
 
                       {strings.map((s, si) => {
@@ -187,11 +187,11 @@ export default function TopologiaMPPTEditor({
                             <input
                               type="number" min={0} max={40} value={s.modulos ?? 0}
                               onChange={(ev) => setModulos(mi, ei, si, ev.target.value)}
-                              className="w-16 text-center border border-slate-300 rounded px-2 py-1 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                              className="w-16 text-center border border-brand-line rounded px-2 py-1 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-forest"
                             />
-                            <span className="text-[11px] text-slate-400">mód</span>
+                            <span className="text-[11px] text-brand-muted">mód</span>
                             {voc != null && (s.modulos || 0) > 0 && (
-                              <span className={`text-[10px] font-mono ${vocOk ? 'text-slate-400' : 'text-red-600 font-bold'}`}>
+                              <span className={`text-[10px] font-mono ${vocOk ? 'text-brand-muted' : 'text-red-600 font-bold'}`}>
                                 Voc {voc.toFixed(0)}V {vocOk ? '' : '⛔'}
                               </span>
                             )}
@@ -212,7 +212,7 @@ export default function TopologiaMPPTEditor({
       </div>
 
       {iMax != null && (
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-brand-muted">
           Limite do inversor: Vmáx entrada {vMax ?? '—'} V · Imáx por MPPT {iMax} A. Validação completa por string acima.
         </p>
       )}

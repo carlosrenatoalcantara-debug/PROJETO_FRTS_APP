@@ -140,7 +140,7 @@ export default function EtapaHomologacao() {
 
       <div className={`mt-4 rounded border p-4 text-sm ${
         fase.liberada ? 'border-emerald-200 bg-emerald-50' : 'border-brand-line bg-white'}`}>
-        <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-slate-700'}>
+        <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-brand-ink'}>
           {fase.liberada ? 'Liberada: acordo aprovado' : 'Aguardando o acordo aprovado (aceite)'}
         </p>
         {fase.motivo_bloqueio && (
@@ -174,7 +174,7 @@ export default function EtapaHomologacao() {
                 const situacao = idxAtual < 0 || i > idxAtual ? 'falta' : i === idxAtual ? 'atual' : 'feito'
                 const cor = { feito: 'bg-emerald-500 border-emerald-500 text-white',
                   atual: 'bg-orange-500 border-orange-500 text-white ring-4 ring-orange-100',
-                  falta: 'bg-white border-slate-300 text-slate-400' }[situacao]
+                  falta: 'bg-white border-brand-line text-brand-muted' }[situacao]
                 return (
                   <li key={valor} className="relative flex flex-1 flex-col items-center">
                     {i > 0 && (
@@ -218,14 +218,14 @@ export default function EtapaHomologacao() {
                 onChange={(e) => { setProtocolo(e.target.value); setEditandoProtocolo(true) }}
                 disabled={!fase.liberada}
                 placeholder="Número devolvido pela concessionária"
-                className="min-w-[16rem] flex-1 rounded border border-slate-300 px-3 py-1.5 text-sm
-                  disabled:bg-brand-cream disabled:text-slate-400"
+                className="min-w-[16rem] flex-1 rounded border border-brand-line px-3 py-1.5 text-sm
+                  disabled:bg-brand-cream disabled:text-brand-muted"
               />
               <button
                 type="button"
                 onClick={salvarProtocolo}
                 disabled={!fase.liberada || !editandoProtocolo}
-                className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white
+                className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
                   hover:bg-slate-700 disabled:bg-slate-400"
               >
                 Registrar
@@ -273,7 +273,7 @@ export default function EtapaHomologacao() {
                   onChange={() => alternarDocumento(i)}
                 />
                 <span>
-                  <span className={d.concluido ? 'text-brand-muted line-through' : 'text-slate-700'}>
+                  <span className={d.concluido ? 'text-brand-muted line-through' : 'text-brand-ink'}>
                     {/* O servidor nomeia o item em `documento`. */}
                     {d.documento ?? d.nome ?? d.id}
                   </span>

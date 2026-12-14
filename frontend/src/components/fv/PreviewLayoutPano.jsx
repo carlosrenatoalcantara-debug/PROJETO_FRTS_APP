@@ -8,7 +8,7 @@
 export default function PreviewLayoutPano({ pano, compacto = false }) {
   const lp = pano?.layout_preview
   if (!lp || !lp.colunas || !lp.fileiras) {
-    return <div className="text-xs text-slate-400">Sem preview (defina área e orientação).</div>
+    return <div className="text-xs text-brand-muted">Sem preview (defina área e orientação).</div>
   }
 
   const cols = Math.min(lp.colunas, 40)

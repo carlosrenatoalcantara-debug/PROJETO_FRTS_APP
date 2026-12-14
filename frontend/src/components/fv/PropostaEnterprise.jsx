@@ -254,9 +254,9 @@ export default function PropostaEnterprise({
           <Briefcase size={18} className="text-indigo-600" />
           <span className="text-sm font-semibold text-brand-ink">Proposta Enterprise</span>
           <Badge cor={wfCfg.cor}>{wfCfg.label}</Badge>
-          <span className="text-[11px] text-slate-400">jurídico:</span>
+          <span className="text-[11px] text-brand-muted">jurídico:</span>
           <Badge cor={sjCfg.cor}>{sjCfg.label}</Badge>
-          {com.revisao_comercial_atual && <span className="text-xs text-slate-400 font-mono">Rev {com.revisao_comercial_atual}</span>}
+          {com.revisao_comercial_atual && <span className="text-xs text-brand-muted font-mono">Rev {com.revisao_comercial_atual}</span>}
         </div>
         {congelado && <span className="text-xs text-emerald-600 font-medium flex items-center gap-1"><Lock size={14} /> Congelado comercialmente</span>}
       </div>
@@ -278,7 +278,7 @@ export default function PropostaEnterprise({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-brand-muted border-b border-slate-100">
+                <tr className="text-xs text-brand-muted border-b border-brand-line">
                   <th className="text-left py-1.5 pr-3">Indicador</th>
                   {cenariosShow.cenarios.map((c) => (
                     <th key={c.id} className="text-right py-1.5 px-2">
@@ -311,7 +311,7 @@ export default function PropostaEnterprise({
 
       {/* S4.3.1: Governança individual por cenário */}
       {cenariosShow?.cenarios?.length > 0 && projetoId && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-brand-line pt-3">
           <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Snowflake size={12} /> Governança por cenário</p>
           <div className="space-y-2">
             {cenariosShow.cenarios.map((c) => {
@@ -325,9 +325,9 @@ export default function PropostaEnterprise({
                     <div className="flex items-center gap-2">
                       <Badge cor={c.cor}>{c.label}</Badge>
                       <Badge cor={cong ? 'verde' : 'cinza'}>{cong ? 'CONGELADO' : 'EDITÁVEL'}</Badge>
-                      {g.workflow_status && <span className="text-slate-400">{wf}</span>}
-                      {g.revisao_atual && <span className="text-slate-400 font-mono">Rev {g.revisao_atual}</span>}
-                      {nAssin > 0 && <span className="text-slate-400 flex items-center gap-0.5"><PenLine size={10} />{nAssin}/3</span>}
+                      {g.workflow_status && <span className="text-brand-muted">{wf}</span>}
+                      {g.revisao_atual && <span className="text-brand-muted font-mono">Rev {g.revisao_atual}</span>}
+                      {nAssin > 0 && <span className="text-brand-muted flex items-center gap-0.5"><PenLine size={10} />{nAssin}/3</span>}
                     </div>
                     <div className="flex items-center gap-1.5">
                       {!cong ? (
@@ -343,9 +343,9 @@ export default function PropostaEnterprise({
                     </div>
                   </div>
                   {g.timeline?.length > 0 && (
-                    <div className="mt-1.5 pl-1 border-l-2 border-slate-100 space-y-0.5">
+                    <div className="mt-1.5 pl-1 border-l-2 border-brand-line space-y-0.5">
                       {[...g.timeline].reverse().slice(0, 3).map((t, i) => (
-                        <p key={i} className="text-slate-400">
+                        <p key={i} className="text-brand-muted">
                           {t.detalhe}
                           {t.timestamp && <span className="ml-1">· {new Date(t.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
                         </p>
@@ -356,7 +356,7 @@ export default function PropostaEnterprise({
               )
             })}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Congele cenários individualmente — um pode estar ASSINADO enquanto outro segue em negociação.</p>
+          <p className="text-[11px] text-brand-muted mt-1">Congele cenários individualmente — um pode estar ASSINADO enquanto outro segue em negociação.</p>
         </div>
       )}
 
@@ -368,10 +368,10 @@ export default function PropostaEnterprise({
             {tecnologias.map((t) => (
               <div key={t.id} className="border border-brand-line rounded-lg p-3 text-xs">
                 <p className="font-semibold text-brand-ink">{t.label}</p>
-                <p className="text-brand-muted mt-1">Custo: <span className="font-medium text-slate-700">{brl(t.custo)}</span></p>
+                <p className="text-brand-muted mt-1">Custo: <span className="font-medium text-brand-ink">{brl(t.custo)}</span></p>
                 <p className="text-brand-muted">Geração: +{t.ganho_geracao_pct}%</p>
                 <p className="text-brand-muted">Payback: {t.payback_anos ? `${t.payback_anos}a` : '—'}</p>
-                <p className="text-slate-400 mt-1">Manut.: {t.manutencao} · Red.: {t.redundancia}</p>
+                <p className="text-brand-muted mt-1">Manut.: {t.manutencao} · Red.: {t.redundancia}</p>
               </div>
             ))}
           </div>
@@ -387,30 +387,30 @@ export default function PropostaEnterprise({
               <p className="font-semibold text-brand-ink">Somente FV</p>
               <p className="text-brand-muted mt-1">Investimento: {brl(bess.fv.preco)}</p>
               <p className="text-brand-muted">Economia/ano: {brl(bess.fv.economia_anual)}</p>
-              <p className="text-slate-400">Sem backup</p>
+              <p className="text-brand-muted">Sem backup</p>
             </div>
             <div className="border border-emerald-200 rounded-lg p-3">
               <p className="font-semibold text-brand-ink">FV + BESS ({bess.fv_bess.capacidade_kwh} kWh)</p>
               <p className="text-brand-muted mt-1">Investimento: {brl(bess.fv_bess.preco)}</p>
               <p className="text-brand-muted">Economia/ano: {brl(bess.fv_bess.economia_anual)}</p>
-              <p className="text-slate-400">Backup ~{bess.fv_bess.autonomia_horas ?? '—'}h</p>
+              <p className="text-brand-muted">Backup ~{bess.fv_bess.autonomia_horas ?? '—'}h</p>
             </div>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">{bess.observacao}</p>
+          <p className="text-[11px] text-brand-muted mt-1">{bess.observacao}</p>
         </div>
       )}
 
       {/* Desconto + aprovação */}
       {!assinado && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-brand-line pt-3">
           <div className="flex items-end gap-3 flex-wrap">
             <div>
               <label className="text-xs font-medium text-brand-muted block mb-1">Desconto (%)</label>
               <input type="number" min={0} step={0.5} value={descontoPct}
                 onChange={(e) => setDescontoPct(Number(e.target.value))}
-                className="w-28 px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                className="w-28 px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             </div>
-            <span className="text-xs text-slate-400">Limite: {config.descontoMaximoPct ?? 10}% · Margem líq.: {pctf(margemLiq)}</span>
+            <span className="text-xs text-brand-muted">Limite: {config.descontoMaximoPct ?? 10}% · Margem líq.: {pctf(margemLiq)}</span>
           </div>
           {aprovacao.requer_aprovacao && (
             <div className="mt-2 space-y-1">
@@ -432,19 +432,19 @@ export default function PropostaEnterprise({
       )}
 
       {/* Assinaturas */}
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-brand-line pt-3">
         <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><PenLine size={13} /> Assinaturas digitais</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {PAPEIS_ASSINATURA.map(({ papel, label }) => {
             const a = assinaturas.find((x) => x.papel === papel)
             return (
               <div key={papel} className="border border-brand-line rounded-lg p-3 text-xs">
-                <p className="font-medium text-slate-700">{label}</p>
+                <p className="font-medium text-brand-ink">{label}</p>
                 {a ? (
                   <>
                     <p className="text-emerald-600 mt-1 flex items-center gap-1"><BadgeCheck size={12} /> {a.nome}</p>
-                    <p className="text-slate-400 font-mono">{a.hash}</p>
-                    <p className="text-slate-400">{new Date(a.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
+                    <p className="text-brand-muted font-mono">{a.hash}</p>
+                    <p className="text-brand-muted">{new Date(a.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
                   </>
                 ) : (
                   <button onClick={() => assinar(papel)} disabled={acao || !projetoId}
@@ -458,14 +458,14 @@ export default function PropostaEnterprise({
 
       {/* Timeline comercial */}
       {histTimeline.length > 0 && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-brand-line pt-3">
           <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><Clock size={12} /> Histórico comercial</p>
           <div className="space-y-1">
             {histTimeline.slice(0, 6).map((h, i) => (
               <div key={i} className="text-xs text-brand-muted">
                 <span className="font-medium">{h.detalhe || h.acao}</span>
-                {h.timestamp && <span className="text-slate-400 ml-2">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
-                {h.usuario && <span className="text-slate-400"> · {h.usuario}</span>}
+                {h.timestamp && <span className="text-brand-muted ml-2">{new Date(h.timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+                {h.usuario && <span className="text-brand-muted"> · {h.usuario}</span>}
               </div>
             ))}
           </div>
@@ -474,7 +474,7 @@ export default function PropostaEnterprise({
 
       {/* Revisões comerciais (diff) */}
       {(com.revisoes_comerciais?.length > 0) && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-brand-line pt-3">
           <p className="text-xs font-semibold text-brand-muted mb-2 flex items-center gap-1"><GitBranch size={12} /> Revisões comerciais</p>
           <div className="space-y-1.5">
             {[...com.revisoes_comerciais].reverse().map((r, i) => (
@@ -497,13 +497,13 @@ export default function PropostaEnterprise({
       {erro && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5">{erro}</div>}
 
       {/* Ações de workflow (state-machine: só transições válidas) */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-brand-line pt-3">
         {proximosEstados.length > 0 && (
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-400">Avançar para:</span>
+            <span className="text-xs text-brand-muted">Avançar para:</span>
             {proximosEstados.map((e) => (
               <button key={e} onClick={() => mudarWorkflow(e)} disabled={acao}
-                className="text-xs font-medium px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-50">
+                className="text-xs font-medium px-2.5 py-1 rounded bg-brand-subtle text-brand-ink hover:bg-slate-200 disabled:opacity-50">
                 {getEstadoConfig(e).label}
               </button>
             ))}

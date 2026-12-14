@@ -11,9 +11,9 @@ import { resumoTopologiaArranjo } from '../../utils/obterTopologiaState'
 function Metric({ label, valor, unidade, alerta }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[10px] text-slate-400 uppercase tracking-wide">{label}</span>
+      <span className="text-[10px] text-brand-muted uppercase tracking-wide">{label}</span>
       <span className={`text-sm font-bold font-mono ${alerta ? 'text-amber-600' : 'text-brand-ink'}`}>
-        {valor}{unidade ? <span className="text-[10px] text-slate-400 ml-0.5">{unidade}</span> : null}
+        {valor}{unidade ? <span className="text-[10px] text-brand-muted ml-0.5">{unidade}</span> : null}
       </span>
     </div>
   )

@@ -76,8 +76,8 @@ const FOCO_ORCAMENTO = { cotacao: 'dimensionamento' }
 const FormularioDaOpcao = () => (
   <>
     <EtapaEquipamentos embutida />
-    <div id="secao-mppt" className="scroll-mt-12 border-t border-slate-100"><EtapaMppt naComposicao /></div>
-    <div id="secao-orcamentos" className="scroll-mt-12 border-t border-slate-100"><SecaoPreco /></div>
+    <div id="secao-mppt" className="scroll-mt-12 border-t border-brand-line"><EtapaMppt naComposicao /></div>
+    <div id="secao-orcamentos" className="scroll-mt-12 border-t border-brand-line"><SecaoPreco /></div>
   </>
 )
 const Opcoes = () => <OpcoesDoOrcamento formulario={<FormularioDaOpcao />} />

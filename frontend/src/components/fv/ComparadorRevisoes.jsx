@@ -60,7 +60,7 @@ export default function ComparadorRevisoes({ governanca, onEvento }) {
     )
   }
 
-  const sel = 'px-2 py-1.5 rounded border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+  const sel = 'px-2 py-1.5 rounded border border-brand-line text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
   const fmt = (v) => v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 
   return (
@@ -74,7 +74,7 @@ export default function ComparadorRevisoes({ governanca, onEvento }) {
               {revisoes.map((r) => <option key={r.id} value={r.id}>{r.rev}</option>)}
             </select>
           </div>
-          <span className="text-slate-400 pb-1.5">→</span>
+          <span className="text-brand-muted pb-1.5">→</span>
           <div>
             <label className="text-xs text-brand-muted block mb-0.5">Destino</label>
             <select className={sel} value={idB} onChange={(e) => setIdB(e.target.value)}>
@@ -96,11 +96,11 @@ export default function ComparadorRevisoes({ governanca, onEvento }) {
 
         {resultado?.secoes.map((sec) => (
           <div key={sec.secao} className="mb-4">
-            <p className="text-sm font-semibold text-slate-700 mb-1.5">{sec.label}</p>
+            <p className="text-sm font-semibold text-brand-ink mb-1.5">{sec.label}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-slate-400 border-b border-slate-100">
+                  <tr className="text-xs text-brand-muted border-b border-brand-line">
                     <th className="text-left py-1 pr-3 w-6"></th>
                     <th className="text-left py-1 pr-3">Campo</th>
                     <th className="text-left py-1 pr-3">{A?.rev}</th>

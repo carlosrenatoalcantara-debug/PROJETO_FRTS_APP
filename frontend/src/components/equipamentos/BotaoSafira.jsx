@@ -39,7 +39,7 @@ export default function BotaoSafira({ ids = [], projetoId = null, className = ''
       </button>
       {estado === 'erro' && <p className="text-xs text-red-700">{resposta?.erro}</p>}
       {estado === 'feito' && (
-        <div className="text-xs text-slate-700" role="status">
+        <div className="text-xs text-brand-ink" role="status">
           {resposta.alvos?.length > 0
             ? <>A Safira está pesquisando {resposta.alvos.map((a) => a.rotulo).join(', ')} (1 a 3 min cada). </>
             : <>{resposta.aviso ?? 'Nada para pesquisar agora: os equipamentos deste projeto estão com a ficha em dia.'} </>}

@@ -25,7 +25,7 @@ export default function GraficoHspMensal({ mensal, inclinado = null }) {
               )}
             </div>
             <span className="text-[10px] text-brand-muted">{ROTULOS[i]}</span>
-            <span className="text-[10px] tabular-nums text-slate-700">{v.toFixed(2)}</span>
+            <span className="text-[10px] tabular-nums text-brand-ink">{v.toFixed(2)}</span>
           </div>
         ))}
       </div>

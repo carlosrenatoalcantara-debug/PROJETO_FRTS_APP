@@ -98,7 +98,7 @@ export default function Unifilar() {
           let y = 16
           return (
             <div key={g.arranjo_id} className="bg-white rounded-2xl shadow p-3 mb-4">
-              <div className="text-xs font-semibold text-slate-400 uppercase px-1 mb-1">
+              <div className="text-xs font-semibold text-brand-muted uppercase px-1 mb-1">
                 Arranjo {gi + 1} <span className="font-mono text-[10px] text-slate-300">{g.arranjo_id}</span>
               </div>
               <svg viewBox={`0 0 320 ${alturaSvg}`} width="100%" style={{ touchAction: 'manipulation' }}>

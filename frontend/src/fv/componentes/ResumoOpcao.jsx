@@ -28,7 +28,7 @@ export default function ResumoOpcao({ estrutura = null, className = '' }) {
   return (
     <p
       data-testid="resumo-opcao"
-      className={`rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-slate-700 ${className}`}
+      className={`rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-ink ${className}`}
     >
       {resumoDaOpcao({ composicao, estrutura: estrutura ?? daEquipamentos(eq) })}
     </p>

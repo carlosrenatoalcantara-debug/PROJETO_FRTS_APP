@@ -18,7 +18,7 @@ const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
 function statusIcon(item) {
   const s = typeof item === 'string' ? item : item?.status
-  if (s === 'pendente')    return <FileText size={16} className="text-slate-400" />
+  if (s === 'pendente')    return <FileText size={16} className="text-brand-muted" />
   if (s === 'processando') return <Loader size={16} className="text-blue-500 animate-spin" />
   if (s === 'salvo')       return item?.aviso
     ? <AlertCircle size={16} className="text-amber-500" />
@@ -28,7 +28,7 @@ function statusIcon(item) {
 }
 
 function statusLabel(item) {
-  if (item.status === 'pendente')    return <span className="text-xs text-slate-400">Aguardando…</span>
+  if (item.status === 'pendente')    return <span className="text-xs text-brand-muted">Aguardando…</span>
   if (item.status === 'processando') return <span className="text-xs text-blue-600">Lendo datasheet…</span>
   if (item.status === 'salvo') {
     const n = item.modulosSalvos    || 0
@@ -278,7 +278,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
           <h2 className="text-xl font-bold text-brand-ink">
             {modulo ? 'Editar Módulo' : 'Novo Módulo'}
           </h2>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded">
+          <button onClick={onClose} className="p-1 hover:bg-brand-subtle rounded">
             <X size={20} />
           </button>
         </div>
@@ -340,7 +340,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
                   {arrastando ? 'Solte os PDFs aqui' : 'Arraste um ou mais datasheets PDF'}
                 </p>
                 <p className="text-sm text-brand-muted">ou clique para selecionar</p>
-                <p className="text-xs text-slate-400 mt-2">Aceita múltiplos arquivos de uma vez</p>
+                <p className="text-xs text-brand-muted mt-2">Aceita múltiplos arquivos de uma vez</p>
                 <input
                   ref={inputRef}
                   type="file"
@@ -358,20 +358,20 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
               {fila.length > 0 && (
                 <div className="border border-brand-line rounded-xl overflow-hidden">
                   <div className="bg-brand-cream px-4 py-2 flex items-center justify-between border-b">
-                    <span className="text-sm font-semibold text-slate-700">
+                    <span className="text-sm font-semibold text-brand-ink">
                       {fila.length} arquivo{fila.length > 1 ? 's' : ''} na fila
                     </span>
                     {!processando && (
                       <button
                         onClick={() => setFila([])}
-                        className="text-xs text-slate-400 hover:text-red-500 transition-colors"
+                        className="text-xs text-brand-muted hover:text-red-500 transition-colors"
                       >
                         Limpar tudo
                       </button>
                     )}
                   </div>
 
-                  <ul className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                  <ul className="divide-y divide-brand-line max-h-64 overflow-y-auto">
                     {fila.map(item => (
                       <li key={item.id} className="flex items-center gap-3 px-4 py-3">
                         <div className="shrink-0">{statusIcon(item)}</div>
@@ -443,14 +443,14 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
                 placeholder="Fabricante"
                 value={formData.fabricante}
                 onChange={e => setFormData({ ...formData, fabricante: e.target.value })}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="px-4 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <input
                 type="text"
                 placeholder="Modelo"
                 value={formData.modelo}
                 onChange={e => setFormData({ ...formData, modelo: e.target.value })}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="px-4 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <input
                 type="number"
@@ -458,7 +458,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
                 aria-label="Preço (R$)"
                 value={formData.preco_sugerido ?? ''}
                 onChange={e => setFormData({ ...formData, preco_sugerido: e.target.value === '' ? 0 : Number(e.target.value) })}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="px-4 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <div className="col-span-2 space-y-4">
                 <CamposAgrupados tipo="modulo" campos={camposManual} aoMudar={mudarCampo} />

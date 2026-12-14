@@ -18,8 +18,8 @@ const ROTULO_STATUS = {
 }
 const COR_STATUS = {
   pendente: 'bg-amber-50 text-amber-800', escolher_modelo: 'bg-orange-50 text-orange-800',
-  sem_ficha: 'bg-slate-100 text-brand-muted', sem_novidade: 'bg-slate-100 text-brand-muted',
-  aprovada: 'bg-emerald-50 text-emerald-700', rejeitada: 'bg-slate-100 text-brand-muted', erro: 'bg-red-50 text-red-700',
+  sem_ficha: 'bg-brand-subtle text-brand-muted', sem_novidade: 'bg-brand-subtle text-brand-muted',
+  aprovada: 'bg-emerald-50 text-emerald-700', rejeitada: 'bg-brand-subtle text-brand-muted', erro: 'bg-red-50 text-red-700',
 }
 const ORIGEM = {
   busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
@@ -73,9 +73,9 @@ function Proposta({ p, aoDecidir }) {
             {p.novo && editavel ? (
               <div className="flex flex-wrap gap-2">
                 <input aria-label="Fabricante" placeholder="Fabricante" value={identidade.fabricante}
-                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="rounded border border-brand-line px-2 py-1 text-sm font-semibold" />
                 <input aria-label="Modelo" placeholder="Modelo" value={identidade.modelo}
-                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="rounded border border-brand-line px-2 py-1 text-sm font-semibold" />
               </div>
             ) : <div className="font-semibold text-brand-ink">{p.fabricante} {p.modelo}</div>}
             <div className="text-xs text-brand-muted">
@@ -92,7 +92,7 @@ function Proposta({ p, aoDecidir }) {
             <ExternalLink size={12} /> Ficha {ORIGEM[p.fonte.origem] ?? ''}{p.fonte.modelo_ficha ? ` — modelo na ficha: ${p.fonte.modelo_ficha}` : ''}: {p.fonte.url}
           </a>
         )}
-        {p.mensagem && <p className="text-sm text-slate-700">{p.mensagem}</p>}
+        {p.mensagem && <p className="text-sm text-brand-ink">{p.mensagem}</p>}
         {p.alertas?.length > 0 && (
           <ul className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" aria-label="Conferir na ficha">
             {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
@@ -108,7 +108,7 @@ function Proposta({ p, aoDecidir }) {
             </tr></thead>
             <tbody>
               {p.campos.map((c) => (
-                <tr key={c.key} className="border-t border-slate-100">
+                <tr key={c.key} className="border-t border-brand-line">
                   {aberta && p.status === 'pendente' && (
                     <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
                   )}
@@ -116,7 +116,7 @@ function Proposta({ p, aoDecidir }) {
                   <td>{mostrar(c.atual)}</td>
                   <td className="font-medium">
                     {editavel
-                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-slate-300 px-1 py-0.5 text-sm"
+                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-brand-line px-1 py-0.5 text-sm"
                           value={c.key in valores ? valores[c.key] : paraTexto(c.proposto)}
                           onChange={(e) => setValores((v) => ({ ...v, [c.key]: e.target.value }))} />
                       : mostrar(c.proposto)}
@@ -180,7 +180,7 @@ export function EnviarFicha({ aoTerminar }) {
           precisa conferir e monta a proposta. O catálogo só muda quando você aprova.
         </p>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
+          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded border border-brand-line px-2 py-1">
             <option value="inversor">Inversor / microinversor</option>
             <option value="modulo">Módulo</option>
           </select>
@@ -189,7 +189,7 @@ export function EnviarFicha({ aoTerminar }) {
             {lendo ? 'Lendo a ficha (até 1 min)…' : 'Ler ficha'}
           </Button>
         </div>
-        {msg && <p className="text-sm text-slate-700" role="status">{msg}</p>}
+        {msg && <p className="text-sm text-brand-ink" role="status">{msg}</p>}
       </CardBody>
     </Card>
   )
@@ -235,7 +235,7 @@ function Duplicatas() {
         formulário da concessionária. "Unificar" passa para o cadastro que fica o que lhe falta, troca a referência nos
         projetos e apaga o repetido — você vê o resumo antes de confirmar.
       </p>
-      {aviso && <p className="text-sm text-slate-700" role="status">{aviso}</p>}
+      {aviso && <p className="text-sm text-brand-ink" role="status">{aviso}</p>}
       <PainelRepetidos tipo="modulo" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('modulo')} />
       <PainelRepetidos tipo="inversor" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('inversor')} />
     </div>

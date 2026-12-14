@@ -19,7 +19,7 @@ const num = (v) => (v === null || v === undefined ? '' : String(v).replace('.', 
 const moeda = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 const hora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')
 const paraLinha = (i) => ({ ...i, qtd_txt: num(i.qtd_real), valor_txt: num(i.valor_unitario) })
-const inp = 'rounded border border-slate-300 px-2 py-1 text-sm'
+const inp = 'rounded border border-brand-line px-2 py-1 text-sm'
 
 export default function ListaObraCampo({ token, inicial, precosRef = [] }) {
   const [lista, setLista] = useState(inicial)
@@ -61,7 +61,7 @@ export default function ListaObraCampo({ token, inicial, precosRef = [] }) {
       {fechada
         ? <p className="mb-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Lista fechada em {hora(lista.fechada.em)}. Precisa mudar? Fale com a engenharia.</p>
         : <p className="mb-2 text-xs text-brand-muted">Ajuste a quantidade que realmente usou e acrescente o que não estava previsto. Salve durante a obra; no fim, feche a lista.</p>}
-      <ul className="divide-y divide-slate-200">
+      <ul className="divide-y divide-brand-line">
         {visiveis.map(({ l, k }) => (
           <li key={l.id ?? `n${k}`} className="py-2" aria-label={`Item ${l.descricao || 'novo'}`}>
             {l.origem === 'projeto'
@@ -92,8 +92,8 @@ export default function ListaObraCampo({ token, inicial, precosRef = [] }) {
       </ul>
       {!fechada && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={acrescentar} className="rounded border border-slate-300 px-3 py-1.5 text-sm">+ Acrescentar item</button>
-          <button type="button" onClick={salvar} disabled={ocupado} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={acrescentar} className="rounded border border-brand-line px-3 py-1.5 text-sm">+ Acrescentar item</button>
+          <button type="button" onClick={salvar} disabled={ocupado} className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
             {ocupado ? 'Salvando…' : 'Salvar lista'}
           </button>
           <button type="button" onClick={fechar} disabled={ocupado} className="rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">

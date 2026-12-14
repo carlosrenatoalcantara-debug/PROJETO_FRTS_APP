@@ -56,8 +56,8 @@ export default function MaterialAutocomplete({ catalogo = [], value, onSeleciona
           <span className="truncate">{value.descricao}</span>
         </button>
       ) : (
-        <div className="flex items-center gap-1 border border-slate-300 rounded px-2 py-1 focus-within:ring-1 focus-within:ring-blue-400">
-          <Search size={12} className="text-slate-400 flex-shrink-0" />
+        <div className="flex items-center gap-1 border border-brand-line rounded px-2 py-1 focus-within:ring-1 focus-within:ring-blue-400">
+          <Search size={12} className="text-brand-muted flex-shrink-0" />
           <input
             value={q}
             autoFocus={aberto}
@@ -81,9 +81,9 @@ export default function MaterialAutocomplete({ catalogo = [], value, onSeleciona
                 className={`w-full text-left px-2 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-blue-50 ${i === foco ? 'bg-blue-50' : ''}`}>
                 <span className="truncate">
                   <span className="text-brand-ink">{m.descricao}</span>
-                  <span className="text-slate-400 ml-1">· {m.categoria}</span>
+                  <span className="text-brand-muted ml-1">· {m.categoria}</span>
                 </span>
-                <span className="text-slate-400 font-mono flex-shrink-0">
+                <span className="text-brand-muted font-mono flex-shrink-0">
                   {m?.precoReferencia?.valor ? brl(m.precoReferencia.valor) : '—'}/{m.unidade || 'un'}
                 </span>
               </button>
@@ -91,7 +91,7 @@ export default function MaterialAutocomplete({ catalogo = [], value, onSeleciona
           )}
           {/* ITEM 5 — cadastrar novo material (SSOT) */}
           <button type="button" onClick={() => { setAberto(false); onCadastrarNovo?.(q) }}
-            className="w-full text-left px-2 py-1.5 border-t border-slate-100 text-xs text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5 font-medium">
+            className="w-full text-left px-2 py-1.5 border-t border-brand-line text-xs text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5 font-medium">
             <PackagePlus size={12} /> Cadastrar novo material{q ? `: "${q}"` : ''}
           </button>
         </div>

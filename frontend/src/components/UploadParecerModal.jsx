@@ -92,7 +92,7 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              className="p-2 hover:bg-brand-subtle rounded-lg transition-colors"
             >
               <X size={20} className="text-brand-muted" />
             </button>
@@ -116,12 +116,12 @@ export default function UploadParecerModal({ onClose, onSuccess }) {
             <div className="space-y-4 mb-6">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
+                className="border-2 border-dashed border-brand-line rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
               >
-                <Upload size={32} className="mx-auto text-slate-400 mb-2" />
+                <Upload size={32} className="mx-auto text-brand-muted mb-2" />
                 <p className="font-semibold text-brand-ink">Clique para selecionar PDF</p>
                 <p className="text-sm text-brand-muted mt-1">ou arraste e solte aqui</p>
-                <p className="text-xs text-slate-400 mt-2">
+                <p className="text-xs text-brand-muted mt-2">
                   Suporta: PARECER DE ACESSO PARA CONEXÃO DE MINI E MICROGERAÇÃO (PDF)
                 </p>
               </div>

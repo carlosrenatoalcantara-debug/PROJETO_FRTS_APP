@@ -75,30 +75,30 @@ export default function SugestaoTopologiaReferencia({ concessionaria, onAplicar 
         </div>
       </div>
 
-      {carregando && <p className="text-xs text-slate-400">Carregando referência…</p>}
+      {carregando && <p className="text-xs text-brand-muted">Carregando referência…</p>}
       {erro && <p className="text-xs text-red-600">Sem referência: {erro}</p>}
 
       {t && (
         <div className="bg-white border border-brand-line rounded-lg p-3 space-y-2">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-1.5 text-xs">
-            <div><p className="text-slate-400">Potência FV</p><p className="font-bold text-brand-ink">{t.potencia_fv_kwp ?? t.modulos_atendidos ? (t.potencia_fv_kwp ?? '—') : '—'} {t.potencia_fv_kwp ? 'kWp' : ''}</p></div>
-            <div><p className="text-slate-400">Módulos</p><p className="font-bold text-brand-ink">{t.num_modulos ?? t.modulos_atendidos ?? '—'}</p></div>
-            <div><p className="text-slate-400">Potência CA</p><p className="font-bold text-brand-ink">{t.potencia_ca_kw ?? '—'} kW</p></div>
-            <div><p className="text-slate-400">Oversizing</p><p className="font-bold text-brand-ink">{t.oversizing ? `${t.oversizing}×` : '—'}</p></div>
+            <div><p className="text-brand-muted">Potência FV</p><p className="font-bold text-brand-ink">{t.potencia_fv_kwp ?? t.modulos_atendidos ? (t.potencia_fv_kwp ?? '—') : '—'} {t.potencia_fv_kwp ? 'kWp' : ''}</p></div>
+            <div><p className="text-brand-muted">Módulos</p><p className="font-bold text-brand-ink">{t.num_modulos ?? t.modulos_atendidos ?? '—'}</p></div>
+            <div><p className="text-brand-muted">Potência CA</p><p className="font-bold text-brand-ink">{t.potencia_ca_kw ?? '—'} kW</p></div>
+            <div><p className="text-brand-muted">Oversizing</p><p className="font-bold text-brand-ink">{t.oversizing ? `${t.oversizing}×` : '—'}</p></div>
             {arquitetura === 'string' && inv && <>
-              <div className="col-span-2"><p className="text-slate-400">Inversor</p><p className="font-semibold text-brand-ink">{inv.fabricante} {inv.modelo} ({inv.potencia_kw} kW)</p></div>
-              <div><p className="text-slate-400">MPPT / Entradas</p><p className="font-semibold text-brand-ink">{t.mppt} / {t.entradas}</p></div>
-              <div><p className="text-slate-400">Strings × mód</p><p className="font-semibold text-brand-ink">{t.strings} × {t.modulos_por_string}</p></div>
-              <div><p className="text-slate-400">Voc estimado</p><p className="font-semibold text-brand-ink">{t.voc_estimado_v} V</p></div>
-              <div><p className="text-slate-400">Corrente est.</p><p className="font-semibold text-brand-ink">{t.corrente_estimada_a} A</p></div>
+              <div className="col-span-2"><p className="text-brand-muted">Inversor</p><p className="font-semibold text-brand-ink">{inv.fabricante} {inv.modelo} ({inv.potencia_kw} kW)</p></div>
+              <div><p className="text-brand-muted">MPPT / Entradas</p><p className="font-semibold text-brand-ink">{t.mppt} / {t.entradas}</p></div>
+              <div><p className="text-brand-muted">Strings × mód</p><p className="font-semibold text-brand-ink">{t.strings} × {t.modulos_por_string}</p></div>
+              <div><p className="text-brand-muted">Voc estimado</p><p className="font-semibold text-brand-ink">{t.voc_estimado_v} V</p></div>
+              <div><p className="text-brand-muted">Corrente est.</p><p className="font-semibold text-brand-ink">{t.corrente_estimada_a} A</p></div>
             </>}
             {arquitetura === 'micro' && <>
-              <div className="col-span-2"><p className="text-slate-400">Microinversor</p><p className="font-semibold text-brand-ink">{t.modelo} · {t.num_micros} un.</p></div>
-              <div><p className="text-slate-400">Entradas/micro</p><p className="font-semibold text-brand-ink">{t.entradas_por_micro}</p></div>
+              <div className="col-span-2"><p className="text-brand-muted">Microinversor</p><p className="font-semibold text-brand-ink">{t.modelo} · {t.num_micros} un.</p></div>
+              <div><p className="text-brand-muted">Entradas/micro</p><p className="font-semibold text-brand-ink">{t.entradas_por_micro}</p></div>
             </>}
             {arquitetura === 'otimizador' && <>
-              <div className="col-span-2"><p className="text-slate-400">Inversor compatível</p><p className="font-semibold text-brand-ink">{t.inversor_compativel}</p></div>
-              <div><p className="text-slate-400">Otimizadores</p><p className="font-semibold text-brand-ink">{t.modelo} · {t.quantidade} un.</p></div>
+              <div className="col-span-2"><p className="text-brand-muted">Inversor compatível</p><p className="font-semibold text-brand-ink">{t.inversor_compativel}</p></div>
+              <div><p className="text-brand-muted">Otimizadores</p><p className="font-semibold text-brand-ink">{t.modelo} · {t.quantidade} un.</p></div>
             </>}
           </div>
 

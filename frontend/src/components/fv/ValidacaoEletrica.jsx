@@ -94,7 +94,7 @@ export default function ValidacaoEletrica({ validacao, stringsConfig }) {
               <div className="flex flex-wrap gap-2">
                 {stringsConfig.distribuicaoMPPT.map(m => (
                   <div key={m.mppt} className="flex items-center gap-2 bg-white/70 rounded-lg px-3 py-1.5 text-sm">
-                    <span className="font-semibold text-slate-700">MPPT {m.mppt}</span>
+                    <span className="font-semibold text-brand-ink">MPPT {m.mppt}</span>
                     <span className="text-brand-muted">{m.strings} string(s) × {stringsConfig.paineisPorString} painéis = {m.paineis} módulos</span>
                   </div>
                 ))}

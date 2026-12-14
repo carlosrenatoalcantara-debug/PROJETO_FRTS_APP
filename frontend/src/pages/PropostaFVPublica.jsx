@@ -144,7 +144,7 @@ export default function PropostaFVPublica() {
       </section>
 
       {/* 2 · Termo de aceite, no fim. */}
-      <section className="mt-6 rounded-lg border border-slate-300 bg-white p-5" data-testid="termo-de-aceite">
+      <section className="mt-6 rounded-lg border border-brand-line bg-white p-5" data-testid="termo-de-aceite">
         <h2 className="text-base font-semibold text-brand-ink">Termo de aceite</h2>
 
         {aceita ? (
@@ -155,7 +155,7 @@ export default function PropostaFVPublica() {
           </p>
         ) : (
           <>
-            <p className="mt-2 text-sm text-slate-700">
+            <p className="mt-2 text-sm text-brand-ink">
               {opcoes.length > 1 ? 'Escolha a opção e confirme o aceite.' : 'Confirme o aceite da proposta.'}
             </p>
             <fieldset className="mt-3 space-y-2">
@@ -176,12 +176,12 @@ export default function PropostaFVPublica() {
                 )
               })}
             </fieldset>
-            <label className="mt-3 flex items-start gap-2 text-sm text-slate-700">
+            <label className="mt-3 flex items-start gap-2 text-sm text-brand-ink">
               <input type="checkbox" checked={li} onChange={(e) => setLi(e.target.checked)} className="mt-1" />
               <span>Li a proposta e aceito as condições da opção escolhida.</span>
             </label>
             <button type="button" onClick={aceitar} disabled={ocupado || !escolha || !li}
-              className="mt-4 w-full rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white
+              className="mt-4 w-full rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white
                 hover:bg-slate-700 disabled:bg-slate-400 sm:w-auto">
               {ocupado ? 'Registrando…' : 'Aceitar a proposta'}
             </button>
@@ -190,7 +190,7 @@ export default function PropostaFVPublica() {
         {erro && <p role="alert" className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
       </section>
 
-      <footer className="mt-8 border-t border-brand-line pt-4 text-xs text-slate-400">
+      <footer className="mt-8 border-t border-brand-line pt-4 text-xs text-brand-muted">
         Proposta emitida em{' '}
         {dados?.criado_em ? new Date(dados.criado_em).toLocaleDateString('pt-BR') : '—'}.
         Documento de referência {dados?.snapshot_hash?.slice(0, 12)}.

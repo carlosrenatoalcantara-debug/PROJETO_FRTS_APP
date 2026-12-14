@@ -19,7 +19,7 @@ import { rotuloDaOpcao, rotuloDoGate, situacaoDaOpcao } from '../propostas'
 const TOM = {
   ok: 'bg-emerald-100 text-emerald-800',
   bloqueado: 'bg-amber-100 text-amber-800',
-  neutro: 'bg-slate-100 text-brand-muted',
+  neutro: 'bg-brand-subtle text-brand-muted',
 }
 
 const TOPOLOGIA = { micro: 'Microinversor', string: 'String', hibrido: 'Híbrido', otimizador: 'Otimizador' }
@@ -27,8 +27,8 @@ const TOPOLOGIA = { micro: 'Microinversor', string: 'String', hibrido: 'Híbrido
 function Campo({ rotulo, children }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] uppercase tracking-wide text-slate-400">{rotulo}</dt>
-      <dd className="truncate text-xs text-slate-700">{children}</dd>
+      <dt className="text-[10px] uppercase tracking-wide text-brand-muted">{rotulo}</dt>
+      <dd className="truncate text-xs text-brand-ink">{children}</dd>
     </div>
   )
 }
@@ -52,7 +52,7 @@ export default function CartaoProposta({ proposta }) {
     (detalhe?.opcoes ?? []).find((o) => String(o._id) === String(id)) ?? null
 
   return (
-    <li className="rounded border border-slate-300 bg-white">
+    <li className="rounded border border-brand-line bg-white">
       <div className="flex items-baseline justify-between gap-3 border-b border-brand-line px-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-brand-ink">
@@ -78,7 +78,7 @@ export default function CartaoProposta({ proposta }) {
         </p>
       )}
 
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-brand-line">
         {proposta.opcoes.map((o) => {
           const s = situacaoDaOpcao(o, detalheDe(o._id))
           const gate = rotuloDoGate(s.gate)
@@ -122,7 +122,7 @@ export default function CartaoProposta({ proposta }) {
                     {s.baseline === undefined ? '—' : (s.baseline ? 'congelada' : 'sem baseline')}
                   </Campo>
                   <div className="min-w-0">
-                    <dt className="text-[10px] uppercase tracking-wide text-slate-400">Gate</dt>
+                    <dt className="text-[10px] uppercase tracking-wide text-brand-muted">Gate</dt>
                     <dd>
                       <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] ${TOM[gate.tom]}`}>
                         {gate.texto}

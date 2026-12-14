@@ -84,7 +84,7 @@ export default function RecomendacaoFinal({ dadosSimulacao, onAceitar, onPersona
             {recomendacao.alertas && recomendacao.alertas.length > 0 && (
               <ul className="mt-2 space-y-1 text-sm">
                 {recomendacao.alertas.map((alerta, i) => (
-                  <li key={i} className="text-slate-700">
+                  <li key={i} className="text-brand-ink">
                     • {alerta}
                   </li>
                 ))}
@@ -108,7 +108,7 @@ export default function RecomendacaoFinal({ dadosSimulacao, onAceitar, onPersona
         <CardBody className="space-y-4">
           {/* Justificativa */}
           <div className="p-4 bg-white rounded-lg border border-brand-line">
-            <p className="text-sm text-slate-700 leading-relaxed">{recomendacao.justificativa}</p>
+            <p className="text-sm text-brand-ink leading-relaxed">{recomendacao.justificativa}</p>
           </div>
 
           {/* KPIs Principais */}

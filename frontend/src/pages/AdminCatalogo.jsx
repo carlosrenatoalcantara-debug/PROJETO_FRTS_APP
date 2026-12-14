@@ -106,7 +106,7 @@ export default function AdminCatalogo() {
           </div>
         </CardHeader>
         <CardBody className="space-y-4">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-brand-ink">
             Baixa o catálogo completo de equipamentos (módulos, inversores, estruturas) da API SolarMarket
             e atualiza nosso banco de dados local. Recomendado: uma vez por mês.
           </p>
@@ -236,7 +236,7 @@ export default function AdminCatalogo() {
         <CardHeader>
           <h2 className="font-semibold text-brand-ink">ℹ️ Informações</h2>
         </CardHeader>
-        <CardBody className="space-y-3 text-sm text-slate-700">
+        <CardBody className="space-y-3 text-sm text-brand-ink">
           <p>
             <strong>API SolarMarket:</strong> Ativa apenas para importação. Após importar, o sistema
             usa apenas o catálogo local para melhor performance.

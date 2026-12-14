@@ -76,7 +76,7 @@ export default function EtapaBeneficiarias() {
                 <>
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="font-medium text-brand-ink">{b.contaContrato}</p>
-                    <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                    <span className="shrink-0 rounded bg-brand-subtle px-2 py-0.5 text-xs font-medium text-brand-ink">
                       {b.tipoRateio === 'percentual' ? `${b.valor}%` : `${b.valor} kWh`}
                     </span>
                   </div>
@@ -91,7 +91,7 @@ export default function EtapaBeneficiarias() {
                     <button
                       type="button"
                       onClick={() => setEditandoId(b._id)}
-                      className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+                      className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
                     >
                       Editar
                     </button>

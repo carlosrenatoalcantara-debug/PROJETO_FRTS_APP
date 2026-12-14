@@ -64,8 +64,8 @@ export default function PainelExecutivo() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-3xl font-bold text-brand-ink">Painel Executivo</h1>
         <div className="flex gap-2">
-          <button onClick={carregar} className="p-2 text-slate-400 hover:text-slate-700"><RefreshCw size={16} /></button>
-          <button onClick={exportar} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium text-slate-700"><Download size={14} /> CSV</button>
+          <button onClick={carregar} className="p-2 text-brand-muted hover:text-brand-ink"><RefreshCw size={16} /></button>
+          <button onClick={exportar} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-subtle hover:bg-slate-200 rounded-lg text-sm font-medium text-brand-ink"><Download size={14} /> CSV</button>
         </div>
       </div>
 

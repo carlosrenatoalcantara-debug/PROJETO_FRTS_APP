@@ -47,7 +47,7 @@ export default function EtapaOrcamentos() {
 
       {vigente && (
         <>
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">Vigente</h3>
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-brand-muted">Vigente</h3>
           <div className="mt-2">
             <CartaoOrcamento
               orcamento={vigente}
@@ -60,14 +60,14 @@ export default function EtapaOrcamentos() {
 
       {aprovadoSeparado && (
         <>
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">Aprovado</h3>
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-brand-muted">Aprovado</h3>
           <div className="mt-2"><CartaoOrcamento orcamento={aprovado} destaque="aprovado" /></div>
         </>
       )}
 
       {historico.length > 0 && (
         <>
-          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-brand-muted">
             Histórico ({historico.length})
           </h3>
           <div className="mt-2 space-y-3">

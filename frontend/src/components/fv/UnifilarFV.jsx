@@ -193,9 +193,9 @@ export default function UnifilarFV({ projeto }) {
 
       {/* O que o motor teve de assumir, dito por extenso. */}
       {unifilar && lacunas.length > 0 && (
-        <Card className="bg-brand-cream border border-slate-300">
+        <Card className="bg-brand-cream border border-brand-line">
           <CardBody>
-            <p className="text-xs text-slate-700">
+            <p className="text-xs text-brand-ink">
               <span className="font-semibold">Assumido pelo motor:</span>{' '}
               {lacunas.map((l) => (typeof l === 'string' ? l : l?.campo ?? '')).filter(Boolean).join(' · ')}
             </p>
@@ -240,9 +240,9 @@ export default function UnifilarFV({ projeto }) {
       )}
 
       {!unifilar && !carregando && (
-        <Card className="bg-brand-cream border-2 border-dashed border-slate-300">
+        <Card className="bg-brand-cream border-2 border-dashed border-brand-line">
           <CardBody className="text-center py-12">
-            <Zap size={48} className="mx-auto text-slate-400 mb-4" />
+            <Zap size={48} className="mx-auto text-brand-muted mb-4" />
             <p className="text-brand-muted">Clique em "Gerar Unifilar Automático" para criar o diagrama técnico</p>
             <p className="text-sm text-brand-muted mt-2">O diagrama mostrará toda a configuração elétrica do sistema</p>
           </CardBody>

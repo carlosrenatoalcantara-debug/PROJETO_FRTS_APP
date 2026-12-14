@@ -27,11 +27,11 @@ function Cadastro({ item, onFeito, onCancelar }) {
   }
   return (
     <div className="mt-1 rounded border border-sky-200 bg-sky-50 p-2 text-xs" role="dialog" aria-label={`Cadastrar ${item.descricao}`}>
-      <p className="text-slate-700">Cadastrar <strong>{item.descricao}</strong> no catálogo de materiais?</p>
+      <p className="text-brand-ink">Cadastrar <strong>{item.descricao}</strong> no catálogo de materiais?</p>
       <label className="mt-1 flex items-center gap-2">
         Preço de referência (R$/{item.unidade}, opcional)
         <input value={preco} onChange={(e) => setPreco(e.target.value)} inputMode="decimal"
-          className="w-24 rounded border border-slate-300 px-1 py-0.5" aria-label="Preço de referência" />
+          className="w-24 rounded border border-brand-line px-1 py-0.5" aria-label="Preço de referência" />
       </label>
       {erro && <p className="mt-1 text-red-700" role="alert">{erro}</p>}
       <div className="mt-1 flex gap-2">
@@ -80,7 +80,7 @@ export default function ListaMaterial({ projetoId }) {
           </tr></thead>
           {GRUPOS.filter((g) => itens.some((i) => i.grupo === g)).map((g) => (
             <tbody key={g}>
-              <tr><td colSpan={5} className="pt-3 text-xs font-semibold text-slate-700">{g}</td></tr>
+              <tr><td colSpan={5} className="pt-3 text-xs font-semibold text-brand-ink">{g}</td></tr>
               {itens.filter((i) => i.grupo === g).map((it) => (
                 <tr key={it.chave} className="border-t border-brand-line align-top">
                   <td className="py-1.5 pr-3">
@@ -105,7 +105,7 @@ export default function ListaMaterial({ projetoId }) {
                       ? `${it.quantidade} ${it.unidade}`
                       : <input value={qtd[it.chave] ?? ''} onChange={(e) => setQtd((q) => ({ ...q, [it.chave]: e.target.value }))}
                           placeholder="informar" inputMode="decimal" aria-label={`Quantidade de ${it.descricao}`}
-                          className="w-20 rounded border border-slate-300 px-1 py-0.5 text-right" />}
+                          className="w-20 rounded border border-brand-line px-1 py-0.5 text-right" />}
                   </td>
                   <td className="whitespace-nowrap py-1.5 pr-3 text-right">{moeda(it.material?.preco)}</td>
                   <td className="whitespace-nowrap py-1.5 text-right">{moeda(subtotal(it))}</td>
@@ -113,7 +113,7 @@ export default function ListaMaterial({ projetoId }) {
               ))}
             </tbody>
           ))}
-          <tfoot><tr className="border-t-2 border-slate-300">
+          <tfoot><tr className="border-t-2 border-brand-line">
             <td colSpan={4} className="pt-2 text-right text-xs text-brand-muted">
               Total{faltam ? ` parcial (${faltam} ${faltam === 1 ? 'item' : 'itens'} sem quantidade ou preço)` : ''}
             </td>

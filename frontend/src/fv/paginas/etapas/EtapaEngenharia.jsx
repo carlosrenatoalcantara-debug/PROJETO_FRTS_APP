@@ -25,7 +25,7 @@ export default function EtapaEngenharia() {
 
       <div className={`mt-4 rounded border p-4 text-sm ${
         fase.liberada ? 'border-emerald-200 bg-emerald-50' : 'border-brand-line bg-white'}`}>
-        <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-slate-700'}>
+        <p className={fase.liberada ? 'font-medium text-emerald-800' : 'font-medium text-brand-ink'}>
           {fase.liberada ? 'Liberada pelo Gate' : 'Bloqueada pelo Gate'}
         </p>
         {fase.motivo_bloqueio && (

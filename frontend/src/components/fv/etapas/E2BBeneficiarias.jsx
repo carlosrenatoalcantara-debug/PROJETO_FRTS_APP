@@ -65,7 +65,7 @@ function ModalBeneficiaria({ beneficiaria, onClose, onSalvo, carregandoExterno }
           <h3 className="font-semibold text-brand-ink">
             {beneficiaria ? 'Editar' : 'Nova'} Beneficiária
           </h3>
-          <button onClick={onClose} className="text-brand-muted hover:text-slate-700">✕</button>
+          <button onClick={onClose} className="text-brand-muted hover:text-brand-ink">✕</button>
         </CardHeader>
         <CardBody>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -79,12 +79,12 @@ function ModalBeneficiaria({ beneficiaria, onClose, onSalvo, carregandoExterno }
             />
 
             <div>
-              <label className="text-sm font-medium text-slate-700 block mb-2">Tipo de Rateio *</label>
+              <label className="text-sm font-medium text-brand-ink block mb-2">Tipo de Rateio *</label>
               <div className="space-y-2">
                 {['percentual', 'prioridade'].map(tipo => (
                   <label
                     key={tipo}
-                    className="flex items-center gap-2 p-2 border border-slate-300 rounded cursor-pointer hover:bg-brand-cream"
+                    className="flex items-center gap-2 p-2 border border-brand-line rounded cursor-pointer hover:bg-brand-cream"
                     style={{ borderColor: formData.tipoRateio === tipo ? '#3b82f6' : undefined }}
                   >
                     <input
@@ -248,7 +248,7 @@ export default function E2BBeneficiarias() {
       {/* Resumo */}
       {beneficiarias.length > 0 && (
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm font-medium text-slate-700">
+          <p className="text-sm font-medium text-brand-ink">
             Beneficiárias registradas: {beneficiarias.length}
           </p>
           {somaPercentuais > 0 && (
@@ -292,7 +292,7 @@ export default function E2BBeneficiarias() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100">
+                  <tr className="border-b border-brand-line">
                     <th className="text-left px-4 py-3 text-xs font-semibold text-brand-muted">Conta/Contrato</th>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-brand-muted">Tipo</th>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-brand-muted">Valor</th>

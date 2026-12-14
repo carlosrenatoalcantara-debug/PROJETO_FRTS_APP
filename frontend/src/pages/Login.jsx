@@ -128,7 +128,7 @@ export default function Login() {
 
               {/* Email */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                <label className="block text-sm font-semibold text-brand-ink mb-2">
                   Email
                 </label>
                 <input
@@ -137,7 +137,7 @@ export default function Login() {
                   onChange={(e) => setEmailReset(e.target.value)}
                   placeholder="seu@email.com"
                   required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition"
+                  className="w-full px-4 py-3 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition"
                 />
               </div>
 
@@ -215,7 +215,7 @@ export default function Login() {
 
             {/* Email */}
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">
+              <label className="block text-sm font-semibold text-brand-ink mb-2">
                 Email
               </label>
               <input
@@ -224,14 +224,14 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seu@email.com"
                 required
-                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition"
+                className="w-full px-4 py-3 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition"
               />
             </div>
 
             {/* Senha */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-sm font-semibold text-brand-ink">
                   Senha
                 </label>
                 <button
@@ -249,12 +249,12 @@ export default function Login() {
                   onChange={(e) => setSenha(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition pr-12"
+                  className="w-full px-4 py-3 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent transition pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setMostraSenha(!mostraSenha)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-muted hover:text-slate-700 transition"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-muted hover:text-brand-ink transition"
                 >
                   {mostraSenha ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>

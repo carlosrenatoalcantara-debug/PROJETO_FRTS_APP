@@ -378,8 +378,8 @@ export default function E7Equipamentos() {
                 : <Badge cor="amarelo">selecione o módulo</Badge>}
             </div>
             {painelExp
-              ? <ChevronUp size={16} className="text-slate-400 shrink-0" />
-              : <ChevronDown size={16} className="text-slate-400 shrink-0" />}
+              ? <ChevronUp size={16} className="text-brand-muted shrink-0" />
+              : <ChevronDown size={16} className="text-brand-muted shrink-0" />}
           </button>
           {painelExp && (
             <div className="px-5 pb-5 border-t border-amber-100">
@@ -400,9 +400,9 @@ export default function E7Equipamentos() {
               value={numPaineisReal || ''}
               onChange={e => alterarQuantidade(e.target.value)}
               placeholder={estimativaE5 ? String(estimativaE5) : '0'}
-              className="w-28 px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-semibold text-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-forest"
+              className="w-28 px-3 py-1.5 border border-brand-line rounded-lg text-sm font-semibold text-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-brand-muted">
               estimativa E5: ~{estimativaE5 ?? '?'} un. · você define a quantidade real
             </span>
             {equipamentos.painel && numPaineisReal > 0 && (
@@ -438,8 +438,8 @@ export default function E7Equipamentos() {
               )}
             </div>
             {inversorExp
-              ? <ChevronUp size={16} className="text-slate-400 shrink-0" />
-              : <ChevronDown size={16} className="text-slate-400 shrink-0" />}
+              ? <ChevronUp size={16} className="text-brand-muted shrink-0" />
+              : <ChevronDown size={16} className="text-brand-muted shrink-0" />}
           </button>
           {inversorExp && (
             <div className="px-5 pb-5 border-t border-blue-100">
@@ -457,7 +457,7 @@ export default function E7Equipamentos() {
               TEMPO REAL
             </span>
             {engenhariaInicial?.compatibilidade?.analisado_em && (
-              <span className="text-[10px] text-slate-400 bg-brand-cream border border-brand-line rounded-full px-2 py-0.5">
+              <span className="text-[10px] text-brand-muted bg-brand-cream border border-brand-line rounded-full px-2 py-0.5">
                 Salvo: {new Date(engenhariaInicial.compatibilidade.analisado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
               </span>
             )}
@@ -492,7 +492,7 @@ export default function E7Equipamentos() {
         </section>
 
         {/* 5) Estrutura de Fixação */}
-        <section className="border border-slate-300 rounded-xl overflow-hidden bg-brand-cream">
+        <section className="border border-brand-line rounded-xl overflow-hidden bg-brand-cream">
           <button
             className="w-full flex items-center justify-between px-5 py-4"
             onClick={() => setEstruturaExp(v => !v)}
@@ -502,14 +502,14 @@ export default function E7Equipamentos() {
               <Layers size={18} className="text-brand-muted" />
               <h3 className="font-semibold text-brand-ink">Estrutura de Fixação</h3>
               {equipamentos.estrutura && (
-                <span className="text-xs text-slate-700 font-medium bg-slate-100 border border-slate-300 rounded-full px-2 py-0.5">
+                <span className="text-xs text-brand-ink font-medium bg-brand-subtle border border-brand-line rounded-full px-2 py-0.5">
                   ✓ {equipamentos.estrutura.tipo}
                 </span>
               )}
             </div>
             {estruturaExp
-              ? <ChevronUp size={16} className="text-slate-400 shrink-0" />
-              : <ChevronDown size={16} className="text-slate-400 shrink-0" />}
+              ? <ChevronUp size={16} className="text-brand-muted shrink-0" />
+              : <ChevronDown size={16} className="text-brand-muted shrink-0" />}
           </button>
           {estruturaExp && (
             <div className="px-5 pb-5 border-t border-brand-line">
@@ -561,14 +561,14 @@ export default function E7Equipamentos() {
             className="w-full flex items-center justify-between px-5 py-3 hover:bg-brand-cream"
             aria-expanded={sugestoesAberto}
           >
-            <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <span className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
               <Layers size={16} className="text-indigo-500" /> Sugestões Técnicas
-              <span className="text-[10px] text-slate-400 font-normal">(opcional)</span>
+              <span className="text-[10px] text-brand-muted font-normal">(opcional)</span>
             </span>
-            {sugestoesAberto ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+            {sugestoesAberto ? <ChevronUp size={16} className="text-brand-muted" /> : <ChevronDown size={16} className="text-brand-muted" />}
           </button>
           {sugestoesAberto && (
-            <div className="px-5 pb-5 border-t border-slate-100 pt-4">
+            <div className="px-5 pb-5 border-t border-brand-line pt-4">
               <SugestaoTopologiaReferencia
                 concessionaria={dadosConsumo?.concessionaria || dadosConsumo?.distribuidora}
                 onAplicar={(ref) => {

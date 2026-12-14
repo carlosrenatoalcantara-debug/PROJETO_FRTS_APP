@@ -18,7 +18,7 @@ export default function CartaoOrcamento({ orcamento: o, destaque = null, acoes =
     <article className={`rounded border bg-white p-4 ${cor}`}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-medium text-brand-ink">{o.numero || 'Sem número'} · v{o.versao}</p>
-        <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+        <span className="shrink-0 rounded bg-brand-subtle px-2 py-0.5 text-xs font-medium text-brand-ink">
           {o.estado}
         </span>
       </div>
@@ -31,7 +31,7 @@ export default function CartaoOrcamento({ orcamento: o, destaque = null, acoes =
       {destaque === 'aprovado' && (
         <p className="mt-2 text-xs text-emerald-700">Aprovado — originou a Baseline</p>
       )}
-      <p className="mt-2 text-xs text-slate-400">
+      <p className="mt-2 text-xs text-brand-muted">
         Criado em {new Date(o.createdAt).toLocaleDateString('pt-BR')}
         {o.aprovado_em ? ` · aprovado em ${new Date(o.aprovado_em).toLocaleDateString('pt-BR')}` : ''}
       </p>

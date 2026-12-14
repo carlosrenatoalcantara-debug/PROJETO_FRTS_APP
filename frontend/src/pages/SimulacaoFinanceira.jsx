@@ -247,7 +247,7 @@ export default function SimulacaoFinanceira() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-brand-cream">
+                    <tr className="border-b border-brand-line bg-brand-cream">
                       {['Ano', 'Economia (R$)', 'Saldo Acumulado', 'Valor Presente', 'Saldo Desc.'].map(h => (
                         <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-brand-muted uppercase">
                           {h}
@@ -289,20 +289,20 @@ export default function SimulacaoFinanceira() {
             <CardBody className="space-y-2 text-sm">
               <div className="flex items-start gap-2">
                 <CheckCircle size={14} className="text-emerald-600 shrink-0 mt-0.5" />
-                <p className="text-slate-700">
+                <p className="text-brand-ink">
                   <strong>Payback:</strong> O investimento será recuperado em{' '}
                   {typeof resultado.payback === 'number' ? `${resultado.payback} anos` : 'mais de 25 anos'}.
                 </p>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle size={14} className="text-emerald-600 shrink-0 mt-0.5" />
-                <p className="text-slate-700">
+                <p className="text-brand-ink">
                   <strong>TIR ({resultado.tir}% a.a.):</strong> Taxa anual de retorno do investimento. Compare com suas alternativas de investimento (taxa mínima de atratividade).
                 </p>
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle size={14} className={`${resultado.vpl > 0 ? 'text-emerald-600' : 'text-red-600'} shrink-0 mt-0.5`} />
-                <p className="text-slate-700">
+                <p className="text-brand-ink">
                   <strong>VPL (R$ {resultado.vpl.toLocaleString('pt-BR')}):</strong>{' '}
                   {resultado.vpl > 0
                     ? 'Positivo — o investimento é viável. Quanto maior, melhor.'
@@ -311,7 +311,7 @@ export default function SimulacaoFinanceira() {
               </div>
               <div className="flex items-start gap-2">
                 <CheckCircle size={14} className="text-emerald-600 shrink-0 mt-0.5" />
-                <p className="text-slate-700">
+                <p className="text-brand-ink">
                   <strong>ROI ({resultado.roi}%):</strong> Retorno total do investimento em todo o período. Inclui a inflação de energia.
                 </p>
               </div>

@@ -6,7 +6,7 @@ import Badge from '../ui/Badge'
 import { NOMES_CONCESSIONARIAS, getChecklist } from '../../data/checklistsHomologacao'
 
 const STATUS = {
-  pendente:    { rotulo: 'Pendente',    cor: 'cinza',    icone: XCircle,      cls: 'text-slate-400' },
+  pendente:    { rotulo: 'Pendente',    cor: 'cinza',    icone: XCircle,      cls: 'text-brand-muted' },
   andamento:   { rotulo: 'Em andamento',cor: 'amarelo',  icone: Clock,        cls: 'text-amber-500' },
   concluido:   { rotulo: 'Concluído',   cor: 'verde',    icone: CheckCircle,  cls: 'text-emerald-500' },
 }
@@ -100,7 +100,7 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
             <span>{total - concluidos - andamento} pendentes</span>
           </div>
         </div>
-        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+        <div className="w-full h-2.5 bg-brand-subtle rounded-full overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-500"
             style={{ width: `${pct}%`, backgroundColor: 'var(--cor-primaria,#f97316)' }}

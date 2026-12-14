@@ -10,7 +10,7 @@ export default function Tabs({ abas, abaAtiva, onChange, className = '' }) {
             border-b-2 -mb-px transition-colors
             ${abaAtiva === aba.id
               ? 'border-[var(--cor-primaria,#f97316)] text-[var(--cor-primaria,#f97316)] bg-white'
-              : 'border-transparent text-brand-muted hover:text-slate-700 hover:bg-brand-cream'
+              : 'border-transparent text-brand-muted hover:text-brand-ink hover:bg-brand-cream'
             }
           `}
         >

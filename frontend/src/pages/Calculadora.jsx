@@ -139,47 +139,47 @@ export default function Calculadora() {
                 <h3 className="text-lg font-semibold text-brand-ink mb-4">Seus Dados</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Nome</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Nome</label>
                     <input
                       type="text"
                       value={form.nome}
                       onChange={(e) => setForm({ ...form, nome: e.target.value })}
                       placeholder="Seu nome completo"
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     />
                     {erros.nome && <p className="text-red-500 text-xs mt-1">{erros.nome}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Email</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Email</label>
                     <input
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                       placeholder="seu@email.com"
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     />
                     {erros.email && <p className="text-red-500 text-xs mt-1">{erros.email}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Telefone</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Telefone</label>
                     <input
                       type="tel"
                       value={form.telefone}
                       onChange={(e) => setForm({ ...form, telefone: e.target.value })}
                       placeholder="(84) 99999-9999"
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     />
                     {erros.telefone && <p className="text-red-500 text-xs mt-1">{erros.telefone}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Cidade</label>
+                    <label className="block text-sm font-medium text-brand-ink mb-2">Cidade</label>
                     <select
                       value={form.cidade}
                       onChange={(e) => setForm({ ...form, cidade: e.target.value })}
-                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
+                      className="w-full px-4 py-2 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent"
                     >
                       <option value="natal">Natal, RN</option>
                       <option value="rio-de-janeiro">Rio de Janeiro, RJ</option>
@@ -212,7 +212,7 @@ export default function Calculadora() {
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
                       form.tipoConsumo === 'kwh'
                         ? 'bg-brand-forest text-white'
-                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                        : 'bg-slate-200 text-brand-ink hover:bg-slate-300'
                     }`}
                   >
                     kWh/mês
@@ -222,7 +222,7 @@ export default function Calculadora() {
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
                       form.tipoConsumo === 'reais'
                         ? 'bg-brand-forest text-white'
-                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                        : 'bg-slate-200 text-brand-ink hover:bg-slate-300'
                     }`}
                   >
                     R$/mês
@@ -230,17 +230,17 @@ export default function Calculadora() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
+                  <label className="block text-sm font-medium text-brand-ink mb-2">
                     {form.tipoConsumo === 'kwh' ? 'Consumo Mensal (kWh)' : 'Conta Mensal (R$)'}
                   </label>
                   <div className="relative">
-                    <Zap className="absolute left-3 top-3 text-slate-400" size={20} />
+                    <Zap className="absolute left-3 top-3 text-brand-muted" size={20} />
                     <input
                       type="number"
                       value={form.consumoMedio}
                       onChange={(e) => setForm({ ...form, consumoMedio: e.target.value })}
                       placeholder={form.tipoConsumo === 'kwh' ? 'Ex: 250' : 'Ex: 200'}
-                      className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent text-lg"
+                      className="w-full pl-10 pr-4 py-3 border border-brand-line rounded-lg focus:ring-2 focus:ring-brand-forest focus:border-transparent text-lg"
                     />
                   </div>
                   {erros.consumoMedio && <p className="text-red-500 text-xs mt-1">{erros.consumoMedio}</p>}

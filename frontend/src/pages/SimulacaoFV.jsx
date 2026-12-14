@@ -352,7 +352,7 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
           <CardBody>
             <div className="flex items-start gap-4">
               <div className="flex-1">
-                <p className="text-sm text-slate-700"><strong>Classificação:</strong> {sombreamento.classificacao}</p>
+                <p className="text-sm text-brand-ink"><strong>Classificação:</strong> {sombreamento.classificacao}</p>
                 <p className="text-sm text-brand-muted mt-2">{sombreamento.descricao}</p>
                 {sombreamento.perda_percentual > 0 && (
                   <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
@@ -375,7 +375,7 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
           <div className="p-5">
             {/* ── Resumo ── */}
             {aba === 'resumo' && (
-              <div className="space-y-3 text-sm text-slate-700">
+              <div className="space-y-3 text-sm text-brand-ink">
                 <div><strong>String Configuration:</strong> {strings.totalStrings} strings × {strings.paineisPorString} painéis</div>
                 <div><strong>Voc em frio:</strong> {strings.vocFrio} V</div>
                 <div><strong>Vmp String:</strong> {strings.vmpString} V</div>
@@ -401,7 +401,7 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
                   </thead>
                   <tbody>
                     {financeiro.fluxo_caixa.filter((_, i) => i % 5 === 0 || i === 0).map((row, idx) => (
-                      <tr key={idx} className="border-b border-slate-100">
+                      <tr key={idx} className="border-b border-brand-line">
                         <td className="py-2">{row.ano}</td>
                         <td className="text-right">{formatarMoeda(row.economia)}</td>
                         <td className="text-right font-medium">{formatarMoeda(row.saldoAcumulado)}</td>
@@ -414,7 +414,7 @@ function ResultadoSimulacao({ resultado, form, datasheetPainel, onNova }) {
 
             {/* ── Técnico ── */}
             {aba === 'tecnico' && (
-              <div className="space-y-3 text-sm text-slate-700">
+              <div className="space-y-3 text-sm text-brand-ink">
                 <div><strong>Validação:</strong> {validacao?.valido ? '✓ Sistema válido' : '✗ Sistema com erros'}</div>
                 {validacao?.erros?.length > 0 && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
@@ -643,7 +643,7 @@ export default function SimulacaoFV() {
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center gap-3">
         <button onClick={() => navigate('/projetos-fv')}
-          className="p-2 rounded-lg hover:bg-slate-100 text-brand-muted transition-colors">
+          className="p-2 rounded-lg hover:bg-brand-subtle text-brand-muted transition-colors">
           <ArrowLeft size={18} />
         </button>
         <div>
@@ -698,14 +698,14 @@ export default function SimulacaoFV() {
 
           {/* Localização */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">Cidade / Estado *</label>
+            <label className="text-sm font-medium text-brand-ink">Cidade / Estado *</label>
             <div className="flex gap-2">
               <input
                 type="text" placeholder="Ex: Recife, PE"
                 value={form.cidadeEstado}
                 onChange={e => { f('cidadeEstado', e.target.value); f('lat', null); f('lon', null) }}
                 onKeyDown={e => e.key === 'Enter' && buscarEndereco()}
-                className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[color:var(--cor-primaria)]"
+                className="flex-1 px-3 py-2 text-sm rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-[color:var(--cor-primaria)]"
               />
               <Button icone={Search} onClick={buscarEndereco} carregando={buscandoEnd}>Buscar</Button>
             </div>
@@ -756,7 +756,7 @@ export default function SimulacaoFV() {
 
           {/* Tipo de sistema */}
           <div>
-            <label className="text-sm font-medium text-slate-700 block mb-2">Tipo de sistema</label>
+            <label className="text-sm font-medium text-brand-ink block mb-2">Tipo de sistema</label>
             <div className="flex gap-3">
               {[
                 { valor: 'string', rotulo: 'String', desc: 'Inversor central (mais comum, menor custo)' },
@@ -764,9 +764,9 @@ export default function SimulacaoFV() {
               ].map(op => (
                 <button key={op.valor} onClick={() => f('tipoSistema', op.valor)}
                   className={`flex-1 py-3 px-4 rounded-xl border-2 text-left transition-all ${
-                    form.tipoSistema === op.valor ? 'border-[color:var(--cor-primaria)] bg-primary-50' : 'border-brand-line hover:border-slate-300'
+                    form.tipoSistema === op.valor ? 'border-[color:var(--cor-primaria)] bg-primary-50' : 'border-brand-line hover:border-brand-line'
                   }`}>
-                  <p className={`text-sm font-semibold ${form.tipoSistema === op.valor ? 'text-primary-700' : 'text-slate-700'}`}>{op.rotulo}</p>
+                  <p className={`text-sm font-semibold ${form.tipoSistema === op.valor ? 'text-primary-700' : 'text-brand-ink'}`}>{op.rotulo}</p>
                   <p className="text-xs text-brand-muted mt-0.5">{op.desc}</p>
                 </button>
               ))}
@@ -782,7 +782,7 @@ export default function SimulacaoFV() {
             <button
               type="button"
               onClick={() => setMostrarAvancado(v => !v)}
-              className="flex items-center gap-2 text-sm text-brand-muted hover:text-slate-700 transition-colors"
+              className="flex items-center gap-2 text-sm text-brand-muted hover:text-brand-ink transition-colors"
             >
               <Settings2 size={15} />
               {mostrarAvancado ? 'Ocultar' : 'Mostrar'} parâmetros financeiros avançados
@@ -792,12 +792,12 @@ export default function SimulacaoFV() {
                 <div>
                   <Input rotulo="Inflação da energia (%/ano)" type="number" min="0" max="30" step="0.5"
                     value={form.inflacaoEnergia} onChange={e => f('inflacaoEnergia', e.target.value)} />
-                  <p className="text-xs text-slate-400 mt-1">Histórico ANEEL: 8–12%/ano</p>
+                  <p className="text-xs text-brand-muted mt-1">Histórico ANEEL: 8–12%/ano</p>
                 </div>
                 <div>
                   <Input rotulo="Taxa de desconto (%/ano)" type="number" min="0" max="30" step="0.5"
                     value={form.taxaDesconto} onChange={e => f('taxaDesconto', e.target.value)} />
-                  <p className="text-xs text-slate-400 mt-1">TMA para VPL e TIR</p>
+                  <p className="text-xs text-brand-muted mt-1">TMA para VPL e TIR</p>
                 </div>
               </div>
             )}
@@ -816,7 +816,7 @@ export default function SimulacaoFV() {
         Calcular Dimensionamento
       </Button>
 
-      <p className="text-xs text-slate-400 text-center">
+      <p className="text-xs text-brand-muted text-center">
         Irradiância consultada em tempo real na NASA POWER API · Engine de string automático · Simulação financeira 25 anos
       </p>
     </div>

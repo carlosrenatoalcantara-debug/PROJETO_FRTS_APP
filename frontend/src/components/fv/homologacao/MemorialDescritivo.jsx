@@ -50,7 +50,7 @@ export default function MemorialDescritivo({ projetoId, projeto, cliente }) {
     <div className="space-y-4">
       {!memorial ? (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 space-y-4">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-brand-ink">
             Gere automaticamente o memorial descritivo com todos os dados do seu sistema fotovoltaico.
             O documento segue as normas ABNT NBR 16690 e pode ser enviado à concessionária.
           </p>
@@ -65,7 +65,7 @@ export default function MemorialDescritivo({ projetoId, projeto, cliente }) {
       ) : (
         <>
           {/* Texto do Memorial */}
-          <div className="border border-brand-line rounded-lg bg-white p-6 overflow-auto max-h-96 font-mono text-sm text-slate-700">
+          <div className="border border-brand-line rounded-lg bg-white p-6 overflow-auto max-h-96 font-mono text-sm text-brand-ink">
             <pre className="whitespace-pre-wrap">{memorial}</pre>
           </div>
 

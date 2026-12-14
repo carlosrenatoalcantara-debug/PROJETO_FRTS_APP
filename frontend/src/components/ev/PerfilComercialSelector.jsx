@@ -39,7 +39,7 @@ export default function PerfilComercialSelector({ value, onChange }) {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 text-sm">
           <Sliders size={16} className="text-blue-600" />
-          <span className="font-semibold text-slate-700">Perfil Comercial:</span>
+          <span className="font-semibold text-brand-ink">Perfil Comercial:</span>
           <span className="text-brand-ink font-medium">{value?.politica_perfil || politica.nome}</span>
           <span className={`text-[11px] px-2 py-0.5 rounded-full ${herdada ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
             {herdada ? 'herdado da empresa' : 'personalizado nesta proposta'}
@@ -59,7 +59,7 @@ export default function PerfilComercialSelector({ value, onChange }) {
             </label>
             {herdada && perfisEmpresa.length > 1 && (
               <select value={value?.politica_perfil || ''} onChange={(e) => usarPadrao(perfisEmpresa.find((x) => x.nome === e.target.value))}
-                className="ml-6 border border-slate-300 rounded px-2 py-1 text-xs bg-white">
+                className="ml-6 border border-brand-line rounded px-2 py-1 text-xs bg-white">
                 {perfisEmpresa.map((x) => <option key={x.nome} value={x.nome}>{x.nome}</option>)}
               </select>
             )}
@@ -85,10 +85,10 @@ export default function PerfilComercialSelector({ value, onChange }) {
               <div className="flex flex-wrap gap-4 items-end">
                 <div><label className="block text-[11px] text-brand-muted mb-1">Impostos (%)</label>
                   <input type="number" value={politica.impostos_pct} onChange={(e) => patchPol({ impostos_pct: Number(e.target.value) || 0 })}
-                    className="w-24 border border-slate-300 rounded px-2 py-1 text-xs text-right" /></div>
+                    className="w-24 border border-brand-line rounded px-2 py-1 text-xs text-right" /></div>
                 <div><label className="block text-[11px] text-brand-muted mb-1">Modo de apresentação</label>
                   <select value={politica.modo_apresentacao} onChange={(e) => patchPol({ modo_apresentacao: e.target.value })}
-                    className="border border-slate-300 rounded px-2 py-1 text-xs bg-white">
+                    className="border border-brand-line rounded px-2 py-1 text-xs bg-white">
                     {Object.keys(MODOS_APRESENTACAO).map((m) => <option key={m} value={m}>{MODO_LABEL[m]}</option>)}
                   </select></div>
               </div>
@@ -105,7 +105,7 @@ function MargemCat({ titulo, aplicar, pct, onAplicar, onPct }) {
     <div className="space-y-1">
       <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!aplicar} onChange={(e) => onAplicar(e.target.checked)} className="accent-blue-600" /> {titulo}</label>
       <input type="number" value={pct} onChange={(e) => onPct(Number(e.target.value) || 0)} disabled={!aplicar}
-        className="w-full border border-slate-300 rounded px-2 py-1 text-right disabled:bg-slate-100" placeholder="%" />
+        className="w-full border border-brand-line rounded px-2 py-1 text-right disabled:bg-brand-subtle" placeholder="%" />
     </div>
   )
 }

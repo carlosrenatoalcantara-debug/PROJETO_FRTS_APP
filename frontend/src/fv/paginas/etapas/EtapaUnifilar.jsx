@@ -89,9 +89,9 @@ export default function EtapaUnifilar() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {especificacoes?.protecao_cc && (
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-brand-ink">
               Proteção CC
-              <select aria-label="Proteção CC" className="rounded border border-slate-300 px-2 py-1 text-sm"
+              <select aria-label="Proteção CC" className="rounded border border-brand-line px-2 py-1 text-sm"
                 value={especificacoes.protecao_cc} disabled={carregando}
                 onChange={(e) => gerar({ protecao_cc: e.target.value })}>
                 <option value="integrada">Integrada ao inversor</option>
@@ -118,8 +118,8 @@ export default function EtapaUnifilar() {
               onClick={() => setExibindo(chave)}
               className={`rounded px-3 py-1 text-sm ${
                 exibindo === chave
-                  ? 'bg-slate-900 text-white'
-                  : 'border border-slate-300 text-slate-700 hover:bg-brand-cream'}`}
+                  ? 'bg-brand-deep text-white'
+                  : 'border border-brand-line text-brand-ink hover:bg-brand-cream'}`}
             >
               {rotulo}
             </button>
@@ -273,7 +273,7 @@ export default function EtapaUnifilar() {
       )}
 
       {!carregando && !svgExibido && !erro && !impedimento && (
-        <div className="mt-6 rounded border-2 border-dashed border-slate-300 p-10 text-center">
+        <div className="mt-6 rounded border-2 border-dashed border-brand-line p-10 text-center">
           <p className="text-sm text-brand-muted">Nenhum diagrama disponível.</p>
           <p className="mt-1 text-xs text-brand-muted">
             Use “Regerar” para solicitar o desenho ao servidor.
@@ -317,8 +317,8 @@ export default function EtapaUnifilar() {
               </thead>
               <tbody>
                 {Object.entries(proveniencia).map(([campo, fonte]) => (
-                  <tr key={campo} className="border-b border-slate-100">
-                    <td className="py-2 text-slate-700">{CAMPO[campo] ?? campo}</td>
+                  <tr key={campo} className="border-b border-brand-line">
+                    <td className="py-2 text-brand-ink">{CAMPO[campo] ?? campo}</td>
                     <td className="py-2 font-mono text-xs text-brand-muted">
                       {fonte ?? <span className="text-amber-700">ausente — valor padrão do motor</span>}
                     </td>

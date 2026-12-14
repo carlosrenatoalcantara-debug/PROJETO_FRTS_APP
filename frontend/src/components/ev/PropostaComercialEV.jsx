@@ -34,7 +34,7 @@ export const STATUS_COMERCIAL_LABEL = {
 function Bloco({ titulo, icone: Icone, children }) {
   return (
     <div className="border border-brand-line rounded-xl p-4">
-      <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-3">
+      <h4 className="flex items-center gap-2 text-sm font-semibold text-brand-ink mb-3">
         <Icone size={15} className="text-blue-500" /> {titulo}
       </h4>
       {children}
@@ -172,7 +172,7 @@ export default function PropostaComercialEV({
   }
 
   const linhaResumo = (label, valor, bold) => (
-    <div className={`flex justify-between text-sm ${bold ? 'font-bold border-t border-slate-300 pt-1' : ''}`}>
+    <div className={`flex justify-between text-sm ${bold ? 'font-bold border-t border-brand-line pt-1' : ''}`}>
       <span className={bold ? 'text-brand-ink' : 'text-brand-muted'}>{label}</span>
       <span className={`font-mono ${bold ? 'text-emerald-700' : ''}`}>{valor}</span>
     </div>
@@ -186,10 +186,10 @@ export default function PropostaComercialEV({
 
       <Bloco titulo="Cliente" icone={User}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-1 text-sm">
-          <p><span className="text-slate-400">Projeto:</span> {dados.nome_projeto || '—'}</p>
-          <p><span className="text-slate-400">Cliente:</span> {dados.cliente_nome || '—'}</p>
-          <p className="md:col-span-2"><span className="text-slate-400">Endereço:</span> {dados.endereco || '—'}</p>
-          <p className="md:col-span-2"><span className="text-slate-400">Resp. técnico:</span> {dados.tecnico_nome || '—'} — {dados.tecnico_tipo === 'cft' ? `CFT ${dados.tecnico_cft || ''}` : `CREA ${dados.tecnico_crea || ''}`}</p>
+          <p><span className="text-brand-muted">Projeto:</span> {dados.nome_projeto || '—'}</p>
+          <p><span className="text-brand-muted">Cliente:</span> {dados.cliente_nome || '—'}</p>
+          <p className="md:col-span-2"><span className="text-brand-muted">Endereço:</span> {dados.endereco || '—'}</p>
+          <p className="md:col-span-2"><span className="text-brand-muted">Resp. técnico:</span> {dados.tecnico_nome || '—'} — {dados.tecnico_tipo === 'cft' ? `CFT ${dados.tecnico_cft || ''}` : `CREA ${dados.tecnico_crea || ''}`}</p>
         </div>
       </Bloco>
 
@@ -199,7 +199,7 @@ export default function PropostaComercialEV({
             <p className="font-semibold text-brand-ink">{carregadorPrincipal.marca} {carregadorPrincipal.modelo}</p>
             <p className="text-brand-muted text-xs">{carregadorPrincipal.tipo} · {potenciaTotal}kW total · {carregadores.length} ponto(s){carregadorPrincipal.tipo_conector ? ` · ${carregadorPrincipal.tipo_conector}` : ''}</p>
           </div>
-        ) : <p className="text-slate-400 text-sm">Nenhum carregador.</p>}
+        ) : <p className="text-brand-muted text-sm">Nenhum carregador.</p>}
       </Bloco>
 
       {/* FEATURE-004 — MODO de apresentação (View/PDF/WhatsApp/E-mail; nunca PDF Executivo) */}
@@ -218,12 +218,12 @@ export default function PropostaComercialEV({
           <div className="space-y-2">
             {Object.entries(materiaisPorCategoria).map(([cat, itens]) => (
               <div key={cat}>
-                <p className="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">{cat}</p>
+                <p className="text-[11px] uppercase tracking-wide text-brand-muted font-semibold">{cat}</p>
                 <ul className="text-xs text-brand-muted">
                   {itens.map((it, i) => (
                     <li key={i} className="flex justify-between border-b border-slate-50 py-0.5">
                       <span>{it.descricao}</span>
-                      <span className="text-slate-400 font-mono">{it.quantidade} {it.unidade}{ap.precos ? ` · ${brl(subtotalItem(it))}` : ''}</span>
+                      <span className="text-brand-muted font-mono">{it.quantidade} {it.unidade}{ap.precos ? ` · ${brl(subtotalItem(it))}` : ''}</span>
                     </li>
                   ))}
                 </ul>
@@ -234,7 +234,7 @@ export default function PropostaComercialEV({
       )}
       {!ap.itens && ap.resumo && (
         <Bloco titulo="Materiais" icone={Package}>
-          <div className="flex justify-between text-sm text-slate-700"><span>Materiais</span><span className="font-mono font-semibold">{brl(resumo.materiais_com_margem)}</span></div>
+          <div className="flex justify-between text-sm text-brand-ink"><span>Materiais</span><span className="font-mono font-semibold">{brl(resumo.materiais_com_margem)}</span></div>
         </Bloco>
       )}
 
@@ -276,9 +276,9 @@ export default function PropostaComercialEV({
       {/* Fluxo comercial */}
       <div className="border border-brand-line rounded-xl p-4 flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-slate-700">Status comercial</span>
+          <span className="text-sm font-semibold text-brand-ink">Status comercial</span>
           <select value={status} onChange={(e) => onStatusChange?.(e.target.value)}
-            className="text-xs border border-slate-300 rounded px-2 py-1 bg-white">
+            className="text-xs border border-brand-line rounded px-2 py-1 bg-white">
             {STATUS_COMERCIAL.map((s) => <option key={s} value={s}>{STATUS_COMERCIAL_LABEL[s]}</option>)}
           </select>
           {(status === 'aprovado' || status === 'homologacao' || status === 'concluido') && (
@@ -294,7 +294,7 @@ export default function PropostaComercialEV({
           <Save size={15} /> Salvar proposta
         </button>
         <button type="button" onClick={gerarPDF}
-          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-slate-200 text-slate-700 hover:bg-slate-300">
+          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-slate-200 text-brand-ink hover:bg-slate-300">
           <FileText size={15} /> Gerar PDF comercial
         </button>
         <button type="button" onClick={enviarWhatsApp}
@@ -302,7 +302,7 @@ export default function PropostaComercialEV({
           <MessageCircle size={15} /> Enviar WhatsApp
         </button>
         <button type="button" onClick={enviarEmail}
-          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-slate-200 text-slate-700 hover:bg-slate-300">
+          className="flex-1 min-w-[140px] text-sm font-medium px-3 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 bg-slate-200 text-brand-ink hover:bg-slate-300">
           <Mail size={15} /> Enviar e-mail
         </button>
       </div>

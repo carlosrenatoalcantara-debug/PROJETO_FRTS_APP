@@ -232,7 +232,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       value={valor === null || valor === undefined ? '' : String(valor)}
       onChange={(e) => aoMudar(e.target.value)}
       className={`w-20 rounded border px-2 py-1 text-sm ${
-        editavel ? 'border-slate-300' : 'border-brand-line bg-brand-cream text-brand-muted'}`}
+        editavel ? 'border-brand-line' : 'border-brand-line bg-brand-cream text-brand-muted'}`}
     />
   )
 
@@ -330,7 +330,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             {(b._conflitos ?? []).filter((c) => c.tipo === 'so_em_specs_canonicas').length > 0 && (
               <div
                 aria-label={`Dado fora do alcance ${i + 1}`}
-                className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted"
+                className="mt-2 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted"
               >
                 {b._conflitos
                   .filter((c) => c.tipo === 'so_em_specs_canonicas')
@@ -369,7 +369,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
               <p className="mt-2 text-xs text-brand-muted">
                 <button
                   type="button" onClick={() => mudar(i, 'quantidade', necessarios)}
-                  className="rounded border border-slate-300 px-2 py-1 hover:bg-brand-cream"
+                  className="rounded border border-brand-line px-2 py-1 hover:bg-brand-cream"
                 >
                   Usar {necessarios} microinversor(es)
                 </button>
@@ -391,7 +391,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                   <button
                     type="button"
                     onClick={() => mudar(i, 'modulos', (inteiro(b.modulos) ?? 0) + cabem)}
-                    className="rounded border border-slate-300 px-2 py-1 hover:bg-brand-cream"
+                    className="rounded border border-brand-line px-2 py-1 hover:bg-brand-cream"
                   >
                     Atribuir {cabem} módulo(s) a este modelo
                   </button>
@@ -416,11 +416,11 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                       <li
                         key={k}
                         aria-label={`Micro ${k + 1}`}
-                        className="rounded border border-brand-line bg-brand-cream px-2 py-1 text-xs text-slate-700"
+                        className="rounded border border-brand-line bg-brand-cream px-2 py-1 text-xs text-brand-ink"
                       >
                         <span className="font-medium">Micro {k + 1}</span>
                         <span className="text-brand-muted"> · {mods} módulo(s)</span>
-                        {entradas && <span className="text-slate-400"> · entradas {entradas.join('/')}</span>}
+                        {entradas && <span className="text-brand-muted"> · entradas {entradas.join('/')}</span>}
                         {arranjoDoMicro && (
                           <span className="text-brand-muted">
                             {' '}· Arranjo {arranjoDoMicro.indice}
@@ -451,14 +451,14 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                       <li
                         key={a.indice}
                         aria-label={`Arranjo ${a.indice}`}
-                        className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+                        className="rounded border border-brand-line bg-white px-2 py-1 text-xs text-brand-ink"
                       >
                         <span className="font-medium">Arranjo {a.indice}</span>
                         <span className="text-brand-muted">
                           {' '}· {a.micros.length} micro(s) ({a.micros.map((n) => `Micro ${n}`).join(', ')})
                         </span>
-                        {a.modulos !== null && <span className="text-slate-400"> · {a.modulos} módulo(s)</span>}
-                        {a.fase && <span className="font-medium text-slate-700"> · {a.fase}</span>}
+                        {a.modulos !== null && <span className="text-brand-muted"> · {a.modulos} módulo(s)</span>}
+                        {a.fase && <span className="font-medium text-brand-ink"> · {a.fase}</span>}
                       </li>
                     ))}
                   </ul>
@@ -554,7 +554,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                   {sugestoes.length === 0 && (<>
                     <div>
                       <dt className="inline text-brand-muted">Saída CA de cada micro: </dt>
-                      <dd className="inline text-slate-700">
+                      <dd className="inline text-brand-ink">
                         {corrente.micro.corrente_a === null
                           ? `não avaliada — ${corrente.micro.motivo}`
                           : `${aBr(corrente.micro.corrente_a)} A`}
@@ -598,7 +598,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
               </p>
             ))}
             {r?.avisos?.map((m) => (
-              <p key={m} className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
+              <p key={m} className="mt-2 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
                 {comRotulos(m)}
               </p>
             ))}
@@ -648,7 +648,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     className={`rounded border px-2 py-1 text-xs ${
                       composicao.fases.por_fase[f] === 0
                         ? 'border-amber-300 bg-amber-50 text-amber-800'
-                        : 'border-slate-300 bg-white text-slate-700'}`}
+                        : 'border-brand-line bg-white text-brand-ink'}`}
                   >
                     <span className="font-medium">{f}</span>
                     <span> · {composicao.fases.por_fase[f]} micro(s)</span>
@@ -679,7 +679,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
               {sugestoes.map((o, i) => (
                 <label
                   key={o.politica.id}
-                  className={`mt-2 flex gap-2 rounded border px-3 py-2 text-xs text-slate-700 ${
+                  className={`mt-2 flex gap-2 rounded border px-3 py-2 text-xs text-brand-ink ${
                     o.limite_declarado && o.politica.id === politica ? 'border-slate-900' : 'border-brand-line'}`}
                 >
                   {o.limite_declarado && (
@@ -730,7 +730,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
           )}
 
           {!composicao.homogenea && (
-            <p className="mt-2 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
+            <p className="mt-2 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
               Composição com modelos diferentes: capacidade e regra de arranjo são
               avaliadas por modelo, nunca uniformizadas.
             </p>
@@ -742,7 +742,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       )}
 
       {/* ── Fechamento com a composição ───────────────────────────────────── */}
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
+      <dl className="mt-6 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
         {[
           ['Microinversores', `${totalDeMicros(atual)} un.`],
           ['Módulos atribuídos', `${atribuidos} de ${totalModulos === null ? '—' : totalModulos}`],
@@ -764,7 +764,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       )}
 
       {coerencia.map((c) => (
-        <p key={c.rotulo} className="mt-3 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
+        <p key={c.rotulo} className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
           {c.rotulo}: a topologia usa {c.naTopologia} microinversor(es) e a
           composição tem {c.previsto}. A composição é a fonte da opção — ajuste
           uma das duas na etapa Equipamentos ou aqui.
@@ -802,14 +802,14 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
       <div className="mt-4 flex items-center gap-2">
         <button
           type="button" onClick={salvar} disabled={salvando || atual.length === 0}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           {salvando ? 'Salvando…' : 'Salvar topologia'}
         </button>
         {alterado && !salvando && (
           <button
             type="button" onClick={() => { setConfig(null); setPolitica(null); setErroSalvar(null) }}
-            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+            className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
           >
             Descartar alterações
           </button>

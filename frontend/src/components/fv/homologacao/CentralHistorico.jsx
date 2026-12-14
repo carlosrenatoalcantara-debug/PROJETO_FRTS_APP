@@ -106,22 +106,22 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
             value={protocolo}
             onChange={(e) => setProtocolo(e.target.value)}
             placeholder="Ex: 2026-00123456"
-            className="flex-1 min-w-[180px] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            className="flex-1 min-w-[180px] px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
           />
           <Button onClick={salvarProtocolo} disabled={salvando} icone={salvo ? Check : Save}>
             {salvando ? 'Salvando...' : salvo ? 'Salvo!' : 'Salvar'}
           </Button>
         </div>
         {homol.protocolo_atualizado_em && (
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-brand-muted">
             Última atualização: {fmt(homol.protocolo_atualizado_em)}
           </p>
         )}
         {erro && <p className="text-xs text-red-600">✗ {erro}</p>}
         {protocoloHist.length > 1 && (
           <details className="text-xs text-brand-muted">
-            <summary className="cursor-pointer hover:text-slate-700">Histórico de protocolo ({protocoloHist.length})</summary>
-            <div className="mt-2 space-y-1 pl-2 border-l-2 border-slate-100">
+            <summary className="cursor-pointer hover:text-brand-ink">Histórico de protocolo ({protocoloHist.length})</summary>
+            <div className="mt-2 space-y-1 pl-2 border-l-2 border-brand-line">
               {[...protocoloHist].reverse().map((p, i) => (
                 <p key={i}>{p.valor || '(removido)'} · {fmt(p.em)} {p.por ? `· ${p.por}` : ''}</p>
               ))}
@@ -137,7 +137,7 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
           <h4 className="text-sm font-semibold text-brand-ink">Linha do tempo</h4>
         </div>
         {eventos.length === 0 ? (
-          <p className="text-sm text-slate-400 py-4 text-center border border-dashed border-brand-line rounded-lg">
+          <p className="text-sm text-brand-muted py-4 text-center border border-dashed border-brand-line rounded-lg">
             Nenhum evento registrado ainda.
           </p>
         ) : (
@@ -145,9 +145,9 @@ export default function CentralHistorico({ projeto, onAtualizar }) {
             {eventos.map((ev, i) => (
               <li key={i} className="flex gap-3">
                 <span className="text-lg leading-none mt-0.5">{ev.icon}</span>
-                <div className="flex-1 border-b border-slate-100 pb-3 last:border-0">
+                <div className="flex-1 border-b border-brand-line pb-3 last:border-0">
                   <p className="text-sm font-medium text-brand-ink">{ev.titulo}</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-brand-muted">
                     {fmt(ev.em)}{ev.por ? ` · ${ev.por}` : ''}
                   </p>
                   {ev.detalhe && <p className="text-xs text-brand-muted mt-0.5">{ev.detalhe}</p>}

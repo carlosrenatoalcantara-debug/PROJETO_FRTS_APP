@@ -188,14 +188,14 @@ export default function E5Dimensionamento() {
             <p className="text-xs text-brand-muted">Consumo atual</p>
             <p className="text-xl font-bold text-brand-ink">
               {consumoBase}
-              <span className="text-xs font-normal ml-1 text-slate-400">kWh/mês</span>
+              <span className="text-xs font-normal ml-1 text-brand-muted">kWh/mês</span>
             </p>
           </div>
           <div className="p-3 bg-brand-cream rounded-lg border border-brand-line">
             <p className="text-xs text-brand-muted">Irradiância local</p>
             <p className="text-xl font-bold text-brand-ink">
               {irrad.toFixed(2)}
-              <span className="text-xs font-normal ml-1 text-slate-400">kWh/m²/dia</span>
+              <span className="text-xs font-normal ml-1 text-brand-muted">kWh/m²/dia</span>
             </p>
           </div>
           <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 col-span-2 sm:col-span-1">
@@ -213,7 +213,7 @@ export default function E5Dimensionamento() {
       {temDados && (
         <div className="p-4 bg-blue-50 rounded-xl border border-blue-200 space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-slate-700">Fator de eficiência / sombreamento</p>
+            <p className="text-sm font-semibold text-brand-ink">Fator de eficiência / sombreamento</p>
             <span className="text-2xl font-bold text-blue-700">{Math.round(fatorEficiencia * 100)}%</span>
           </div>
 
@@ -228,7 +228,7 @@ export default function E5Dimensionamento() {
             style={{ accentColor: '#3b82f6' }}
           />
 
-          <div className="flex justify-between text-[11px] text-slate-400 -mt-2">
+          <div className="flex justify-between text-[11px] text-brand-muted -mt-2">
             <span>70% — Muito sombreado</span>
             <span>85% — Típico</span>
             <span>100% — Ideal</span>
@@ -241,7 +241,7 @@ export default function E5Dimensionamento() {
                 Valor inicial: {ROTULO_ORIGEM_EFICIENCIA[origemEficiencia]}.
               </p>
             )}
-            <p className="text-slate-400 mt-1">
+            <p className="text-brand-muted mt-1">
               Engloba: perdas em cabos, conversão CC/CA, temperatura, sujeira e sombreamento.
             </p>
           </div>
@@ -253,7 +253,7 @@ export default function E5Dimensionamento() {
         <div className="p-4 bg-brand-cream rounded-xl border border-brand-line space-y-4">
           <div className="flex items-center gap-2">
             <TrendingUp size={16} className="text-emerald-600" />
-            <p className="text-sm font-semibold text-slate-700">Crescimento futuro da carga</p>
+            <p className="text-sm font-semibold text-brand-ink">Crescimento futuro da carga</p>
           </div>
           <p className="text-xs text-brand-muted -mt-2">
             Adicione equipamentos previstos para dimensionar com folga.
@@ -271,7 +271,7 @@ export default function E5Dimensionamento() {
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all select-none ${
                     sel
                       ? 'bg-emerald-100 border-emerald-400 text-emerald-800 shadow-sm'
-                      : 'bg-white border-slate-300 text-brand-muted hover:border-slate-400'
+                      : 'bg-white border-brand-line text-brand-muted hover:border-slate-400'
                   }`}
                 >
                   {sel ? '✓ ' : '+ '}{a.label}
@@ -284,7 +284,7 @@ export default function E5Dimensionamento() {
           {/* Campo manual */}
           <div className="flex items-center gap-3">
             <div>
-              <label className="text-xs font-medium text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-brand-ink block mb-1">
                 Adicionar kWh manual
               </label>
               <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ export default function E5Dimensionamento() {
                   placeholder="0"
                   value={crescimentoKwh}
                   onChange={e => setCrescimentoKwh(e.target.value)}
-                  className="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                  className="w-28 px-3 py-2 text-sm rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 />
                 <span className="text-sm text-brand-muted">kWh/mês</span>
               </div>
@@ -355,7 +355,7 @@ export default function E5Dimensionamento() {
               <p className="text-xl font-bold text-brand-ink">
                 {faixaMin === faixaMax ? faixaMin : `${faixaMin} a ${faixaMax}`} painéis
               </p>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-brand-muted mt-0.5">
                 Estimativa para módulos de {PAINEL_MIN_W} W a {PAINEL_MAX_W} W
               </p>
             </div>
@@ -378,7 +378,7 @@ export default function E5Dimensionamento() {
 
           {/* Detalhes colapsáveis */}
           <details className="text-sm">
-            <summary className="cursor-pointer text-brand-muted hover:text-slate-700 font-medium select-none">
+            <summary className="cursor-pointer text-brand-muted hover:text-brand-ink font-medium select-none">
               Ver detalhes do cálculo
             </summary>
             <div className="mt-3 p-4 bg-brand-cream rounded-lg border border-brand-line space-y-1.5 font-mono text-xs text-brand-muted">

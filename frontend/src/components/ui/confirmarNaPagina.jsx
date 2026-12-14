@@ -12,10 +12,10 @@ function Dialogo({ titulo, mensagem, botao, cancelar, perigo, responder }) {
       onKeyDown={(e) => { if (e.key === 'Escape' && cancelar) responder(false) }}>
       <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl">
         <h2 className="font-bold text-brand-ink">{titulo}</h2>
-        <p className="mt-2 max-h-[60vh] overflow-y-auto whitespace-pre-line text-sm text-slate-700">{mensagem}</p>
+        <p className="mt-2 max-h-[60vh] overflow-y-auto whitespace-pre-line text-sm text-brand-ink">{mensagem}</p>
         <div className="mt-5 flex justify-end gap-3">
           {cancelar && (
-            <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+            <button type="button" className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
               onClick={() => responder(false)}>{cancelar}</button>
           )}
           <button type="button" autoFocus

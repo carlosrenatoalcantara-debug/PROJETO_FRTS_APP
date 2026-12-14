@@ -36,7 +36,7 @@ function Linhas({ itens, potencia, onQtd, onRemover }) {
   return itens.map((it, idx) => (
     <li key={`${it.equipamento_id ?? it.modelo}-${idx}`} className="flex items-center gap-2 py-0.5">
       {onQtd ? (
-        <input aria-label={`Quantidade ${it.modelo}`} className="w-14 rounded border border-slate-300 px-1 text-right" inputMode="numeric"
+        <input aria-label={`Quantidade ${it.modelo}`} className="w-14 rounded border border-brand-line px-1 text-right" inputMode="numeric"
           value={it.quantidade ?? ''} onChange={(e) => onQtd(idx, e.target.value)} />
       ) : <span className="w-10 text-right font-semibold">{it.quantidade ?? '?'}</span>}
       <span>×</span>
@@ -104,7 +104,7 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
   const editando = rasc !== null
 
   return (
-    <div className={`rounded border border-slate-300 bg-brand-cream ${compacto ? 'p-3' : 'p-4'}`} aria-label="Sistema existente">
+    <div className={`rounded border border-brand-line bg-brand-cream ${compacto ? 'p-3' : 'p-4'}`} aria-label="Sistema existente">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-semibold text-brand-ink">
           Sistema existente {congelado && <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-brand-muted">travado · projeto original</span>}
@@ -139,16 +139,16 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
 
       {editando && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <select aria-label="Tipo do equipamento existente" className="rounded border border-slate-300 px-1 py-0.5" value={novo.tipo}
+          <select aria-label="Tipo do equipamento existente" className="rounded border border-brand-line px-1 py-0.5" value={novo.tipo}
             onChange={(e) => setNovo({ tipo: e.target.value, id: '', q: '' })}>
             <option value="modulo">Módulo</option><option value="inversor">Inversor</option>
           </select>
-          <select aria-label="Modelo do equipamento existente" className="min-w-[14rem] flex-1 rounded border border-slate-300 px-1 py-0.5" value={novo.id}
+          <select aria-label="Modelo do equipamento existente" className="min-w-[14rem] flex-1 rounded border border-brand-line px-1 py-0.5" value={novo.id}
             onChange={(e) => setNovo({ ...novo, id: e.target.value })} disabled={!catalogo}>
             <option value="">{catalogo ? '— modelo do catálogo —' : 'carregando catálogo…'}</option>
             {(catalogo?.[novo.tipo] ?? []).map((e) => <option key={e._id} value={e._id}>{e.fabricante} {e.modelo}</option>)}
           </select>
-          <input aria-label="Quantidade existente" className="w-16 rounded border border-slate-300 px-1 py-0.5 text-right" inputMode="numeric"
+          <input aria-label="Quantidade existente" className="w-16 rounded border border-brand-line px-1 py-0.5 text-right" inputMode="numeric"
             placeholder="qtd" value={novo.q} onChange={(e) => setNovo({ ...novo, q: e.target.value })} />
           <button type="button" className="rounded border border-slate-400 px-2 py-0.5 text-xs" onClick={adicionar}>Adicionar</button>
         </div>
@@ -159,7 +159,7 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
           {editando ? (
             <>
               <button type="button" disabled={estado.salvando} onClick={gravar}
-                className="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50">
+                className="rounded bg-brand-deep px-3 py-1 text-xs font-medium text-white disabled:opacity-50">
                 {estado.salvando ? 'Salvando…' : 'Salvar sistema existente'}
               </button>
               <button type="button" className="text-xs underline" onClick={() => setRasc(null)}>cancelar</button>

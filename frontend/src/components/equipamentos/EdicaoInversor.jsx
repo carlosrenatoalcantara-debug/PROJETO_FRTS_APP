@@ -69,7 +69,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
     <div>
       <label htmlFor={`inv-${key}`} className="text-xs font-medium text-brand-muted block mb-1">{rotulo}</label>
       <input id={`inv-${key}`} value={form[key] ?? ''} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-        className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full" />
+        className="px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full" />
     </div>
   )
 
@@ -78,7 +78,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b shrink-0">
           <h2 className="font-bold text-brand-ink">Editar Inversor</h2>
-          <button type="button" aria-label="Fechar" onClick={onClose} className="p-1 hover:bg-slate-100 rounded"><X size={20} /></button>
+          <button type="button" aria-label="Fechar" onClick={onClose} className="p-1 hover:bg-brand-subtle rounded"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto flex-1 p-5 space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

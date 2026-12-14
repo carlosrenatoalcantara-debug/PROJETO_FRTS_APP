@@ -31,7 +31,7 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
       <button
         type="button"
         onClick={() => setAberto(a => !a)}
-        className="w-full flex items-center justify-between px-5 py-3.5 bg-brand-cream hover:bg-slate-100 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-3.5 bg-brand-cream hover:bg-brand-subtle transition-colors"
       >
         <div className="flex items-center gap-2">
           <span className="font-medium text-sm text-brand-ink">{titulo}</span>
@@ -42,11 +42,11 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
             </span>
           )}
         </div>
-        <ChevronDown size={16} className={`text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} className={`text-brand-muted transition-transform ${aberto ? 'rotate-180' : ''}`} />
       </button>
 
       {aberto && (
-        <div className="p-5 space-y-4 border-t border-slate-100">
+        <div className="p-5 space-y-4 border-t border-brand-line">
           {/* Identificação */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input rotulo="Marca" placeholder="Ex: Canadian Solar" value={valor.marca} onChange={e => set('marca', e.target.value)} />
@@ -75,12 +75,12 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
               <div>
                 <Input rotulo="αVoc (%/°C)" type="number" step="0.01" placeholder="-0.28"
                   value={valor.tempCoefVoc} onChange={e => set('tempCoefVoc', e.target.value)} />
-                <p className="text-xs text-slate-400 mt-1">Normalmente -0.27 a -0.35</p>
+                <p className="text-xs text-brand-muted mt-1">Normalmente -0.27 a -0.35</p>
               </div>
               <div>
                 <Input rotulo="αPmpp (%/°C)" type="number" step="0.01" placeholder="-0.35"
                   value={valor.tempCoefPmpp} onChange={e => set('tempCoefPmpp', e.target.value)} />
-                <p className="text-xs text-slate-400 mt-1">Normalmente -0.34 a -0.45</p>
+                <p className="text-xs text-brand-muted mt-1">Normalmente -0.34 a -0.45</p>
               </div>
               <Input rotulo="Área (m²)" type="number" step="0.01" placeholder="2.26"
                 value={valor.area} onChange={e => set('area', e.target.value)} />
@@ -98,12 +98,12 @@ export default function DatasheetForm({ valor = PADRAO, onChange, titulo = 'Espe
               <div>
                 <Input rotulo="Performance mínima (%)" type="number" min="70" max="100"
                   placeholder="80" value={valor.percentualPerformance} onChange={e => set('percentualPerformance', e.target.value)} />
-                <p className="text-xs text-slate-400 mt-1">Padrão de mercado: 80%</p>
+                <p className="text-xs text-brand-muted mt-1">Padrão de mercado: 80%</p>
               </div>
             </div>
           </div>
 
-          <p className="text-xs text-slate-400 bg-brand-cream rounded-lg px-3 py-2">
+          <p className="text-xs text-brand-muted bg-brand-cream rounded-lg px-3 py-2">
             Todos os campos são opcionais. Campos vazios usam fallback do catálogo interno para validação elétrica.
             Os dados do datasheet são incluídos no PDF comercial.
           </p>

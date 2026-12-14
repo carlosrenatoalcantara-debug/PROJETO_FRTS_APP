@@ -123,13 +123,13 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
               <span>Homologação: {homolog?.completo ? <strong className="text-emerald-600">✓</strong> : <strong className="text-amber-600">pendente</strong>}</span>
             </div>
           </div>
-          <button onClick={onFechar} className="text-slate-400 hover:text-slate-700"><X size={20} /></button>
+          <button onClick={onFechar} className="text-brand-muted hover:text-brand-ink"><X size={20} /></button>
         </div>
 
         <div className="p-4 space-y-4">
           {Object.entries(grupos).map(([grupo, campos]) => (
             <div key={grupo}>
-              <p className="text-sm font-semibold text-slate-700 mb-2">{grupo}</p>
+              <p className="text-sm font-semibold text-brand-ink mb-2">{grupo}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {campos.map(([k, label]) => {
                   const fonte = fonteDados[k]?.fonte
@@ -138,8 +138,8 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
                     <div key={k} className="flex items-center gap-2">
                       <label className="text-xs text-brand-muted w-32 shrink-0">{label}</label>
                       <input value={form[k] ?? ''} onChange={e => set(k, e.target.value)}
-                        className="flex-1 px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
-                      {fonte && <span className={`text-[10px] px-1.5 py-0.5 rounded ${FONTE_COR[fonte] || 'bg-slate-100 text-brand-muted'}`} title={conf ? `${Math.round(conf * 100)}%` : ''}>{fonte}</span>}
+                        className="flex-1 px-2 py-1 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                      {fonte && <span className={`text-[10px] px-1.5 py-0.5 rounded ${FONTE_COR[fonte] || 'bg-brand-subtle text-brand-muted'}`} title={conf ? `${Math.round(conf * 100)}%` : ''}>{fonte}</span>}
                       <BadgeEngenharia payload={payloadEng} chave={k} />
                     </div>
                   )
@@ -149,13 +149,13 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
           ))}
 
           {/* Documentos técnicos */}
-          <div className="border-t border-slate-100 pt-3">
-            <p className="text-sm font-semibold text-slate-700 mb-2">Documentos técnicos ({(equipamento.documentos_tecnicos || []).length})</p>
+          <div className="border-t border-brand-line pt-3">
+            <p className="text-sm font-semibold text-brand-ink mb-2">Documentos técnicos ({(equipamento.documentos_tecnicos || []).length})</p>
             <div className="flex flex-wrap gap-2 items-center">
               {(equipamento.documentos_tecnicos || []).map((d, i) => (
-                <span key={i} className="text-xs bg-slate-100 rounded px-2 py-0.5">{d.tipo}: {d.nome}</span>
+                <span key={i} className="text-xs bg-brand-subtle rounded px-2 py-0.5">{d.tipo}: {d.nome}</span>
               ))}
-              <select id="tipoDocSel" className="text-xs border border-slate-300 rounded px-1.5 py-1">
+              <select id="tipoDocSel" className="text-xs border border-brand-line rounded px-1.5 py-1">
                 {['datasheet', 'manual', 'inmetro', 'iec', 'declaracao', 'garantia'].map(t => <option key={t} value={t}>{t}</option>)}
               </select>
               <input ref={fileRef} type="file" className="hidden" onChange={e => uploadDoc(document.getElementById('tipoDocSel').value, e.target.files?.[0])} />

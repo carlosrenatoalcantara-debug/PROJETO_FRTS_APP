@@ -16,7 +16,7 @@ import {
 const moeda = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 const quando = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 const qtd = (v) => (v === null || v === undefined ? '—' : String(v).replace('.', ','))
-const inp = 'rounded border border-slate-300 px-2 py-1 text-sm'
+const inp = 'rounded border border-brand-line px-2 py-1 text-sm'
 const VAZIO = { nome: '', contato: '', whatsapp: '', email: '' }
 
 function NovoFornecedor({ aoSalvar }) {
@@ -29,14 +29,14 @@ function NovoFornecedor({ aoSalvar }) {
     try { const r = await salvarFornecedor(f); setF(VAZIO); setAberto(false); aoSalvar(r.fornecedor) }
     catch (e) { setErro(e.message) } finally { setSalvando(false) }
   }
-  if (!aberto) return <button type="button" className="text-sm text-slate-700 underline" onClick={() => setAberto(true)}>+ Cadastrar fornecedor</button>
+  if (!aberto) return <button type="button" className="text-sm text-brand-ink underline" onClick={() => setAberto(true)}>+ Cadastrar fornecedor</button>
   return (
     <form onSubmit={salvar} className="mt-2 grid gap-2 rounded border border-brand-line p-3 sm:grid-cols-4" aria-label="Novo fornecedor">
       {[['nome', 'Nome (ex.: Lampadinha)'], ['contato', 'Contato (opcional)'], ['whatsapp', 'WhatsApp (DDD + número)'], ['email', 'E-mail']].map(([k, ph]) => (
         <input key={k} className={inp} placeholder={ph} aria-label={ph} value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
       ))}
       <div className="flex gap-2 sm:col-span-4">
-        <button type="submit" disabled={salvando} className="rounded bg-slate-900 px-3 py-1 text-sm text-white disabled:opacity-50">{salvando ? 'Salvando…' : 'Salvar fornecedor'}</button>
+        <button type="submit" disabled={salvando} className="rounded bg-brand-deep px-3 py-1 text-sm text-white disabled:opacity-50">{salvando ? 'Salvando…' : 'Salvar fornecedor'}</button>
         <button type="button" className="text-sm underline" onClick={() => { setAberto(false); setErro(null) }}>cancelar</button>
       </div>
       {erro && <p role="alert" className="text-sm text-red-700 sm:col-span-4">{erro}</p>}
@@ -51,14 +51,14 @@ function Quadro({ quadro }) {
     <div className="mt-4 overflow-x-auto">
       <table className="min-w-full text-sm" aria-label="Quadro comparativo">
         <thead>
-          <tr className="border-b border-slate-300 text-left text-xs text-brand-muted">
+          <tr className="border-b border-brand-line text-left text-xs text-brand-muted">
             <th className="py-1 pr-3">Item</th><th className="py-1 pr-3 text-right">Qtd</th>
             {cols.map((c) => <th key={c.cotacao_id} className="py-1 pr-3 text-right">{c.fornecedor}{!c.respondeu && <span className="block font-normal text-amber-700">aguardando</span>}</th>)}
           </tr>
         </thead>
         <tbody>
           {quadro.linhas.map((l) => (
-            <tr key={l.id} className="border-b border-slate-100">
+            <tr key={l.id} className="border-b border-brand-line">
               <td className="py-1 pr-3">{l.descricao}</td>
               <td className="py-1 pr-3 text-right whitespace-nowrap">{qtd(l.quantidade)} {l.unidade ?? ''}</td>
               {l.valores.map((v) => (
@@ -129,7 +129,7 @@ export default function CotacaoFornecedores({ projetoId }) {
   const copiar = (t) => navigator.clipboard?.writeText(t).catch(() => {})
 
   return (
-    <section className="mt-6 rounded border border-slate-300 bg-white p-4" aria-label="Cotação com fornecedores">
+    <section className="mt-6 rounded border border-brand-line bg-white p-4" aria-label="Cotação com fornecedores">
       <h3 className="text-sm font-semibold text-brand-ink">Cotação com fornecedores</h3>
       <p className="mt-1 text-xs text-brand-muted">
         Marque os fornecedores e peça cotação da lista de material{estado?.revisao != null ? ` da Rev ${String(estado.revisao).padStart(2, '0')}` : ''}.
@@ -155,7 +155,7 @@ export default function CotacaoFornecedores({ projetoId }) {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={porEmail} onChange={(e) => setPorEmail(e.target.checked)} /> enviar também por e-mail</label>
             <button type="button" onClick={pedir} disabled={enviando || marcados.length === 0}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
               {enviando ? 'Gerando…' : `Pedir cotação (${marcados.length})`}
             </button>
           </div>
@@ -184,8 +184,8 @@ export default function CotacaoFornecedores({ projetoId }) {
 
       {estado?.cotacoes?.length > 0 && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-slate-700">Pedidos ({estado.cotacoes.length})</summary>
-          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+          <summary className="cursor-pointer text-sm text-brand-ink">Pedidos ({estado.cotacoes.length})</summary>
+          <ul className="mt-2 divide-y divide-brand-line text-sm">
             {estado.cotacoes.map((c) => (
               <li key={c._id} className="flex flex-wrap items-center gap-2 py-1">
                 <span className="font-medium">{c.fornecedor.nome}</span>

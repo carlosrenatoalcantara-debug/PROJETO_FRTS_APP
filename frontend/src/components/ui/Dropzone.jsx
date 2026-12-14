@@ -49,7 +49,7 @@ export default function Dropzone({ arquivo, nomeArquivo, onArquivo, onRemover })
         </div>
         <button
           onClick={onRemover}
-          className="p-1.5 rounded-lg hover:bg-red-100 text-slate-400 hover:text-red-500 transition-colors shrink-0"
+          className="p-1.5 rounded-lg hover:bg-red-100 text-brand-muted hover:text-red-500 transition-colors shrink-0"
         >
           <X size={18} />
         </button>
@@ -69,12 +69,12 @@ export default function Dropzone({ arquivo, nomeArquivo, onArquivo, onRemover })
           transition-colors select-none
           ${arrastando
             ? 'border-primary-400 bg-primary-50'
-            : 'border-slate-300 hover:border-primary-400 hover:bg-brand-cream'
+            : 'border-brand-line hover:border-primary-400 hover:bg-brand-cream'
           }
         `}
       >
-        <div className={`p-4 rounded-full transition-colors ${arrastando ? 'bg-primary-100' : 'bg-slate-100'}`}>
-          <Upload size={28} className={arrastando ? 'text-primary-600' : 'text-slate-400'} />
+        <div className={`p-4 rounded-full transition-colors ${arrastando ? 'bg-primary-100' : 'bg-brand-subtle'}`}>
+          <Upload size={28} className={arrastando ? 'text-primary-600' : 'text-brand-muted'} />
         </div>
         <div className="text-center">
           <p className="font-medium text-brand-ink">

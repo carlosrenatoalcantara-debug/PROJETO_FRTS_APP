@@ -231,9 +231,9 @@ export default function EtapaProjeto() {
         </div>
       )}
 
-      <div className="mt-6 rounded border border-slate-300 bg-white">
+      <div className="mt-6 rounded border border-brand-line bg-white">
         <h2 className="border-b border-brand-line px-4 py-2 text-sm font-semibold text-brand-ink">Projeto</h2>
-        <dl className="divide-y divide-slate-200 text-sm">
+        <dl className="divide-y divide-brand-line text-sm">
           {identificacao.map(([k, v]) => (
             <div key={k} className="flex gap-2 px-4 py-2">
               <dt className="w-48 shrink-0 text-brand-muted">{k}</dt>
@@ -257,7 +257,7 @@ export default function EtapaProjeto() {
                   aria-label={campo.rotulo}
                   value={valores[campo.chave]}
                   onChange={(e) => editar(campo.chave, e.target.value)}
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+                  className="mt-1 w-full rounded border border-brand-line px-2 py-1"
                 >
                   <option value="">não informado</option>
                   {campo.opcoes.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -269,7 +269,7 @@ export default function EtapaProjeto() {
                   {...(campo.tipo === 'numero' ? { min: '0', step: 'any' } : {})}
                   value={valores[campo.chave]}
                   onChange={(e) => editar(campo.chave, e.target.value)}
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+                  className="mt-1 w-full rounded border border-brand-line px-2 py-1"
                 />
               )}
               {campo.ajuda && (
@@ -316,7 +316,7 @@ export default function EtapaProjeto() {
           <button
             type="submit"
             disabled={salvando || alterados.length === 0}
-            className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+            className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
           >
             {salvando ? 'Salvando…' : 'Salvar dados técnicos'}
           </button>
@@ -324,7 +324,7 @@ export default function EtapaProjeto() {
             <button
               type="button"
               onClick={() => { setRascunho(null); setErroSalvar(null) }}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+              className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
             >
               Descartar alterações
             </button>

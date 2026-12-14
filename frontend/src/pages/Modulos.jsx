@@ -21,7 +21,7 @@ function val(v, decimais = 2, sufixo = '') {
 function Linha({ label, value }) {
   if (value === '—') return null
   return (
-    <div className="flex justify-between items-center py-1 border-b border-slate-100 last:border-0">
+    <div className="flex justify-between items-center py-1 border-b border-brand-line last:border-0">
       <span className="text-xs text-brand-muted">{label}</span>
       <span className="text-xs font-semibold text-brand-ink text-right ml-4">{value}</span>
     </div>
@@ -33,7 +33,7 @@ function Secao({ titulo, children }) {
   if (!visiveis.length) return null
   return (
     <div>
-      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{titulo}</p>
+      <p className="text-[10px] font-bold text-brand-muted uppercase tracking-widest mb-2">{titulo}</p>
       <div className="space-y-0">{visiveis}</div>
     </div>
   )
@@ -91,7 +91,7 @@ function DashboardModulos({ stats, carregandoStats }) {
     return (
       <Card>
         <CardBody>
-          <p className="text-sm text-slate-400 text-center py-2">Carregando métricas…</p>
+          <p className="text-sm text-brand-muted text-center py-2">Carregando métricas…</p>
         </CardBody>
       </Card>
     )
@@ -105,8 +105,8 @@ function DashboardModulos({ stats, carregandoStats }) {
     <Card>
       <CardBody className="space-y-5">
         <div className="flex items-center gap-2">
-          <BarChart2 size={16} className="text-slate-400" />
-          <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide">Painel de Qualidade — Módulos FV</h2>
+          <BarChart2 size={16} className="text-brand-muted" />
+          <h2 className="text-sm font-bold text-brand-ink uppercase tracking-wide">Painel de Qualidade — Módulos FV</h2>
         </div>
 
         {/* Totais de status */}
@@ -121,7 +121,7 @@ function DashboardModulos({ stats, carregandoStats }) {
 
         {/* Coberturas */}
         <div>
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Cobertura Documental</p>
+          <p className="text-xs font-bold text-brand-muted uppercase tracking-widest mb-2">Cobertura Documental</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <CoberturaBar label="Datasheets" icone={FileText} qtd={coberturas?.datasheet?.quantidade} pct={coberturas?.datasheet?.pct} total={resumo?.total} cor="blue" />
             <CoberturaBar label="OCR processado" icone={Zap} qtd={coberturas?.ocr?.quantidade} pct={coberturas?.ocr?.pct} total={resumo?.total} cor="violet" />
@@ -147,9 +147,9 @@ function CoberturaBar({ label, icone: Icone, qtd, pct, total, cor }) {
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs">
         <span className="flex items-center gap-1 font-medium text-brand-muted"><Icone size={12} />{label}</span>
-        <span className="font-bold text-brand-ink">{qtd ?? 0} <span className="text-slate-400 font-normal">({pct ?? 0}%)</span></span>
+        <span className="font-bold text-brand-ink">{qtd ?? 0} <span className="text-brand-muted font-normal">({pct ?? 0}%)</span></span>
       </div>
-      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+      <div className="h-2 bg-brand-subtle rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${cores[cor]}`} style={{ width: `${pct ?? 0}%` }} />
       </div>
     </div>
@@ -160,7 +160,7 @@ function DistribuicaoLista({ titulo, dados, total }) {
   if (!dados?.length) return null
   return (
     <div>
-      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{titulo}</p>
+      <p className="text-[10px] font-bold text-brand-muted uppercase tracking-widest mb-2">{titulo}</p>
       <div className="space-y-1.5">
         {dados.map((d, i) => {
           const p = total > 0 ? Math.round(d.val / total * 100) : 0
@@ -168,7 +168,7 @@ function DistribuicaoLista({ titulo, dados, total }) {
             <div key={i} className="flex items-center gap-2">
               <span className="text-xs text-brand-muted truncate flex-1">{d.label}</span>
               <span className="text-xs font-bold text-brand-ink shrink-0">{d.val}</span>
-              <div className="w-16 h-1.5 bg-slate-100 rounded-full shrink-0">
+              <div className="w-16 h-1.5 bg-brand-subtle rounded-full shrink-0">
                 <div className="h-full bg-blue-400 rounded-full" style={{ width: `${p}%` }} />
               </div>
             </div>
@@ -215,7 +215,7 @@ function CardModulo({ modulo, selecionado, onToggle, onEditar, onExcluir }) {
           checked={selecionado}
           onChange={() => onToggle(modulo._id)}
           onClick={e => e.stopPropagation()}
-          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-brand-forest shrink-0 cursor-pointer"
+          className="h-4 w-4 rounded border-brand-line text-blue-600 focus:ring-brand-forest shrink-0 cursor-pointer"
         />
 
         <div className="p-2.5 bg-amber-50 rounded-xl shrink-0">
@@ -229,7 +229,7 @@ function CardModulo({ modulo, selecionado, onToggle, onEditar, onExcluir }) {
             <StatusEngenharia equipamento={modulo} />
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5 text-xs text-brand-muted">
-            {e.potencia_wp  != null && <span className="font-semibold text-slate-700">{e.potencia_wp} Wp</span>}
+            {e.potencia_wp  != null && <span className="font-semibold text-brand-ink">{e.potencia_wp} Wp</span>}
             {e.voc          != null && <span>Voc {Number(e.voc).toFixed(2)} V</span>}
             {e.vmp          != null && <span>Vmpp {Number(e.vmp).toFixed(2)} V</span>}
             {e.isc          != null && <span>Isc {Number(e.isc).toFixed(2)} A</span>}
@@ -242,7 +242,7 @@ function CardModulo({ modulo, selecionado, onToggle, onEditar, onExcluir }) {
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => setAberto(a => !a)}
-            className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors"
+            className="p-2 hover:bg-brand-subtle rounded-lg text-brand-muted transition-colors"
             title={aberto ? 'Recolher' : 'Ver todos os dados'}
           >
             {aberto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -258,7 +258,7 @@ function CardModulo({ modulo, selecionado, onToggle, onEditar, onExcluir }) {
 
       {/* ── Painel expandido ── */}
       {aberto && (
-        <div className="border-t border-slate-100 bg-brand-cream px-5 py-4">
+        <div className="border-t border-brand-line bg-brand-cream px-5 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
             {/* Elétricas */}
@@ -397,7 +397,7 @@ export default function Modulos() {
           <button
             onClick={() => setMostrarDashboard(v => !v)}
             className={`px-3 py-2 rounded-lg text-sm font-medium border transition-colors flex items-center gap-1.5
-              ${mostrarDashboard ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-slate-300 text-brand-muted hover:bg-brand-cream'}`}
+              ${mostrarDashboard ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-brand-line text-brand-muted hover:bg-brand-cream'}`}
           >
             <BarChart2 size={15} />
             Painel
@@ -427,12 +427,12 @@ export default function Modulos() {
               placeholder="Buscar por fabricante ou modelo…"
               value={busca}
               onChange={e => setBusca(e.target.value)}
-              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+              className="flex-1 min-w-48 px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
             <select
               value={ordenar}
               onChange={e => setOrdenar(e.target.value)}
-              className="px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+              className="px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             >
               <option value="data">Mais recentes</option>
               <option value="potencia">Maior potência</option>
@@ -450,7 +450,7 @@ export default function Modulos() {
         </p>
       ) : modulos.length === 0 ? (
         <Card><CardBody>
-          <div className="text-center py-10 text-slate-400">
+          <div className="text-center py-10 text-brand-muted">
             <Sun size={44} className="mx-auto mb-3 opacity-25" />
             <p className="font-medium text-brand-muted">Nenhum módulo cadastrado</p>
             <p className="text-sm mt-1">Clique em <strong>Novo Módulo</strong> ou arraste um datasheet PDF</p>
@@ -467,18 +467,18 @@ export default function Modulos() {
                 type="checkbox"
                 checked={bulk.isAllSelected}
                 onChange={bulk.toggleAll}
-                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-brand-forest cursor-pointer"
+                className="h-4 w-4 rounded border-brand-line text-blue-600 focus:ring-brand-forest cursor-pointer"
               />
               <span className="text-sm text-brand-muted font-medium">
                 {bulk.count > 0 ? `${bulk.count} selecionado${bulk.count > 1 ? 's' : ''}` : `Selecionar todos (${modulos.length})`}
               </span>
             </label>
             {bulk.count > 0 && (
-              <button onClick={bulk.clearAll} className="text-xs text-slate-400 hover:text-brand-muted">
+              <button onClick={bulk.clearAll} className="text-xs text-brand-muted hover:text-brand-muted">
                 Limpar seleção
               </button>
             )}
-            <span className="ml-auto text-sm text-slate-400 text-xs">
+            <span className="ml-auto text-sm text-brand-muted text-xs">
               {modulos.length} módulo{modulos.length > 1 ? 's' : ''} — clique em ▼ para dados técnicos
             </span>
           </div>

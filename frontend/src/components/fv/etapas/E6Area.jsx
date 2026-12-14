@@ -80,7 +80,7 @@ export default function E6Area() {
         <div className="text-center px-4 border-r border-brand-line">
           <p className="text-xs text-brand-muted">Área necessária</p>
           <p className="text-2xl font-bold text-brand-ink">{dim.areaMinima} <span className="text-sm font-normal">m²</span></p>
-          <p className="text-xs text-slate-400">{dim.numPaineis} painéis × 2 m²</p>
+          <p className="text-xs text-brand-muted">{dim.numPaineis} painéis × 2 m²</p>
         </div>
         <div className="text-sm text-brand-muted space-y-1">
           <p>• Considera painéis de <strong>{dim.potenciaPainelW} W</strong></p>
@@ -118,7 +118,7 @@ export default function E6Area() {
             onChange={e => set('inclinacao', e.target.value)}
             className="pt-1"
           />
-          <div className="flex justify-between text-xs text-slate-400 mt-1">
+          <div className="flex justify-between text-xs text-brand-muted mt-1">
             <span>0° (plano)</span><span>45°</span>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function E6Area() {
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Map size={18} className="text-brand-muted" />
-          <p className="text-sm font-semibold text-slate-700">Localização (satélite)</p>
+          <p className="text-sm font-semibold text-brand-ink">Localização (satélite)</p>
         </div>
         <MapaTelhado
           onAreaCalculada={(areaM2) => { if (panos.length === 0) set('areaDisponivel', String(areaM2)) }}

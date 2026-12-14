@@ -57,7 +57,7 @@ export default function DashboardComercial({ projetos = [] }) {
 
   return (
     <div className="bg-white border border-brand-line rounded-xl p-4 space-y-3">
-      <p className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+      <p className="text-sm font-semibold text-brand-ink flex items-center gap-1.5">
         <TrendingUp size={16} className="text-indigo-600" /> Dashboard Comercial
       </p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -76,7 +76,7 @@ export default function DashboardComercial({ projetos = [] }) {
               return (
                 <span key={k} className="flex items-center gap-1.5">
                   <Badge cor={cfg.cor}>{cfg.label}</Badge>
-                  <span className="text-xs font-semibold text-slate-700">{v}</span>
+                  <span className="text-xs font-semibold text-brand-ink">{v}</span>
                 </span>
               )
             })}
@@ -93,7 +93,7 @@ export default function DashboardComercial({ projetos = [] }) {
               return (
                 <span key={k} className="flex items-center gap-1.5">
                   <Badge cor={cfg.cor}>{cfg.label}</Badge>
-                  <span className="text-xs font-semibold text-slate-700">{v}</span>
+                  <span className="text-xs font-semibold text-brand-ink">{v}</span>
                 </span>
               )
             })}

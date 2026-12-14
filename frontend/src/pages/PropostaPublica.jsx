@@ -32,8 +32,8 @@ export default function PropostaPublica() {
   if (erro) return (
     <Centro>
       <AlertTriangle size={40} className="text-amber-500 mx-auto mb-3" />
-      <p className="text-slate-700 font-medium">{erro}</p>
-      <p className="text-slate-400 text-sm mt-1">Verifique o link com quem o enviou.</p>
+      <p className="text-brand-ink font-medium">{erro}</p>
+      <p className="text-brand-muted text-sm mt-1">Verifique o link com quem o enviou.</p>
     </Centro>
   )
   if (!dados) return null
@@ -90,7 +90,7 @@ export default function PropostaPublica() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-xs text-slate-400 justify-center">
+        <div className="flex items-center gap-2 text-xs text-brand-muted justify-center">
           <CheckCircle size={13} className="text-emerald-500" />
           Documento somente leitura, gerado a partir de uma versão congelada e auditável.
         </div>
@@ -107,7 +107,7 @@ function Card({ titulo, valor, sub, destaque }) {
     <div className={`rounded-xl p-4 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-brand-line'}`}>
       <p className="text-xs text-brand-muted">{titulo}</p>
       <p className={`text-lg font-bold ${destaque ? 'text-emerald-700' : 'text-brand-ink'}`}>{valor}</p>
-      {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+      {sub && <p className="text-xs text-brand-muted mt-0.5">{sub}</p>}
     </div>
   )
 }

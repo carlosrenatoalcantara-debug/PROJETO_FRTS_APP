@@ -9,7 +9,7 @@ export default function StatCard({ titulo, valor, tendencia, descricao, icone: I
   const corTendencia =
     tendencia > 0 ? 'text-emerald-600' :
     tendencia < 0 ? 'text-red-500' :
-    'text-slate-400'
+    'text-brand-muted'
 
   return (
     <div className="bg-white rounded-xl border border-brand-line shadow-sm p-6 flex items-start justify-between gap-4">
@@ -24,7 +24,7 @@ export default function StatCard({ titulo, valor, tendencia, descricao, icone: I
                 <span>{Math.abs(tendencia)}%</span>
               </>
             )}
-            {descricao && <span className="text-slate-400 ml-1">{descricao}</span>}
+            {descricao && <span className="text-brand-muted ml-1">{descricao}</span>}
           </div>
         )}
       </div>

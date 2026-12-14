@@ -237,7 +237,7 @@ export default function TelhadoVisualizacao({
           ref={canvasRef}
           width={600}
           height={400}
-          className="w-full h-auto border-b border-slate-100"
+          className="w-full h-auto border-b border-brand-line"
         />
       </div>
 

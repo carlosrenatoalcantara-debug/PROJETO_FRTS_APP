@@ -8,7 +8,7 @@ import MedicoesAtivoCard from '../components/fv/MedicoesAtivoCard'
 import GarantiaCard from '../components/fv/GarantiaCard'
 
 const STATUS_COR = {
-  planejado: 'bg-slate-100 text-slate-700',
+  planejado: 'bg-brand-subtle text-brand-ink',
   instalado: 'bg-blue-100 text-blue-700',
   operacional: 'bg-green-100 text-green-700',
   manutencao: 'bg-amber-100 text-amber-700',
@@ -18,7 +18,7 @@ const STATUS_COR = {
 
 function Linha({ rotulo, valor }) {
   return (
-    <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
+    <div className="flex justify-between gap-3 py-1.5 border-b border-brand-line last:border-0">
       <span className="text-brand-muted text-sm">{rotulo}</span>
       <span className="text-brand-ink text-sm font-medium text-right break-all">{valor ?? '—'}</span>
     </div>
@@ -63,7 +63,7 @@ function MonitoramentoCard({ ativoId }) {
   return (
     <div className="bg-white rounded-2xl shadow p-5">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-xs font-semibold text-slate-400 uppercase">Monitoramento</div>
+        <div className="text-xs font-semibold text-brand-muted uppercase">Monitoramento</div>
         {!editar && <button onClick={() => { setEditar(true); setForm({}); setMsg(null) }} className="text-emerald-700 text-xs font-semibold">Editar</button>}
       </div>
       {msg && <div className="text-xs text-emerald-700 mb-2">{msg}</div>}
@@ -186,14 +186,14 @@ export default function AtivoQR() {
           <div className="space-y-4">
             <div className="bg-white rounded-2xl shadow p-5 flex flex-col items-center">
               <img src={`/api/ativos/qr/${encodeURIComponent(qr)}/render.svg`} alt={`QR ${qr}`}
-                width={200} height={200} className="border border-slate-100 rounded-lg" />
-              <span className={`mt-3 px-3 py-1 rounded-full text-xs font-semibold uppercase ${STATUS_COR[dados.ativo?.status] || 'bg-slate-100 text-brand-muted'}`}>
+                width={200} height={200} className="border border-brand-line rounded-lg" />
+              <span className={`mt-3 px-3 py-1 rounded-full text-xs font-semibold uppercase ${STATUS_COR[dados.ativo?.status] || 'bg-brand-subtle text-brand-muted'}`}>
                 {dados.ativo?.status || '—'}
               </span>
             </div>
 
             <div className="bg-white rounded-2xl shadow p-5">
-              <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Equipamento (instalado)</div>
+              <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Equipamento (instalado)</div>
               <div className="text-lg font-bold text-brand-ink">{dados.ativo?.fabricante} {dados.ativo?.modelo}</div>
               <div className="mt-2">
                 <Linha rotulo="Tipo" valor={dados.ativo?.tipo} />
@@ -205,7 +205,7 @@ export default function AtivoQR() {
 
             {/* Dados de rede (as-built) */}
             <div className="bg-white rounded-2xl shadow p-5">
-              <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Conectividade</div>
+              <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Conectividade</div>
               <Linha rotulo="MAC" valor={c?.mac_wifi} />
               <Linha rotulo="Wi‑Fi SSID" valor={c?.wifi_ssid} />
               <Linha rotulo="Firmware" valor={c?.firmware} />
@@ -214,7 +214,7 @@ export default function AtivoQR() {
             </div>
 
             <div className="bg-white rounded-2xl shadow p-5">
-              <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Projeto / Arranjo</div>
+              <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Projeto / Arranjo</div>
               <Linha rotulo="Projeto" valor={dados.projeto?.nome} />
               <Linha rotulo="Arranjo" valor={dados.arranjo?.rotulo || dados.arranjo?.id} />
               {dados.projeto?.documentacao_externa?.pasta_principal && (
@@ -251,7 +251,7 @@ export default function AtivoQR() {
             {editar && (
               <div className="bg-white rounded-2xl shadow p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-slate-400 uppercase">Comissionamento</div>
+                  <div className="text-xs font-semibold text-brand-muted uppercase">Comissionamento</div>
                   <button onClick={() => setScanAberto(true)} className="text-emerald-700 text-xs font-semibold">📷 Escanear</button>
                 </div>
                 {CAMPOS.map(([k, rotulo]) => (
@@ -284,15 +284,15 @@ export default function AtivoQR() {
             {/* Histórico */}
             {dados.ativo?.historico?.length > 0 && (
               <div className="bg-white rounded-2xl shadow p-5">
-                <div className="text-xs font-semibold text-slate-400 uppercase mb-2">Histórico</div>
+                <div className="text-xs font-semibold text-brand-muted uppercase mb-2">Histórico</div>
                 {dados.ativo.historico.slice().reverse().map((h, i) => (
-                  <div key={i} className="text-sm text-brand-muted py-1.5 border-b border-slate-100 last:border-0">
+                  <div key={i} className="text-sm text-brand-muted py-1.5 border-b border-brand-line last:border-0">
                     <div><span className="font-medium text-brand-ink">{h.tipo}</span>
-                      <span className="text-slate-400"> · {h.usuario || '—'} · {h.data ? new Date(h.data).toLocaleDateString('pt-BR') : ''}</span></div>
+                      <span className="text-brand-muted"> · {h.usuario || '—'} · {h.data ? new Date(h.data).toLocaleDateString('pt-BR') : ''}</span></div>
                     {h.status_de && h.status_para && h.status_de !== h.status_para && (
                       <div className="text-xs text-brand-muted">status: {h.status_de} → {h.status_para}</div>)}
                     {Array.isArray(h.alteracoes) && h.alteracoes.map((a, j) => (
-                      <div key={j} className="text-xs text-brand-muted">{a.campo}: <span className="line-through text-slate-400">{String(a.de ?? '—')}</span> → {String(a.para ?? '—')}</div>
+                      <div key={j} className="text-xs text-brand-muted">{a.campo}: <span className="line-through text-brand-muted">{String(a.de ?? '—')}</span> → {String(a.para ?? '—')}</div>
                     ))}
                   </div>
                 ))}

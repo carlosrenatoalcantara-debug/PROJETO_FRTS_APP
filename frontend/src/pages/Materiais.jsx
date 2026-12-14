@@ -28,18 +28,18 @@ function previewDescricao(template, { fabricante, modelo, valores }) {
   return template.descricaoTemplate.replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? String(map[k]) : '')).replace(/\s+/g, ' ').trim()
 }
 
-const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
-const labelCls = 'text-xs font-semibold text-slate-700 block mb-1'
+const inputCls = 'w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+const labelCls = 'text-xs font-semibold text-brand-ink block mb-1'
 
 // ─── Histórico (ícone + tooltip) ──────────────────────────────────────────────
 function HistoricoCell({ material, onAbrir }) {
   const ultima = material.historicoCompras?.[material.historicoCompras.length - 1]
   return (
     <button onClick={() => onAbrir(material)} title="Histórico de compras"
-      className="relative group inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+      className="relative group inline-flex items-center justify-center w-8 h-8 rounded-lg text-brand-muted hover:text-brand-ink hover:bg-brand-subtle transition-colors">
       <Clock size={16} />
       {ultima && (
-        <span className="pointer-events-none absolute right-0 top-full mt-1 z-10 hidden group-hover:block w-48 p-2 rounded-lg bg-slate-900 text-white text-xs text-left shadow-lg">
+        <span className="pointer-events-none absolute right-0 top-full mt-1 z-10 hidden group-hover:block w-48 p-2 rounded-lg bg-brand-deep text-white text-xs text-left shadow-lg">
           <span className="block font-semibold">Última compra</span>
           <span className="block">{ultima.fornecedor}</span>
           <span className="block">{moeda(ultima.valor)}</span>
@@ -54,9 +54,9 @@ function Modal({ titulo, onFechar, children, largura = 'max-w-lg' }) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={onFechar}>
       <div className={`bg-white rounded-2xl shadow-xl w-full ${largura} max-h-[90vh] overflow-y-auto`} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-brand-line">
           <h3 className="font-semibold text-brand-ink">{titulo}</h3>
-          <button onClick={onFechar} className="p-1 text-slate-400 hover:text-slate-700"><X size={18} /></button>
+          <button onClick={onFechar} className="p-1 text-brand-muted hover:text-brand-ink"><X size={18} /></button>
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -157,7 +157,7 @@ function FormMaterial({ inicial, templates, onSalvar, onFechar }) {
 
           {template && (
             <>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-brand-muted">
                 Classe: <strong>{template.classe}</strong> · a descrição é gerada automaticamente.
               </p>
 
@@ -252,9 +252,9 @@ function ModalHistorico({ material, onFechar, onRegistrar }) {
   return (
     <Modal titulo={`Histórico — ${material.descricao}`} onFechar={onFechar}>
       {compras.length === 0 ? (
-        <p className="text-sm text-slate-400 mb-4">Nenhuma compra registrada ainda.</p>
+        <p className="text-sm text-brand-muted mb-4">Nenhuma compra registrada ainda.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 mb-4">
+        <ul className="divide-y divide-brand-line mb-4">
           {compras.map((c, i) => (
             <li key={i} className="py-2 flex items-center justify-between text-sm">
               <div>
@@ -266,9 +266,9 @@ function ModalHistorico({ material, onFechar, onRegistrar }) {
           ))}
         </ul>
       )}
-      <p className="text-xs text-slate-400 mb-2">Mantém apenas as 5 compras mais recentes.</p>
+      <p className="text-xs text-brand-muted mb-2">Mantém apenas as 5 compras mais recentes.</p>
       <div className="bg-brand-cream border border-brand-line rounded-xl p-3 space-y-2">
-        <p className="text-xs font-semibold text-slate-700">Registrar compra</p>
+        <p className="text-xs font-semibold text-brand-ink">Registrar compra</p>
         <div className="grid grid-cols-2 gap-2">
           <input type="date" className={inputCls} value={nova.data} onChange={(e) => setNova({ ...nova, data: e.target.value })} />
           <input className={inputCls} placeholder="Fornecedor" value={nova.fornecedor} onChange={(e) => setNova({ ...nova, fornecedor: e.target.value })} />
@@ -344,7 +344,7 @@ export default function Materiais() {
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div className="relative sm:col-span-2">
-          <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+          <Search size={16} className="absolute left-3 top-2.5 text-brand-muted" />
           <input className={`${inputCls} pl-9`} placeholder="Buscar por descrição ou alias…"
             value={filtros.q} onChange={(e) => { setPagina(1); setFiltros({ ...filtros, q: e.target.value }) }} />
         </div>
@@ -372,11 +372,11 @@ export default function Materiais() {
               <th className="text-right px-4 py-3 font-semibold">Ações</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-brand-line">
             {carregando ? (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-400">Carregando…</td></tr>
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-brand-muted">Carregando…</td></tr>
             ) : itens.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+              <tr><td colSpan={6} className="px-4 py-12 text-center text-brand-muted">
                 Nenhum material cadastrado. Clique em <strong>Novo material</strong> para começar.
               </td></tr>
             ) : itens.map((m) => {
@@ -385,7 +385,7 @@ export default function Materiais() {
                 <tr key={m._id} className="hover:bg-brand-cream">
                   <td className="px-4 py-3">
                     <p className="font-medium text-brand-ink">{m.descricao}</p>
-                    <p className="text-xs text-slate-400">{m.categoria}{m.classe === 'engenharia' && m.fabricante ? ` · ${m.fabricante} ${m.modelo || ''}` : ''}</p>
+                    <p className="text-xs text-brand-muted">{m.categoria}{m.classe === 'engenharia' && m.fabricante ? ` · ${m.fabricante} ${m.modelo || ''}` : ''}</p>
                   </td>
                   <td className="px-4 py-3 text-brand-muted">{m.unidade}</td>
                   <td className="px-4 py-3 text-right font-semibold text-brand-ink">{moeda(m.precoReferencia?.valor)}</td>
@@ -402,7 +402,7 @@ export default function Materiais() {
                     <div className="flex items-center justify-end gap-1">
                       <HistoricoCell material={m} onAbrir={setHistorico} />
                       <button onClick={() => setEditando(m)} title="Editar"
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-brand-muted hover:text-brand-ink hover:bg-brand-subtle">
                         <Pencil size={15} />
                       </button>
                     </div>
@@ -418,9 +418,9 @@ export default function Materiais() {
         <div className="flex items-center justify-between text-sm text-brand-muted">
           <span>{paginacao.total} {paginacao.total === 1 ? 'material' : 'materiais'}</span>
           <div className="flex items-center gap-2">
-            <button disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="p-1.5 rounded-lg hover:bg-slate-100 disabled:opacity-40"><ChevronLeft size={16} /></button>
+            <button disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="p-1.5 rounded-lg hover:bg-brand-subtle disabled:opacity-40"><ChevronLeft size={16} /></button>
             <span>Página {paginacao.pagina} de {paginacao.totalPaginas}</span>
-            <button disabled={pagina >= paginacao.totalPaginas} onClick={() => setPagina((p) => p + 1)} className="p-1.5 rounded-lg hover:bg-slate-100 disabled:opacity-40"><ChevronRight size={16} /></button>
+            <button disabled={pagina >= paginacao.totalPaginas} onClick={() => setPagina((p) => p + 1)} className="p-1.5 rounded-lg hover:bg-brand-subtle disabled:opacity-40"><ChevronRight size={16} /></button>
           </div>
         </div>
       )}

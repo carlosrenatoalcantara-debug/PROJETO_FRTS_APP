@@ -53,7 +53,7 @@ export default function SeletorEstrutura({ onSelecionar, selecionado }) {
             className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
               selecionado?.id === est.id
                 ? 'border-blue-600 bg-blue-50'
-                : 'border-brand-line hover:border-slate-300'
+                : 'border-brand-line hover:border-brand-line'
             }`}
           >
             <div className="flex justify-between items-start">

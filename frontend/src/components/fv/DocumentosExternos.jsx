@@ -89,7 +89,7 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
           <div className="text-center py-8">
             <FolderOpen size={36} className="mx-auto mb-3 text-slate-300" />
             <p className="text-sm text-brand-muted">Nenhuma pasta vinculada ainda.</p>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-brand-muted mt-1">
               Clique em "Editar" para adicionar links do OneDrive, Google Drive, SharePoint ou Dropbox.
             </p>
           </div>
@@ -119,7 +119,7 @@ export default function DocumentosExternos({ projeto, onAtualizar }) {
               <button
                 key={campo}
                 onClick={() => abrirLink(doc[campo])}
-                className="w-full flex items-center justify-between gap-2 bg-brand-cream hover:bg-slate-100 text-slate-700 py-2.5 px-4 rounded-lg transition-colors text-sm"
+                className="w-full flex items-center justify-between gap-2 bg-brand-cream hover:bg-brand-subtle text-brand-ink py-2.5 px-4 rounded-lg transition-colors text-sm"
               >
                 <span className="flex items-center gap-2">
                   <span>{emoji}</span>

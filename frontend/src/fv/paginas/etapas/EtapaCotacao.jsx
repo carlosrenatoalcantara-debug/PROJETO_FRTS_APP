@@ -51,7 +51,7 @@ export default function EtapaCotacao() {
                     onClick={() => setSelecionadaId(c._id)}
                     aria-pressed={ativa}
                     className={`w-full rounded border px-3 py-2 text-left text-sm transition ${
-                      ativa ? 'border-slate-900 bg-slate-900 text-white' : 'border-brand-line bg-white hover:bg-brand-cream'}`}
+                      ativa ? 'border-slate-900 bg-brand-deep text-white' : 'border-brand-line bg-white hover:bg-brand-cream'}`}
                   >
                     <span className="block truncate font-medium">{c.rotulo || 'Sem rótulo'}</span>
                     <span className={`text-xs ${ativa ? 'text-slate-300' : 'text-brand-muted'}`}>
@@ -88,13 +88,13 @@ function DetalheCotacao({ cotacao, ehOrigem }) {
     <article className="rounded border border-brand-line bg-white p-4">
       <header className="flex items-baseline justify-between">
         <h3 className="font-medium text-brand-ink">{cotacao.rotulo || 'Sem rótulo'}</h3>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+        <span className="rounded bg-brand-subtle px-2 py-0.5 text-xs font-medium text-brand-ink">
           {cotacao.tecnologia}
         </span>
       </header>
       {ehOrigem && <p className="mt-1 text-xs text-emerald-700">Originou o orçamento vigente</p>}
 
-      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Premissas</h4>
+      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-brand-muted">Premissas</h4>
       {premissas.length === 0 ? (
         <p className="mt-1 text-sm text-brand-muted">Sem premissas registradas.</p>
       ) : (
@@ -108,7 +108,7 @@ function DetalheCotacao({ cotacao, ehOrigem }) {
         </dl>
       )}
 
-      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
+      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-brand-muted">
         Composição ({cotacao.composicao?.length ?? 0})
       </h4>
       {(cotacao.composicao?.length ?? 0) === 0 ? (
@@ -117,14 +117,14 @@ function DetalheCotacao({ cotacao, ehOrigem }) {
         <ul className="mt-1 space-y-1 text-sm">
           {cotacao.composicao.map((i, n) => (
             <li key={n} className="flex justify-between gap-2">
-              <span className="text-slate-700">{i.papel || 'Equipamento'}</span>
+              <span className="text-brand-ink">{i.papel || 'Equipamento'}</span>
               <span className="text-brand-ink">{i.quantidade}×</span>
             </li>
           ))}
         </ul>
       )}
 
-      <p className="mt-4 text-xs text-slate-400">
+      <p className="mt-4 text-xs text-brand-muted">
         Criada em {new Date(cotacao.createdAt).toLocaleString('pt-BR')}
         {cotacao.criado_por ? ` por ${cotacao.criado_por}` : ''}
       </p>

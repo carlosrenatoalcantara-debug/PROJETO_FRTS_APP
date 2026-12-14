@@ -78,7 +78,7 @@ export default function MemorialCalculo({ projetoId, congelado = null }) {
   const id = m?.identificacao ?? {}
 
   return (
-    <section aria-label="Memorial de cálculo" className="mt-6 rounded border border-slate-300 bg-white p-4 print:border-0 print:p-0">
+    <section aria-label="Memorial de cálculo" className="mt-6 rounded border border-brand-line bg-white p-4 print:border-0 print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-brand-ink">Memorial de cálculo</h3>
         <div className="flex gap-2 print:hidden">
@@ -87,7 +87,7 @@ export default function MemorialCalculo({ projetoId, congelado = null }) {
               {carregando ? 'Calculando…' : 'Atualizar'}
             </button>
           )}
-          <button type="button" className="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+          <button type="button" className="rounded bg-brand-deep px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
             onClick={() => window.print()} disabled={!m || m.situacao === 'impedido'}>Imprimir</button>
         </div>
       </div>

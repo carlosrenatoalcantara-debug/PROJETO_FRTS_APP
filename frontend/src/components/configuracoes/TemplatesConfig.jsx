@@ -20,7 +20,7 @@ import {
 const ROTULO_TIPO = { contrato: 'Contrato', orcamento: 'Orçamento' }
 const ROTULO_MODULO = { fv: 'FV', ev: 'EV', geral: 'Geral' }
 const ROTULO_SECAO = { clausula: 'Cláusula', anexo: 'Anexo (marcável)', bloco: 'Bloco do sistema' }
-const inp = 'w-full rounded border border-slate-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+const inp = 'w-full rounded border border-brand-line px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 
 const dataCurta = (d) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—')
 const novoId = (secoes) => {
@@ -30,7 +30,7 @@ const novoId = (secoes) => {
 }
 
 function Etiqueta({ children, cor = 'slate' }) {
-  const c = { slate: 'bg-slate-100 text-brand-muted', emerald: 'bg-emerald-50 text-emerald-700', amber: 'bg-amber-50 text-amber-700' }[cor]
+  const c = { slate: 'bg-brand-subtle text-brand-muted', emerald: 'bg-emerald-50 text-emerald-700', amber: 'bg-amber-50 text-amber-700' }[cor]
   return <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${c}`}>{children}</span>
 }
 
@@ -98,15 +98,15 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_16rem]" data-testid="editor-template">
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm"><span className="mb-1 block font-medium text-slate-700">Nome</span>
+          <label className="text-sm"><span className="mb-1 block font-medium text-brand-ink">Nome</span>
             <input className={inp} value={form.nome} onChange={(e) => set('nome', e.target.value)} /></label>
-          <label className="text-sm"><span className="mb-1 block font-medium text-slate-700">Módulo</span>
+          <label className="text-sm"><span className="mb-1 block font-medium text-brand-ink">Módulo</span>
             <select className={inp} value={form.modulo} onChange={(e) => set('modulo', e.target.value)}>
               {catalogo.modulos.map((m) => <option key={m} value={m}>{ROTULO_MODULO[m] ?? m}</option>)}
             </select></label>
-          <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium text-slate-700">Descrição</span>
+          <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium text-brand-ink">Descrição</span>
             <input className={inp} value={form.descricao} onChange={(e) => set('descricao', e.target.value)} /></label>
-          <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium text-slate-700">Título do documento</span>
+          <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium text-brand-ink">Título do documento</span>
             <input className={inp} value={form.titulo} onFocus={foco('titulo-doc', 'titulo')} onChange={(e) => set('titulo', e.target.value)} /></label>
         </div>
 
@@ -118,7 +118,7 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <Etiqueta cor={s.tipo === 'clausula' ? 'slate' : 'emerald'}>{ROTULO_SECAO[s.tipo]}</Etiqueta>
                   {s.tipo !== 'clausula' && (
-                    <select className="rounded border border-slate-300 px-1.5 py-0.5 text-xs" value={s.bloco ?? ''}
+                    <select className="rounded border border-brand-line px-1.5 py-0.5 text-xs" value={s.bloco ?? ''}
                       onChange={(e) => setSecao(i, 'bloco', e.target.value)} title="Conteúdo que o sistema monta">
                       {Object.entries(catalogo.blocos).map(([k, d]) => <option key={k} value={k} title={d}>{k.replace('_', ' ')}</option>)}
                     </select>
@@ -130,8 +130,8 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
                     </label>
                   )}
                   <span className="ml-auto flex gap-1">
-                    <button type="button" className="rounded px-1.5 text-brand-muted hover:bg-slate-100" onClick={() => mover(i, -1)} aria-label="Subir">↑</button>
-                    <button type="button" className="rounded px-1.5 text-brand-muted hover:bg-slate-100" onClick={() => mover(i, 1)} aria-label="Descer">↓</button>
+                    <button type="button" className="rounded px-1.5 text-brand-muted hover:bg-brand-subtle" onClick={() => mover(i, -1)} aria-label="Subir">↑</button>
+                    <button type="button" className="rounded px-1.5 text-brand-muted hover:bg-brand-subtle" onClick={() => mover(i, 1)} aria-label="Descer">↓</button>
                     <button type="button" className="rounded px-1.5 text-red-600 hover:bg-red-50" onClick={() => remover(i)} aria-label="Remover seção">✕</button>
                   </span>
                 </div>
@@ -151,13 +151,13 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
           })}
         </ol>
         <div className="flex flex-wrap gap-2 text-sm">
-          <button type="button" className="rounded border border-slate-300 px-3 py-1 hover:bg-brand-cream" onClick={() => adicionar('clausula')}>+ Cláusula</button>
-          <button type="button" className="rounded border border-slate-300 px-3 py-1 hover:bg-brand-cream" onClick={() => adicionar('anexo')}>+ Anexo</button>
-          <button type="button" className="rounded border border-slate-300 px-3 py-1 hover:bg-brand-cream" onClick={() => adicionar('bloco')}>+ Bloco do sistema</button>
+          <button type="button" className="rounded border border-brand-line px-3 py-1 hover:bg-brand-cream" onClick={() => adicionar('clausula')}>+ Cláusula</button>
+          <button type="button" className="rounded border border-brand-line px-3 py-1 hover:bg-brand-cream" onClick={() => adicionar('anexo')}>+ Anexo</button>
+          <button type="button" className="rounded border border-brand-line px-3 py-1 hover:bg-brand-cream" onClick={() => adicionar('bloco')}>+ Bloco do sistema</button>
         </div>
 
         <div className="rounded border border-brand-line bg-white p-3">
-          <p className="text-sm font-medium text-slate-700">Valores padrão (preenchidos na geração)</p>
+          <p className="text-sm font-medium text-brand-ink">Valores padrão (preenchidos na geração)</p>
           <p className="mb-2 text-xs text-brand-muted">Quem gera o documento pode alterar. Vazio = usa o padrão do serviço (contrato FV) ou a geração pede o valor.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {manuais.map((c) => (
@@ -169,7 +169,7 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
           </div>
         </div>
 
-        <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700">Notas internas</span>
+        <label className="block text-sm"><span className="mb-1 block font-medium text-brand-ink">Notas internas</span>
           <span className="mb-1 block text-xs text-brand-muted">Não saem no documento do cliente.</span>
           <textarea className={inp} rows={3} value={form.notas_internas} onChange={(e) => set('notas_internas', e.target.value)} /></label>
 
@@ -183,12 +183,12 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
             className="rounded bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
             {salvando ? 'Salvando…' : 'Salvar template'}
           </button>
-          <button type="button" onClick={aoCancelar} className="rounded px-3 py-1.5 text-sm text-brand-muted hover:bg-slate-100">Cancelar</button>
+          <button type="button" onClick={aoCancelar} className="rounded px-3 py-1.5 text-sm text-brand-muted hover:bg-brand-subtle">Cancelar</button>
         </div>
       </div>
 
       <aside className="h-fit rounded border border-brand-line bg-brand-cream p-3 lg:sticky lg:top-12" aria-label="Campos disponíveis">
-        <p className="text-sm font-medium text-slate-700">Campos</p>
+        <p className="text-sm font-medium text-brand-ink">Campos</p>
         <p className="mb-2 text-xs text-brand-muted">Clique no texto onde quer o dado e depois no campo.</p>
         <div className="max-h-[70vh] space-y-2 overflow-y-auto">
           {grupos.map(([g, lista]) => (
@@ -198,7 +198,7 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
                 {lista.map((c) => (
                   <li key={c.chave}>
                     <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => inserirCampo(c.chave)}
-                      className="w-full rounded px-1.5 py-0.5 text-left text-xs text-slate-700 hover:bg-white" title={`{{${c.chave}}}`}>
+                      className="w-full rounded px-1.5 py-0.5 text-left text-xs text-brand-ink hover:bg-white" title={`{{${c.chave}}}`}>
                       {c.rotulo}
                     </button>
                   </li>
@@ -300,7 +300,7 @@ export default function TemplatesConfig() {
         {aviso && <p className="mt-2 text-sm text-emerald-700">{aviso}</p>}
         {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
 
-        <ul className="mt-4 divide-y divide-slate-100" data-testid="lista-templates">
+        <ul className="mt-4 divide-y divide-brand-line" data-testid="lista-templates">
           {lista.length === 0 && <li className="py-3 text-sm text-brand-muted">Nenhum template cadastrado{verArquivados ? '' : ' (ativo)'}.</li>}
           {lista.map((t) => (
             <li key={t._id} className="flex flex-wrap items-center gap-2 py-2.5">
@@ -319,11 +319,11 @@ export default function TemplatesConfig() {
                       </span>
                       <button type="button" className={`rounded px-2 py-0.5 font-medium text-white ${confirmando.acao === 'apagar' ? 'bg-red-600 hover:bg-red-700' : 'bg-slate-700 hover:bg-slate-800'}`}
                         onClick={() => confirmar(t, confirmando.acao)}>Confirmar</button>
-                      <button type="button" className="rounded px-2 py-0.5 text-brand-muted hover:bg-slate-100" onClick={() => setConfirmando(null)}>Cancelar</button>
+                      <button type="button" className="rounded px-2 py-0.5 text-brand-muted hover:bg-brand-subtle" onClick={() => setConfirmando(null)}>Cancelar</button>
                     </>
                   ) : (
                     <>
-                      {!t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-brand-muted hover:bg-slate-100" onClick={() => setConfirmando({ id: t._id, acao: 'arquivar' })}>Arquivar</button>}
+                      {!t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-brand-muted hover:bg-brand-subtle" onClick={() => setConfirmando({ id: t._id, acao: 'arquivar' })}>Arquivar</button>}
                       {t.arquivado && <button type="button" className="rounded px-2 py-0.5 text-emerald-700 hover:bg-emerald-50" onClick={() => restaurar(t)}>Restaurar</button>}
                       <button type="button" className="rounded px-2 py-0.5 text-red-700 hover:bg-red-50" onClick={() => setConfirmando({ id: t._id, acao: 'apagar' })}>Apagar</button>
                     </>

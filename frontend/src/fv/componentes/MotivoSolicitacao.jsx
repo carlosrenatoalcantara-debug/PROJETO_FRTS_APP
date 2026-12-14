@@ -37,11 +37,11 @@ export default function MotivoSolicitacao({ projeto, salvarEtapa }) {
   const mostrarExistente = MOTIVOS_COM_EXISTENTE.has(motivo) || temExistente
 
   return (
-    <div className="mt-6 rounded border border-slate-300 bg-white p-4" aria-label="Motivo da solicitação">
+    <div className="mt-6 rounded border border-brand-line bg-white p-4" aria-label="Motivo da solicitação">
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex min-w-[16rem] flex-1 items-center gap-2 text-sm">
           <span className="shrink-0 font-semibold text-brand-ink">Motivo da solicitação</span>
-          <select aria-label="Motivo da solicitação" className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+          <select aria-label="Motivo da solicitação" className="min-w-0 flex-1 rounded border border-brand-line px-2 py-1 text-sm"
             disabled={!folha || salvando} value={motivo ?? ''} onChange={(e) => escolher(e.target.value)}>
             <option value="">{folha ? '— escolher —' : 'carregando…'}</option>
             {(folha?.motivos ?? []).map((m) => <option key={m.chave} value={m.chave}>{m.rotulo}</option>)}

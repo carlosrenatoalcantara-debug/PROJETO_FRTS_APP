@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react'
 import { agruparCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 
-const ENTRADA = 'px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full'
+const ENTRADA = 'px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full'
 
 /**
  * Campos técnicos por categoria — a MESMA apresentação na edição, no cadastro
@@ -29,7 +29,7 @@ export default function CamposAgrupados({ tipo, campos, aoMudar, marcador = null
                 className={classeEntrada?.(c) ?? ENTRADA} />
             )}
             {c.info && (
-              <p className="mt-0.5 flex items-start gap-1 text-[11px] text-slate-400">
+              <p className="mt-0.5 flex items-start gap-1 text-[11px] text-brand-muted">
                 <Info size={11} className="mt-0.5 shrink-0" /> <span>{c.info}</span>
               </p>
             )}

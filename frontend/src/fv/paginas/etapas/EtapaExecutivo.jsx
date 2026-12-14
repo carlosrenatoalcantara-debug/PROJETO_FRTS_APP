@@ -46,7 +46,7 @@ function Documento({ projetoId, doc, onFechar }) {
   }, [projetoId, doc._id])
 
   return (
-    <div className="mt-3 rounded border border-slate-300 bg-white p-4" aria-label={`Documento ${rev(doc.revisao)}`}>
+    <div className="mt-3 rounded border border-brand-line bg-white p-4" aria-label={`Documento ${rev(doc.revisao)}`}>
       <div className="flex items-center justify-between print:hidden">
         <h4 className="text-sm font-semibold">{MARCO[doc.marco]} — {rev(doc.revisao)} · {quando(doc.criado_em)}</h4>
         <button type="button" className="text-xs underline" onClick={onFechar}>fechar</button>
@@ -68,7 +68,7 @@ function Documento({ projetoId, doc, onFechar }) {
                 : <p className="text-sm text-brand-muted">Revisão emitida antes de a lista ser congelada. Emita uma nova revisão para congelá-la (a lista atual está na Engenharia).</p>}
             </div>
           )}
-          <p className="mt-2 break-all font-mono text-[10px] text-slate-400">hash {cheio.hash}</p>
+          <p className="mt-2 break-all font-mono text-[10px] text-brand-muted">hash {cheio.hash}</p>
         </>
       )}
     </div>
@@ -116,7 +116,7 @@ export default function EtapaExecutivo() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={emitir} disabled={emitindo || docs === null}
-          className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+          className="rounded bg-brand-deep px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
           {emitindo ? 'Emitindo…' : `Emitir Projeto Executivo (${rev(proxima)})`}
         </button>
         <span className="text-xs text-brand-muted">Recusa se o memorial tiver item não conforme.</span>

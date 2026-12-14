@@ -26,7 +26,7 @@ function LinkSuporte({ href, children }) {
 function Linha({ rotulo, valor }) {
   if (!valor) return null
   return (
-    <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
+    <div className="flex justify-between gap-3 py-1.5 border-b border-brand-line last:border-0">
       <span className="text-brand-muted text-sm shrink-0">{rotulo}</span>
       <span className="text-brand-ink text-sm font-medium text-right break-all">{valor}</span>
     </div>
@@ -49,7 +49,7 @@ export default function GarantiaCard({ ativo, equipamento }) {
   return (
     <div className={`bg-white rounded-2xl shadow p-5 border ${st?.borda || 'border-transparent'}`}>
       <div className="flex items-center justify-between mb-3">
-        <div className="text-xs font-semibold text-slate-400 uppercase">Garantia</div>
+        <div className="text-xs font-semibold text-brand-muted uppercase">Garantia</div>
         {st && (
           <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${st.cor}`}>{st.label}</span>
         )}
@@ -61,7 +61,7 @@ export default function GarantiaCard({ ativo, equipamento }) {
           <Linha rotulo="Início" valor={ini ? new Date(ini).toLocaleDateString('pt-BR') : null} />
           <Linha rotulo="Vencimento" valor={fim ? new Date(fim).toLocaleDateString('pt-BR') : null} />
           {dias !== null && (
-            <div className="flex justify-between gap-3 py-1.5 border-b border-slate-100">
+            <div className="flex justify-between gap-3 py-1.5 border-b border-brand-line">
               <span className="text-brand-muted text-sm">Dias restantes</span>
               <span className={`text-sm font-bold ${dias <= 0 ? 'text-red-600' : dias <= 90 ? 'text-amber-600' : 'text-green-700'}`}>
                 {dias <= 0 ? `Vencida há ${Math.abs(dias)} dia(s)` : `${dias} dia(s)`}
@@ -69,15 +69,15 @@ export default function GarantiaCard({ ativo, equipamento }) {
             </div>
           )}
           {ativo?.origem_garantia === 'auto_catalogo' && (
-            <div className="text-xs text-slate-400 mt-1">Calculada automaticamente pelo catálogo</div>
+            <div className="text-xs text-brand-muted mt-1">Calculada automaticamente pelo catálogo</div>
           )}
         </div>
       )}
 
       {/* Contato de suporte */}
       {temContato && (
-        <div className="pt-2 border-t border-slate-100 space-y-1.5">
-          <div className="text-xs font-semibold text-slate-400 uppercase mb-1">Suporte fabricante</div>
+        <div className="pt-2 border-t border-brand-line space-y-1.5">
+          <div className="text-xs font-semibold text-brand-muted uppercase mb-1">Suporte fabricante</div>
           {suporte?.telefone && (
             <div className="flex justify-between gap-3">
               <span className="text-brand-muted text-sm shrink-0">Telefone</span>

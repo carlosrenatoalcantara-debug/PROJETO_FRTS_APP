@@ -33,7 +33,7 @@ export default function CentralDocumentos({ projetoId, projeto, cliente }) {
               className={`text-left p-3 rounded-lg border transition-colors ${
                 ativo
                   ? 'border-indigo-400 bg-indigo-50'
-                  : 'border-brand-line bg-white hover:border-slate-300'
+                  : 'border-brand-line bg-white hover:border-brand-line'
               }`}
             >
               <div className="flex items-center gap-2 mb-1">
@@ -49,7 +49,7 @@ export default function CentralDocumentos({ projetoId, projeto, cliente }) {
       </div>
 
       {/* Conteúdo do documento selecionado — componentes existentes reutilizados */}
-      <div className="border-t border-slate-100 pt-4">
+      <div className="border-t border-brand-line pt-4">
         {docAtivo === 'memorial' && (
           <MemorialDescritivo projetoId={projetoId} projeto={projeto} cliente={cliente} />
         )}

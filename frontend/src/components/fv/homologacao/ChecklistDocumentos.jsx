@@ -5,7 +5,7 @@ import Button from '../../ui/Button'
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
 const STATUS_CORES = {
-  rascunho: 'bg-slate-100 text-slate-700',
+  rascunho: 'bg-brand-subtle text-brand-ink',
   enviado: 'bg-blue-100 text-blue-700',
   analise: 'bg-yellow-100 text-yellow-700',
   aprovado: 'bg-green-100 text-green-700',
@@ -184,7 +184,7 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+          className="w-full px-3 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
         >
           <option value="rascunho">Rascunho - Documentos em preparação</option>
           <option value="enviado">Enviado - Documentos enviados à concessionária</option>
@@ -204,7 +204,7 @@ export default function ChecklistDocumentos({ projetoId, estado, concessionaria 
           onChange={(e) => setObservacoes(e.target.value)}
           placeholder="Ex: Aguardando retorno da análise. Contato: 85 98765-4321"
           rows={3}
-          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+          className="w-full px-3 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
       </div>
 

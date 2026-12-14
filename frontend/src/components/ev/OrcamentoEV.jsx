@@ -23,7 +23,7 @@ import ModalNovoMaterial from './ModalNovoMaterial'
 import { normalizarPolitica, margemDaPolitica } from '../../utils/politicaComercial'
 
 const brl = (v) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const numInput = 'w-20 text-right border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+const numInput = 'w-20 text-right border border-brand-line rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 
 // Serviços padrão da instalação EV (custos exigidos pela sprint na etapa 2)
 export const DEFAULT_SERVICOS_EV = [
@@ -62,7 +62,7 @@ function Tabela({ titulo, icone: Icone, itens, onSet, onDel, onAdd, onCadastrar 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
           <Icone size={15} className="text-blue-500" /> {titulo}
           {naoCadastrados > 0 && (
             <span className="flex items-center gap-1 text-amber-600 font-normal text-[11px]">
@@ -80,7 +80,7 @@ function Tabela({ titulo, icone: Icone, itens, onSet, onDel, onAdd, onCadastrar 
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="text-slate-400 text-left">
+            <tr className="text-brand-muted text-left">
               <th className="py-1 pr-2">Descrição</th>
               <th className="py-1 px-1 w-16">Qtd</th>
               <th className="py-1 px-1 w-16">Un.</th>
@@ -91,10 +91,10 @@ function Tabela({ titulo, icone: Icone, itens, onSet, onDel, onAdd, onCadastrar 
           </thead>
           <tbody>
             {itens.length === 0 && (
-              <tr><td colSpan={6} className="text-slate-400 italic py-2">Nenhum item.</td></tr>
+              <tr><td colSpan={6} className="text-brand-muted italic py-2">Nenhum item.</td></tr>
             )}
             {itens.map((it, i) => (
-              <tr key={i} className={`border-t ${it.nao_cadastrado ? 'border-amber-100 bg-amber-50/40' : 'border-slate-100'}`}>
+              <tr key={i} className={`border-t ${it.nao_cadastrado ? 'border-amber-100 bg-amber-50/40' : 'border-brand-line'}`}>
                 <td className="py-1 pr-2">
                   <input
                     value={it.descricao}
@@ -124,14 +124,14 @@ function Tabela({ titulo, icone: Icone, itens, onSet, onDel, onAdd, onCadastrar 
                 <td className="px-1">
                   <input value={it.unidade || ''}
                     onChange={(e) => onSet(i, { unidade: e.target.value })}
-                    className="w-12 border border-slate-300 rounded px-1 py-1 text-xs" />
+                    className="w-12 border border-brand-line rounded px-1 py-1 text-xs" />
                 </td>
                 <td className="px-1 text-right">
                   <input type="number" step="0.01" value={it.preco_unitario}
                     onChange={(e) => onSet(i, { preco_unitario: Number(e.target.value) || 0 })}
                     className={numInput} />
                 </td>
-                <td className="px-1 text-right font-mono font-semibold text-slate-700">
+                <td className="px-1 text-right font-mono font-semibold text-brand-ink">
                   {brl(subtotalItem(it))}
                 </td>
                 <td>
@@ -158,9 +158,9 @@ function TabelaMateriais({ itens, catalogo, onSet, onDel, onAdd, onCadastrarNovo
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
           <Wrench size={15} className="text-blue-500" /> Materiais
-          <span className="text-[10px] text-slate-400 font-normal">(somente do catálogo)</span>
+          <span className="text-[10px] text-brand-muted font-normal">(somente do catálogo)</span>
           {naoCadastrados > 0 && (
             <span className="flex items-center gap-1 text-amber-600 font-normal text-[11px]">
               <AlertTriangle size={11} /> {naoCadastrados} fora do catálogo
@@ -175,7 +175,7 @@ function TabelaMateriais({ itens, catalogo, onSet, onDel, onAdd, onCadastrarNovo
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="text-slate-400 text-left">
+            <tr className="text-brand-muted text-left">
               <th className="py-1 pr-2">Material (catálogo)</th>
               <th className="py-1 px-1 w-16">Qtd</th>
               <th className="py-1 px-1 w-16">Un.</th>
@@ -186,10 +186,10 @@ function TabelaMateriais({ itens, catalogo, onSet, onDel, onAdd, onCadastrarNovo
           </thead>
           <tbody>
             {itens.length === 0 && (
-              <tr><td colSpan={6} className="text-slate-400 italic py-2">Nenhum material. Use “Adicionar do catálogo”.</td></tr>
+              <tr><td colSpan={6} className="text-brand-muted italic py-2">Nenhum material. Use “Adicionar do catálogo”.</td></tr>
             )}
             {itens.map((it, i) => (
-              <tr key={i} className={`border-t ${it.descricao && !it.material_id ? 'border-amber-100 bg-amber-50/40' : 'border-slate-100'}`}>
+              <tr key={i} className={`border-t ${it.descricao && !it.material_id ? 'border-amber-100 bg-amber-50/40' : 'border-brand-line'}`}>
                 <td className="py-1 pr-2 min-w-[220px]">
                   <MaterialAutocomplete
                     catalogo={catalogo}
@@ -216,7 +216,7 @@ function TabelaMateriais({ itens, catalogo, onSet, onDel, onAdd, onCadastrarNovo
                     onChange={(e) => onSet(i, { preco_unitario: Number(e.target.value) || 0 })}
                     className={numInput} />
                 </td>
-                <td className="px-1 text-right font-mono font-semibold text-slate-700">{brl(subtotalItem(it))}</td>
+                <td className="px-1 text-right font-mono font-semibold text-brand-ink">{brl(subtotalItem(it))}</td>
                 <td>
                   <button type="button" onClick={() => onDel(i)} className="text-slate-300 hover:text-red-400">
                     <Trash2 size={12} />
@@ -294,7 +294,7 @@ export default function OrcamentoEV({ value, onChange, catalogo = [], onCatalogo
 
       {/* Resumo financeiro profissional — ITEM 6 (composição clara) */}
       <div className="bg-brand-cream border border-brand-line rounded-xl p-4 space-y-2">
-        <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
           <DollarSign size={15} className="text-emerald-600" /> Resumo financeiro
         </h4>
         <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
@@ -307,10 +307,10 @@ export default function OrcamentoEV({ value, onChange, catalogo = [], onCatalogo
             Margem Materiais
             <input type="number" value={margem_pct}
               onChange={(e) => patchMargemMateriais(Number(e.target.value) || 0)}
-              className="w-14 border border-slate-300 rounded px-1 py-0.5 text-xs text-right" />%
+              className="w-14 border border-brand-line rounded px-1 py-0.5 text-xs text-right" />%
           </span>
           <span className="text-right font-mono text-emerald-700">+ {brl(resumo.margem_valor)}</span>
-          <span className="text-slate-700 font-semibold border-t border-brand-line pt-1">Subtotal Materiais</span>
+          <span className="text-brand-ink font-semibold border-t border-brand-line pt-1">Subtotal Materiais</span>
           <span className="text-right font-mono font-semibold border-t border-brand-line pt-1">{brl(resumo.materiais_com_margem)}</span>
 
           <span className="text-brand-muted">Serviços</span>
@@ -319,7 +319,7 @@ export default function OrcamentoEV({ value, onChange, catalogo = [], onCatalogo
             Impostos
             <input type="number" value={impostos_pct}
               onChange={(e) => patchImpostos(Number(e.target.value) || 0)}
-              className="w-14 border border-slate-300 rounded px-1 py-0.5 text-xs text-right" />%
+              className="w-14 border border-brand-line rounded px-1 py-0.5 text-xs text-right" />%
           </span>
           <span className="text-right font-mono text-brand-muted">+ {brl(resumo.impostos_valor)}</span>
 
@@ -328,12 +328,12 @@ export default function OrcamentoEV({ value, onChange, catalogo = [], onCatalogo
               Desconto
               <input type="number" value={desconto_pct}
                 onChange={(e) => patch({ desconto_pct: Number(e.target.value) || 0 })}
-                className="w-14 border border-slate-300 rounded px-1 py-0.5 text-xs text-right" />%
+                className="w-14 border border-brand-line rounded px-1 py-0.5 text-xs text-right" />%
             </span>
             <span className="text-right font-mono text-red-600">− {brl(resumo.desconto_valor)}</span>
           </>)}
           {desconto_pct === 0 && (<>
-            <span className="text-slate-400 text-[11px] flex items-center gap-1">
+            <span className="text-brand-muted text-[11px] flex items-center gap-1">
               Desconto (opcional)
               <input type="number" value={desconto_pct}
                 onChange={(e) => patch({ desconto_pct: Number(e.target.value) || 0 })}
@@ -342,12 +342,12 @@ export default function OrcamentoEV({ value, onChange, catalogo = [], onCatalogo
             <span />
           </>)}
 
-          <span className="text-base font-bold text-brand-ink border-t border-slate-300 pt-1">Valor Final</span>
-          <span className="text-right text-base font-bold text-emerald-700 font-mono border-t border-slate-300 pt-1">
+          <span className="text-base font-bold text-brand-ink border-t border-brand-line pt-1">Valor Final</span>
+          <span className="text-right text-base font-bold text-emerald-700 font-mono border-t border-brand-line pt-1">
             {brl(resumo.preco_final)}
           </span>
         </div>
-        <p className="text-[10px] text-slate-400 pt-1">
+        <p className="text-[10px] text-brand-muted pt-1">
           Margem incide apenas sobre materiais. Impostos incidem sobre (materiais com margem + serviços).
         </p>
       </div>

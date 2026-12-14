@@ -55,7 +55,7 @@ export default function CartaConcessionaria({ dados }) {
       <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
         <div><span className="text-brand-muted">Sistema: </span><strong>{info.sistema}</strong></div>
         <div><span className="text-brand-muted">Prazo: </span><strong>{info.prazo}</strong></div>
-        <div><span className="text-brand-muted block">Obs: </span><span className="text-slate-700">{info.obs}</span></div>
+        <div><span className="text-brand-muted block">Obs: </span><span className="text-brand-ink">{info.obs}</span></div>
       </div>
 
       <div className="flex items-center justify-between">

@@ -539,7 +539,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
           <div className="mt-1 flex flex-wrap gap-3">
             {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR].map(([v, r, semMotor]) => (
               <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
-                className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-brand-ink'}`}>
+                className={`flex items-center gap-1 ${semMotor ? 'text-brand-muted' : 'text-brand-ink'}`}>
                 <input
                   type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
                   checked={prelimEditada.tipo === v}
@@ -559,7 +559,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                 aria-label="Módulos por string" type="number" min="1"
                 value={prelimEditada.modulos_por_string ?? ''}
                 onChange={(e) => editarPrelim('modulos_por_string', e.target.value)}
-                className="mt-1 w-32 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-32 rounded border border-brand-line px-2 py-1"
               />
             </label>
             <label className="text-sm">
@@ -568,7 +568,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                 aria-label="Quantidade de strings" type="number" min="1"
                 value={prelimEditada.quantidade_strings ?? ''}
                 onChange={(e) => editarPrelim('quantidade_strings', e.target.value)}
-                className="mt-1 w-32 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-32 rounded border border-brand-line px-2 py-1"
               />
             </label>
           </>
@@ -576,14 +576,14 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
         <button
           type="button" onClick={salvarPreliminar} disabled={salvandoPrelim}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           {salvandoPrelim ? 'Salvando…' : 'Salvar configuração'}
         </button>
         {prelimSalva && <span className="text-xs text-emerald-700">Configuração salva.</span>}
       </div>
 
-      <dl className="mt-3 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
+      <dl className="mt-3 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
         <div className="flex gap-2 px-4 py-2">
           <dt className="w-48 shrink-0 text-brand-muted">Fases da instalação</dt>
           <dd className="flex-1 text-brand-ink">
@@ -639,7 +639,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
         <p className={`mt-2 rounded border px-3 py-2 text-xs ${
           inversorAindaCompativel === false
             ? 'border-red-300 bg-red-50 text-red-800'
-            : 'border-brand-line bg-brand-cream text-slate-700'}`}>
+            : 'border-brand-line bg-brand-cream text-brand-ink'}`}>
           Inversor no projeto: <strong>{inversorSel.marca} {inversorSel.modelo}</strong>
           {inversorAindaCompativel === false && ' — NÃO é compatível com a configuração atual. Escolha outro abaixo.'}
           {inversorAindaCompativel === true && ' — compatível com a configuração atual.'}
@@ -650,7 +650,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       <div className="mt-3 flex flex-wrap items-end gap-3 rounded border border-brand-line bg-brand-cream p-3">
         <button
           type="button" onClick={consultarCompativeis} disabled={!podeConsultar || consultando}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           {consultando ? 'Consultando…' : 'Consultar inversores compatíveis'}
         </button>
@@ -692,7 +692,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
               <select
                 aria-label="Marca do inversor compatível" value={marcaInv}
                 onChange={(e) => { setMarcaInv(e.target.value); setModeloInv(''); setInvSalvo(false) }}
-                className="mt-1 w-56 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-56 rounded border border-brand-line px-2 py-1"
               >
                 <option value="">selecione a marca ({marcasCompativeis.length})</option>
                 {marcasCompativeis.map(([m, n]) => <option key={m} value={m}>{m} ({n})</option>)}
@@ -704,7 +704,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                 aria-label="Modelo do inversor compatível" value={modeloInv}
                 disabled={marcaInv === ''}
                 onChange={(e) => { setModeloInv(e.target.value); setInvSalvo(false) }}
-                className="mt-1 w-80 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+                className="mt-1 w-80 rounded border border-brand-line px-2 py-1 disabled:bg-brand-subtle"
               >
                 <option value="">{marcaInv === '' ? 'escolha a marca primeiro' : 'não selecionado'}</option>
                 {modelosCompativeis.map((c) => (
@@ -717,13 +717,13 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
               <input
                 aria-label="Quantidade de inversores" type="number" min="1" step="1"
                 value={qtdInv} onChange={(e) => { setQtdInv(e.target.value); setInvSalvo(false) }}
-                className="mt-1 w-24 rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-24 rounded border border-brand-line px-2 py-1"
               />
             </label>
             <button
               type="button" onClick={salvarInversor}
               disabled={!modeloInv || salvandoInv || quantidade(qtdInv) === null}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
             >
               {salvandoInv ? 'Salvando…' : 'Usar este inversor'}
             </button>
@@ -742,7 +742,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                   escolhido.status === 'atencao'
                     ? 'border-amber-300 bg-amber-50' : 'border-brand-line bg-white'}`}
               >
-                <p className="text-xs font-medium text-slate-700">
+                <p className="text-xs font-medium text-brand-ink">
                   {escolhido.status === 'atencao' ? '⚠ Atenção' : '✓ Dentro dos limites avaliáveis'}
                 </p>
                 <CorrenteDoCandidato avaliacao={escolhido.avaliacao_corrente} />
@@ -815,7 +815,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
       {erroCatalogo && <p role="alert" className="mt-4 text-sm text-red-600">Catálogo indisponível: {erroCatalogo}</p>}
 
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
+      <dl className="mt-6 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
         {[
           ['Módulo', painelSel ? `${painelSel.marca ?? '—'} ${painelSel.modelo ?? ''}` : null, 'Equipamentos'],
           ['Inversor', inversorSel?.modelo ? `${inversorSel.marca ?? '—'} ${inversorSel.modelo}` : null, 'Equipamentos'],
@@ -837,7 +837,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       </dl>
 
       {(modelosNaComposicao > 1 || inversoresNaComposicao > 1 || unidadesDeInversor > 1) && (
-        <p className="mt-3 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
+        <p className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
           A composição tem
           {modelosNaComposicao > 1 && ` ${modelosNaComposicao} modelos de módulo`}
           {modelosNaComposicao > 1 && (inversoresNaComposicao > 1 || unidadesDeInversor > 1) && ' e'}
@@ -867,7 +867,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             <div className="mt-6 flex flex-wrap items-center gap-2 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs">
               {sugestao.topologia ? (
                 <>
-                  <span className="text-slate-700">Sugestão: <strong>{sugestao.rotulo}</strong></span>
+                  <span className="text-brand-ink">Sugestão: <strong>{sugestao.rotulo}</strong></span>
                   <button type="button" onClick={usarSugestao}
                     className="rounded border border-slate-400 px-2 py-1 text-brand-ink hover:bg-white">
                     Usar sugestão
@@ -891,7 +891,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
               const erroMppt = diags.some(bloqueante)
               return (
                 <div key={i} className={`rounded border-2 bg-white p-4 ${
-                  erroMppt ? 'border-red-300' : mpptUtilizado(mppt) ? 'border-slate-300' : 'border-brand-line'}`}>
+                  erroMppt ? 'border-red-300' : mpptUtilizado(mppt) ? 'border-brand-line' : 'border-brand-line'}`}>
                   <div className="flex items-center justify-between">
                     {/* A1: o separador não é decoração. Sem ele, "MPPT 1" seguido
                         de "12 módulo(s)" é lido como "MPPT 112" — só a margem CSS
@@ -913,13 +913,13 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                         <span className="text-xs font-medium text-brand-muted">Entrada {ei + 1}</span>
                         <div className="flex gap-2">
                           <button type="button" onClick={() => addString(i, ei)}
-                            className="text-xs text-slate-700 underline">+ string</button>
+                            className="text-xs text-brand-ink underline">+ string</button>
                           <button type="button" onClick={() => removerEntrada(i, ei)}
                             className="text-xs text-brand-muted hover:text-red-600">remover entrada</button>
                         </div>
                       </div>
                       {(entrada.strings ?? []).length === 0 && (
-                        <p className="mt-2 text-xs text-slate-400">nenhuma string nesta entrada</p>
+                        <p className="mt-2 text-xs text-brand-muted">nenhuma string nesta entrada</p>
                       )}
                       {(entrada.strings ?? []).map((s, si) => (
                         <div key={si} className="mt-2 flex items-center gap-2">
@@ -929,7 +929,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                               aria-label={`MPPT ${i + 1} entrada ${ei + 1} string ${si + 1} módulos`}
                               type="number" min="0" step="1" value={s.modulos}
                               onChange={(ev) => setModulos(i, ei, si, ev.target.value)}
-                              className="ml-2 w-24 rounded border border-slate-300 px-2 py-1"
+                              className="ml-2 w-24 rounded border border-brand-line px-2 py-1"
                             />
                           </label>
                           <button type="button" onClick={() => removerString(i, ei, si)}
@@ -940,7 +940,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                   ))}
 
                   <button type="button" onClick={() => addEntrada(i)}
-                    className="mt-3 text-xs text-slate-700 underline">+ entrada física</button>
+                    className="mt-3 text-xs text-brand-ink underline">+ entrada física</button>
 
                   {(() => {
                     // Veredito por MPPT — antes, arranjo todo certo não mostrava nada.
@@ -952,7 +952,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                         <p className={`font-semibold ${res.compativel && !erroMppt ? 'text-emerald-800' : 'text-red-800'}`}>
                           {res.compativel && !erroMppt ? '✓ Compatível' : '⛔ Incompatível'}
                         </p>
-                        <ul className="mt-1 space-y-0.5 text-slate-700">
+                        <ul className="mt-1 space-y-0.5 text-brand-ink">
                           {res.linhas.map((ln) => (
                             <li key={ln.rotulo}>
                               {ln.ok === true ? '✓' : ln.ok === false ? '⛔' : '·'} <span className="text-brand-muted">{ln.rotulo}:</span> {ln.texto}
@@ -978,11 +978,11 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
           </div>
 
           <button type="button" onClick={addMppt}
-            className="mt-4 rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream">
+            className="mt-4 rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
             + MPPT
           </button>
 
-          <dl className="mt-6 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
+          <dl className="mt-6 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
             <div className="flex gap-2 px-4 py-2">
               <dt className="w-48 shrink-0 text-brand-muted">Total distribuído</dt>
               <dd className="text-brand-ink">{distribuido} módulo(s)</dd>
@@ -1023,14 +1023,14 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
             <button
               type="button" onClick={validar}
               disabled={validando || lacunas.length > 0 || distribuido === 0}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
             >
               {validando ? 'Validando…' : 'Validar arranjo'}
             </button>
             <button
               type="button" onClick={salvar}
               disabled={salvando || !validado || temBloqueio}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
             >
               {salvando ? 'Salvando…' : 'Salvar topologia'}
             </button>

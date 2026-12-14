@@ -123,7 +123,7 @@ const Campo = ({ rotulo, valor, onChange, tipo = 'text', dica = null }) => (
       value={valor}
       onChange={(e) => onChange(e.target.value)}
       placeholder={dica ?? ''}
-      className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+      className="mt-0.5 w-full rounded border border-brand-line px-2 py-1 text-sm"
     />
   </label>
 )
@@ -132,7 +132,7 @@ const Campo = ({ rotulo, valor, onChange, tipo = 'text', dica = null }) => (
 const Linha = ({ rotulo, valor }) => (
   <div className="flex justify-between gap-3 text-sm">
     <dt className="text-brand-muted">{rotulo}</dt>
-    <dd className={valor == null || valor === '' ? 'text-slate-400' : 'text-brand-ink'}>
+    <dd className={valor == null || valor === '' ? 'text-brand-muted' : 'text-brand-ink'}>
       {valor == null || valor === '' ? '—' : String(valor)}
     </dd>
   </div>
@@ -244,7 +244,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             type="button"
             onClick={() => setAbrindoForm(true)}
             disabled={!liberado}
-            className="mt-3 rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white
+            className="mt-3 rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
               hover:bg-slate-700 disabled:bg-slate-400"
           >
             Registrar parecer manualmente
@@ -335,7 +335,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
               type="button"
               onClick={registrar}
               disabled={ocupado !== null}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white
+              className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white
                 hover:bg-slate-700 disabled:bg-slate-400"
             >
               {/* Rótulo explícito: a fase já tem um "Registrar" (o do protocolo
@@ -346,7 +346,7 @@ export default function ParecerDeAcesso({ projetoId, liberado }) {
             <button
               type="button"
               onClick={() => { setAbrindoForm(false); setForm(FORM_VAZIO); setErro(null) }}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+              className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
             >
               Cancelar
             </button>

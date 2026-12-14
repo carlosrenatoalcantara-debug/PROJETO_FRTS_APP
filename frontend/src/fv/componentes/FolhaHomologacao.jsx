@@ -53,7 +53,7 @@ function Editor({ campo, def, folha, salvar, desabilitado }) {
   const efetivo = atual ?? campo.padrao ?? null
   const [valor, setValor] = useState(paraTexto(efetivo, def.tipo))
   useEffect(() => { setValor(paraTexto(efetivo, def.tipo)) }, [efetivo, def.tipo])
-  const cls = 'w-full min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-[15px] font-medium text-brand-ink disabled:bg-brand-cream'
+  const cls = 'w-full min-w-0 rounded border border-brand-line px-1.5 py-0.5 text-[15px] font-medium text-brand-ink disabled:bg-brand-cream'
   const rotulo = `Editar ${campo.rotulo}`
 
   if (def.tipo === 'opcao') {
@@ -67,7 +67,7 @@ function Editor({ campo, def, folha, salvar, desabilitado }) {
   }
   if (def.tipo === 'booleano') {
     return (
-      <label className="flex items-center gap-2 text-sm text-slate-700">
+      <label className="flex items-center gap-2 text-sm text-brand-ink">
         <input aria-label={rotulo} type="checkbox" disabled={desabilitado} checked={efetivo === true}
           onChange={(e) => salvar(campo.chave, e.target.checked)} />
         {efetivo === true ? 'Sim' : 'Não'}
@@ -148,7 +148,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
         Mesma ordem, títulos e rótulos do portal. Faixa à esquerda:{' '}
         <span className="border-l-4 border-amber-400 pl-1 text-amber-800">preencher</span> = digitar;{' '}
         <span className="border-l-4 border-sky-400 pl-1 text-sky-700">conferir</span> = veio pronto, só confira;{' '}
-        <span className="border-l-4 border-slate-300 pl-1 text-brand-muted">portal preenche</span> = o portal traz pelo código da UC.
+        <span className="border-l-4 border-brand-line pl-1 text-brand-muted">portal preenche</span> = o portal traz pelo código da UC.
       </p>
 
       {/* Motivo: escolhido pelo comercial no Projeto › Cadastro; aqui só aparece. */}
@@ -201,7 +201,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
         const continua = !b.titulo && bi > 0
         return (
         <section key={b.chave} data-bloco={b.chave} className={`min-w-0 ${continua ? 'mt-1.5' : 'mt-6'}`}>
-          {b.titulo && <h4 className="border-b border-slate-300 pb-1 text-[15px] font-semibold text-brand-ink">{b.titulo}</h4>}
+          {b.titulo && <h4 className="border-b border-brand-line pb-1 text-[15px] font-semibold text-brand-ink">{b.titulo}</h4>}
           {/* Equipamento novo sem toda a ficha: a Safira pesquisa e propõe (marca, modelo e dados). */}
           {b.chave === 'equipamentos' && <BotaoSafira className="mt-1" projetoId={projetoId} ids={b.campos.map((c) => c.equipamento_id)} />}
           {b.chave === 'uc' && folha.padrao_entrada && (
@@ -244,7 +244,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
                       {c.partes.map((p) => (
                         <span key={p.rotulo} data-portal-id={p.portal_id ?? undefined} className="flex items-center gap-0.5">
                           <span className="text-[10px] text-brand-muted">{p.rotulo}</span>
-                          <span className="rounded bg-slate-100 px-1 font-mono text-brand-ink">{p.valor}</span>
+                          <span className="rounded bg-brand-subtle px-1 font-mono text-brand-ink">{p.valor}</span>
                           <BotaoCopiar rotulo={`${c.rotulo} ${p.rotulo}`} valor={p.valor} id={`${c.chave}:${p.rotulo}`} copiado={copiado} copiar={copiar} />
                         </span>
                       ))}
@@ -287,7 +287,7 @@ export default function FolhaHomologacao({ projetoId, podeEditar = true }) {
       {!folha.motivo && <p className="mt-3 text-xs text-brand-muted">Escolha o motivo para ver os demais blocos.</p>}
       {erro && <p className="mt-3 text-xs text-red-600">{erro}</p>}
       {folha.atualizado_em && (
-        <p className="mt-3 text-[11px] text-slate-400">
+        <p className="mt-3 text-[11px] text-brand-muted">
           Atualizada em {new Date(folha.atualizado_em).toLocaleString('pt-BR')}{folha.atualizado_por ? ` por ${folha.atualizado_por}` : ''}
         </p>
       )}

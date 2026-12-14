@@ -51,7 +51,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+        <p className="text-sm font-semibold text-brand-ink flex items-center gap-1.5">
           <Square size={15} className="text-brand-muted" /> Panos do telhado ({panos.length})
         </p>
         {!bloqueado && (
@@ -62,7 +62,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
       </div>
 
       {panos.length === 0 && (
-        <p className="text-xs text-slate-400 bg-brand-cream border border-brand-line rounded-lg p-3">
+        <p className="text-xs text-brand-muted bg-brand-cream border border-brand-line rounded-lg p-3">
           Nenhum pano cadastrado. Adicione os planos do telhado para calcular a área útil real e a capacidade de módulos.
         </p>
       )}
@@ -75,10 +75,10 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
               <input
                 value={p.nome || ''} disabled={bloqueado}
                 onChange={(e) => atualizar(i, 'nome', e.target.value)}
-                className="text-sm font-semibold text-brand-ink bg-transparent border-b border-transparent focus:border-slate-300 focus:outline-none"
+                className="text-sm font-semibold text-brand-ink bg-transparent border-b border-transparent focus:border-brand-line focus:outline-none"
               />
               {!bloqueado && (
-                <button onClick={() => remover(i)} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
+                <button onClick={() => remover(i)} className="text-brand-muted hover:text-red-600"><Trash2 size={14} /></button>
               )}
             </div>
 
@@ -86,12 +86,12 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
               <Campo label="Área bruta (m²)">
                 <input type="number" min="0" step="1" value={p.area_bruta} disabled={bloqueado}
                   onChange={(e) => atualizar(i, 'area_bruta', e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </Campo>
               <Campo label="Orientação">
                 <select value={p.orientacao} disabled={bloqueado}
                   onChange={(e) => atualizar(i, 'orientacao', e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
+                  className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
                   {ORIENTACOES_PANO.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
               </Campo>
@@ -110,7 +110,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
                 Módulo:
                 <select value={p.orientacao_modulo || 'retrato'} disabled={bloqueado}
                   onChange={(e) => atualizar(i, 'orientacao_modulo', e.target.value)}
-                  className="px-1.5 py-1 text-xs border border-slate-300 rounded">
+                  className="px-1.5 py-1 text-xs border border-brand-line rounded">
                   <option value="retrato">Retrato</option>
                   <option value="paisagem">Paisagem</option>
                 </select>
@@ -121,9 +121,9 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
                 </button>
               )}
               {(p.obstaculos || []).map((o, j) => (
-                <span key={j} className="text-xs bg-slate-100 rounded px-1.5 py-0.5 flex items-center gap-1">
+                <span key={j} className="text-xs bg-brand-subtle rounded px-1.5 py-0.5 flex items-center gap-1">
                   {o.nome} ({o.area_m2}m²)
-                  {!bloqueado && <button onClick={() => removerObstaculo(i, j)} className="text-slate-400 hover:text-red-600">×</button>}
+                  {!bloqueado && <button onClick={() => removerObstaculo(i, j)} className="text-brand-muted hover:text-red-600">×</button>}
                 </span>
               ))}
             </div>
@@ -134,7 +134,7 @@ export default function PlanejadorTelhado({ panos = [], onChange, bloqueado = fa
               <span>Útil: <strong>{calc.area_util} m²</strong></span>
               <span><Sun size={11} className="inline mr-0.5" />Fator {calc.fator_geracao}</span>
               <button onClick={() => setPreviewAberto((s) => ({ ...s, [i]: !s[i] }))}
-                className="text-slate-400 hover:text-slate-700 flex items-center gap-0.5"><Eye size={11} />preview</button>
+                className="text-brand-muted hover:text-brand-ink flex items-center gap-0.5"><Eye size={11} />preview</button>
               <span className="ml-auto font-semibold text-emerald-700">{calc.capacidade_modulos} módulos</span>
             </div>
             {previewAberto[i] && (

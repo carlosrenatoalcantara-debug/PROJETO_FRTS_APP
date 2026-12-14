@@ -157,8 +157,8 @@ export default function E1Upload() {
 
       {/* Upload da fatura */}
       <div>
-        <p className="text-sm font-medium text-slate-700 mb-2">
-          Fatura de energia <span className="text-slate-400 font-normal">(opcional)</span>
+        <p className="text-sm font-medium text-brand-ink mb-2">
+          Fatura de energia <span className="text-brand-muted font-normal">(opcional)</span>
         </p>
         <Dropzone
           arquivo={state.arquivo}

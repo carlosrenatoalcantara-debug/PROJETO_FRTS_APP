@@ -91,15 +91,15 @@ const BLOCOS_ENGENHARIA = [
 function BlocoEngenharia({ titulo, campos, car, espec }) {
   return (
     <div>
-      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">{titulo}</p>
+      <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide mb-2">{titulo}</p>
       <div className="grid grid-cols-2 gap-x-6 gap-y-1">
         {campos.map(c => {
           const raw = valorCampo(car, espec, c)
           const vazio = raw === null || raw === undefined || raw === ''
           return (
-            <div key={c.key} className="flex justify-between text-xs py-0.5 border-b border-slate-100">
+            <div key={c.key} className="flex justify-between text-xs py-0.5 border-b border-brand-line">
               <span className="text-brand-muted">{c.label}</span>
-              <span className={vazio ? 'italic text-slate-400' : 'font-semibold text-brand-ink'}>
+              <span className={vazio ? 'italic text-brand-muted' : 'font-semibold text-brand-ink'}>
                 {fmtValor(c, raw)}
               </span>
             </div>
@@ -190,7 +190,7 @@ export default function CarregadoresEV() {
           className={`px-4 py-2 rounded-lg font-medium transition-all ${
             !modoManual
               ? 'bg-brand-forest text-white'
-              : 'bg-slate-100 text-brand-muted hover:bg-slate-200'
+              : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'
           }`}
         >
           📄 Upload Datasheet
@@ -200,7 +200,7 @@ export default function CarregadoresEV() {
           className={`px-4 py-2 rounded-lg font-medium transition-all ${
             modoManual
               ? 'bg-brand-forest text-white'
-              : 'bg-slate-100 text-brand-muted hover:bg-slate-200'
+              : 'bg-brand-subtle text-brand-muted hover:bg-slate-200'
           }`}
         >
           ✏️ Cadastro Manual
@@ -216,19 +216,19 @@ export default function CarregadoresEV() {
         className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all select-none
           ${arrastando
             ? 'border-blue-500 bg-blue-50 scale-[1.01] shadow-lg'
-            : 'border-slate-300 hover:border-blue-400 hover:bg-brand-cream'}`}
+            : 'border-brand-line hover:border-blue-400 hover:bg-brand-cream'}`}
       >
         <div className={`inline-flex p-5 rounded-2xl mb-4 transition-colors
-          ${arrastando ? 'bg-blue-100' : 'bg-slate-100'}`}>
+          ${arrastando ? 'bg-blue-100' : 'bg-brand-subtle'}`}>
           <Upload size={36} className={arrastando ? 'text-blue-600' : 'text-brand-muted'} />
         </div>
-        <p className="text-lg font-semibold text-slate-700">
+        <p className="text-lg font-semibold text-brand-ink">
           {arrastando ? 'Solte os datasheets aqui' : 'Arraste os datasheets de carregadores'}
         </p>
         <p className="text-sm text-brand-muted mt-1">
           ou clique para selecionar • PDF • um ou vários ao mesmo tempo
         </p>
-        <div className="flex items-center justify-center gap-6 mt-4 text-xs text-slate-400">
+        <div className="flex items-center justify-center gap-6 mt-4 text-xs text-brand-muted">
           <span className="flex items-center gap-1"><Zap size={12} className="text-blue-400" /> Wall Box</span>
           <span className="flex items-center gap-1"><Zap size={12} className="text-blue-400" /> Tesla</span>
           <span className="flex items-center gap-1"><Zap size={12} className="text-blue-400" /> Siemens</span>
@@ -274,9 +274,9 @@ export default function CarregadoresEV() {
           <div className="flex flex-wrap gap-3">
             <input type="text" placeholder="Buscar por fabricante ou modelo…"
               value={busca} onChange={e => setBusca(e.target.value)}
-              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+              className="flex-1 min-w-48 px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             <select value={ordenar} onChange={e => setOrdenar(e.target.value)}
-              className="px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
+              className="px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest">
               <option value="data">Mais recentes</option>
               <option value="potencia">Maior potência</option>
               <option value="preco">Menor preço</option>
@@ -290,7 +290,7 @@ export default function CarregadoresEV() {
         <Card><CardBody><p className="text-center text-brand-muted py-4">Carregando…</p></CardBody></Card>
       ) : carregadores.length === 0 ? (
         <Card><CardBody>
-          <div className="text-center py-8 text-slate-400">
+          <div className="text-center py-8 text-brand-muted">
             <Zap size={40} className="mx-auto mb-3 opacity-30" />
             <p className="font-medium">Nenhum carregador cadastrado</p>
             <p className="text-sm mt-1">Arraste um datasheet acima para começar</p>
@@ -311,7 +311,7 @@ export default function CarregadoresEV() {
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-brand-ink truncate">{car.fabricante} — {car.modelo}</p>
                     <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-brand-muted mt-0.5">
-                      {espec.potencia_kw           && <span className="font-semibold text-slate-700">{espec.potencia_kw} kW</span>}
+                      {espec.potencia_kw           && <span className="font-semibold text-brand-ink">{espec.potencia_kw} kW</span>}
                       {espec.tensao_entrada_v      && <span>{espec.tensao_entrada_v}V entrada</span>}
                       {espec.numero_fases          && <span>{ROTULO_FASES[espec.numero_fases] || `${espec.numero_fases}F`}</span>}
                       {espec.tipo_conector         && <span>{espec.tipo_conector}</span>}
@@ -320,7 +320,7 @@ export default function CarregadoresEV() {
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => setExpandido(aberto ? null : car._id)}
-                      className="p-2 hover:bg-slate-100 rounded-lg text-brand-muted transition-colors"
+                      className="p-2 hover:bg-brand-subtle rounded-lg text-brand-muted transition-colors"
                       title={aberto ? 'Recolher' : 'Ver todos os dados'}>
                       {aberto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </button>
@@ -336,7 +336,7 @@ export default function CarregadoresEV() {
                 </div>
 
                 {aberto && (
-                  <div className="border-t border-slate-100 px-5 py-4 bg-brand-cream space-y-5">
+                  <div className="border-t border-brand-line px-5 py-4 bg-brand-cream space-y-5">
                     {BLOCOS_ENGENHARIA
                       // Bloco DC só aparece para carregadores DC (Req: campos DC ocultos no AC)
                       .filter(b => !b.dcOnly || (car.tipo_carregador || car.tipo) === 'DC')
@@ -414,7 +414,7 @@ function EdicaoCarregador({ carregador, onClose, onSalvar }) {
     <input type={type} placeholder={placeholder}
       value={isEspec ? (espec[key] ?? '') : (form[key] ?? '')}
       onChange={e => isEspec ? setEspec(key, type === 'number' ? parseFloat(e.target.value) || '' : e.target.value) : setForm(f => ({ ...f, [key]: e.target.value }))}
-      className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full" />
+      className="px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full" />
   )
 
   return (
@@ -422,7 +422,7 @@ function EdicaoCarregador({ carregador, onClose, onSalvar }) {
       <Card className="w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b shrink-0">
           <h2 className="font-bold text-brand-ink">Editar Carregador EV</h2>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded"><X size={20} /></button>
+          <button onClick={onClose} className="p-1 hover:bg-brand-subtle rounded"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto flex-1 p-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">

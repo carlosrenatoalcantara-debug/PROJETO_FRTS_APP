@@ -59,9 +59,9 @@ export { passosDaSituacao }
 /** Botão da coluna da direita — todos do mesmo tamanho. */
 function Botao({ children, tom = 'neutro', ...props }) {
   const tons = {
-    primario: 'bg-slate-900 text-white hover:bg-slate-700 disabled:bg-slate-400',
-    perigo: 'border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:text-slate-400',
-    neutro: 'border border-slate-300 bg-white text-brand-ink hover:bg-brand-cream disabled:text-slate-400',
+    primario: 'bg-brand-deep text-white hover:bg-slate-700 disabled:bg-slate-400',
+    perigo: 'border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:text-brand-muted',
+    neutro: 'border border-brand-line bg-white text-brand-ink hover:bg-brand-cream disabled:text-brand-muted',
   }
   return (
     <button type="button" {...props}
@@ -78,8 +78,8 @@ function Canais({ prefixo, ocupado, aoEscolher, testid }) {
       {CANAIS.map(([canal, rotulo]) => (
         <button key={canal} type="button" onClick={() => aoEscolher(canal)}
           disabled={ocupado !== null}
-          className="rounded border border-slate-300 bg-white px-3 py-1 text-sm text-brand-ink
-            hover:bg-brand-cream disabled:text-slate-400">
+          className="rounded border border-brand-line bg-white px-3 py-1 text-sm text-brand-ink
+            hover:bg-brand-cream disabled:text-brand-muted">
           {ocupado === `${prefixo}${canal}` ? 'Enviando…' : rotulo}
         </button>
       ))}
@@ -311,10 +311,10 @@ export default function EtapaProposta() {
 
       {!carregandoGrupo && opcoes.length === 0 && (
         <div className="mt-4 rounded border border-brand-line bg-brand-cream p-4">
-          <p className="text-sm text-slate-700">Este projeto ainda não tem opções de proposta.</p>
+          <p className="text-sm text-brand-ink">Este projeto ainda não tem opções de proposta.</p>
           <p className="mt-1 text-xs text-brand-muted">As opções são criadas e editadas no Orçamento.</p>
           <button type="button" onClick={() => navegar(`/fv/projetos/${id}/orcamentos`)}
-            className="mt-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
+            className="mt-2 rounded border border-brand-line bg-white px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream">
             Ir para o Orçamento
           </button>
         </div>
@@ -353,14 +353,14 @@ export default function EtapaProposta() {
             )}
             {(!aceita || envio?.enviada) && (
               <>
-                <p className="mt-3 text-xs font-medium text-slate-700">
+                <p className="mt-3 text-xs font-medium text-brand-ink">
                   {aceita ? 'Registrar envio por' : 'Enviar a proposta completa por'}
                 </p>
                 <Canais prefixo="canal:" ocupado={ocupado} aoEscolher={(c) => enviarPor(c)} testid="canais-completa" />
                 {!aceita && (
                   <button type="button" onClick={gerarLink} disabled={ocupado !== null}
                     className={envio?.enviada
-                      ? 'mt-2 block text-xs text-sky-800 underline disabled:text-slate-400'
+                      ? 'mt-2 block text-xs text-sky-800 underline disabled:text-brand-muted'
                       : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-400'}>
                     {ocupado === 'enviar' ? 'Gerando…' : envio?.enviada ? 'Gerar novo link' : 'Gerar link da proposta'}
                   </button>
@@ -399,7 +399,7 @@ export default function EtapaProposta() {
                         orçamento salvo não há investimento: nada a calcular. */}
                     {o.orcamento && !apagada && (
                       <IndicadoresDaOpcao projetoId={o._id} congelado={escolhida && congelada(o)}
-                        className="mt-1.5 border-t border-slate-100 pt-1.5" />
+                        className="mt-1.5 border-t border-brand-line pt-1.5" />
                     )}
                     {escolhida && congelada(o) && (
                       <p className="mt-1 text-xs text-emerald-800">Orçamento aprovado e congelado.</p>
@@ -416,7 +416,7 @@ export default function EtapaProposta() {
 
                     {envioDaOpcao === o._id && (
                       <div className="mt-3 rounded border border-sky-200 bg-sky-50 p-2" data-testid={`envio-opcao-${o._id}`}>
-                        <p className="text-xs font-medium text-slate-700">Enviar só a {rotulo} por</p>
+                        <p className="text-xs font-medium text-brand-ink">Enviar só a {rotulo} por</p>
                         <Canais prefixo={`canal:${o._id}:`} ocupado={ocupado}
                           aoEscolher={(c) => enviarPor(c, o)} testid={`canais-${o._id}`} />
                         <p className="mt-1 text-[11px] text-brand-muted">
@@ -426,7 +426,7 @@ export default function EtapaProposta() {
                     )}
 
                     {escolhida && cancelandoAceite && (
-                      <div className="mt-3 rounded border border-red-200 bg-white p-2 text-xs text-slate-700" data-testid="cancelar-aceite">
+                      <div className="mt-3 rounded border border-red-200 bg-white p-2 text-xs text-brand-ink" data-testid="cancelar-aceite">
                         <p>
                           A {rotulo} deixa de ser a escolhida: a aprovação é desfeita (a Baseline fica no
                           histórico, revogada) e o orçamento volta a ser editável.
@@ -434,7 +434,7 @@ export default function EtapaProposta() {
                         <label className="mt-2 block">
                           <span className="text-[11px] text-brand-muted">Motivo (opcional)</span>
                           <input type="text" value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)}
-                            className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-xs" />
+                            className="mt-0.5 w-full rounded border border-brand-line px-2 py-1 text-xs" />
                         </label>
                         <div className="mt-2 flex gap-2">
                           <button type="button" onClick={cancelar} disabled={ocupado !== null}
@@ -442,7 +442,7 @@ export default function EtapaProposta() {
                             {ocupado === 'cancelar-aceite' ? 'Cancelando…' : 'Confirmar cancelamento'}
                           </button>
                           <button type="button" onClick={() => { setCancelandoAceite(false); setMotivoCancelamento('') }}
-                            className="rounded border border-slate-300 px-3 py-1 text-xs text-slate-700 hover:bg-brand-cream">
+                            className="rounded border border-brand-line px-3 py-1 text-xs text-brand-ink hover:bg-brand-cream">
                             Voltar
                           </button>
                         </div>

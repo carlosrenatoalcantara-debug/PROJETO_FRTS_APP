@@ -380,7 +380,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
     <input
       aria-label={rotuloAria} type="number" min="1" step="1"
       value={texto(valor)} onChange={(e) => aoMudar(e.target.value)}
-      className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+      className="w-24 rounded border border-brand-line px-2 py-1 text-sm"
     />
   )
 
@@ -417,7 +417,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         <div className="mt-2 flex flex-wrap gap-3">
           {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR.map(([v, r]) => [v, r, true])].map(([v, r, semMotor]) => (
             <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
-              className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-brand-ink'}`}>
+              className={`flex items-center gap-1 ${semMotor ? 'text-brand-muted' : 'text-brand-ink'}`}>
               <input type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
                 checked={tipo === v} onChange={() => escolherTipo(v)} />
               {r}{semMotor && <span className="text-[10px]">(em breve)</span>}
@@ -431,10 +431,10 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       <table className="mt-2 w-full text-sm">
         <tbody>
           {atual.inversores.length === 0 && (
-            <tr><td className="py-2 text-slate-400">nenhum inversor na composição</td></tr>
+            <tr><td className="py-2 text-brand-muted">nenhum inversor na composição</td></tr>
           )}
           {atual.inversores.map((inv, i) => (
-            <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-slate-100">
+            <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-brand-line">
               <td className="py-2 text-brand-ink">
                 {[inv.marca, inv.modelo].filter(Boolean).join(' ') || '—'}
                 <span className="ml-2 text-brand-muted">
@@ -465,7 +465,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             aria-label="Marca do inversor" disabled={catalogoCarregando || tipo === null}
             value={novoInversor.marca}
             onChange={(e) => setNovoInversor({ ...novoInversor, marca: e.target.value, id: '' })}
-            className="mt-1 w-56 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-56 rounded border border-brand-line px-2 py-1 disabled:bg-brand-subtle"
           >
             <option value="">
               {catalogoCarregando ? 'carregando catálogo…'
@@ -482,7 +482,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           <select
             aria-label="Inversor" disabled={catalogoCarregando || novoInversor.marca === ''}
             value={novoInversor.id} onChange={(e) => setNovoInversor({ ...novoInversor, id: e.target.value })}
-            className="mt-1 w-96 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-96 rounded border border-brand-line px-2 py-1 disabled:bg-brand-subtle"
           >
             <option value="">
               {novoInversor.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
@@ -499,7 +499,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         <button
           type="button" onClick={adicionarInversor}
           disabled={!novoInversor.id || quantidade(novoInversor.quantidade) === null || candidatoBloqueado}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           Adicionar inversor
         </button>
@@ -521,10 +521,10 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       <table className="mt-2 w-full text-sm">
         <tbody>
           {atual.paineis.length === 0 && (
-            <tr><td className="py-2 text-slate-400">nenhum módulo na composição</td></tr>
+            <tr><td className="py-2 text-brand-muted">nenhum módulo na composição</td></tr>
           )}
           {atual.paineis.map((p, i) => (
-            <tr key={`${p.equipamento_id}-${i}`} className="border-b border-slate-100">
+            <tr key={`${p.equipamento_id}-${i}`} className="border-b border-brand-line">
               <td className="py-2 text-brand-ink">
                 {[p.marca, p.modelo].filter(Boolean).join(' ') || '—'}
                 <span className="ml-2 text-brand-muted">
@@ -549,7 +549,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             aria-label="Marca do módulo" disabled={catalogoCarregando}
             value={novoModulo.marca}
             onChange={(e) => setNovoModulo({ ...novoModulo, marca: e.target.value, id: '' })}
-            className="mt-1 w-56 rounded border border-slate-300 px-2 py-1"
+            className="mt-1 w-56 rounded border border-brand-line px-2 py-1"
           >
             <option value="">
               {catalogoCarregando ? 'carregando catálogo…' : `selecione a marca (${marcasModulo.length})`}
@@ -564,7 +564,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           <select
             aria-label="Módulo" disabled={catalogoCarregando || novoModulo.marca === ''}
             value={novoModulo.id} onChange={(e) => setNovoModulo({ ...novoModulo, id: e.target.value })}
-            className="mt-1 w-96 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-96 rounded border border-brand-line px-2 py-1 disabled:bg-brand-subtle"
           >
             <option value="">
               {novoModulo.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
@@ -583,7 +583,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         <button
           type="button" onClick={adicionarModulo}
           disabled={!novoModulo.id || quantidade(novoModulo.quantidade) === null}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           Adicionar módulo
         </button>
@@ -615,7 +615,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             <input aria-label="Descrição da estrutura" value={estrutura.descricao}
               onChange={(e) => mudarEstrutura('descricao', e.target.value)}
               placeholder={estrutura.tipo === TIPO_OUTRO ? 'Descreva a estrutura utilizada.' : ''}
-              className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+              className="mt-1 w-full rounded border border-brand-line px-2 py-1" />
           </label>
         )}
         {validacaoEstrutura.erros.map((m) => (
@@ -624,7 +624,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-brand-line bg-white text-sm">
+      <dl className="mt-6 divide-y divide-brand-line rounded border border-brand-line bg-white text-sm">
         {[
           ['Módulos na composição', `${totalModulos(atual)} un.`],
           ['Potência CC', kwp === null ? '—' : `${kwp} kWp`],
@@ -684,7 +684,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       )}
 
       {multiModelo(atual) && (
-        <p className="mt-3 rounded border border-slate-300 bg-brand-cream px-3 py-2 text-xs text-brand-muted">
+        <p className="mt-3 rounded border border-brand-line bg-brand-cream px-3 py-2 text-xs text-brand-muted">
           A composição tem {atual.paineis.length} modelos de módulo. As etapas de
           Dimensionamento, Topologia MPPT e Unifilar ainda trabalham com um modelo
           por vez e usarão o primeiro da lista.
@@ -707,14 +707,14 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       <div className="mt-4 flex items-center gap-2">
         <button
           type="button" onClick={salvar} disabled={salvando || !alterado || bloqueioSalvar}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+          className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
         >
           {salvando ? 'Salvando…' : 'Salvar composição'}
         </button>
         {alterado && !salvando && (
           <button
             type="button" onClick={() => { setComposicao(null); setEstruturaRasc(null); setTipoRasc(null); setErroSalvar(null) }}
-            className="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-brand-cream"
+            className="rounded border border-brand-line px-3 py-1.5 text-sm text-brand-ink hover:bg-brand-cream"
           >
             Descartar alterações
           </button>

@@ -158,7 +158,7 @@ export default function EtiquetaScanner({ fabricante, onCapture, onClose }) {
       <div className="w-full max-w-md bg-white rounded-2xl overflow-hidden">
         <div className="p-3 flex items-center justify-between border-b">
           <span className="font-semibold text-brand-ink">Escanear etiqueta</span>
-          <button onClick={() => { parar(); onClose() }} className="text-slate-400 text-xl leading-none px-2">✕</button>
+          <button onClick={() => { parar(); onClose() }} className="text-brand-muted text-xl leading-none px-2">✕</button>
         </div>
 
         {estado !== 'sem_camera' && (

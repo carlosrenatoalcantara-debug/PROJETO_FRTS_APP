@@ -179,7 +179,7 @@ const TIPO_CORES = {
   string:     'border-blue-500 bg-blue-50 text-blue-700',
   hibrido:    'border-emerald-500 bg-emerald-50 text-emerald-700',
   micro:      'border-violet-500 bg-violet-50 text-violet-700',
-  'off-grid': 'border-slate-500 bg-slate-100 text-slate-700',
+  'off-grid': 'border-slate-500 bg-brand-subtle text-brand-ink',
   otimizador: 'border-orange-500 bg-orange-50 text-orange-700',
 }
 
@@ -294,11 +294,11 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
 
       {/* Passo 1: Tipo */}
       <div>
-        <h4 className="font-semibold text-slate-700 text-sm mb-2">Tipo de Inversor</h4>
+        <h4 className="font-semibold text-brand-ink text-sm mb-2">Tipo de Inversor</h4>
         <div className="flex flex-wrap gap-2">
           {Object.keys(dataset).map(t => {
             const sel = tipo === t
-            const cor = sel ? TIPO_CORES[t] : 'border-brand-line text-slate-700 hover:border-slate-300 hover:bg-brand-cream'
+            const cor = sel ? TIPO_CORES[t] : 'border-brand-line text-brand-ink hover:border-brand-line hover:bg-brand-cream'
             return (
               <button
                 key={t}
@@ -327,7 +327,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
       {/* Passo 2: Marca */}
       {tipo && (
         <div>
-          <h4 className="font-semibold text-slate-700 text-sm mb-2">Marca</h4>
+          <h4 className="font-semibold text-brand-ink text-sm mb-2">Marca</h4>
           <div className="flex flex-wrap gap-2">
             {marcas.map(m => (
               <button
@@ -336,7 +336,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
                 className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
                   marca === m
                     ? 'border-blue-500 bg-blue-50 text-blue-700'
-                    : 'border-brand-line text-brand-muted hover:border-slate-300'
+                    : 'border-brand-line text-brand-muted hover:border-brand-line'
                 }`}
               >
                 {m}
@@ -349,7 +349,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
       {/* Passo 3: Fase */}
       {marca && (
         <div>
-          <h4 className="font-semibold text-slate-700 text-sm mb-2">Fase da Rede</h4>
+          <h4 className="font-semibold text-brand-ink text-sm mb-2">Fase da Rede</h4>
           <div className="flex flex-wrap gap-3">
             {redes.map(r => {
               const temModelos = (dataset[tipo]?.[marca]?.[r]?.length ?? 0) > 0
@@ -361,7 +361,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
                     onChange={e => setRede(e.target.value)}
                     className="w-4 h-4" disabled={!temModelos}
                   />
-                  <span className="text-sm font-medium text-slate-700">
+                  <span className="text-sm font-medium text-brand-ink">
                     {r === 'monofasico' ? 'Monofásico' : 'Trifásico'}
                     {!temModelos && ' (indisponível)'}
                   </span>
@@ -375,7 +375,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
       {/* Passo 4: Modelo */}
       {rede && modelos.length > 0 && (
         <div>
-          <h4 className="font-semibold text-slate-700 text-sm mb-2">Modelo</h4>
+          <h4 className="font-semibold text-brand-ink text-sm mb-2">Modelo</h4>
           <div className="grid grid-cols-1 gap-2">
             {modelos.map(inv => {
               const eletrico = inv._eletrico ?? DADOS_ELETRICOS_INVERSORES[inv.id] ?? null
@@ -408,7 +408,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
 
                       {/* Linha 2: Parâmetros elétricos (catálogo) */}
                       {eletrico ? (
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3 text-xs border-t border-slate-100 pt-2">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3 text-xs border-t border-brand-line pt-2">
                           <InvParam label="MPPTs"       valor={`${inv.nMppts}`}                />
                           <InvParam label="Vmáx CC"     valor={`${eletrico.tensao_max_entrada} V`} />
                           <InvParam label="Imáx/MPPT"   valor={`${eletrico.corrente_max_mppt} A`} />
@@ -455,7 +455,7 @@ export default function SeletorInversores({ onSelecionar, selecionado }) {
 function InvParam({ label, valor }) {
   return (
     <div>
-      <p className="text-[10px] text-slate-400">{label}</p>
+      <p className="text-[10px] text-brand-muted">{label}</p>
       <p className="font-medium text-brand-ink">{valor}</p>
     </div>
   )

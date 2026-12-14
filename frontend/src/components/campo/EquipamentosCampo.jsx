@@ -41,7 +41,7 @@ function Registro({ token, eq, onSalvo, onFechar }) {
     } catch (e) { setErro(e.message) } finally { setSalvando(false) }
   }
 
-  const campo = 'mt-0.5 w-full rounded border border-slate-300 px-2 py-2 font-mono text-sm'
+  const campo = 'mt-0.5 w-full rounded border border-brand-line px-2 py-2 font-mono text-sm'
   return (
     <div className="fixed inset-0 z-40 flex items-end bg-black/40 sm:items-center sm:justify-center" role="dialog" aria-label={`Registrar ${eq.codigo}`}>
       <div className="w-full rounded-t-lg bg-white p-4 sm:max-w-md sm:rounded-lg">
@@ -56,13 +56,13 @@ function Registro({ token, eq, onSalvo, onFechar }) {
         <label className="mt-3 block text-xs text-brand-muted">Número de série do {eq.tipo === 'microinversor' ? 'micro' : 'inversor'}
           <div className="flex gap-2">
             <input className={campo} value={serie} onChange={(e) => setSerie(e.target.value)} aria-label="Número de série" autoCapitalize="characters" />
-            <button type="button" className="mt-0.5 shrink-0 rounded bg-slate-900 px-3 text-sm text-white" onClick={() => setLendo('serie')}>ler</button>
+            <button type="button" className="mt-0.5 shrink-0 rounded bg-brand-deep px-3 text-sm text-white" onClick={() => setLendo('serie')}>ler</button>
           </div>
         </label>
         <label className="mt-3 block text-xs text-brand-muted">Número do datalogger (Wi-Fi / DTU)
           <div className="flex gap-2">
             <input className={campo} value={logger} onChange={(e) => setLogger(e.target.value)} aria-label="Número do datalogger" autoCapitalize="characters" />
-            <button type="button" className="mt-0.5 shrink-0 rounded bg-slate-900 px-3 text-sm text-white" onClick={() => setLendo('logger')}>ler</button>
+            <button type="button" className="mt-0.5 shrink-0 rounded bg-brand-deep px-3 text-sm text-white" onClick={() => setLendo('logger')}>ler</button>
           </div>
         </label>
         <label className="mt-3 block text-xs text-brand-muted">Senha do datalogger (se tiver)
@@ -106,7 +106,7 @@ export default function EquipamentosCampo({ token }) {
 
   return (
     <div>
-      <p className="text-sm text-slate-700">Toque no equipamento para registrar o número de série, o datalogger e a senha. <strong>{feitos} de {eqs.length}</strong> com número de série.</p>
+      <p className="text-sm text-brand-ink">Toque no equipamento para registrar o número de série, o datalogger e a senha. <strong>{feitos} de {eqs.length}</strong> com número de série.</p>
       {arranjos.map((a, i) => (
         <div key={a} className="mt-3 rounded border border-brand-line p-3">
           {arranjos.length > 1 && <p className="mb-2 text-xs font-semibold uppercase text-brand-muted">Arranjo {i + 1}</p>}
@@ -118,7 +118,7 @@ export default function EquipamentosCampo({ token }) {
                   className={`w-40 rounded-lg border-2 p-2 text-left ${ok ? 'border-emerald-500 bg-emerald-50' : 'border-slate-400 bg-brand-cream'}`}>
                   <div className="text-sm font-bold text-brand-ink">{e.codigo} {ok ? '✓' : ''}</div>
                   <div className="truncate text-[11px] text-brand-muted">{[e.fabricante, e.modelo].filter(Boolean).join(' ')}</div>
-                  <div className="mt-1 truncate font-mono text-[11px] text-slate-700">{e.numero_serie ?? 'sem nº de série'}</div>
+                  <div className="mt-1 truncate font-mono text-[11px] text-brand-ink">{e.numero_serie ?? 'sem nº de série'}</div>
                   {e.logger_id && <div className="truncate font-mono text-[11px] text-brand-muted">DL {e.logger_id}{e.senha_definida ? ' · senha ✓' : ''}</div>}
                 </button>
               )

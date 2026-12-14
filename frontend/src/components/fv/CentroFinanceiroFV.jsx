@@ -24,9 +24,9 @@ function MiniInput({ label, value, onChange, suffix, step = 1, min = 0 }) {
         <input
           type="number" min={min} step={step} value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest"
+          className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest"
         />
-        {suffix && <span className="text-xs text-slate-400 whitespace-nowrap">{suffix}</span>}
+        {suffix && <span className="text-xs text-brand-muted whitespace-nowrap">{suffix}</span>}
       </div>
     </div>
   )
@@ -37,7 +37,7 @@ function CardKPI({ titulo, valor, sub, destaque }) {
     <div className={`rounded-xl p-4 border ${destaque ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-brand-line'}`}>
       <p className="text-xs text-brand-muted">{titulo}</p>
       <p className={`text-xl font-bold ${destaque ? 'text-emerald-700' : 'text-brand-ink'}`}>{valor}</p>
-      {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+      {sub && <p className="text-xs text-brand-muted mt-0.5">{sub}</p>}
     </div>
   )
 }
@@ -163,7 +163,7 @@ export default function CentroFinanceiroFV({
           <button
             onClick={() => setModoAvancado((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              modoAvancado ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-brand-muted'
+              modoAvancado ? 'bg-emerald-600 text-white' : 'bg-brand-subtle text-brand-muted'
             }`}
             title="Alterna entre modelo simples (compensação integral) e realista (Lei 14.300, Fio B, compensação parcial)"
           >
@@ -173,7 +173,7 @@ export default function CentroFinanceiroFV({
           <button
             onClick={() => setModoCliente((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              modoCliente ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-brand-muted'
+              modoCliente ? 'bg-blue-100 text-blue-700' : 'bg-brand-subtle text-brand-muted'
             }`}
           >
             {modoCliente ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -203,7 +203,7 @@ export default function CentroFinanceiroFV({
               <div>
                 <label className="text-xs font-medium text-brand-muted block mb-1">Modalidade GD</label>
                 <select value={reg.modalidade} onChange={(e) => setRegC('modalidade')(e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
+                  className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
                   {Object.entries(GD_MODALIDADES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 </select>
               </div>
@@ -219,7 +219,7 @@ export default function CentroFinanceiroFV({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="bg-white rounded-lg p-3 border border-brand-line">
                 <p className="text-xs text-brand-muted">Economia 25a (otimista)</p>
-                <p className="font-semibold text-slate-400 line-through">{brl(comparacao.economia_25_otimista)}</p>
+                <p className="font-semibold text-brand-muted line-through">{brl(comparacao.economia_25_otimista)}</p>
               </div>
               <div className="bg-white rounded-lg p-3 border border-emerald-200">
                 <p className="text-xs text-brand-muted">Economia 25a (realista)</p>
@@ -268,11 +268,11 @@ export default function CentroFinanceiroFV({
           {/* Modo de orçamento */}
           <div className="flex gap-2">
             <button onClick={() => setModo('composicao')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'composicao' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-brand-muted'}`}>
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'composicao' ? 'bg-emerald-600 text-white' : 'bg-brand-subtle text-brand-muted'}`}>
               <Layers size={14} /> Composição detalhada
             </button>
             <button onClick={() => setModo('kit_fechado')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'kit_fechado' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-brand-muted'}`}>
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${modo === 'kit_fechado' ? 'bg-emerald-600 text-white' : 'bg-brand-subtle text-brand-muted'}`}>
               <Package size={14} /> Kit fechado
             </button>
           </div>
@@ -301,7 +301,7 @@ export default function CentroFinanceiroFV({
                 <MiniInput label="Impostos" value={custos.custo_impostos} onChange={setCusto('custo_impostos')} suffix="R$" step={50} />
                 <MiniInput label="BESS" value={custos.custo_bess} onChange={setCusto('custo_bess')} suffix="R$" step={100} />
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3 pt-3 border-t border-brand-line">
                 <MiniInput label="Markup sobre CMV" value={markupPct} onChange={(v) => setMarkupPct(Number(v))} suffix="%" step={0.5} />
                 <MiniInput label="Desconto" value={descontoPct} onChange={(v) => setDescontoPct(Number(v))} suffix="%" step={0.5} min={0} />
               </div>
@@ -329,7 +329,7 @@ export default function CentroFinanceiroFV({
           <MiniInput label="Inflação energia" value={tarifa.inflacaoEnergiaPct} onChange={setTar('inflacaoEnergiaPct')} suffix="%" step={0.5} />
         </div>
         {snapshotTecnico?.geracao_anual_kwh && (
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-brand-muted mt-1">
             Geração congelada: {Number(snapshotTecnico.geracao_anual_kwh).toLocaleString('pt-BR')} kWh/ano ·
             {' '}{snapshotTecnico.sistema?.potenciaCC} kWp
           </p>
@@ -354,7 +354,7 @@ export default function CentroFinanceiroFV({
               {fin && (
                 <p className="text-sm font-semibold text-brand-ink mt-2">
                   {fin.parcelas}× {brl(fin.parcela)}
-                  <span className="text-xs font-normal text-slate-400 ml-2">CET ~{pctf(fin.cet_aa_pct)} a.a.</span>
+                  <span className="text-xs font-normal text-brand-muted ml-2">CET ~{pctf(fin.cet_aa_pct)} a.a.</span>
                 </p>
               )}
             </>
@@ -366,7 +366,7 @@ export default function CentroFinanceiroFV({
           <div className="flex gap-1.5 mb-2">
             {['cartao', 'boleto', 'proprio'].map((t) => (
               <button key={t} onClick={() => setParcelTipo(t)}
-                className={`px-2.5 py-1 rounded text-xs font-medium capitalize ${parcelTipo === t ? 'bg-slate-700 text-white' : 'bg-slate-100 text-brand-muted'}`}>
+                className={`px-2.5 py-1 rounded text-xs font-medium capitalize ${parcelTipo === t ? 'bg-slate-700 text-white' : 'bg-brand-subtle text-brand-muted'}`}>
                 {t === 'proprio' ? 'Próprio' : t}
               </button>
             ))}
@@ -381,7 +381,7 @@ export default function CentroFinanceiroFV({
           {parc && (
             <p className="text-sm font-semibold text-brand-ink mt-2">
               {parc.parcelas}× {brl(parc.parcela)}
-              <span className="text-xs font-normal text-slate-400 ml-2">
+              <span className="text-xs font-normal text-brand-muted ml-2">
                 {parc.juros > 0 ? `+${brl(parc.juros)} juros` : 'sem juros'}
               </span>
             </p>

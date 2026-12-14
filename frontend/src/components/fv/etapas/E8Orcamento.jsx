@@ -27,7 +27,7 @@ import { resolverTensaoRede } from '../../../utils/tensaoRede'
 
 function LinhaResumo({ rotulo, valor }) {
   return (
-    <div className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0 text-sm">
+    <div className="flex items-center justify-between py-2 border-b border-brand-line last:border-0 text-sm">
       <span className="text-brand-muted">{rotulo}</span>
       <span className="font-semibold text-brand-ink">{valor ?? '—'}</span>
     </div>
@@ -54,13 +54,13 @@ function CardEquipSelecionado({ icone: Icone, titulo, item, qtd, precoUnitario, 
             value={precoUnitario}
             onChange={(e) => setPrecoUnitario(Number(e.target.value))}
             placeholder="0.00"
-            className="w-full px-2 py-1 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            className="w-full px-2 py-1 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest"
             step="0.01"
             min="0"
           />
         </div>
       </div>
-      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+      <div className="flex items-center justify-between pt-2 border-t border-brand-line">
         <span className="text-xs text-brand-muted">Subtotal</span>
         <Badge cor="verde">R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Badge>
       </div>
@@ -521,13 +521,13 @@ export default function E8Orcamento() {
             foi persistido com todos os dados no banco.
           </p>
           {state.projetoId && (
-            <p className="text-xs text-slate-400 font-mono mt-1">ID: {state.projetoId}</p>
+            <p className="text-xs text-brand-muted font-mono mt-1">ID: {state.projetoId}</p>
           )}
         </div>
 
         {/* FV-10: ações de compartilhamento */}
         <div className="bg-brand-cream border border-brand-line rounded-xl p-5 space-y-4 text-left">
-          <p className="text-sm font-semibold text-slate-700 text-center">Compartilhar proposta</p>
+          <p className="text-sm font-semibold text-brand-ink text-center">Compartilhar proposta</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {dadosCliente.telefone && (
@@ -618,7 +618,7 @@ export default function E8Orcamento() {
         </div>
 
         <button
-          className="text-sm text-slate-400 hover:text-brand-muted"
+          className="text-sm text-brand-muted hover:text-brand-muted"
           onClick={() => {
             if (typeof resetar === 'function') resetar()
             else dispatch({ type: 'RESETAR' })
@@ -646,7 +646,7 @@ export default function E8Orcamento() {
           type="button"
           onClick={() => setModoOrcamento('kit')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            isKit ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-slate-700'
+            isKit ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-brand-ink'
           }`}
         >
           <Package size={15} /> Orçamento por Kit
@@ -655,7 +655,7 @@ export default function E8Orcamento() {
           type="button"
           onClick={() => setModoOrcamento('detalhado')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            !isKit ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-slate-700'
+            !isKit ? 'bg-white text-brand-ink shadow-sm' : 'text-brand-muted hover:text-brand-ink'
           }`}
         >
           <Layers size={15} /> Orçamento detalhado
@@ -691,8 +691,8 @@ export default function E8Orcamento() {
               <p className="text-xs font-semibold text-brand-muted uppercase">Resumo por arranjo · fonte única (E7)</p>
             </div>
             {totaisArranjos.porArranjo.map((a, i) => (
-              <div key={i} className="flex items-center justify-between text-sm border-b border-slate-100 last:border-0 py-1">
-                <span className="text-slate-700 font-medium">{a.rotulo}</span>
+              <div key={i} className="flex items-center justify-between text-sm border-b border-brand-line last:border-0 py-1">
+                <span className="text-brand-ink font-medium">{a.rotulo}</span>
                 <span className="text-brand-muted font-mono text-xs">{a.modulos} mód · {a.inversores} inv · {a.kwp} kWp</span>
               </div>
             ))}
@@ -711,46 +711,46 @@ export default function E8Orcamento() {
               <p className="text-xs font-semibold text-brand-muted uppercase">Kit fechado</p>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Fornecedor</label>
+              <label className="text-xs font-semibold text-brand-ink block mb-1">Fornecedor</label>
               <input
                 type="text" value={kitFornecedor}
                 onChange={(e) => setKitFornecedor(e.target.value)}
                 placeholder="Ex.: Aldo, Edeltec, Soulen…"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Valor do Kit (R$)</label>
+                <label className="text-xs font-semibold text-brand-ink block mb-1">Valor do Kit (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitValor}
                   onChange={(e) => setKitValor(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Frete (R$)</label>
+                <label className="text-xs font-semibold text-brand-ink block mb-1">Frete (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitFrete}
                   onChange={(e) => setKitFrete(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Projeto (R$)</label>
+                <label className="text-xs font-semibold text-brand-ink block mb-1">Projeto (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitProjeto}
                   onChange={(e) => setKitProjeto(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Mão de obra (R$)</label>
+                <label className="text-xs font-semibold text-brand-ink block mb-1">Mão de obra (R$)</label>
                 <input type="number" min="0" step="0.01" value={kitMaoObra}
                   onChange={(e) => setKitMaoObra(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                  className="w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
               </div>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Observações</label>
+              <label className="text-xs font-semibold text-brand-ink block mb-1">Observações</label>
               <textarea value={kitObservacoes} rows={2}
                 onChange={(e) => setKitObservacoes(e.target.value)}
                 placeholder="Condições, prazo de entrega, garantia…"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                className="w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest" />
             </div>
           </div>
         ) : (
@@ -790,27 +790,27 @@ export default function E8Orcamento() {
       {/* Campos editáveis - Mão de obra e Cabos (modo DETALHADO) */}
       {!isKit && (
         <div className="p-4 bg-brand-cream border border-brand-line rounded-xl space-y-3">
-          <p className="text-sm font-semibold text-slate-700">Custos Adicionais</p>
+          <p className="text-sm font-semibold text-brand-ink">Custos Adicionais</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Mão de obra por painel (R$)</label>
+              <label className="text-xs font-semibold text-brand-ink block mb-1">Mão de obra por painel (R$)</label>
               <input
                 type="number"
                 value={maoDeTrabaho}
                 onChange={(e) => setMaoDeTrabaho(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="w-full px-3 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 step="0.01"
                 min="0"
               />
               <p className="text-xs text-brand-muted mt-1">Total: R$ {subtotalMaoDeTrabaho.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Cabos e proteções (R$)</label>
+              <label className="text-xs font-semibold text-brand-ink block mb-1">Cabos e proteções (R$)</label>
               <input
                 type="number"
                 value={cabosProtecao}
                 onChange={(e) => setCabosProtecao(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="w-full px-3 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 step="0.01"
                 min="0"
               />
@@ -822,7 +822,7 @@ export default function E8Orcamento() {
       {/* P1-FV-COMMERCIAL-KIT-FIRST-01: itens adicionais (ambos os modos) */}
       <div className="p-4 bg-brand-cream border border-brand-line rounded-xl space-y-3">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-slate-700">Itens adicionais</p>
+          <p className="text-sm font-semibold text-brand-ink">Itens adicionais</p>
           <Button variante="secundario" icone={Plus} onClick={adicionarItem} className="text-xs py-1.5">
             Adicionar Item
           </Button>
@@ -842,32 +842,32 @@ export default function E8Orcamento() {
                     <input type="text" value={item.descricao}
                       onChange={(e) => atualizarItem(i, { descricao: e.target.value })}
                       placeholder="Ex.: Inversor adicional 5kW"
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                      className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                   </div>
                   <div className="col-span-4 sm:col-span-2">
                     <label className="text-xs text-brand-muted block mb-1">Qtd</label>
                     <input type="number" min="0" step="1" value={item.quantidade}
                       onChange={(e) => atualizarItem(i, { quantidade: Number(e.target.value) })}
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                      className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                   </div>
                   <div className="col-span-4 sm:col-span-2">
                     <label className="text-xs text-brand-muted block mb-1">Valor (R$)</label>
                     <input type="number" min="0" step="0.01" value={item.valor}
                       onChange={(e) => atualizarItem(i, { valor: Number(e.target.value) })}
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
+                      className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest" />
                   </div>
                   <div className="col-span-3 sm:col-span-2">
                     <label className="text-xs text-brand-muted block mb-1">Tipo</label>
                     <select value={item.tipo}
                       onChange={(e) => atualizarItem(i, { tipo: e.target.value })}
-                      className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
+                      className="w-full px-2 py-1.5 text-sm border border-brand-line rounded focus:outline-none focus:ring-2 focus:ring-brand-forest">
                       <option value="material">Material</option>
                       <option value="servico">Serviço</option>
                     </select>
                   </div>
                   <div className="col-span-1 flex justify-end">
                     <button type="button" onClick={() => removerItem(i)}
-                      className="p-2 text-slate-400 hover:text-red-600 transition-colors" title="Remover item">
+                      className="p-2 text-brand-muted hover:text-red-600 transition-colors" title="Remover item">
                       <Trash2 size={16} />
                     </button>
                   </div>
@@ -882,53 +882,53 @@ export default function E8Orcamento() {
       </div>
 
       {/* Total — composição por modo + Total Material / Serviços / Venda */}
-      <div className="bg-slate-900 text-white rounded-xl p-6 space-y-3">
+      <div className="bg-brand-deep text-white rounded-xl p-6 space-y-3">
         <div className="space-y-2">
           {isKit ? (
             <>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Valor do Kit{kitFornecedor ? ` — ${kitFornecedor}` : ''}</span>
                 <span>R$ {(Number(kitValor) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Frete</span>
                 <span>R$ {(Number(kitFrete) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Projeto</span>
                 <span>R$ {(Number(kitProjeto) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Mão de obra</span>
                 <span>R$ {(Number(kitMaoObra) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>{dim.numPaineis} painéis × R$ {precoPainel.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                 <span>R$ {subtotalPaineis.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>{dim.numInversores} inversor(es) × R$ {precoInversor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                 <span>R$ {subtotalInversores.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Estrutura ({dim.numPaineis} un × R$ {precoEstrutura.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})</span>
                 <span>R$ {subtotalEstrutura.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Mão de obra ({dim.numPaineis} painéis × R$ {maoDeTrabaho.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})</span>
                 <span>R$ {subtotalMaoDeTrabaho.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex items-center justify-between text-sm text-slate-400">
+              <div className="flex items-center justify-between text-sm text-brand-muted">
                 <span>Cabos e proteções</span>
                 <span>R$ {subtotalCabosProtecao.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
               </div>
             </>
           )}
           {(totalItensMaterial > 0 || totalItensServico > 0) && (
-            <div className="flex items-center justify-between text-sm text-slate-400">
+            <div className="flex items-center justify-between text-sm text-brand-muted">
               <span>Itens adicionais ({itensAdicionais.length})</span>
               <span>R$ {(totalItensMaterial + totalItensServico).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
             </div>
@@ -997,7 +997,7 @@ export default function E8Orcamento() {
 
       {/* Entregáveis técnicos/comerciais — FV-10 */}
       <div className="p-4 bg-brand-cream border border-brand-line rounded-xl space-y-3">
-        <p className="text-sm font-semibold text-slate-700">Entregáveis</p>
+        <p className="text-sm font-semibold text-brand-ink">Entregáveis</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Button variante="secundario" icone={GitBranch} onClick={baixarUnifilar} carregando={gerandoUnifilar} disabled={!painel || !inversor} className="w-full justify-center">
             Baixar Unifilar (SVG)
@@ -1052,7 +1052,7 @@ export default function E8Orcamento() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-2 text-xs text-slate-400">
+      <div className="flex items-center gap-2 text-xs text-brand-muted">
         <BarChart2 size={13} />
         Orçamento via jsPDF · Unifilar SVG conforme NBR 16274/5410 · Proposta válida por 15 dias
       </div>

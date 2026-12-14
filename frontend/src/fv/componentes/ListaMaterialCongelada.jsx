@@ -24,7 +24,7 @@ export default function ListaMaterialCongelada({ lista, mostrarPreco = true }) {
           </tr></thead>
           {grupos.map((g) => (
             <tbody key={g}>
-              <tr><td colSpan={4} className="pt-3 text-xs font-semibold text-slate-700">{g}</td></tr>
+              <tr><td colSpan={4} className="pt-3 text-xs font-semibold text-brand-ink">{g}</td></tr>
               {itens.filter((i) => i.grupo === g).map((i, k) => (
                 <tr key={k} className="border-t border-brand-line align-top">
                   <td className="py-1.5 pr-3"><div className="font-medium">{i.descricao}{i.kit && <span className="ml-1 rounded bg-sky-100 px-1.5 text-[11px] font-normal text-sky-800">vem no kit</span>}</div>{i.nota && <div className="text-xs italic text-brand-muted">{i.nota}</div>}</td>

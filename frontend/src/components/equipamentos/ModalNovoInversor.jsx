@@ -14,7 +14,7 @@ const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway */
 
 function statusIcon(item) {
   const s = typeof item === 'string' ? item : item?.status
-  if (s === 'pendente')    return <FileText size={16} className="text-slate-400" />
+  if (s === 'pendente')    return <FileText size={16} className="text-brand-muted" />
   if (s === 'processando') return <Loader size={16} className="text-blue-500 animate-spin" />
   if (s === 'salvo')       return item?.aviso
     ? <AlertCircle size={16} className="text-amber-500" />
@@ -24,7 +24,7 @@ function statusIcon(item) {
 }
 
 function statusLabel(item) {
-  if (item.status === 'pendente')    return <span className="text-xs text-slate-400">Aguardando…</span>
+  if (item.status === 'pendente')    return <span className="text-xs text-brand-muted">Aguardando…</span>
   if (item.status === 'processando') return <span className="text-xs text-blue-600">Lendo datasheet…</span>
   if (item.status === 'salvo') {
     const acao = item.atualizado ? 'atualizado' : 'cadastrado'
@@ -222,7 +222,7 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
               <p className="text-xs text-brand-muted">Importe um datasheet ou preencha manualmente</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded">
+          <button onClick={onClose} className="p-1 hover:bg-brand-subtle rounded">
             <X size={20} />
           </button>
         </div>
@@ -255,21 +255,21 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
                 placeholder="Fabricante *"
                 value={formManual.fabricante}
                 onChange={e => setFormManual(f => ({ ...f, fabricante: e.target.value }))}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="px-4 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <input
                 type="text"
                 placeholder="Modelo *"
                 value={formManual.modelo}
                 onChange={e => setFormManual(f => ({ ...f, modelo: e.target.value }))}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="px-4 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <input
                 type="number"
                 placeholder="Preço (R$)"
                 value={formManual.preco_sugerido}
                 onChange={e => setFormManual(f => ({ ...f, preco_sugerido: parseFloat(e.target.value) || 0 }))}
-                className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                className="px-4 py-2 border border-brand-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-forest"
               />
               <div className="col-span-2 space-y-4">
                 <CamposAgrupados tipo="inversor" campos={camposManual}
@@ -297,13 +297,13 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
             onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
             onClick={() => !processando && inputRef.current?.click()}
             className={`border-2 border-dashed rounded-xl p-10 text-center transition-all cursor-pointer select-none
-              ${arrastando ? 'border-blue-500 bg-blue-50 scale-[1.02]' : 'border-slate-300 hover:border-blue-400 hover:bg-brand-cream'}
+              ${arrastando ? 'border-blue-500 bg-blue-50 scale-[1.02]' : 'border-brand-line hover:border-blue-400 hover:bg-brand-cream'}
               ${processando ? 'opacity-50 pointer-events-none' : ''}`}
           >
-            <div className={`inline-flex p-4 rounded-full mb-3 ${arrastando ? 'bg-blue-100' : 'bg-slate-100'}`}>
+            <div className={`inline-flex p-4 rounded-full mb-3 ${arrastando ? 'bg-blue-100' : 'bg-brand-subtle'}`}>
               <Upload size={32} className={arrastando ? 'text-blue-600' : 'text-brand-muted'} />
             </div>
-            <p className="font-semibold text-slate-700">
+            <p className="font-semibold text-brand-ink">
               {arrastando ? 'Solte os datasheets aqui' : 'Arraste os datasheets de inversores'}
             </p>
             <p className="text-sm text-brand-muted mt-1">ou clique para selecionar • PDF • múltiplos aceitos</p>
@@ -328,7 +328,7 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
                       : 'bg-white border-brand-line'}`}
                   >
                     <div className="shrink-0">{statusIcon(item)}</div>
-                    <span className="flex-1 truncate font-medium text-slate-700">{item.nome}</span>
+                    <span className="flex-1 truncate font-medium text-brand-ink">{item.nome}</span>
                     <div className="shrink-0 text-right">{statusLabel(item)}</div>
                   </div>
                 ))}
@@ -350,7 +350,7 @@ export default function ModalNovoInversor({ arquivosIniciais = [], onClose, onSa
         {/* Footer */}
         <div className="p-6 border-t shrink-0 flex items-center justify-between gap-4">
           {modo === 'lote' ? (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-brand-muted">
               {fila.length === 0 ? 'Nenhum arquivo selecionado'
                 : `${fila.length} arquivo${fila.length > 1 ? 's' : ''} na fila`}
             </p>

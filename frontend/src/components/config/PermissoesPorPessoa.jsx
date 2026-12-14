@@ -20,7 +20,7 @@ const ABAS = [
 ]
 const COR = {
   administrar: 'bg-emerald-50 text-emerald-800', aprovar: 'bg-blue-50 text-blue-800',
-  editar: 'bg-amber-50 text-amber-800', visualizar: 'bg-brand-cream text-slate-700', nenhum: 'bg-red-50 text-red-500',
+  editar: 'bg-amber-50 text-amber-800', visualizar: 'bg-brand-cream text-brand-ink', nenhum: 'bg-red-50 text-red-500',
 }
 
 const rotuloDoNivel = (bloco, nivel) => bloco.rotuloNivel?.[nivel] ?? ROTULO_NIVEL[nivel] ?? nivel
@@ -79,7 +79,7 @@ export default function PermissoesPorPessoa() {
         {ABAS.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
             className={`px-3 py-1.5 text-sm font-medium border-b-2 ${aba === a.id
-              ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-slate-700'}`}>
+              ? 'text-indigo-600 border-indigo-600' : 'text-brand-muted border-transparent hover:text-brand-ink'}`}>
             {a.rotulo}
           </button>
         ))}
@@ -88,13 +88,13 @@ export default function PermissoesPorPessoa() {
       <div className="overflow-x-auto">
         <table className="w-full text-xs" data-testid="matriz-permissoes">
           <thead>
-            <tr className="text-brand-muted border-b border-slate-100 align-bottom">
+            <tr className="text-brand-muted border-b border-brand-line align-bottom">
               <th className="text-left py-1.5 pr-2">Pessoa</th>
               {blocos.map((b) => (
                 <th key={b.chave} className={`py-1.5 px-1 text-left font-medium ${b.chave === 'financeiro' ? 'text-indigo-700' : ''}`}>
                   {b.rotulo}
-                  {b.emBreve && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-normal">em breve</span>}
-                  {b.chave === 'financeiro' && <span className="block text-[10px] font-normal text-slate-400">FV e EV</span>}
+                  {b.emBreve && <span className="ml-1 rounded bg-brand-subtle px-1 text-[10px] font-normal">em breve</span>}
+                  {b.chave === 'financeiro' && <span className="block text-[10px] font-normal text-brand-muted">FV e EV</span>}
                 </th>
               ))}
               <th className="py-1.5 px-1" />
@@ -107,7 +107,7 @@ export default function PermissoesPorPessoa() {
                 <tr key={p._id} className={`border-b border-slate-50 ${p.ativo ? '' : 'opacity-50'}`}>
                   <td className="py-1.5 pr-2 whitespace-nowrap">
                     <span className="font-medium text-brand-ink">{p.nome}</span>
-                    <span className="block text-[10px] text-slate-400">
+                    <span className="block text-[10px] text-brand-muted">
                       {LABEL_PERFIL[normalizarPerfil(p.perfil)] ?? p.perfil}{p.ativo ? '' : ' · inativo'}
                     </span>
                   </td>
@@ -134,7 +134,7 @@ export default function PermissoesPorPessoa() {
                       <Save size={12} /> Salvar
                     </button>
                     <button type="button" onClick={() => padrao(p)} title="Voltar ao padrão do perfil"
-                      className="ml-1 inline-flex items-center gap-1 text-[11px] text-brand-muted hover:text-slate-700">
+                      className="ml-1 inline-flex items-center gap-1 text-[11px] text-brand-muted hover:text-brand-ink">
                       <RotateCcw size={12} /> Padrão
                     </button>
                   </td>

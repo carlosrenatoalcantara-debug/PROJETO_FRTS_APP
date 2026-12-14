@@ -26,7 +26,7 @@ describe('Menu em abas', () => {
     expect(screen.getByRole('tab', { name: 'Comercial' }).getAttribute('aria-selected')).toBe('true')
     const sub = screen.getByTestId('sub-itens')
     expect(within(sub).getByText('Orçamento')).toBeTruthy()
-    expect(within(sub).getByText('Proposta').className).toMatch(/bg-slate-900/)
+    expect(within(sub).getByText('Proposta').className).toMatch(/bg-brand-deep/)
   })
 
   it('3 · clicar numa aba abre a primeira página dela e mostra os sub-itens', () => {

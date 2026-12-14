@@ -26,7 +26,7 @@ export function CampoCopiavel({ rotulo, valor }) {
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+    <div className="flex items-center justify-between gap-2 py-1.5 border-b border-brand-line last:border-0">
       <div className="min-w-0">
         <p className="text-[11px] font-semibold text-brand-muted uppercase tracking-wide">{rotulo}</p>
         <p className="text-sm text-brand-ink break-words">{texto}</p>
@@ -34,7 +34,7 @@ export function CampoCopiavel({ rotulo, valor }) {
       <button
         onClick={copiar}
         disabled={vazio}
-        className="shrink-0 p-1.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-30 disabled:hover:bg-transparent"
+        className="shrink-0 p-1.5 rounded text-brand-muted hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-30 disabled:hover:bg-transparent"
         title={vazio ? 'Sem dado' : 'Copiar'}
       >
         {copiado ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />}
@@ -63,7 +63,7 @@ export function SecaoDados({ titulo, icone: Icone, campos = [] }) {
 
   return (
     <div className="border border-brand-line rounded-lg bg-white">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-brand-cream rounded-t-lg">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-brand-line bg-brand-cream rounded-t-lg">
         <div className="flex items-center gap-2">
           {Icone && <Icone size={16} className="text-indigo-600" />}
           <h4 className="text-sm font-semibold text-brand-ink">{titulo}</h4>

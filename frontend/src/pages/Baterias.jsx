@@ -37,14 +37,14 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
     finally { setSalvando(false) }
   }
 
-  const inp = 'px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full'
+  const inp = 'px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest w-full'
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-lg max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b shrink-0">
           <h2 className="text-lg font-bold text-brand-ink">{bateria ? 'Editar Bateria' : 'Nova Bateria'}</h2>
-          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded"><X size={20} /></button>
+          <button onClick={onClose} className="p-1 hover:bg-brand-subtle rounded"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto flex-1 p-5 space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -112,7 +112,7 @@ function val(v, decimais = 2, sufixo = '') {
 function Linha({ label, value }) {
   if (value === '—') return null
   return (
-    <div className="flex justify-between items-center py-1 border-b border-slate-100 last:border-0">
+    <div className="flex justify-between items-center py-1 border-b border-brand-line last:border-0">
       <span className="text-xs text-brand-muted">{label}</span>
       <span className="text-xs font-semibold text-brand-ink text-right ml-4">{value}</span>
     </div>
@@ -124,7 +124,7 @@ function Secao({ titulo, children }) {
   if (!visiveis.length) return null
   return (
     <div>
-      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{titulo}</p>
+      <p className="text-[10px] font-bold text-brand-muted uppercase tracking-widest mb-2">{titulo}</p>
       <div className="space-y-0">{visiveis}</div>
     </div>
   )
@@ -144,7 +144,7 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
         <div className="flex-1 min-w-0">
           <p className="font-bold text-brand-ink truncate">{bateria.fabricante} — {bateria.modelo}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5 text-xs text-brand-muted">
-            {e.capacidade_kwh != null && <span className="font-semibold text-slate-700">{e.capacidade_kwh} kWh</span>}
+            {e.capacidade_kwh != null && <span className="font-semibold text-brand-ink">{e.capacidade_kwh} kWh</span>}
             {e.voltagem != null && <span>{e.voltagem} V</span>}
             {e.tipo_quimica != null && <span>{e.tipo_quimica}</span>}
             {e.poder_ciclos != null && <span>{e.poder_ciclos} ciclos</span>}
@@ -154,7 +154,7 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => setAberto(a => !a)}
-            className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors"
+            className="p-2 hover:bg-brand-subtle rounded-lg text-brand-muted transition-colors"
             title={aberto ? 'Recolher' : 'Ver todos os dados'}
           >
             {aberto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -169,7 +169,7 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
       </div>
 
       {aberto && (
-        <div className="border-t border-slate-100 bg-brand-cream px-5 py-4">
+        <div className="border-t border-brand-line bg-brand-cream px-5 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <Secao titulo="Especificações Técnicas">
               <Linha label="Capacidade" value={val(e.capacidade_kwh, 2, 'kWh')} />
@@ -276,12 +276,12 @@ export default function Baterias() {
               placeholder="Buscar por fabricante ou modelo…"
               value={busca}
               onChange={e => setBusca(e.target.value)}
-              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+              className="flex-1 min-w-48 px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             />
             <select
               value={ordenar}
               onChange={e => setOrdenar(e.target.value)}
-              className="px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
+              className="px-4 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest"
             >
               <option value="data">Mais recentes</option>
               <option value="capacidade">Maior capacidade</option>
@@ -294,7 +294,7 @@ export default function Baterias() {
         <Card><CardBody><p className="text-center text-brand-muted py-6">Carregando…</p></CardBody></Card>
       ) : baterias.length === 0 ? (
         <Card><CardBody>
-          <div className="text-center py-10 text-slate-400">
+          <div className="text-center py-10 text-brand-muted">
             <Battery size={44} className="mx-auto mb-3 opacity-25" />
             <p className="font-medium text-brand-muted">Nenhuma bateria cadastrada</p>
             <p className="text-sm mt-1">Clique em <strong>Nova Bateria</strong> para cadastrar manualmente</p>
@@ -304,7 +304,7 @@ export default function Baterias() {
         <div className="space-y-3">
           <p className="text-sm text-brand-muted font-medium">
             {baterias.length} bateria{baterias.length > 1 ? 's' : ''} cadastrada{baterias.length > 1 ? 's' : ''}
-            <span className="ml-2 text-slate-400 text-xs">— clique em ▼ para ver todos os dados técnicos</span>
+            <span className="ml-2 text-brand-muted text-xs">— clique em ▼ para ver todos os dados técnicos</span>
           </p>
           {baterias.map(b => (
             <CardBateria

@@ -81,7 +81,7 @@ export default function E2Consumo() {
         <button
           onClick={() => set('usarMeses', false)}
           className={`flex-1 py-2 text-sm font-medium rounded-md transition-colors ${
-            !d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-brand-muted hover:text-slate-700'
+            !d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-brand-muted hover:text-brand-ink'
           }`}
         >
           Média Mensal
@@ -89,7 +89,7 @@ export default function E2Consumo() {
         <button
           onClick={() => set('usarMeses', true)}
           className={`flex-1 py-2 text-sm font-medium rounded-md transition-colors ${
-            d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-brand-muted hover:text-slate-700'
+            d.usarMeses ? 'bg-white shadow text-primary-600 border border-primary-200' : 'text-brand-muted hover:text-brand-ink'
           }`}
         >
           Por Mês (12 meses)
@@ -101,7 +101,7 @@ export default function E2Consumo() {
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-3">
           <div className="flex items-center gap-2">
             <TrendingDown size={18} className="text-blue-600" />
-            <p className="text-sm font-semibold text-slate-700">Histórico dos últimos {d.historico12Meses.length} meses</p>
+            <p className="text-sm font-semibold text-brand-ink">Histórico dos últimos {d.historico12Meses.length} meses</p>
           </div>
           {d.mediaAnual && (
             <div className="p-3 bg-white border border-blue-300 rounded-lg">
@@ -142,7 +142,7 @@ export default function E2Consumo() {
         />
       ) : (
         <div>
-          <label className="text-sm font-medium text-slate-700 block mb-3">
+          <label className="text-sm font-medium text-brand-ink block mb-3">
             Consumo por mês (kWh)
           </label>
           <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
@@ -155,7 +155,7 @@ export default function E2Consumo() {
                   placeholder="0"
                   value={d.consumosMensais[i]}
                   onChange={e => setMes(i, e.target.value)}
-                  className="w-full px-2 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-forest"
+                  className="w-full px-2 py-1.5 text-sm rounded-lg border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest"
                 />
               </div>
             ))}
@@ -174,7 +174,7 @@ export default function E2Consumo() {
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-3">
           <div className="flex items-center gap-2">
             <Info size={18} className="text-blue-600" />
-            <p className="text-sm font-semibold text-slate-700">Dados extraídos da fatura</p>
+            <p className="text-sm font-semibold text-brand-ink">Dados extraídos da fatura</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {d.grupoTarifario && (

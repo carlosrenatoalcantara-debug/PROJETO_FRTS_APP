@@ -123,7 +123,7 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
         <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col text-xs text-brand-muted">Instalador
             <select value={instId} onChange={(e) => setInstId(e.target.value)} aria-label="Instalador"
-              className="mt-0.5 rounded border border-slate-300 px-2 py-1 text-sm">
+              className="mt-0.5 rounded border border-brand-line px-2 py-1 text-sm">
               <option value="">Escolha…</option>
               {instaladores.map((i) => <option key={i._id} value={i._id}>{i.nome}</option>)}
             </select>
@@ -131,7 +131,7 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={preco} onChange={(e) => setPreco(e.target.checked)} /> mostrar preço na lista</label>
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> enviar por e-mail</label>
           <button type="button" onClick={enviar} disabled={!instId || enviando}
-            className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+            className="rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
             {enviando ? 'Enviando…' : 'Enviar para campo'}
           </button>
         </div>
@@ -145,7 +145,7 @@ export default function EnvioCampo({ projetoId, temExecutivo }) {
             {ultimo.envio.email?.enviado_em ? `E-mail enviado para ${inst?.email}.`
               : ultimo.envio.email?.motivo ? `E-mail não enviado: ${ultimo.envio.email.motivo}` : 'Sem e-mail: mande o link abaixo.'}
           </p>
-          <p className="mt-1 break-all font-mono text-xs text-slate-700">{ultimo.link}</p>
+          <p className="mt-1 break-all font-mono text-xs text-brand-ink">{ultimo.link}</p>
           <div className="mt-2 flex flex-wrap gap-3 text-xs">
             <button type="button" className="underline" onClick={copiar}>{copiado ? 'copiado ✓' : 'copiar link'}</button>
             {wa ? <a className="underline" href={wa} target="_blank" rel="noreferrer">enviar pelo WhatsApp</a>

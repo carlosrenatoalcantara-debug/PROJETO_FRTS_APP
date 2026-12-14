@@ -439,7 +439,7 @@ export default function EtapaDimensionamento() {
 
   return (
     <section className="mx-auto max-w-3xl p-6">
-      <div className="rounded border border-slate-300 bg-white p-4" data-testid="quadro-necessidade">
+      <div className="rounded border border-brand-line bg-white p-4" data-testid="quadro-necessidade">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold text-brand-ink">Necessidade do cliente</h2>
           {emGrupo && (
@@ -470,7 +470,7 @@ export default function EtapaDimensionamento() {
               aria-label="Consumo a atender" type="number" min="0" step="any"
               value={consumoAlvo}
               onChange={(e) => { setConsumoAlvoRasc(e.target.value); setResultado(null); setSalvo(false) }}
-              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-lg font-semibold"
+              className="mt-1 w-full rounded border border-brand-line px-2 py-1 text-lg font-semibold"
             />
             {(() => {
               const pct = acrescimoSobreConta(consumoAlvo, consumoConta)
@@ -487,7 +487,7 @@ export default function EtapaDimensionamento() {
         </div>
 
         {/* ── Sol do local ────────────────────────────────────────────────── */}
-        <div className="mt-4 border-t border-slate-100 pt-3">
+        <div className="mt-4 border-t border-brand-line pt-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-medium text-brand-ink">
               Sol do local{local ? ` · ${local}` : ''}
@@ -506,7 +506,7 @@ export default function EtapaDimensionamento() {
                 disabled={consultando || !temCoordenadas}
                 onClick={() => escolherFonteHsp(f.id)}
                 className={`rounded-full border px-3 py-1 text-xs disabled:opacity-50 ${fonteHsp === f.id
-                  ? 'border-amber-500 bg-amber-50 text-brand-ink' : 'border-brand-line text-slate-700 hover:bg-brand-cream'}`}>
+                  ? 'border-amber-500 bg-amber-50 text-brand-ink' : 'border-brand-line text-brand-ink hover:bg-brand-cream'}`}>
                 {f.rotulo}
               </button>
             ))}
@@ -524,7 +524,7 @@ export default function EtapaDimensionamento() {
               <p>Não foi possível consultar: {erroHsp}. O HSP continua editável abaixo.</p>
               {fonteHsp === 'inpe' && (
                 <button type="button" onClick={() => escolherFonteHsp('nasa')}
-                  className="mt-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-brand-cream">
+                  className="mt-1 rounded border border-brand-line px-2 py-1 text-xs text-brand-ink hover:bg-brand-cream">
                   Usar NASA POWER
                 </button>
               )}
@@ -554,7 +554,7 @@ export default function EtapaDimensionamento() {
             </p>
           )}
           {temCoordenadas && origemCoordenadas && (
-            <p className="mt-0.5 text-[11px] text-slate-400" data-testid="origem-coordenadas">
+            <p className="mt-0.5 text-[11px] text-brand-muted" data-testid="origem-coordenadas">
               Local: {ROTULO_ORIGEM_COORDENADAS[origemCoordenadas] ?? origemCoordenadas}
               {' '}({lat.toFixed(4)}, {lon.toFixed(4)}).
             </p>
@@ -567,7 +567,7 @@ export default function EtapaDimensionamento() {
         </div>
 
         {/* ── Premissas ───────────────────────────────────────────────────── */}
-        <div className="mt-4 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 border-t border-brand-line pt-3 sm:grid-cols-3">
           {PREMISSAS.map((p) => (
             <label key={p.chave} className="text-sm">
               <span className="text-brand-muted">{p.rotulo}</span>
@@ -576,7 +576,7 @@ export default function EtapaDimensionamento() {
                 type="number" min="0" step="any"
                 value={valores[p.chave]}
                 onChange={(e) => editar(p.chave, e.target.value)}
-                className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
+                className="mt-1 w-full rounded border border-brand-line px-2 py-1"
               />
               {p.ajuda && <span className="mt-1 block text-[11px] text-brand-muted">{p.ajuda}</span>}
               {p.chave === 'perdas_pct' && perdasPadrao !== null && valores.perdas_pct === String(perdasPadrao) && (
@@ -595,7 +595,7 @@ export default function EtapaDimensionamento() {
         )}
 
         {/* ── Resultado ───────────────────────────────────────────────────── */}
-        <div className="mt-4 border-t border-slate-100 pt-3">
+        <div className="mt-4 border-t border-brand-line pt-3">
           <p className="text-xs font-medium text-brand-muted" data-testid="estado-necessidade">
             {calculando ? 'Calculando…'
               : r ? 'Calculado agora — salve para gravar'
@@ -636,7 +636,7 @@ export default function EtapaDimensionamento() {
           {r && (
             <button
               type="button" onClick={salvar} disabled={salvando}
-              className="mt-3 rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
+              className="mt-3 rounded bg-brand-deep px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-400"
             >
               {salvando ? 'Salvando…' : emGrupo ? 'Salvar necessidade (todas as opções)' : 'Salvar necessidade'}
             </button>
