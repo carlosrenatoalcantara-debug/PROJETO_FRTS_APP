@@ -28,8 +28,8 @@ export default function PastaClienteOneDrive({ projetoId }) {
       </p>
     )
   }
-  const base = plano.gravado || plano.caminho_cliente
-  const caminho = plano.caminho_solicitacao ? plano.caminho_solicitacao.replace(plano.caminho_cliente, base) : `${base}/${plano.concessionaria}`
+  const base = plano.gravado || plano.caminho_projeto
+  const caminho = plano.caminho_solicitacao ? plano.caminho_solicitacao.replace(plano.caminho_projeto, base) : `${base}/${plano.concessionaria}`
   const partes = caminho.split('/')
 
   async function confirmar() {
@@ -49,7 +49,7 @@ export default function PastaClienteOneDrive({ projetoId }) {
 
   return (
     <div className="mt-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm" aria-label="Pasta do cliente no OneDrive">
-      <span className="text-[11px] uppercase tracking-wide text-slate-500">Pasta do cliente no OneDrive (dentro de “3 - Projetos”)</span>
+      <span className="text-[11px] uppercase tracking-wide text-slate-500">Pasta do projeto no OneDrive (dentro de “3 - Projetos”)</span>
       <p className="break-all font-mono text-[13px] text-slate-900">{partes.join(' › ')}</p>
       <p className="text-xs text-slate-500">{plano.gravado ? 'Caminho gravado no projeto.' : 'Ainda não criada: o caminho é gravado no projeto ao criar.'}</p>
       {!plano.solicitacao && <p className="text-xs text-amber-800">Sem nº de protocolo: cria só até a concessionária.</p>}

@@ -20,7 +20,7 @@ await mongoose.connect(mongo.getUri())
 const tenant = new mongoose.Types.ObjectId()
 const outro = new mongoose.Types.ObjectId()
 const id = () => new mongoose.Types.ObjectId()
-const [a, semDoc, comLink] = [id(), id(), id()]
+const [a, semDoc, comLink, irma] = [id(), id(), id(), id()]
 const [cliA, cliSem] = [id(), id()]
 await Cliente.collection.insertMany([
   { _id: cliA, empresa_id: tenant, nome: 'Fulano de Tal', cpf_cnpj: '11144477735' },
@@ -28,9 +28,11 @@ await Cliente.collection.insertMany([
 ])
 // Projeto iniciado em dez/2026: a pasta é de 2026 mesmo que a conta venha em 2027.
 await ProjetoFV.collection.insertMany([
-  { _id: a, empresa_id: tenant, clienteId: String(cliA), createdAt: new Date('2026-12-20T12:00:00Z'), homologacao: { numero_protocolo: '2600000001', folha: { dados: { motivo: 'modificacao_contratual_conexao' } } } },
-  { _id: semDoc, empresa_id: tenant, clienteId: String(cliSem), createdAt: new Date('2026-03-01T12:00:00Z') },
-  { _id: comLink, empresa_id: tenant, clienteId: String(cliA), createdAt: new Date('2025-06-01T12:00:00Z'), documentacao_externa: { pasta_principal: 'https://onedrive.exemplo.invalid/pasta' } },
+  { _id: a, nome: 'Casa da Praia', empresa_id: tenant, clienteId: String(cliA), createdAt: new Date('2026-12-20T12:00:00Z'), homologacao: { numero_protocolo: '2600000001', folha: { dados: { motivo: 'modificacao_contratual_conexao' } } } },
+  { _id: semDoc, nome: 'Projeto X', empresa_id: tenant, clienteId: String(cliSem), createdAt: new Date('2026-03-01T12:00:00Z') },
+  { _id: comLink, nome: 'Projeto Y', empresa_id: tenant, clienteId: String(cliA), createdAt: new Date('2025-06-01T12:00:00Z'), documentacao_externa: { pasta_principal: 'https://onedrive.exemplo.invalid/pasta' } },
+  // Mesmo cliente, mesmo ano e MESMO nome de projeto que `a`: não pode dividir a pasta.
+  { _id: irma, nome: 'Casa da Praia', empresa_id: tenant, clienteId: String(cliA), createdAt: new Date('2026-12-21T12:00:00Z') },
 ])
 
 let authAtual = { id: 'u-1', nome: 'Alice', empresa_id: tenant }
@@ -44,16 +46,19 @@ const base = `http://127.0.0.1:${srv.address().port}/p`
 const req = async (m, path) => { const r = await fetch(base + path, { method: m }); return { s: r.status, b: await r.json().catch(() => null) } }
 
 let r = await req('GET', `/${a}/homologacao/pasta`)
-ok(r.s === 200 && r.b.ok && r.b.caminho_cliente === '2026/Fulano de Tal - 11144477735', 'GET: ano do início do projeto (2026), nome - CPF')
-ok(r.b.caminho_solicitacao === '2026/Fulano de Tal - 11144477735/Cosern/Homologação (2600000001)' && r.b.gravado === null, 'GET: com protocolo monta a solicitação; nada gravado ainda')
+ok(r.s === 200 && r.b.ok && r.b.caminho_projeto === '2026/Fulano de Tal - 11144477735/Casa da Praia', 'GET: ano do início do projeto (2026), nome - CPF, pasta do projeto')
+ok(r.b.caminho_solicitacao === '2026/Fulano de Tal - 11144477735/Casa da Praia/Cosern/Homologação (2600000001)' && r.b.gravado === null, 'GET: com protocolo monta a solicitação; nada gravado ainda')
 
 r = await req('PUT', `/${a}/homologacao/pasta`)
-ok(r.s === 200 && r.b.gravado === '2026/Fulano de Tal - 11144477735' && r.b.ja_gravado === false, 'PUT grava o caminho da pasta do cliente (sem a solicitação)')
+ok(r.s === 200 && r.b.gravado === '2026/Fulano de Tal - 11144477735/Casa da Praia' && r.b.ja_gravado === false, 'PUT grava o caminho da pasta do projeto (sem a solicitação)')
 const dep = await ProjetoFV.collection.findOne({ _id: a })
-ok(dep.documentacao_externa.pasta_principal === '2026/Fulano de Tal - 11144477735', 'persistido em documentacao_externa.pasta_principal')
+ok(dep.documentacao_externa.pasta_principal === '2026/Fulano de Tal - 11144477735/Casa da Praia', 'persistido em documentacao_externa.pasta_principal')
 r = await req('PUT', `/${a}/homologacao/pasta`)
 ok(r.s === 200 && r.b.ja_gravado === true, 'segundo PUT não muda nada')
-ok((await req('GET', `/${a}/homologacao/pasta`)).b.gravado === '2026/Fulano de Tal - 11144477735', 'GET devolve o caminho gravado')
+ok((await req('GET', `/${a}/homologacao/pasta`)).b.gravado === '2026/Fulano de Tal - 11144477735/Casa da Praia', 'GET devolve o caminho gravado')
+
+r = await req('PUT', `/${irma}/homologacao/pasta`)
+ok(r.s === 200 && r.b.gravado.startsWith('2026/Fulano de Tal - 11144477735/Casa da Praia (') && r.b.gravado !== '2026/Fulano de Tal - 11144477735/Casa da Praia', 'mesmo cliente, ano e nome de projeto: o segundo ganha sufixo e não divide a pasta')
 
 r = await req('PUT', `/${semDoc}/homologacao/pasta`)
 ok(r.s === 400 && r.b.codigo === 'PASTA_DADOS_FALTANDO' && r.b.faltando.includes('cpf_cnpj'), 'sem CPF/CNPJ: 400 e diz o que falta')

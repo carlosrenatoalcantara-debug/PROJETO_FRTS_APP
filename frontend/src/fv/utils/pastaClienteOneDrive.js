@@ -31,7 +31,7 @@ export async function salvarNaPastaDoCliente(projetoId, nomeArquivo, blob) {
   const plano = await obterPastaClienteHomologacao(projetoId)
   if (!plano.ok) throw new Error(`Pasta do cliente: faltam ${plano.faltando.map((f) => (f === 'cpf_cnpj' ? 'CPF/CNPJ' : f)).join(' e ')}.`)
   // O caminho gravado no projeto vale sobre o plano: não "anda" se o nome do titular mudar depois.
-  const caminho = plano.gravado || plano.caminho_cliente
+  const caminho = plano.gravado || plano.caminho_projeto
   const raiz = await window.showDirectoryPicker({ id: 'fs-projetos', mode: 'readwrite' })
   const dir = await criarCaminho(raiz, caminho.split('/'))
   let aviso = ''

@@ -202,6 +202,7 @@ async function _planoPasta(req) {
       // Sem motivo escolhido a folha não traz o bloco do titular: cai no cadastro do cliente.
       nome: campo('titular', 'titular') ?? r._ctx?.cliente?.nome ?? null,
       documento: campo('identificacao', 'documento'),
+      projeto: projeto?.nome ?? null,
       motivo: h.folha?.motivo ?? null,
       protocolo: h.numero_protocolo ?? null,
       ano: inicio && !Number.isNaN(inicio.getTime()) ? inicio.getUTCFullYear() : new Date().getFullYear(),
@@ -224,7 +225,7 @@ router.get('/pasta', async (req, res) => {
 })
 
 /**
- * Grava o caminho da pasta do cliente em `documentacao_externa.pasta_principal` (o servidor
+ * Grava o caminho da pasta do PROJETO (ano/cliente/projeto) em `documentacao_externa.pasta_principal` (o servidor
  * calcula; o navegador não manda caminho). Chamado quando a pasta é criada, no acordo aprovado.
  * Já gravado: não muda (o caminho não "anda" se o nome do titular mudar depois).
  */
@@ -238,10 +239,14 @@ router.put('/pasta', async (req, res) => {
     // Link antigo em pasta_principal: nunca sobrescreve (o operador decide o que fazer com ele).
     if (atual && /^https?:/i.test(atual)) return res.status(409).json({ erro: 'A pasta principal do projeto já guarda um link. Remova-o em Documentos externos para gravar o caminho.', codigo: 'PASTA_PRINCIPAL_TEM_LINK' })
     if (atual) return res.json({ ...r.plano, gravado: atual, ja_gravado: true })
+    // Dois projetos do mesmo cliente/ano com o mesmo nome não podem dividir a pasta.
+    let caminho = r.plano.caminho_projeto
+    const outro = await ProjetoFV.exists(aplicarEscopo({ _id: { $ne: req.params.projetoId }, 'documentacao_externa.pasta_principal': caminho }, req, { contexto: 'homolog.pasta.dup' }))
+    if (outro) caminho = `${caminho} (${String(req.params.projetoId).slice(-4)})`
     await ProjetoFV.updateOne(aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.pasta' }),
-      { $set: { 'documentacao_externa.pasta_principal': r.plano.caminho_cliente } })
-    _auditar(req, 'PASTA_CLIENTE_REGISTRADA', req.params.projetoId, r.plano.caminho_cliente)
-    res.json({ ...r.plano, gravado: r.plano.caminho_cliente, ja_gravado: false })
+      { $set: { 'documentacao_externa.pasta_principal': caminho } })
+    _auditar(req, 'PASTA_CLIENTE_REGISTRADA', req.params.projetoId, caminho)
+    res.json({ ...r.plano, gravado: caminho, ja_gravado: false })
   } catch (err) {
     if (err?.name === 'ErroTenantAusente') return res.status(403).json({ erro: err.message })
     res.status(500).json({ erro: err.message })
