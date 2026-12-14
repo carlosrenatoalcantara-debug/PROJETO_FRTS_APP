@@ -14,7 +14,6 @@
 | `/api/reconectar` | inline em `server.js` | — | mongoose direct | aberto |
 | `/api/auth/*` | `routes/auth-security.js` | inline | (mock — credenciais hardcoded) | parcial (verify, logout) |
 | `/api/integrations/*` | `routes/integrations.js` | inline | `ApiKey` + `integrationsMemoryStore` | **🔐 sim** |
-| `/api/calculadora` | `routes/calculadora.js` | inline | `Lead` (legacy) | aberto |
 | `/api/carregadores-ev` | `routes/carregadoresEV.js` | `carregadorEVControllerGemini.js` | `CarregadorEV` | aberto |
 | `/api/dashboard` | `routes/dashboard.js` | inline | múltiplos (Cliente, ProjetoFV, ProjetoEV) | aberto |
 | `/api/clientes` | `routes/clientes.js` | `clientesController.js` | `Cliente` | aberto |
@@ -57,7 +56,7 @@
 | `DatasheetCache` | `datasheetcaches` | ativo | Cache de extração Gemini/Vision |
 | `Empresa` | `empresas` | ativo | Configuração da empresa |
 | `Equipamento` | `equipamentos` | ativo (192 docs) | Enum `tipo`: modulo, inversor, estrutura, bateria, **carregador_ev** |
-| `Lead` | `leads` | **legacy** | Usado apenas por `routes/calculadora.js`. Candidato a remoção quando `CrmLead` o substituir |
+| ~~`Lead`~~ | `leads` | **removido do código em 2026-12-14** | A coleção segue no banco, intacta; saíram o modelo e `routes/calculadora.js` (CR-11). Lead novo entra por `CrmLead` (CRM) e por `/api/site/solicitacoes` (site). |
 | `ProjetoEV` | `projetoevs` | ativo | Agora com campo `diagrama_editado` + `strict: false` |
 | `ProjetoFV` | `projetofvs` | ativo | Schema grande, inclui homologação, proposta, beneficiárias |
 | `UnidadeBeneficiaria` | `unidadebeneficiarias` | ativo | Subordinada a ProjetoFV |
@@ -189,7 +188,7 @@ curl https://projetofrtsapp-production.up.railway.app/api/reconectar
 | CR-5 | Dupla fonte de carregadores | FASE 2C (decisão arquitetural) |
 | CR-7 | Sem `ProtectedRoute` no frontend | FASE 2C |
 | CR-8 | 28/30 rotas backend abertas | FASE 2C |
-| CR-11 | `Lead.js` (legacy) coexistindo com `CrmLead` | FASE 2C — só após validar que calculadora pode migrar |
+| ~~CR-11~~ | `Lead.js` (legacy) coexistindo com `CrmLead` | **CONCLUÍDO em 2026-12-14** — a calculadora não precisou migrar: o site ganhou as próprias calculadoras, que enviam para `/api/site/solicitacoes`. Página, rota e modelo removidos. |
 | CR-12 | Login mockado (credenciais hardcoded) | FASE 2C — integrar com User real ou OAuth |
 | CR-13 | Controllers sem fallback assumem MongoDB online | Já mitigado pelo Atlas estar estável; revisar se cair |
 

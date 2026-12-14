@@ -1,5 +1,13 @@
 # Integração da Calculadora Solar ao Site Wix
 
+> **HISTÓRICO — não siga este documento (2026-12-14).**
+> O plano descrito aqui não foi o que acabou valendo. O site ganhou as próprias
+> calculadoras (Fotovoltaica, Agroenergia e Armazenamento, na seção "Escolha sua
+> calculadora"), que enviam para `/api/site/solicitacoes`. A página `/calculadora`
+> do React e a rota `/api/calculadora` que este documento descreve foram removidas;
+> a integração viva é a de `backend/src/routes/site.js`.
+> O texto fica como registro do caminho que se tentou primeiro.
+
 ## ✅ O que foi concluído
 
 ### 1. Calculadora Solar Desenvolvida

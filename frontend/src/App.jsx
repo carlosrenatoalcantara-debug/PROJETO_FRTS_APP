@@ -25,7 +25,6 @@ const Inversores = lazy(() => import('./pages/Inversores'))
 const CarregadoresEV = lazy(() => import('./pages/CarregadoresEV'))
 const Baterias = lazy(() => import('./pages/Baterias'))
 const Safira = lazy(() => import('./pages/Safira'))
-const Calculadora = lazy(() => import('./pages/Calculadora'))
 import Login               from './pages/Login'
 const AdminCatalogoQualidade = lazy(() => import('./pages/AdminCatalogoQualidade'))
 const RecomendacaoKits = lazy(() => import('./pages/RecomendacaoKits'))
@@ -57,7 +56,6 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/redefinir-senha" element={P(RedefinirSenha)} />
-      <Route path="/calculadora" element={P(Calculadora)} />
       <Route path="/p/:token" element={P(PropostaPublica)} />
       <Route path="/proposta/:token" element={P(PropostaFVPublica)} />
       <Route path="/campo/:token" element={P(CampoPublico)} />   {/* 2026-12-07 — pacote do instalador (sem login) */}

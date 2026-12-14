@@ -4,14 +4,19 @@
  * Quatro cálculos eram anônimos e um único POST derrubava (falta de memória) ou
  * travava o servidor: /api/bess/dimensionar, /api/projeto/simular,
  * /api/unifilar/fv/gerar e /api/dimensionamento/strings. /api/upload/fatura
- * gravava arquivo de anônimo em disco; /api/calculadora (pública) gravava leads
- * sem limite.
+ * gravava arquivo de anônimo em disco.
  *
  * Trava: o server.js monta os quatro com CALCULO_TECNICO; anônimo recebe 401 em
  * todas as rotas deles; os 7 perfis continuam usando; as entradas que derrubavam
  * o processo voltam recusadas em menos de 1 s; as legítimas seguem calculando;
- * upload e authv2 não existem mais; a calculadora segue pública, mas com corpo
- * de até 10 KB, campos curtos e limite por IP. Sem banco e sem rede.
+ * upload e authv2 não existem mais. Sem banco e sem rede.
+ *
+ * 2026-12-14: a parte de /api/calculadora saiu daqui junto com a rota. Ela era
+ * a captação antiga de leads, substituída por /api/site/solicitacoes quando o
+ * site passou a ter as próprias calculadoras; o que a protegia (corpo de 10 KB,
+ * campos curtos, limite por IP e por e-mail) deixou de existir porque a rota
+ * deixou de existir. O freio da rota que a substituiu é verificado em
+ * solicitacaoSite.check.js.
  *
  *   node --max-old-space-size=256 backend/src/dominio/__checks__/rotasCalculoProtegidas.check.js
  */
@@ -50,11 +55,8 @@ ok(indice("'/api/upload'") === -1 && !existsSync(path.join(SRC, 'routes/upload.j
   'upload anônimo (/api/upload) não existe mais')
 ok(!existsSync(path.join(SRC, 'routes/authv2.js')) && !existsSync(path.join(SRC, 'controllers/authController.js')),
   'arquivos do authv2 removidos')
-const corpoCalc = indice("app.use('/api/calculadora', corpoCalculadora)")
-ok(corpoCalc >= 0 && corpoCalc < indice("app.use(express.json({ limit: '50mb' }))"),
-  'server.js: corpo da calculadora (10 KB) lido antes do parser de 50 MB')
-ok(/app\.use\('\/api\/calculadora',\s*rotasCalculadora\)/.test(linhas.find((l) => ativa(l) && l.includes('rotasCalculadora)')) ?? ''),
-  'server.js: /api/calculadora continua pública (sem login)')
+ok(indice("'/api/calculadora'") === -1 && !existsSync(path.join(SRC, 'routes/calculadora.js')) && !existsSync(path.join(SRC, 'models/Lead.js')),
+  'calculadora legada (/api/calculadora e o modelo Lead) não existe mais')
 
 // ── App com os módulos reais ────────────────────────────────────────────────
 process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
@@ -62,24 +64,18 @@ process.env.JWT_REFRESH_SECRET = crypto.randomBytes(48).toString('hex')
 const { decodificarUsuario } = await import('../../middleware/rbacMiddleware.js')
 const { CALCULO_TECNICO } = await import('../../middleware/guardasDeArea.js')
 const { default: JWTService } = await import('../../security/jwt.js')
-const { Lead } = await import('../../models/Lead.js')
-const calc = await import('../../routes/calculadora.js')
-let leadsGravados = 0
-Lead.prototype.save = async function () { leadsGravados++; return this }   // sem banco
 
 const jwt = new JWTService()
 const token = (role) => jwt.generateTokenPair({ id: 'check', email: 'check@local.test', role, empresa_id: 'empresa-check' }).accessToken
 const PERFIS = ['administrador', 'diretor', 'engenheiro', 'tecnico', 'comercial', 'financeiro', 'visualizador']
 
 const app = express()
-app.use('/api/calculadora', calc.corpoCalculadora)
 app.use(express.json({ limit: '50mb' }))
 app.use(decodificarUsuario)
 for (const a of ALVOS) {
   a.router = (await import(`../../routes/${a.arquivo}.js`)).default
   app.use(a.base, CALCULO_TECNICO, a.router)
 }
-app.use('/api/calculadora', calc.default)
 app.use((err, _req, res, _next) => res.status(err.status || 500).json({ erro: err.type || err.message }))
 const servidor = http.createServer(app)
 await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
@@ -148,23 +144,6 @@ for (const [nome, rota, body, recusou] of ATAQUES) {
   ok(uni.status === 200 && uni.json?.especificacoes?.painelsPorString === 10, 'unifilar legítimo (20 painéis, 2 strings): 200')
   const str = await chamar('POST', '/api/dimensionamento/strings', { auth: T, body: STRINGS_INLINE(20, 49.5) })
   ok(str.status === 200 && str.json?.configuracao?.n_modulos_serie === 10, `strings legítimas (20 módulos): ${str.json?.configuracao?.n_modulos_serie} em série`)
-}
-
-// ── Calculadora: pública, mas com freio ─────────────────────────────────────
-{
-  const lead = (email, extra = {}) => ({ nome: 'Fulano', email, telefone: '84999990000', cidade: 'Natal', consumoMedio: 400, sistemaKwp: 3.2, economiaAnual: 3000, ...extra })
-  const r1 = await chamar('POST', '/api/calculadora', { body: lead('a@x.test'), ip: '10.0.0.1' })
-  ok(r1.status === 201 && leadsGravados === 1, 'calculadora sem login: 201 e grava')
-  const grande = await chamar('POST', '/api/calculadora', { body: lead('b@x.test', { lixo: 'x'.repeat(11 * 1024) }), ip: '10.0.0.2' })
-  ok(grande.status === 413, `corpo acima de 10 KB: 413 (veio ${grande.status})`)
-  const longo = await chamar('POST', '/api/calculadora', { body: lead('c@x.test', { nome: 'x'.repeat(121) }), ip: '10.0.0.3' })
-  ok(longo.status === 400, 'nome acima de 120 caracteres: 400')
-  const repetido = await chamar('POST', '/api/calculadora', { body: lead('d@x.test'), ip: '10.0.0.1' })
-  ok(repetido.status === 429, 'mesmo IP em menos de 10 s: 429')
-  const antes = leadsGravados
-  let ultimo = null
-  for (let i = 0; i < 4; i++) ultimo = await chamar('POST', '/api/calculadora', { body: lead('mesmo@x.test'), ip: `10.1.0.${i}` })
-  ok(leadsGravados - antes === 3 && ultimo.status === 429, 'mesmo e-mail: 3 por hora, o 4º recebe 429')
 }
 
 servidor.close()

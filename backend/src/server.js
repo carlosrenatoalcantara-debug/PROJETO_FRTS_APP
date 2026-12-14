@@ -121,7 +121,6 @@ import rotasProposta     from './routes/proposta.js'
 // import rotasFatura       from './routes/fatura.js'
 import rotasBeneficiarias from './routes/beneficiarias.js'
 import rotasAuth         from './routes/auth.js'
-import rotasCalculadora, { corpoCalculadora } from './routes/calculadora.js'
 // import rotasCarregadoresEV from './routes/carregadoresEV.js'
 // import rotasParecerAcesso from './routes/pareceracesso.js'
 import rotasAuthSegura   from './routes/auth-security.js'  // 🔐 Novo sistema de autenticação seguro
@@ -165,8 +164,6 @@ app.use(cors(corsOptions))
 setupSecurityHeaders(app)
 
 // Aumentar limite de payload para aceitar PDFs grandes (até 50MB)
-// /api/calculadora é pública: corpo de até 10 KB, lido antes do parser de 50 MB.
-app.use('/api/calculadora', corpoCalculadora)
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ limit: '50mb', extended: true }))
 
@@ -247,7 +244,6 @@ app.use('/api/categorias-material', CATALOGO, exigirOrganizacao, rotasCategorias
 // 🔍 Motor de Recomendação de Kits FV (S2.14 — read-only analítico)
 app.use('/api/v1/kits',        CALCULO_TECNICO, rotasKitsV1)
 // app.use('/api/auth-legacy', rotasAuth)  // Rota antiga desabilitada
-app.use('/api/calculadora',  rotasCalculadora)
 // app.use('/api/carregadores-ev', rotasCarregadoresEV)  // ⚠️ DISABLED: pdfjs-dist blocker
 app.use('/api/dashboard',    PAINEL_FV, exigirOrganizacao, rotasDashboard)
 app.use('/api/clientes',     CADASTRO, exigirOrganizacao, rotasClientes)
