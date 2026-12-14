@@ -37,7 +37,8 @@ import { DatasheetProcessamento } from '../models/DatasheetProcessamento.js'
  *
  * A versão aqui deve coincidir com a constante em datasheetGeminiUnificado.js.
  */
-export const VERSAO_PARSER_ATUAL = '1.3.0'  // 2026-12-13: corrente de entrada TOTAL (soma das entradas) e potência máxima ≠ nominal (placar do leitor)
+export const VERSAO_PARSER_ATUAL = '1.3.1'  // 2026-12-14: corrente por MPPT e Isc são POR MPPT (a maior), nunca somadas
+// 1.3.0 (2026-12-13): corrente de entrada TOTAL (soma das entradas) e potência máxima ≠ nominal (placar do leitor)
 
 // ─── Hash SHA-256 ────────────────────────────────────────────────────────────
 

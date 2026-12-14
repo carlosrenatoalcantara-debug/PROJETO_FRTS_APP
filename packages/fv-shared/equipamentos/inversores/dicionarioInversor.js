@@ -259,10 +259,15 @@ export function normalizarEntradasPorMppt(esp = {}) {
   if (Array.isArray(direto) && direto.length && direto.every(x => Number.isFinite(Number(x)))) {
     return direto.map(x => Math.round(Number(x)))
   }
-  // 2) string "2/1/3" ou "2 / 1"
+  // 2) string "2/1/3", "2 / 1", "2+2", "A:2;B:1", "2 (MPPT1), 3 (MPPT2)". Um número por pedaço —
+  //    o primeiro depois do rótulo ("A:", "MPPT1:") e fora de parênteses; nunca juntar dígitos
+  //    ("2+2" virava 22). Alternativas ("1 (-S) ou 4 (-S1)") são ambíguas: sem chute.
   const fonte = direto != null ? direto : valorCampo(esp, 'strings_por_mppt')
   if (typeof fonte === 'string' && /\d/.test(fonte)) {
-    const partes = fonte.split('/').map(s => parseInt(String(s).replace(/[^\d]/g, ''), 10)).filter(Number.isFinite)
+    if (/\b(ou|or)\b/i.test(fonte)) return null
+    const partes = fonte.split(/[\/+;,|]/)
+      .map(s => String(s).replace(/\([^)]*\)/g, ' ').replace(/^[^:]*:/, ''))
+      .map(s => parseInt((s.match(/\d+/) ?? [])[0], 10)).filter(Number.isFinite)
     if (partes.length > 1) return partes
     if (partes.length === 1) {
       const k = partes[0]

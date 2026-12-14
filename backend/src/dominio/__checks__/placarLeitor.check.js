@@ -68,5 +68,16 @@ ok((await LeitorCaso.findById(caso._id).lean()).erros_conhecidos.length === 1, '
 ok(await registrarDecisaoPlacar({ fonte: { origem: 'busca_web' } }, []) === null, 'proposta comum da Safira não mexe no placar')
 await mongoose.disconnect(); await mem.stop()
 
+
+// Contagem por MPPT escrita de jeitos diferentes (pasta de fichas, 2026-12-14)
+{
+  const { compararLeitura } = await import('../leitura/placar.js')
+  const r = (k, e, l) => compararLeitura('inversor', { [k]: e }, { [k]: l })[0].resultado
+  ok(r('strings_por_mppt', 'A:2;B:1', 'A:2 / B:1') === 'acerto', '"A:2;B:1" = "A:2 / B:1"')
+  ok(r('entradas_por_mppt', [2, 2], '2+2') === 'acerto', '[2,2] = "2+2" (antes virava 22)')
+  ok(r('strings_por_mppt', '2 (MPPT1), 3 (MPPT2)', '2+3') === 'acerto', '"2 (MPPT1), 3 (MPPT2)" = "2+3"')
+  ok(r('entradas_por_mppt', [2, 2], [2, 1]) === 'erro', '[2,2] ≠ [2,1]')
+}
+
 console.log(falhas ? `\nfalhas=${falhas}` : '\nfalhas=0')
 process.exit(falhas ? 1 : 0)

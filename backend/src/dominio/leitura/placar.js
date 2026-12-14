@@ -11,6 +11,7 @@
  */
 import { mesmoValor } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { classificarCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
+import { normalizarEntradasPorMppt } from '../../equipamentos/inversores/index.js'
 
 export const CAMPOS_PLACAR = Object.freeze({
   modulo: Object.freeze(['potencia_wp', 'voc', 'vmp', 'isc', 'imp', 'eficiencia', 'coef_temp_pmax', 'coef_temp_voc', 'coef_temp_isc', 'noct', 'fusivel_serie_max', 'tensao_max_sistema']),
@@ -65,11 +66,16 @@ export function equivalente(a, b) {
   return false
 }
 
+// Contagem por MPPT tem vários jeitos de escrever ("A:2;B:1" = "2/1" = [2,1]; "2+2" = [2,2]).
+const POR_MPPT = new Set(['entradas_por_mppt', 'strings_por_mppt'])
+const contagemPorMppt = (v) => normalizarEntradasPorMppt({ entradas_por_mppt: v }) ?? v
+
 /** Compara a leitura com o esperado. Campo que o cadastro não tem não conta. */
 export function compararLeitura(tipo, esperado = {}, lido = {}) {
   return Object.entries(esperado).map(([key, esp]) => {
     const l = lido?.[key]
-    const resultado = !presente(l) ? RESULTADO.FALTOU : equivalente(esp, l) ? RESULTADO.ACERTO : RESULTADO.ERRO
+    const igual = POR_MPPT.has(key) ? equivalente(contagemPorMppt(esp), contagemPorMppt(l)) || equivalente(esp, l) : equivalente(esp, l)
+    const resultado = !presente(l) ? RESULTADO.FALTOU : igual ? RESULTADO.ACERTO : RESULTADO.ERRO
     return { key, label: rotuloDoCampo(tipo, key), esperado: esp, lido: presente(l) ? l : null, resultado }
   })
 }
