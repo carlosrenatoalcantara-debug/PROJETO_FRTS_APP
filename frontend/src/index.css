@@ -10,12 +10,27 @@
   --cor-secundaria:     #0f172a;
 }
 
+/* Identidade Forte Solar, lida de fortesolar.com.br (:root do site).
+   Fixa: ao contrário de --cor-primaria, não é trocada pelo EmpresaContext,
+   porque descreve a marca e não a empresa que está usando o sistema. */
+:root {
+  --brand-deep:   #24533f;
+  --brand-forest: #397b62;
+  --brand-sun:    #f4bb19;
+  --brand-ink:    #263c32;
+  --brand-muted:  #66786e;
+  --brand-line:   #e4ece6;
+  --brand-cream:  #fbfcf8;
+  --brand-subtle: #e5f3e9;
+  --brand-shadow: 0 18px 48px rgba(36, 83, 63, .10);
+}
+
 @layer base {
   * {
     @apply box-border;
   }
   body {
-    @apply font-sans bg-slate-50 text-slate-900 antialiased;
+    @apply font-sans bg-brand-cream text-brand-ink antialiased;
   }
   ::-webkit-scrollbar {
     @apply w-1.5;
@@ -24,10 +39,10 @@
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 rounded-full;
+    @apply bg-brand-line rounded-full;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400;
+    background-color: #cddbd3;
   }
 }
 
@@ -39,8 +54,12 @@
   .sidebar-link:hover {
     @apply bg-sidebar-hover text-sidebar-textActive;
   }
+  /* Item ativo: fundo da marca, com um traço da cor da empresa à esquerda.
+     Assim a navegação pertence à Forte Solar e o tenant continua visível,
+     em vez de as duas cores disputarem o mesmo bloco. */
   .sidebar-link.ativo {
-    background-color: var(--cor-primaria);
-    color: white;
+    @apply bg-sidebar-active;
+    color: #fbfcf8;
+    box-shadow: inset 3px 0 0 var(--cor-primaria);
   }
 }
