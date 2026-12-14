@@ -213,7 +213,7 @@ describe('Safira — cor da linha', () => {
   const l = (x = {}) => ({ key: 'voc', situacao: 'novo', proposto: 49.5, ...x })
   it('verde / laranja / vermelho / neutro', () => {
     expect(nivelDaLinha({ fonte: { origem: 'ficha_enviada' } }, l())).toBe('certo')
-    expect(nivelDaLinha({ fonte: { origem: 'ficha_enviada' } }, l({ duvida: 'difere 20 %' }))).toBe('certo')
+    expect(nivelDaLinha({ fonte: { origem: 'ficha_enviada' } }, l({ duvida: 'difere 20 %' }))).toBe('duvida')
     expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ duvida: 'difere 20 %' }))).toBe('duvida')
     expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ situacao: 'diverge' }))).toBe('duvida')
     expect(nivelDaLinha({ fonte: { origem: 'ficha_da_serie' } }, l())).toBe('duvida')

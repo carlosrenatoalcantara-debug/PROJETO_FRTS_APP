@@ -59,7 +59,8 @@ export function campoCerto(p, c) {
   if (!p || !c || c.key === 'fabricante' || c.key === 'modelo') return false
   const origem = p.fonte?.origem
   if (origem === 'correcao_interna') return true
-  return ORIGENS_CONFIAVEIS.has(origem) && c.situacao === 'novo' && !c.outra_versao_diz && !(p.alertas?.length)
+  // Longe dos módulos de mesma potência = pode ser coluna errada da ficha: não é certeza.
+  return ORIGENS_CONFIAVEIS.has(origem) && c.situacao === 'novo' && !c.outra_versao_diz && !c.duvida && !(p.alertas?.length)
 }
 
 /**
@@ -67,7 +68,7 @@ export function campoCerto(p, c) {
  * vermelho = cadastro errado ou a ficha não trouxe o valor; null = sem motivo
  * de dúvida, mas a fonte não garante (busca na web).
  * Diferença > 10 % dos módulos de mesma potência (`c.duvida`, do servidor) é
- * dúvida — exceto lido de ficha do usuário: a ficha confirma o valor.
+ * sempre dúvida, mesmo de ficha do usuário (coluna errada da tabela, 14/12).
  */
 export function nivelDaLinha(p, c) {
   if (c?.suspeito || c?.proposto == null || c?.proposto === '') return 'errado'
@@ -77,7 +78,7 @@ export function nivelDaLinha(p, c) {
 }
 const COR_LINHA = { certo: 'bg-emerald-50 text-emerald-800', duvida: 'bg-amber-50 text-amber-900', errado: 'bg-red-50 text-red-800' }
 function motivoDuvida(p, c) {
-  if (c.duvida) return `${c.duvida} — confira na ficha`
+  if (c.duvida) return `${c.duvida} — confira na ficha (coluna do modelo certo?)`
   if (c.outra_versao_diz) return 'versões da ficha discordam'
   if (p?.fonte?.origem === 'ficha_da_serie') return 'lido da ficha de outro modelo da série'
   if (c.situacao !== 'novo') return 'cadastro e ficha discordam — qual está certo?'
@@ -173,7 +174,6 @@ function Proposta({ p: original, aoDecidir }) {
                     {c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}
                     {campoCerto(p, c) && <div className="text-xs font-medium text-emerald-700">✓ garantido pela {p.fonte?.origem === 'correcao_interna' ? 'correção do próprio cadastro' : 'ficha do fabricante'}</div>}
                     {nivelDaLinha(p, c) === 'duvida' && motivoDuvida(p, c) && <div className="text-xs font-medium text-amber-800">? {motivoDuvida(p, c)}</div>}
-                    {nivelDaLinha(p, c) === 'certo' && c.duvida && <div className="text-xs text-emerald-700">{c.duvida} — a ficha confirma</div>}
                     {c.suspeito && <div className="text-xs text-red-700">cadastro incoerente: {c.suspeito}</div>}
                   </td>
                 </tr>
