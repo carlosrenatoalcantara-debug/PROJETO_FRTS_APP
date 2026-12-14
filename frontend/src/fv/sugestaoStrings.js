@@ -13,8 +13,9 @@ import { STATUS_TENSAO } from '@fortesolar/fv-shared/engenharia/classificacao-te
 import { STATUS_CORRENTE } from '@fortesolar/fv-shared/engenharia/classificacao-corrente-cc'
 import { calcularTemperaturas } from '@fortesolar/fv-shared/engenharia/normativa'
 import {
-  eletricoDoModulo, eletricoDoInversor, nMpptsDoInversor, entradasPorMppt,
+  eletricoDoModulo, eletricoDoInversor, nMpptsDoInversor, entradasPorMppt, limitesMpptDoInversor,
 } from './catalogo'
+import { mpptsDesiguais } from '@fortesolar/fv-shared/inversores'
 
 /** Status combinados, do pior para o melhor. */
 export const STATUS_SUGESTAO = Object.freeze({
@@ -76,7 +77,13 @@ function entradasValidas(inversorCat) {
 function inversorParaMotor(inversorCat) {
   const el = eletricoDoInversor(inversorCat) ?? {}
   const entradas = entradasValidas(inversorCat)
+  // MPPTs diferentes com grupos no catálogo: um limite por MPPT (2026-12-14).
+  const limites = limitesMpptDoInversor(inversorCat)
+  const mppts = mpptsDesiguais(limites) && limites.every((l) => l.strings <= MAX_ENTRADAS_PLAUSIVEL)
+    ? limites.map((l) => ({ entradas: l.strings, corrente_max_por_mppt: l.corrente_max, corrente_isc_max: l.isc_max }))
+    : null
   return {
+    ...(mppts ? { mppts } : {}),
     numero_mppt: nMpptsDoInversor(inversorCat),
     // Catálogo traz uma posição por MPPT. O motor assume MPPTs iguais: usa o
     // MENOR, que nunca promete uma entrada que algum MPPT não tem.
@@ -131,7 +138,8 @@ export function sugestaoParaInversor({ inversorCat, moduloCat, totalModulos, qua
   // recebe o menor. "Sem solução" nesse caso só diz que o menor não basta — não
   // prova incompatibilidade, e bloquear recusaria inversor válido.
   const entradas = entradasValidas(inversorCat) ?? []
-  const entradasDesiguais = new Set(entradas).size > 1
+  // Com limites por MPPT (grupos) o motor avalia MPPTs diferentes; sem eles, recebe o menor.
+  const entradasDesiguais = !inversor.mppts && new Set(entradas).size > 1
 
   const avaliar = (n) => {
     const r = sugerirDistribuicaoStrings({ totalModulos: n, inversor, modulo, clima: climaMotor })

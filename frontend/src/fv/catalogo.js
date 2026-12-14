@@ -30,7 +30,7 @@
  */
 import { tecnologiaInversor } from '@fortesolar/fv-shared/engenharia/regras-plausibilidade'
 import { lerModulo, potenciaDoModulo } from '@fortesolar/fv-shared/modulos'
-import { lerInversor } from '@fortesolar/fv-shared/inversores'
+import { lerInversor, limitesPorMppt } from '@fortesolar/fv-shared/inversores'
 // Sprint E3 — cadastro contraditório não alimenta cálculo.
 import { detectarConflitos, valorConfiavel } from '@fortesolar/fv-shared/inversores/conflitos'
 
@@ -303,6 +303,16 @@ export function eletricoDoInversor(equipamento) {
     corrente_max_entrada: num(c.corrente_max_entrada),
     potencia_ca_kw: num(c.potencia_kw),
   }
+}
+
+/**
+ * Limites de cada MPPT pelos grupos do catálogo (inversor string), ou `null`
+ * sem grupos. Ver `limitesPorMppt` — lacuna do grupo cai no valor do inversor
+ * e sai marcada como herdada.
+ */
+export function limitesMpptDoInversor(equipamento) {
+  if (!equipamento) return null
+  return limitesPorMppt(equipamento.especificacoes ?? {})
 }
 
 /** Quantidade de MPPTs declarada pelo catálogo. `null` se ausente. */

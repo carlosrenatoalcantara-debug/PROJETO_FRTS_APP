@@ -82,6 +82,10 @@ function _blocos(qtd, e) {
 export function sugerirDistribuicaoStrings({
   totalModulos, inversor = {}, modulo = {}, clima = {},
 } = {}) {
+  // MPPTs diferentes entre si (grupos do catálogo, 2026-12-14): caminho próprio.
+  if (Array.isArray(inversor?.mppts) && inversor.mppts.length) {
+    return _distribuirMpptsDesiguais({ totalModulos, inversor, modulo: modulo ?? {}, clima: clima ?? {} })
+  }
   const lacunas = []
   const N = _inteiroPos(totalModulos)
   const mppts = _inteiroPos(inversor?.numero_mppt)
@@ -171,6 +175,118 @@ export function sugerirDistribuicaoStrings({
     status: STATUS_DISTRIBUICAO.PRELIMINAR,
     mppts: lista,
     mppts_livres: mppts - lista.length,
+    resumo: {
+      total_modulos: lista.reduce((s, m) => s + m.modulos, 0),
+      total_strings: escolha.S,
+      grupos: [...grupos].map(([modulos_por_string, strings]) => ({ modulos_por_string, strings })),
+    },
+    lacunas,
+  }
+}
+
+/**
+ * MPPTs DIFERENTES: `inversor.mppts = [{ entradas, corrente_max_por_mppt, corrente_isc_max }]`,
+ * um por MPPT físico, na ordem. Mesmas regras 1–5 do caminho uniforme, com:
+ *  - paralelo máximo POR MPPT (entradas dele, reduzidas pelo curto dele);
+ *  - cada MPPT recebe strings de UM comprimento; quais MPPTs ficam com as
+ *    strings longas e quais com as curtas é escolhido por busca exata
+ *    (MPPTs ≤ 16), na ordem dos MPPTs — determinístico;
+ *  - a corrente de cada MPPT é conferida contra o limite DELE;
+ *  - a saída numera o MPPT físico (o MPPT 2 do inversor é o `mppt: 2`).
+ */
+const MAX_MPPTS_BUSCA = 16
+
+function _distribuirMpptsDesiguais({ totalModulos, inversor, modulo, clima }) {
+  const lacunas = []
+  const N = _inteiroPos(totalModulos)
+  const fis = inversor.mppts.map((m) => ({
+    entradas: _inteiroPos(m?.entradas),
+    inv: { ...inversor, corrente_max_por_mppt: m?.corrente_max_por_mppt ?? null, corrente_isc_max: m?.corrente_isc_max ?? null },
+  }))
+  if (N === null) lacunas.push('Quantidade de módulos ausente ou não inteira.')
+  if (fis.some((m) => m.entradas === null)) lacunas.push('Catálogo do inversor sem entradas (strings) em algum MPPT.')
+  if (fis.length > MAX_MPPTS_BUSCA) lacunas.push(`Mais de ${MAX_MPPTS_BUSCA} MPPTs diferentes: monte em MPPT e strings.`)
+  if (lacunas.length) return { status: STATUS_DISTRIBUICAO.SEM_DADOS, mppts: [], lacunas }
+
+  const avaliacaoTensao = new Map()
+  let tensaoAvaliada = true
+  const comprimentoOk = (n) => {
+    if (!avaliacaoTensao.has(n)) avaliacaoTensao.set(n, _tensao(n, modulo, inversor, clima))
+    const t = avaliacaoTensao.get(n)
+    if (t.status === STATUS_TENSAO.NAO_AVALIADO) tensaoAvaliada = false
+    return t.status !== STATUS_TENSAO.INCOMPATIVEL
+  }
+
+  // Paralelo máximo de cada MPPT pelo curto dele.
+  const caps = fis.map((m, i) => {
+    let p = m.entradas
+    while (p > 0 && _corrente(p, modulo, m.inv).curto_circuito.status === STATUS_CORRENTE.INCOMPATIVEL) p -= 1
+    if (p < m.entradas) lacunas.push(`MPPT ${i + 1}: corrente de curto limita a ${p} string(s) (catálogo: ${m.entradas}).`)
+    return p
+  })
+  const capacidade = caps.reduce((a, x) => a + x, 0)
+  if (capacidade === 0) {
+    return { status: STATUS_DISTRIBUICAO.SEM_SOLUCAO, mppts: [], lacunas: [...lacunas, 'Uma única string já excede o limite de curto-circuito de todos os MPPTs.'] }
+  }
+
+  // Encaixe: r longas num conjunto de MPPTs, S−r curtas no resto.
+  const n = fis.length
+  const encaixar = (r, s) => {
+    for (let mask = 0; mask < (1 << n); mask++) {
+      let capL = 0; let capC = 0
+      for (let i = 0; i < n; i++) (mask & (1 << i) ? (capL += caps[i]) : (capC += caps[i]))
+      if (capL >= r && capC >= s && (r > 0 || mask === 0)) {
+        const qtd = Array(n).fill(0)
+        let restaL = r; let restaC = s
+        for (let i = 0; i < n; i++) {
+          if (mask & (1 << i)) { qtd[i] = Math.min(caps[i], restaL); restaL -= qtd[i] } else { qtd[i] = Math.min(caps[i], restaC); restaC -= qtd[i] }
+        }
+        return { mask, qtd }
+      }
+    }
+    return null
+  }
+
+  let escolha = null
+  for (let S = Math.min(capacidade, N); S >= 1; S -= 1) {
+    const L = Math.floor(N / S)
+    const r = N % S
+    if (L > MAX_MODULOS_STRING_BUSCA) break
+    if (!comprimentoOk(L)) continue
+    if (r > 0 && !comprimentoOk(L + 1)) continue
+    const e = encaixar(r, S - r)
+    if (!e) continue
+    escolha = { S, L, ...e }
+    break
+  }
+  if (!escolha) {
+    return {
+      status: STATUS_DISTRIBUICAO.SEM_SOLUCAO, mppts: [],
+      lacunas: [...lacunas, `Nenhuma divisão de ${N} módulos cabe nos MPPTs (${caps.join('/')} string(s)) com tensão compatível.`],
+    }
+  }
+
+  const { L, mask, qtd } = escolha
+  const lista = []
+  for (let i = 0; i < n; i++) {
+    if (!qtd[i]) continue
+    const mps = mask & (1 << i) ? L + 1 : L
+    const corrente = _corrente(qtd[i], modulo, fis[i].inv)
+    lista.push({
+      mppt: i + 1, strings: qtd[i], modulos_por_string: mps, modulos: qtd[i] * mps,
+      tensao: avaliacaoTensao.get(mps)?.status ?? STATUS_TENSAO.NAO_AVALIADO,
+      corrente: corrente.status,
+    })
+  }
+  if (!tensaoAvaliada) lacunas.push('Tensão não avaliada (faltam Voc/Vmpp/coeficientes do módulo, limites do inversor ou temperaturas): comprimento não verificado.')
+  if (lista.some((m) => m.corrente === STATUS_CORRENTE.NAO_AVALIADO)) lacunas.push('Corrente não avaliada em algum MPPT (catálogo sem limite ou módulo sem Isc/Impp).')
+
+  const grupos = new Map()
+  for (const m of lista) grupos.set(m.modulos_por_string, (grupos.get(m.modulos_por_string) ?? 0) + m.strings)
+  return {
+    status: STATUS_DISTRIBUICAO.PRELIMINAR,
+    mppts: lista,
+    mppts_livres: n - lista.length,
     resumo: {
       total_modulos: lista.reduce((s, m) => s + m.modulos, 0),
       total_strings: escolha.S,

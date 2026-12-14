@@ -4,7 +4,7 @@ import {
   listarCatalogo, validarCompatibilidadeEletrica, consultarInversoresCompativeis,
 } from '../../api/agregadosFvApi'
 import {
-  eletricoDoModulo, eletricoDoInversor, nMpptsDoInversor, lacunasEletricas,
+  eletricoDoModulo, eletricoDoInversor, nMpptsDoInversor, lacunasEletricas, limitesMpptDoInversor,
 } from '../../catalogo'
 import {
   topologiaVazia, mpptVazio, inteiro, totalDoMppt, totalDistribuido, naoDistribuidos,
@@ -53,7 +53,24 @@ const CODIGOS_POR_MPPT = new Set([
   // de operação e a de projeto valem para a entrada, não para o inversor todo.
   'CORRENTE_IMPP_ELEVADA', 'CORRENTE_PROJETO_ACIMA_DO_TRABALHO',
   'CORRENTE_PROXIMA_LIMITE', 'INPUT_INVALIDO', 'CLIMA_FALLBACK_APLICADO',
+  'LIMITE_MPPT_HERDADO',
 ])
+
+/**
+ * Limites do inversor para UM MPPT: com grupos no catálogo, a corrente e o Isc
+ * desse MPPT (2026-12-14). Lacuna do grupo cai no valor do inversor e vira aviso.
+ */
+export function inversorDoMppt(eletricoInv, limites, i) {
+  const lim = limites?.[i]
+  if (!eletricoInv || !lim) return { inversor: eletricoInv, aviso: null }
+  const inversor = { ...eletricoInv, corrente_max_mppt: lim.corrente_max, corrente_isc_max_mppt: lim.isc_max }
+  const faltam = [lim.corrente_herdada ? `corrente máx. (usado ${lim.corrente_max} A)` : null, lim.isc_herdada ? `Isc máx. (usado ${lim.isc_max} A)` : null].filter(Boolean)
+  const aviso = faltam.length ? {
+    codigo: 'LIMITE_MPPT_HERDADO', severidade: 'recomendacao', nivel: 'atencao',
+    mensagem: `O catálogo não declara ${faltam.join(' e ')} do MPPT ${i + 1}: conferido contra o valor do maior MPPT. Confira na ficha do fabricante.`,
+  } : null
+  return { inversor, aviso }
+}
 
 /**
  * Corrente de um candidato, com os valores medidos à vista — §10 do ajuste.
@@ -171,6 +188,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
   const eletricoMod = useMemo(() => (moduloCat ? eletricoDoModulo(moduloCat) : null), [moduloCat])
   const eletricoInv = useMemo(() => (inversorCat ? eletricoDoInversor(inversorCat) : null), [inversorCat])
+  const limitesMppt = useMemo(() => limitesMpptDoInversor(inversorCat), [inversorCat])
   const nMppts = inversorCat ? nMpptsDoInversor(inversorCat) : null
   const lacunas = useMemo(
     () => (eletricoMod && eletricoInv ? lacunasEletricas(eletricoMod, eletricoInv) : []),
@@ -288,15 +306,18 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
     setErroAcao(null)
     try {
       // Uma chamada por MPPT: Voc, Vmpp e Isc são grandezas por MPPT.
-      const saidas = await Promise.all((topologia ?? []).map(async (m) => {
+      // Cada MPPT com o seu limite (grupos do catálogo); sem grupos, o do inversor.
+      const saidas = await Promise.all((topologia ?? []).map(async (m, i) => {
         const arranjo = arranjoParaValidacao(m)
         if (!arranjo) return null
-        return validarCompatibilidadeEletrica({
+        const { inversor, aviso } = inversorDoMppt(eletricoInv, limitesMppt, i)
+        const r = await validarCompatibilidadeEletrica({
           dados_eletricos_modulo: eletricoMod,
-          dados_eletricos_inversor: eletricoInv,
+          dados_eletricos_inversor: inversor,
           arranjo_proposto: arranjo,
           dados_climaticos_regiao: clima,
         })
+        return r && aviso ? { ...r, warnings: [...(r.warnings ?? []), aviso] } : r
       }))
       setResultados(saidas)
     } catch (e) {

@@ -270,6 +270,39 @@ export function gruposDeMpptsDetalhe(lista, nMppts = null) {
   return v.ok ? v.grupos : null
 }
 
+/**
+ * Limites de CADA MPPT (1 linha por MPPT, na ordem) para a conferência elétrica.
+ *
+ * Corrente/Isc que o grupo não declara caem no valor do inversor (o maior, que
+ * é o que se conferia antes) e saem marcados `*_herdada: true` — conferir contra
+ * o do MPPT maior não é mais permissivo que hoje, e a tela avisa a lacuna.
+ *
+ * Sem grupos válidos → null (quem chama segue no modelo de MPPTs iguais).
+ */
+export function limitesPorMppt(esp = {}) {
+  const v = Array.isArray(esp?.grupos_mppt) ? validarGruposMppt(esp.grupos_mppt) : null
+  if (!v?.ok) return null
+  const lc = listaCorrentes(valorCampo(esp, 'corrente_max_por_mppt'))
+  const li = listaCorrentes(valorCampo(esp, 'corrente_isc_max'))
+  const tetoC = lc.length ? Math.max(...lc) : null
+  const tetoI = li.length ? Math.max(...li) : null
+  return mpptsDosGrupos(v.grupos).map((l, i) => ({
+    mppt: i + 1,
+    strings: l.strings,
+    corrente_max: l.corrente_max ?? tetoC,
+    isc_max: l.isc_max ?? tetoI,
+    corrente_herdada: l.corrente_max == null && tetoC != null,
+    isc_herdada: l.isc_max == null && tetoI != null,
+  }))
+}
+
+/** MPPTs diferentes entre si (strings ou limites)? Com um grupo só, não. */
+export function mpptsDesiguais(limites) {
+  if (!Array.isArray(limites) || limites.length < 2) return false
+  const k = (x) => `${x.strings}|${x.corrente_max}|${x.isc_max}`
+  return limites.some((x) => k(x) !== k(limites[0]))
+}
+
 /** Assinatura dos campos antigos que alimentam os grupos. */
 export function assinaturaLegado(esp = {}) {
   return JSON.stringify([
