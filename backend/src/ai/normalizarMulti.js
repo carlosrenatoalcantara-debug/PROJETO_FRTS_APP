@@ -14,7 +14,7 @@
  */
 
 import { criarSchemaInterno } from './schema.js'
-import { derivarTopologia, normalizarEntradasPorMppt } from '../equipamentos/inversores/index.js'
+import { derivarTopologia, normalizarEntradasPorMppt, gruposDeMpptsDetalhe } from '../equipamentos/inversores/index.js'
 
 /**
  * Mapeia os campos técnicos de uma variante (vocabulário do prompt/IA) para o
@@ -60,6 +60,9 @@ export function mapearEspecificacoes(v = {}) {
   set('corrente_max_entrada',  v.corrente_max_entrada ?? v.corrente_max_entrada_dc_a)
   set('corrente_max_por_mppt', v.corrente_max_por_mppt ?? v.corrente_max_por_mppt_a)
   set('corrente_isc_max',      v.corrente_isc_max ?? v.corrente_isc_max_a)
+  // Grupos de MPPT (2026-12-14): a leitura "uma linha por MPPT" vira grupos; incoerente → descartada.
+  const gm = gruposDeMpptsDetalhe(v.mppts_detalhe, v.n_mppts ?? v.nMppts)
+  if (gm) esp.grupos_mppt = gm
   // Eficiência
   set('eficiencia_maxima',     v.eficiencia_maxima ?? v.eficiencia ?? v.eficiencia_maxima_pct)
   set('eficiencia_europeia',   v.eficiencia_europeia ?? v.eficiencia_europeia_pct)

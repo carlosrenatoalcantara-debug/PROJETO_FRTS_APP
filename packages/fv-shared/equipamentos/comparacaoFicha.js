@@ -7,6 +7,7 @@
  * que está no esquema único de campos entra. Nada é gravado aqui.
  */
 import { aplicarCampo, classificarCampos, errosDeCampos } from '../ai/camposEquipamento.js'
+import { normalizarEntradasPorMppt } from './inversores/dicionarioInversor.js'
 
 export const SITUACAO = Object.freeze({ NOVO: 'novo', CONFERE: 'confere', DIVERGE: 'diverge' })
 
@@ -65,10 +66,17 @@ function valorBruto(espec, campo) {
 export function compararComFicha(tipo, especAtual = {}, especFicha = {}, ctx = {}) {
   // Micro sem topologia no cadastro: a ficha (ou as entradas) decide, para os campos de micro entrarem.
   if (ctx?.micro === undefined && tipo === 'inversor') ctx = { ...ctx, micro: ehMicro(especAtual) || ehMicro(especFicha) }
+  // Strings por MPPT é nome antigo (não vira linha): se a ficha só traz ele, o
+  // valor segue como entradas por MPPT ("2/1" → [2, 1]).
+  if (tipo === 'inversor' && especFicha && !presente(especFicha.entradas_por_mppt) && presente(especFicha.strings_por_mppt)) {
+    const ent = normalizarEntradasPorMppt({ n_mppts: especFicha.n_mppts, strings_por_mppt: especFicha.strings_por_mppt })
+    if (ent) especFicha = { ...especFicha, entradas_por_mppt: ent }
+  }
   const atuais = classificarCampos(tipo, especAtual || {}, {}, ctx)
   const propostos = new Map(classificarCampos(tipo, especFicha || {}, {}, ctx).map((c) => [c.key, c]))
   const linhas = []
   for (const c of atuais) {
+    if (c.compat) continue   // nome antigo do mesmo dado (strings_por_mppt): não vira linha duplicada
     const p = propostos.get(c.key)
     if (!p || !presente(p.valor)) continue
     if (errosDeCampos([p]).length) continue
@@ -79,8 +87,17 @@ export function compararComFicha(tipo, especAtual = {}, especFicha = {}, ctx = {
       bruto: valorBruto(especFicha, c), situacao, marcado: situacao === SITUACAO.NOVO,
     })
   }
+  // Ficha com grupos de MPPT: a linha dos grupos já diz nº de MPPT, strings,
+  // corrente e Isc por MPPT. As quatro linhas antigas sairiam redundantes (e
+  // poderiam ser aprovadas em desacordo com os grupos) — ficam de fora.
+  if (linhas.some((l) => l.campo.key === 'grupos_mppt')) {
+    return linhas.filter((l) => !CAMPOS_COBERTOS_POR_GRUPOS.includes(l.campo.key))
+  }
   return linhas
 }
+
+/** Campos antigos que os grupos de MPPT determinam. */
+export const CAMPOS_COBERTOS_POR_GRUPOS = Object.freeze(['n_mppts', 'entradas_por_mppt', 'corrente_max_por_mppt', 'corrente_isc_max'])
 
 /**
  * Aplica as linhas marcadas às especificações e devolve SÓ a proveniência

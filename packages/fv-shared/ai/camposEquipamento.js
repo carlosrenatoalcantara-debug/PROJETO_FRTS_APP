@@ -11,6 +11,8 @@
  * Sem I/O, sem dependências. Importável por backend e frontend/testes.
  */
 
+import { textoDosGrupos } from '../equipamentos/inversores/gruposMppt.js'
+
 export const STATUS = { OK: 'verde', AUSENTE: 'amarelo', OBRIGATORIO: 'vermelho' }
 
 // Proveniência/confiança por campo (Importação Assistida).
@@ -52,7 +54,7 @@ const ESQUEMA = {
     { key: 'modulos_por_entrada', grupo: 'cc',   label: 'Módulos por entrada (micro)', tipo: 'number', min: 0, soMicro: true,
       aliases: ['modulos_por_entrada_max', 'paineis_por_entrada', 'modulos_por_canal'],
       info: 'Quantos módulos ligam em cada entrada. Ex.: 1.' },
-    { key: 'strings_por_mppt', grupo: 'cc',      label: 'Strings por MPPT',      tipo: 'text', info: 'Compatibilidade — strings por MPPT, derivado de entradas_por_mppt. Ex.: 1/1, 2/1, 3/3/2/2.' },
+    { key: 'strings_por_mppt', grupo: 'cc',      label: 'Strings por MPPT',      tipo: 'text', compat: true, info: 'Compatibilidade — strings por MPPT, derivado de entradas_por_mppt. Ex.: 1/1, 2/1, 3/3/2/2.' },
     { key: 'tensao_max_entrada', grupo: 'cc',    label: 'Tensão máx. entrada (V)', tipo: 'number', min: 0, info: 'Tensão CC máxima suportada na entrada (Voc no frio não pode excedê-la).' },
     { key: 'tensao_mppt_min', grupo: 'cc',       label: 'Tensão MPPT mín. (V)',  tipo: 'number', min: 0, info: 'Limite inferior da faixa de rastreamento MPPT.' },
     { key: 'tensao_mppt_max', grupo: 'cc',       label: 'Tensão MPPT máx. (V)',  tipo: 'number', min: 0, info: 'Limite superior da faixa de rastreamento MPPT.' },
@@ -76,6 +78,9 @@ const ESQUEMA = {
       aliases: ['max_micros_por_arranjo', 'max_micros_serie', 'max_micros_por_ramal', 'micros_por_ramal_max', 'max_unidades_por_ramal', 'maximo_micros_em_serie'],
       info: 'Quantos micros cabem em série no mesmo ramal (cabo tronco), conforme o fabricante. Depende da bitola e da tensão: informe o da bitola que você usa. Ex.: 3.' },
     { key: 'potencia_max_entrada_cc', grupo: 'cc', complementar: true, label: 'Potência máx. de entrada CC', tipo: 'number', min: 0, info: 'Potência fotovoltaica máxima admitida: kWp no inversor string, W no micro. É diferente da potência CA.' },
+    // Inversor STRING: MPPTs iguais em grupo, cada grupo com a sua corrente (2026-12-14).
+    { key: 'grupos_mppt', grupo: 'cc', complementar: true, naoMicro: true, label: 'MPPTs (grupos)', tipo: 'text',
+      info: 'MPPTs × strings por MPPT, corrente máx. e Isc de cada grupo. Ex.: 1×2 25 A / Isc 32 A + 1×1 12,5 A / Isc 16 A. "?" = a ficha não informa.' },
     { key: 'corrente_max_entrada', grupo: 'cc', complementar: true, label: 'Corrente máx. total de entrada (A)', tipo: 'number', min: 0, info: 'Limite TOTAL de corrente CC do equipamento — não é o limite por MPPT.' },
     { key: 'tensao_partida', grupo: 'cc', complementar: true, label: 'Tensão de partida (V)', tipo: 'number', min: 0, info: 'Tensão CC em que o equipamento começa a operar. No micro, a mínima. Ex.: 22.' },
     { key: 'tensao_partida_max', grupo: 'cc', complementar: true, soMicro: true, label: 'Tensão de partida máx. (V)', tipo: 'number', min: 0, info: 'Tensão CC máxima em que o micro começa a operar. Ex.: 60.' },
@@ -226,6 +231,7 @@ export function classificarCampos(tipo, especificacoes = {}, statusMap = {}, ctx
     for (const a of campo.aliases || []) { if (valor == null || valor === '') valor = especificacoes?.[a] ?? null }
     // entradas_por_mppt: exibe array como "3/3"; rótulo muda por topologia.
     let label = campo.label
+    if (campo.key === 'grupos_mppt' && Array.isArray(valor)) valor = textoDosGrupos(valor)
     if (campo.key === 'entradas_por_mppt') {
       if (Array.isArray(valor)) valor = valor.join('/')
       label = `${rotuloEntradas(topo)} (entradas/MPPT)`

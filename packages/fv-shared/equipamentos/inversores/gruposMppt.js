@@ -219,6 +219,57 @@ export function gruposDoLegado(esp = {}) {
   return { grupos, lacunas, avisos }
 }
 
+const _fmt = (x) => (x == null ? '?' : String(Math.round(x * 100) / 100).replace('.', ','))
+
+/**
+ * Texto curto dos grupos (tela de aprovação / campo de texto do cadastro):
+ *   "1×2 25 A / Isc 32 A + 1×1 12,5 A / Isc ? A"   (MPPTs × strings por MPPT)
+ */
+export function textoDosGrupos(grupos) {
+  if (!Array.isArray(grupos) || !grupos.length) return ''
+  return grupos.map((g) => `${g.mppts}×${g.strings_por_mppt} ${_fmt(g.corrente_max_mppt)} A / Isc ${_fmt(g.isc_max_mppt)} A`).join(' + ')
+}
+
+/**
+ * Lê o texto de `textoDosGrupos` (tolerante: "x" ou "×", vírgula decimal,
+ * sem "A", "?" = não informado). Qualquer pedaço ilegível → null (não chuta).
+ */
+export function gruposDoTexto(texto) {
+  if (typeof texto !== 'string' || !texto.trim()) return null
+  const out = []
+  for (const parte of texto.split('+')) {
+    const m = parte.match(/(\d+)\s*[x×*]\s*(\d+)/i)
+    if (!m) return null
+    const resto = parte.slice(m.index + m[0].length)
+    const mi = resto.match(/isc\s*[:=]?\s*(\?|\d+(?:[.,]\d+)?)/i)
+    const antesIsc = mi ? resto.slice(0, mi.index) : resto
+    const mc = antesIsc.match(/(\?|\d+(?:[.,]\d+)?)/)
+    const val = (s) => (s == null || s === '?' ? null : _num(s))
+    out.push({ mppts: Number(m[1]), strings_por_mppt: Number(m[2]), corrente_max_mppt: val(mc?.[1]), isc_max_mppt: val(mi?.[1]) })
+  }
+  const v = validarGruposMppt(out)
+  return v.ok ? v.grupos : null
+}
+
+/**
+ * Leitura do datasheet "uma linha por MPPT" → grupos.
+ * `lista`: [{ strings, corrente_max_a, isc_max_a }] na ordem dos MPPTs.
+ * Lista incoerente (strings inválidas, tamanho ≠ nº de MPPT) → null.
+ */
+export function gruposDeMpptsDetalhe(lista, nMppts = null) {
+  if (!Array.isArray(lista) || !lista.length) return null
+  const n = _int(nMppts)
+  if (n !== null && n !== lista.length) return null
+  const linhas = []
+  for (const x of lista) {
+    const s = _int(x?.strings ?? x?.strings_por_mppt ?? x?.entradas)
+    if (s === null || s < 1 || s > LIMITES_GRUPOS.STRINGS) return null
+    linhas.push({ strings: s, corrente_max: _pos(x?.corrente_max_a ?? x?.corrente_max), isc_max: _pos(x?.isc_max_a ?? x?.isc_max) })
+  }
+  const v = validarGruposMppt(gruposDosMppts(linhas))
+  return v.ok ? v.grupos : null
+}
+
 /** Assinatura dos campos antigos que alimentam os grupos. */
 export function assinaturaLegado(esp = {}) {
   return JSON.stringify([
@@ -285,10 +336,21 @@ export const ACAO_SINCRONIA = Object.freeze({
  *   `alteracoes`: chave de `especificacoes` → novo valor (para `$set`).
  */
 export function sincronizarGruposMppt(esp = {}, ctx = {}) {
-  const base = esp && typeof esp === 'object' && !Array.isArray(esp) ? esp : {}
-  const fim = (acao, alteracoes = {}, avisos = [], lacunas = []) =>
-    ({ acao, alteracoes, especificacoes: Object.keys(alteracoes).length ? { ...base, ...alteracoes } : base, avisos, lacunas })
+  let base = esp && typeof esp === 'object' && !Array.isArray(esp) ? esp : {}
+  // Grupos digitados como texto no cadastro ("1×2 25 A / Isc 32 A + ...") viram lista.
+  let textoConvertido = null
+  if (typeof base.grupos_mppt === 'string') {
+    const lidos = gruposDoTexto(base.grupos_mppt)
+    if (lidos) { textoConvertido = lidos; base = { ...base, grupos_mppt: lidos } }
+  }
+  const fim = (acao, alteracoes = {}, avisos = [], lacunas = []) => {
+    if (textoConvertido && !('grupos_mppt' in alteracoes)) alteracoes = { grupos_mppt: textoConvertido, ...alteracoes }
+    return { acao, alteracoes, especificacoes: Object.keys(alteracoes).length ? { ...base, ...alteracoes } : base, avisos, lacunas }
+  }
   if (!topologiaUsaGrupos(base, ctx)) return fim(ACAO_SINCRONIA.FORA_ESCOPO)
+  if (typeof base.grupos_mppt === 'string' && base.grupos_mppt.trim()) {
+    return fim(ACAO_SINCRONIA.GRUPOS_INVALIDOS, {}, ['Grupos de MPPT ilegíveis. Use o formato "1×2 25 A / Isc 32 A + 1×1 12,5 A / Isc 16 A".'])
+  }
 
   const meta = base.grupos_mppt_meta && typeof base.grupos_mppt_meta === 'object' ? base.grupos_mppt_meta : null
   const temGrupos = Array.isArray(base.grupos_mppt) && base.grupos_mppt.length > 0

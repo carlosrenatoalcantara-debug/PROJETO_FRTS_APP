@@ -39,7 +39,11 @@ async function chamar(url, opcoes = {}) {
   return corpo
 }
 
-function Proposta({ p, aoDecidir }) {
+// Nome antigo de entradas por MPPT: propostas feitas antes de 14/12 ainda o trazem como linha duplicada.
+const CAMPOS_OCULTOS = new Set(['strings_por_mppt'])
+
+function Proposta({ p: original, aoDecidir }) {
+  const p = { ...original, campos: (original.campos || []).filter((c) => !CAMPOS_OCULTOS.has(c.key)) }
   // Novo vem marcado; divergente só quando a auditoria já apontou o valor do cadastro como incoerente.
   const [marcados, setMarcados] = useState(() => new Set(p.campos.filter((c) => c.situacao === 'novo' || c.suspeito).map((c) => c.key)))
   const [ocupado, setOcupado] = useState(false)

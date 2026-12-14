@@ -6,6 +6,7 @@
 import {
   gruposDoLegado, camposDosGrupos, validarGruposMppt, conferirCorrenteTotal, listaCorrentes,
   sincronizarGruposMppt, ACAO_SINCRONIA, SITUACAO_TOTAL, mpptsDosGrupos, lerInversor,
+  textoDosGrupos, gruposDoTexto, gruposDeMpptsDetalhe,
 } from '../../equipamentos/inversores/index.js'
 
 let falhas = 0
@@ -108,6 +109,27 @@ ok(sm.acao === ACAO_SINCRONIA.FORA_ESCOPO && sm.especificacoes === micro, 'micro
 ok(sincronizarGruposMppt({ n_mppts: 2, entradas_por_mppt: '4/1, 4/1', tensao_max_entrada: 1000 }, STR).acao === ACAO_SINCRONIA.SEM_DADOS, 'texto estranho (ABB "4/1, 4/1") → sem grupos, para revisão')
 ok(sincronizarGruposMppt(null, STR).acao === ACAO_SINCRONIA.SEM_DADOS, 'null → sem dados')
 ok(sincronizarGruposMppt({ ...esp0, grupos_mppt: [{ mppts: 0 }] }, STR).acao === ACAO_SINCRONIA.GRUPOS_INVALIDOS, 'grupos inválidos não sobrescrevem nada')
+
+// ── texto (tela) ⇄ grupos ────────────────────────────────────────────────────
+const gSaj = [{ mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 25, isc_max_mppt: 32 }, { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 12.5, isc_max_mppt: null }]
+const txt = textoDosGrupos(gSaj)
+ok(txt === '1×2 25 A / Isc 32 A + 1×1 12,5 A / Isc ? A', `texto dos grupos: ${txt}`)
+ok(igual(gruposDoTexto(txt), gSaj), 'texto → grupos (ida e volta)')
+ok(igual(gruposDoTexto('3x3 40/isc 50 + 3x2 26 isc32'), [{ mppts: 3, strings_por_mppt: 3, corrente_max_mppt: 40, isc_max_mppt: 50 }, { mppts: 3, strings_por_mppt: 2, corrente_max_mppt: 26, isc_max_mppt: 32 }]), 'texto tolerante (x, sem A)')
+ok(gruposDoTexto('dois MPPTs') === null && gruposDoTexto('2x9 10') === null, 'texto ilegível ou impossível → null')
+
+// texto digitado no cadastro vira lista e reescreve os antigos
+const sTxt = sincronizarGruposMppt({ ...s1.especificacoes, grupos_mppt: '1×2 30 A / Isc 37,5 A + 1×1 15 A / Isc 18 A' }, STR)
+ok(Array.isArray(sTxt.alteracoes.grupos_mppt) && sTxt.especificacoes.corrente_max_por_mppt === 30, 'texto no cadastro → grupos + antigos')
+const sRuim = sincronizarGruposMppt({ ...s1.especificacoes, grupos_mppt: 'qualquer coisa' }, STR)
+ok(sRuim.acao === ACAO_SINCRONIA.GRUPOS_INVALIDOS && Object.keys(sRuim.alteracoes).length === 0, 'texto ilegível: nada muda, avisa')
+
+// ── leitura "uma linha por MPPT" ─────────────────────────────────────────────
+ok(igual(gruposDeMpptsDetalhe([{ strings: 2, corrente_max_a: 25, isc_max_a: 32 }, { strings: 1, corrente_max_a: 12.5, isc_max_a: 16 }], 2),
+  [{ mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 25, isc_max_mppt: 32 }, { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 12.5, isc_max_mppt: 16 }]), 'detalhe por MPPT → grupos')
+ok(gruposDeMpptsDetalhe([{ strings: 2, corrente_max_a: 16 }, { strings: 2, corrente_max_a: 16 }, { strings: 2, corrente_max_a: 16 }], 3)?.length === 1, 'MPPTs iguais juntam num grupo')
+ok(gruposDeMpptsDetalhe([{ strings: 2 }, { strings: 1 }], 3) === null, 'tamanho ≠ nº de MPPT → descartado')
+ok(gruposDeMpptsDetalhe([{ strings: 0 }], 1) === null && gruposDeMpptsDetalhe(null) === null, 'lixo → descartado')
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodas as verificações passaram.')
 process.exit(falhas ? 1 : 0)

@@ -7,8 +7,9 @@
  * catálogo — nunca da resposta de uma IA.
  */
 import {
-  compararComFicha, lacunasDoEquipamento, SITUACAO,
+  compararComFicha, lacunasDoEquipamento, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS,
 } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
+import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL } from '../../equipamentos/inversores/index.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 import { fabricanteAusente, chaveModelo } from '../equipamento/identidade.js'
 
@@ -60,7 +61,16 @@ export function valoresSuspeitos(eq) {
     const porMppt = String(e.corrente_max_por_mppt ?? '').split(/[\/;,]/).map((x) => num(String(x).replace(',', '.'))).filter((x) => x > 0)
     const total = num(e.corrente_max_entrada)
     const nm = num(e.n_mppts) || num(e.entradas)
-    if (total && porMppt.length) {
+    const fmtA = (x) => String(Math.round(x * 10) / 10).replace('.', ',')
+    // Com grupos de MPPT (2026-12-14) a soma é a real, MPPT a MPPT — sem supor MPPTs iguais.
+    const vg = Array.isArray(e.grupos_mppt) ? validarGruposMppt(e.grupos_mppt) : null
+    if (total && vg?.ok) {
+      const c = conferirCorrenteTotal(vg.grupos, total)
+      if (c.situacao === SITUACAO_TOTAL.MENOR_QUE_UM_MPPT) add('corrente_max_entrada', `corrente total ${fmtA(total)} A menor que a de um MPPT (${fmtA(c.maior)} A)`)
+      else if (c.situacao === SITUACAO_TOTAL.IGUAL_A_UM_MPPT) add('corrente_max_entrada', `corrente total ${fmtA(total)} A igual à de um MPPT com ${num(e.n_mppts) ?? 'vários'} MPPTs — parece o valor por MPPT, não o total`)
+      else if (c.situacao === SITUACAO_TOTAL.MAIOR_QUE_SOMA) add('corrente_max_entrada', `corrente total ${fmtA(total)} A maior que a soma dos MPPTs (${fmtA(c.soma)} A)`)
+      for (const a of vg.avisos.filter((x) => /Isc/.test(x))) add('grupos_mppt', a)
+    } else if (total && porMppt.length) {
       const maior = Math.max(...porMppt)
       const soma = porMppt.length > 1 ? porMppt.reduce((a, x) => a + x, 0) : (nm ? maior * nm : null)
       const fmt = (x) => String(Math.round(x * 10) / 10).replace('.', ',')
@@ -220,6 +230,8 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
 /** As lacunas que a leitura da ficha cobre (valor novo) — para decidir ir à web. */
 export function lacunasCobertas(lacunas, campos) {
   const novos = new Set(campos.filter((c) => c.situacao === SITUACAO.NOVO).map((c) => c.key))
+  // Grupos de MPPT trazidos pela ficha cobrem nº de MPPT, strings, corrente e Isc.
+  if (campos.some((c) => c.key === 'grupos_mppt')) for (const k of CAMPOS_COBERTOS_POR_GRUPOS) novos.add(k)
   return [...lacunas.obrigatorios, ...lacunas.complementares].filter((k) => novos.has(k))
 }
 
@@ -392,6 +404,7 @@ export function valorRevisado(key, v) {
   if (v === null || v === undefined) return null
   const s = String(v).trim()
   if (!s) return null
+  if (key === 'grupos_mppt') return gruposDoTexto(s)
   if (key === 'entradas_por_mppt') {
     const partes = s.split(/[/,;\s]+/).map(Number)
     return partes.length && partes.every((x) => Number.isInteger(x) && x > 0) ? partes : null
