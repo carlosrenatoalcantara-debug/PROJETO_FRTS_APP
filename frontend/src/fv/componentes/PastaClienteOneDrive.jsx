@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react'
 import { obterPastaClienteHomologacao } from '../api/agregadosFvApi'
+import { criarCaminho, pastasSuportadas } from '../utils/pastaClienteOneDrive'
 
 /**
  * Pasta do cliente no OneDrive: o sistema mostra o caminho pronto, o operador
  * escolhe a pasta "3 - Projetos" uma vez e confirma. Só cria o que não existe;
  * nunca apaga nem sobrescreve. Precisa de Chrome/Edge (API de pastas do navegador).
  */
-const suportado = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
-
-async function criar(raiz, partes) {
-  let dir = raiz
-  for (const nome of partes) dir = await dir.getDirectoryHandle(nome, { create: true })
-}
+const suportado = pastasSuportadas()
 
 export default function PastaClienteOneDrive({ projetoId }) {
   const [plano, setPlano] = useState(null)
@@ -39,7 +35,7 @@ export default function PastaClienteOneDrive({ projetoId }) {
     setOcupado(true)
     try {
       const raiz = await window.showDirectoryPicker({ id: 'fs-projetos', mode: 'readwrite' })
-      await criar(raiz, partes)
+      await criarCaminho(raiz, partes)
       setMsg(`Pastas criadas (ou já existiam) dentro de "${raiz.name}".`)
     } catch (e) {
       setMsg(e?.name === 'AbortError' ? null : `Não foi possível criar: ${e.message}`)

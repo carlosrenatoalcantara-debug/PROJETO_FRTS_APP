@@ -5,6 +5,7 @@ import {
   obterContrato, previaContrato, gerarContrato, rascunhoContratoPdf, pdfDoContrato,
 } from '../api/agregadosFvApi'
 import PacoteAssinatura from './PacoteAssinatura'
+import { salvarNaPastaDoCliente } from '../utils/pastaClienteOneDrive'
 import { useContratoOpcional } from '../providers/ContratoProvider'
 
 /**
@@ -102,6 +103,14 @@ export default function SecaoContrato() {
       if (e.pendencias) setPendencias(e.pendencias)
       setErro(e.message)
     } finally { setOcupado(null) }
+  }
+  async function salvarNaPasta(d) {
+    setOcupado(`pasta:${d._id}`)
+    try {
+      const blob = await pdfDoContrato(projetoId, d._id)
+      setAviso(`Salvo em ${await salvarNaPastaDoCliente(projetoId, `Contrato ${d.numero}.pdf`, blob)}`)
+      setErro(null)
+    } catch (e) { if (e?.name !== 'AbortError') setErro(e.message) } finally { setOcupado(null) }
   }
   async function abrirPdf(d) {
     setOcupado(`pdf:${d._id}`)
@@ -216,6 +225,10 @@ export default function SecaoContrato() {
               <button type="button" className="ml-auto text-sm text-blue-700 underline disabled:opacity-50"
                 disabled={ocupado === `pdf:${d._id}`} onClick={() => abrirPdf(d)}>
                 Abrir PDF
+              </button>
+              <button type="button" className="text-sm text-blue-700 underline disabled:opacity-50"
+                disabled={ocupado === `pasta:${d._id}`} onClick={() => salvarNaPasta(d)}>
+                Salvar na pasta do cliente
               </button>
               {d.situacao !== 'substituido' && (
                 <div className="w-full">
