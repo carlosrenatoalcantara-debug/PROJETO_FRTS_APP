@@ -101,7 +101,7 @@ export default function EtapaUnifilar() {
           {especificacoes?.protecao_cc && (
             <label className="flex items-center gap-2 text-sm text-brand-ink">
               Proteção CC
-              <select aria-label="Proteção CC" className="rounded border border-brand-line px-2 py-1 text-sm"
+              <select aria-label="Proteção CC" className="rounded border border-brand-muted px-2 py-1 text-sm"
                 value={especificacoes.protecao_cc} disabled={carregando}
                 onChange={(e) => gerar({ protecao_cc: e.target.value })}>
                 <option value="integrada">Integrada ao inversor</option>

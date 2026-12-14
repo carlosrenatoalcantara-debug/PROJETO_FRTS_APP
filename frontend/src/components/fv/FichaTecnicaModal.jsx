@@ -155,7 +155,7 @@ export default function FichaTecnicaModal({ equipamento, onFechar, onSalvo }) {
               {(equipamento.documentos_tecnicos || []).map((d, i) => (
                 <span key={i} className="text-xs bg-brand-subtle rounded px-2 py-0.5">{d.tipo}: {d.nome}</span>
               ))}
-              <select id="tipoDocSel" className="text-xs border border-brand-line rounded px-1.5 py-1">
+              <select id="tipoDocSel" className="text-xs border border-brand-muted rounded px-1.5 py-1">
                 {['datasheet', 'manual', 'inmetro', 'iec', 'declaracao', 'garantia'].map(t => <option key={t} value={t}>{t}</option>)}
               </select>
               <input ref={fileRef} type="file" className="hidden" onChange={e => uploadDoc(document.getElementById('tipoDocSel').value, e.target.files?.[0])} />

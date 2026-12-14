@@ -173,7 +173,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-sm font-medium text-brand-ink block mb-1">Regra GD</label>
-              <select className="w-full px-3 py-2 rounded border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.gd || ''} onChange={(e) => setDados({ ...dados, gd: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-brand-muted focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.gd || ''} onChange={(e) => setDados({ ...dados, gd: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="gd1">GD I</option>
                 <option value="gd2">GD II</option>
@@ -182,7 +182,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             </div>
             <div>
               <label className="text-sm font-medium text-brand-ink block mb-1">Grupo Tarifário</label>
-              <select className="w-full px-3 py-2 rounded border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.grupo || ''} onChange={(e) => setDados({ ...dados, grupo: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-brand-muted focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.grupo || ''} onChange={(e) => setDados({ ...dados, grupo: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="A">Grupo A</option>
                 <option value="B">Grupo B</option>
@@ -191,7 +191,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             <Input rotulo="Consumo (kWh)" type="number" placeholder="350" value={dados.consumo || ''} onChange={(e) => setDados({ ...dados, consumo: Number(e.target.value) || '' })} />
             <div>
               <label className="text-sm font-medium text-brand-ink block mb-1">Fase</label>
-              <select className="w-full px-3 py-2 rounded border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.fase || ''} onChange={(e) => setDados({ ...dados, fase: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-brand-muted focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.fase || ''} onChange={(e) => setDados({ ...dados, fase: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="Monofásico">Monofásico (1Ø)</option>
                 <option value="Bifásico">Bifásico (2Ø)</option>
@@ -200,7 +200,7 @@ function Etapa2Unidades({ dados, setDados, proxima, anterior }) {
             </div>
             <div>
               <label className="text-sm font-medium text-brand-ink block mb-1">Tensão (V)</label>
-              <select className="w-full px-3 py-2 rounded border border-brand-line focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.tensao || ''} onChange={(e) => setDados({ ...dados, tensao: e.target.value })}>
+              <select className="w-full px-3 py-2 rounded border border-brand-muted focus:outline-none focus:ring-2 focus:ring-brand-forest" value={dados.tensao || ''} onChange={(e) => setDados({ ...dados, tensao: e.target.value })}>
                 <option value="">Selecione</option>
                 <option value="127">127V</option>
                 <option value="220">220V</option>
@@ -499,7 +499,7 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
                 </div>
                 <div>
                   <label className="text-sm font-medium text-brand-ink block mb-1">Potência (Wp)</label>
-                  <input type="text" value={potenciaModuloW ? `${potenciaModuloW} W` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-brand-line bg-brand-cream text-brand-ink" />
+                  <input type="text" value={potenciaModuloW ? `${potenciaModuloW} W` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-brand-muted bg-brand-cream text-brand-ink" />
                 </div>
               </div>
               <div>
@@ -534,7 +534,7 @@ function Etapa3KitGerador({ dados, setDados, proxima, anterior }) {
                 </div>
                 <div>
                   <label className="text-sm font-medium text-brand-ink block mb-1">Potência (kW)</label>
-                  <input type="text" value={potenciaInversorKW ? `${potenciaInversorKW} kW` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-brand-line bg-brand-cream text-brand-ink" />
+                  <input type="text" value={potenciaInversorKW ? `${potenciaInversorKW} kW` : ''} readOnly placeholder="—" className="w-full px-3 py-2 rounded border border-brand-muted bg-brand-cream text-brand-ink" />
                 </div>
               </div>
             </CardBody>

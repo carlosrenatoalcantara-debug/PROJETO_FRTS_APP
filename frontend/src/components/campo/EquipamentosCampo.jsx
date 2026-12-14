@@ -41,7 +41,7 @@ function Registro({ token, eq, onSalvo, onFechar }) {
     } catch (e) { setErro(e.message) } finally { setSalvando(false) }
   }
 
-  const campo = 'mt-0.5 w-full rounded border border-brand-line px-2 py-2 font-mono text-sm'
+  const campo = 'mt-0.5 w-full rounded border border-brand-muted px-2 py-2 font-mono text-sm'
   return (
     <div className="fixed inset-0 z-40 flex items-end bg-black/40 sm:items-center sm:justify-center" role="dialog" aria-label={`Registrar ${eq.codigo}`}>
       <div className="w-full rounded-t-lg bg-white p-4 sm:max-w-md sm:rounded-lg">

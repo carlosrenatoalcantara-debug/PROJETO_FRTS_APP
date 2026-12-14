@@ -285,7 +285,7 @@ export default function BeneficiariasPainel({ projetoId, somenteLeitura = false 
           <CardBody className="space-y-2">
             <p className="text-xs text-brand-muted">Cole a tabela copiada do Excel. Colunas detectadas automaticamente: UC, Titular, CPF/CNPJ, Concessionária, Percentual.</p>
             <p className="text-[11px] text-brand-muted">Exemplo: <code>UC;Titular;Percentual</code> / <code>123456;Empresa A;40</code></p>
-            <textarea className="w-full h-32 px-2 py-1.5 border border-brand-line rounded text-xs font-mono resize-none focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            <textarea className="w-full h-32 px-2 py-1.5 border border-brand-muted rounded text-xs font-mono resize-none focus:outline-none focus:ring-2 focus:ring-brand-forest"
               value={textoColado} onChange={e => setTextoColado(e.target.value)}
               placeholder="Cole aqui o conteúdo copiado do Excel..." />
             <div className="flex gap-2">

@@ -382,7 +382,7 @@ function CamposCliente({ formData, handleChange }) {
             name="tipo"
             value={f.tipo || 'Pessoa Física'}
             onChange={handleChange}
-            className="w-full px-3 py-2 text-sm border border-brand-line rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
+            className="w-full px-3 py-2 text-sm border border-brand-muted rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-forest"
           >
             <option>Pessoa Física</option>
             <option>Pessoa Jurídica</option>

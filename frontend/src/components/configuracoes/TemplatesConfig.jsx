@@ -118,7 +118,7 @@ function EditorTemplate({ inicial, catalogo, aoSalvar, aoCancelar }) {
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <Etiqueta cor={s.tipo === 'clausula' ? 'slate' : 'emerald'}>{ROTULO_SECAO[s.tipo]}</Etiqueta>
                   {s.tipo !== 'clausula' && (
-                    <select className="rounded border border-brand-line px-1.5 py-0.5 text-xs" value={s.bloco ?? ''}
+                    <select className="rounded border border-brand-muted px-1.5 py-0.5 text-xs" value={s.bloco ?? ''}
                       onChange={(e) => setSecao(i, 'bloco', e.target.value)} title="Conteúdo que o sistema monta">
                       {Object.entries(catalogo.blocos).map(([k, d]) => <option key={k} value={k} title={d}>{k.replace('_', ' ')}</option>)}
                     </select>

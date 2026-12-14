@@ -28,7 +28,7 @@ function previewDescricao(template, { fabricante, modelo, valores }) {
   return template.descricaoTemplate.replace(/\{(\w+)\}/g, (_, k) => (map[k] != null ? String(map[k]) : '')).replace(/\s+/g, ' ').trim()
 }
 
-const inputCls = 'w-full px-3 py-2 border border-brand-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
+const inputCls = 'w-full px-3 py-2 border border-brand-muted rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-forest'
 const labelCls = 'text-xs font-semibold text-brand-ink block mb-1'
 
 // ─── Histórico (ícone + tooltip) ──────────────────────────────────────────────

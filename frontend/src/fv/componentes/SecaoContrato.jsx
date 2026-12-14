@@ -153,7 +153,7 @@ export default function SecaoContrato() {
         <div className="mt-3 space-y-4 rounded border border-brand-line bg-white p-4">
           <label className="block text-sm">
             <span className="text-brand-muted">Template</span>
-            <select className="mt-1 block w-full rounded border border-brand-line px-2 py-1.5 text-sm"
+            <select className="mt-1 block w-full rounded border border-brand-muted px-2 py-1.5 text-sm"
               value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
               {dados.templates.map((t) => <option key={t._id} value={t._id}>{t.nome} (v{t.versao})</option>)}
             </select>
@@ -165,7 +165,7 @@ export default function SecaoContrato() {
               {template.campos_manuais.map((c) => (
                 <label key={c.chave} className="block text-sm">
                   <span className="text-brand-muted">{c.rotulo}</span>
-                  <textarea rows={2} className="mt-1 block w-full rounded border border-brand-line px-2 py-1 text-sm"
+                  <textarea rows={2} className="mt-1 block w-full rounded border border-brand-muted px-2 py-1 text-sm"
                     value={manuais[c.chave] ?? ''} onChange={(e) => setManuais((m) => ({ ...m, [c.chave]: e.target.value }))} />
                 </label>
               ))}

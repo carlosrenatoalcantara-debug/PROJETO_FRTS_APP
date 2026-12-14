@@ -81,13 +81,13 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
         <form className="mt-2 grid gap-2 rounded border border-brand-line bg-white p-2 text-xs sm:grid-cols-4"
           onSubmit={(e) => { e.preventDefault(); executar(() => registrarEnvioContrato(projetoId, doc._id, dados)) }}>
           <label className="flex flex-col">Canal
-            <select aria-label="Canal de envio" className="rounded border border-brand-line px-1 py-0.5" value={dados.canal} onChange={(e) => setDados({ ...dados, canal: e.target.value })}>
+            <select aria-label="Canal de envio" className="rounded border border-brand-muted px-1 py-0.5" value={dados.canal} onChange={(e) => setDados({ ...dados, canal: e.target.value })}>
               {canais.map((c) => <option key={c.chave} value={c.chave}>{c.rotulo}</option>)}
             </select></label>
           <label className="flex flex-col">Para (telefone/e-mail)
-            <input aria-label="Destinatário" className="rounded border border-brand-line px-1 py-0.5" value={dados.destinatario ?? ''} onChange={(e) => setDados({ ...dados, destinatario: e.target.value })} /></label>
+            <input aria-label="Destinatário" className="rounded border border-brand-muted px-1 py-0.5" value={dados.destinatario ?? ''} onChange={(e) => setDados({ ...dados, destinatario: e.target.value })} /></label>
           <label className="flex flex-col">Data
-            <input aria-label="Data do envio" type="date" max={hoje()} className="rounded border border-brand-line px-1 py-0.5" value={dados.em} onChange={(e) => setDados({ ...dados, em: e.target.value })} /></label>
+            <input aria-label="Data do envio" type="date" max={hoje()} className="rounded border border-brand-muted px-1 py-0.5" value={dados.em} onChange={(e) => setDados({ ...dados, em: e.target.value })} /></label>
           <div className="flex items-end gap-2">
             <button type="submit" disabled={ocupado} className="rounded bg-blue-700 px-2.5 py-1 font-medium text-white disabled:opacity-50">Salvar envio</button>
             <button type="button" className="text-brand-muted" onClick={() => setForm(null)}>Cancelar</button>
@@ -99,13 +99,13 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
         <form className="mt-2 grid gap-2 rounded border border-brand-line bg-white p-2 text-xs sm:grid-cols-4"
           onSubmit={(e) => { e.preventDefault(); executar(() => registrarAssinaturaContrato(projetoId, doc._id, dados)) }}>
           <label className="flex flex-col">Forma
-            <select aria-label="Forma de assinatura" className="rounded border border-brand-line px-1 py-0.5" value={dados.forma} onChange={(e) => setDados({ ...dados, forma: e.target.value })}>
+            <select aria-label="Forma de assinatura" className="rounded border border-brand-muted px-1 py-0.5" value={dados.forma} onChange={(e) => setDados({ ...dados, forma: e.target.value })}>
               {formas.map((c) => <option key={c.chave} value={c.chave}>{c.rotulo}</option>)}
             </select></label>
           <label className="flex flex-col sm:col-span-2">Onde está o assinado (pasta/arquivo no OneDrive)
-            <input aria-label="Arquivo assinado" className="rounded border border-brand-line px-1 py-0.5" value={dados.referencia ?? ''} onChange={(e) => setDados({ ...dados, referencia: e.target.value })} /></label>
+            <input aria-label="Arquivo assinado" className="rounded border border-brand-muted px-1 py-0.5" value={dados.referencia ?? ''} onChange={(e) => setDados({ ...dados, referencia: e.target.value })} /></label>
           <label className="flex flex-col">Data
-            <input aria-label="Data da assinatura" type="date" max={hoje()} className="rounded border border-brand-line px-1 py-0.5" value={dados.em} onChange={(e) => setDados({ ...dados, em: e.target.value })} /></label>
+            <input aria-label="Data da assinatura" type="date" max={hoje()} className="rounded border border-brand-muted px-1 py-0.5" value={dados.em} onChange={(e) => setDados({ ...dados, em: e.target.value })} /></label>
           <div className="flex items-end gap-2 sm:col-span-4">
             <button type="submit" disabled={ocupado} className="rounded bg-emerald-700 px-2.5 py-1 font-medium text-white disabled:opacity-50">Salvar assinatura</button>
             <button type="button" className="text-brand-muted" onClick={() => setForm(null)}>Cancelar</button>
@@ -117,7 +117,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
         <form className="mt-2 flex flex-wrap items-end gap-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs"
           onSubmit={(e) => { e.preventDefault(); executar(() => desfazerPassoContrato(projetoId, doc._id, dados.motivo)) }}>
           <label className="flex flex-1 flex-col">Por que desfazer? (fica no histórico)
-            <input aria-label="Motivo" className="rounded border border-brand-line px-1 py-0.5" value={dados.motivo} onChange={(e) => setDados({ ...dados, motivo: e.target.value })} /></label>
+            <input aria-label="Motivo" className="rounded border border-brand-muted px-1 py-0.5" value={dados.motivo} onChange={(e) => setDados({ ...dados, motivo: e.target.value })} /></label>
           <button type="submit" disabled={ocupado || !dados.motivo?.trim()} className="rounded bg-amber-600 px-2.5 py-1 font-medium text-white disabled:opacity-50">Desfazer</button>
           <button type="button" className="text-brand-muted" onClick={() => setForm(null)}>Cancelar</button>
         </form>
@@ -144,7 +144,7 @@ export default function PacoteAssinatura({ projetoId, doc, canais = [], formas =
         {podeEditar && (
           <form className="mt-1 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (novoItem.trim()) { salvarLista([...itens, { nome: novoItem.trim(), assinado: false }]); setNovoItem('') } }}>
             <input aria-label="Novo documento do pacote" placeholder="Outro documento (ex.: termo de vistoria)"
-              className="flex-1 rounded border border-brand-line px-1.5 py-0.5 text-xs" value={novoItem} onChange={(e) => setNovoItem(e.target.value)} />
+              className="flex-1 rounded border border-brand-muted px-1.5 py-0.5 text-xs" value={novoItem} onChange={(e) => setNovoItem(e.target.value)} />
             <button type="submit" disabled={ocupado || !novoItem.trim()} className="rounded border border-brand-line px-2 py-0.5 text-xs disabled:opacity-50">Adicionar</button>
           </form>
         )}

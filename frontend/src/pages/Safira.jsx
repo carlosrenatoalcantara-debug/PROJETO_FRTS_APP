@@ -116,7 +116,7 @@ function Proposta({ p, aoDecidir }) {
                   <td>{mostrar(c.atual)}</td>
                   <td className="font-medium">
                     {editavel
-                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-brand-line px-1 py-0.5 text-sm"
+                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-brand-muted px-1 py-0.5 text-sm"
                           value={c.key in valores ? valores[c.key] : paraTexto(c.proposto)}
                           onChange={(e) => setValores((v) => ({ ...v, [c.key]: e.target.value }))} />
                       : mostrar(c.proposto)}

@@ -177,13 +177,25 @@ contraste, e os 2365 testes passam — mas, como os gradientes mostraram, isso n
 branco e reprovava em AA nos 413 lugares onde estava. Virou `brand-muted`
 (4.69:1). A troca foi feita pela identidade e corrigiu isso de passagem.
 
-**Bordas de campo não atingem 3:1 — nem antes, nem depois.** `border-slate-300`
-dava ~1.5:1 e `brand-line` dá ~1.2:1 sobre branco; o mínimo AA para componente
-de interface é 3:1. Ou seja, a borda dos campos já reprovava antes deste
-trabalho e segue reprovando, um pouco mais fraca. Não inventei um tom mais
-escuro porque o site não declara nenhum, e o pacote proíbe criar cor. **Isto
-precisa de decisão sua:** ou o site ganha um token de borda forte, ou os campos
-passam a se apoiar em fundo em vez de borda.
+**Bordas de campo: era pendência, foi resolvida.** O revisor automático do PR
+apontou o mesmo que esta seção registrava — a borda do `Input` ficava em cerca
+de 1.2:1 contra branco, abaixo do 1.48:1 que o `slate-300` dava antes, e muito
+abaixo do mínimo AA de 3:1 para controles de interface.
+
+A saída não exigiu inventar cor, que era o motivo de eu ter deixado isso em
+aberto: entre os tokens que o site declara, `muted` dá **4.69:1** sobre branco.
+As bordas dos 58 controles de formulário passaram a usá-lo — só os controles;
+divisores e cards seguem em `line`, onde o tom claro é o certo.
+
+| borda de campo | contraste | |
+|---|---|---|
+| antes do trabalho (`slate-300`) | 1.48:1 | reprovava |
+| durante o trabalho (`brand-line`) | 1.20:1 | reprovava mais |
+| agora (`brand-muted`) | **4.69:1** | **aprova** |
+
+Vale dizer com clareza: **o problema não nasceu aqui**. A borda já reprovava
+antes, e este trabalho a piorou antes de corrigi-la. O resultado final é melhor
+do que o sistema já teve.
 
 **218 classes `slate` continuam no código**, nos tons sem equivalente declarado
 no site (`slate-200`, `400` e `700` como fundo, `300` em texto). Mesma razão.
@@ -210,9 +222,8 @@ página, a rota e o modelo `Lead` — não só o arquivo.
 
 ## 8. Pendências
 
-- **Conferência visual das telas internas** — bloqueada por login; precisa de
-  MongoDB ou de você olhando.
-- Decisão sobre a borda de campo (seção 6).
+- **Conferência visual das telas internas** — não foi possível aqui; dá para
+  fazer no preview da Vercel do PR, com login normal.
 - Decisão sobre a `/calculadora` (seção 7).
 - Painéis informativos seguem no azul do Tailwind. O site declara um
   `sky` (`#e4f5f8`) que poderia servir de base para uma família "informação"

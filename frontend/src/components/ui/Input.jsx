@@ -26,7 +26,7 @@ export default function Input({
             focus:outline-none focus:ring-2 focus:ring-brand-forest focus:border-transparent
             disabled:bg-brand-cream disabled:text-brand-muted
             transition-colors
-            ${erro ? 'border-red-400 focus:ring-red-400' : 'border-brand-line'}
+            ${erro ? 'border-red-400 focus:ring-red-400' : 'border-brand-muted'}
             ${Icone ? 'pl-9' : ''}
           `}
           {...props}

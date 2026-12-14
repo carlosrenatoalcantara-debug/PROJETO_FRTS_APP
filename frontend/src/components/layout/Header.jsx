@@ -30,7 +30,7 @@ export default function Header() {
           <input
             type="text"
             placeholder="Buscar..."
-            className="pl-9 pr-4 py-2 text-sm bg-brand-cream rounded-lg border border-brand-line
+            className="pl-9 pr-4 py-2 text-sm bg-brand-cream rounded-lg border border-brand-muted
                        focus:outline-none focus:bg-white transition-colors w-56"
             style={{ '--tw-ring-color': corPrimaria }}
           />

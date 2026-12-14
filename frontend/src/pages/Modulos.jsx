@@ -467,7 +467,7 @@ export default function Modulos() {
                 type="checkbox"
                 checked={bulk.isAllSelected}
                 onChange={bulk.toggleAll}
-                className="h-4 w-4 rounded border-brand-line text-blue-600 focus:ring-brand-forest cursor-pointer"
+                className="h-4 w-4 rounded border-brand-muted text-blue-600 focus:ring-brand-forest cursor-pointer"
               />
               <span className="text-sm text-brand-muted font-medium">
                 {bulk.count > 0 ? `${bulk.count} selecionado${bulk.count > 1 ? 's' : ''}` : `Selecionar todos (${modulos.length})`}

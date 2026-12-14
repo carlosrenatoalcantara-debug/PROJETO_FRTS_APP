@@ -39,7 +39,7 @@ function Obra({ projetoId, execucao, onSalvo }) {
       setMsg({ ok: true, texto: 'Salvo.' }); onSalvo()
     } catch (e) { setMsg({ ok: false, texto: e.message }) } finally { setSalvando(false) }
   }
-  const campo = 'mt-0.5 rounded border border-brand-line px-2 py-1 text-sm'
+  const campo = 'mt-0.5 rounded border border-brand-muted px-2 py-1 text-sm'
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
       <div className="flex flex-col text-xs text-brand-muted">Início da obra
@@ -76,12 +76,12 @@ function Comissionar({ projetoId, ativo, onFeito, onFechar }) {
       <div className="flex flex-wrap items-end gap-2 text-xs" aria-label={`Comissionar ${ativo.codigo}`}>
         {MEDIDAS.map(([k, r]) => (
           <label key={k} className="flex flex-col text-brand-muted">{r}
-            <input inputMode="decimal" className="mt-0.5 w-20 rounded border border-brand-line px-2 py-1 text-sm" aria-label={r}
+            <input inputMode="decimal" className="mt-0.5 w-20 rounded border border-brand-muted px-2 py-1 text-sm" aria-label={r}
               value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} />
           </label>
         ))}
         <label className="flex min-w-[12rem] flex-1 flex-col text-brand-muted">Observação
-          <input className="mt-0.5 rounded border border-brand-line px-2 py-1 text-sm" value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observação da medição" />
+          <input className="mt-0.5 rounded border border-brand-muted px-2 py-1 text-sm" value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observação da medição" />
         </label>
         <button type="button" onClick={salvar} disabled={salvando} className="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {salvando ? 'Gravando…' : 'Gravar comissionamento'}

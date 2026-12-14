@@ -98,21 +98,21 @@ export default function FormNovaBeneficiaria({ beneficiaria = null, aoConcluir, 
           <span className="text-brand-muted">Conta contrato *</span>
           <input
             value={campos.contaContrato} onChange={set('contaContrato')} required
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           />
         </label>
         <label className="text-sm">
           <span className="text-brand-muted">Titular</span>
           <input
             value={campos.titular} onChange={set('titular')}
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           />
         </label>
         <label className="text-sm">
           <span className="text-brand-muted">Tipo de rateio *</span>
           <select
             value={campos.tipoRateio} onChange={set('tipoRateio')}
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           >
             <option value="percentual">percentual</option>
             <option value="kwh">kWh</option>
@@ -126,28 +126,28 @@ export default function FormNovaBeneficiaria({ beneficiaria = null, aoConcluir, 
             type="number" min="0" step="any" required
             max={campos.tipoRateio === 'percentual' ? 100 : undefined}
             value={campos.valor} onChange={set('valor')}
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           />
         </label>
         <label className="text-sm">
           <span className="text-brand-muted">CPF/CNPJ</span>
           <input
             value={campos.cpf_cnpj} onChange={set('cpf_cnpj')}
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           />
         </label>
         <label className="text-sm">
           <span className="text-brand-muted">Concessionária</span>
           <input
             value={campos.concessionaria} onChange={set('concessionaria')}
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           />
         </label>
         <label className="text-sm">
           <span className="text-brand-muted">Modalidade GD</span>
           <select
             value={campos.modalidade_gd} onChange={set('modalidade_gd')}
-            className="mt-1 w-full rounded border border-brand-line px-2 py-1"
+            className="mt-1 w-full rounded border border-brand-muted px-2 py-1"
           >
             <option value="">—</option>
             {/* O servidor devolve `{ id, label }` — o id é o valor persistido. */}

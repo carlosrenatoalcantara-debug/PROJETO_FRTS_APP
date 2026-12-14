@@ -182,7 +182,7 @@ export default function SecaoPreco() {
   const linhas = preco?.linhas ?? []
   const memoria = preco?.memoria ?? null
   const pctPolitica = politica?.pacote_pct ?? null
-  const entrada = 'mt-1 w-full rounded border border-brand-line px-2 py-1'
+  const entrada = 'mt-1 w-full rounded border border-brand-muted px-2 py-1'
 
   return (
     <section className="py-4">

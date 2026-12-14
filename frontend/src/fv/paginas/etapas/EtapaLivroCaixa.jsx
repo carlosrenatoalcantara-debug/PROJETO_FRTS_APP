@@ -37,7 +37,7 @@ function Cartao({ titulo, previsto, realizado, tom = 'slate', testid }) {
   )
 }
 
-const campo = 'rounded border border-brand-line bg-white px-1.5 py-1 text-xs text-brand-ink'
+const campo = 'rounded border border-brand-muted bg-white px-1.5 py-1 text-xs text-brand-ink'
 const rotuloCampo = 'flex flex-col gap-0.5 text-[11px] text-brand-muted'
 
 function FormRealizar({ l, ocupado, aoSalvar, aoFechar }) {
