@@ -14,6 +14,9 @@ import { painelDoCatalogo, inversorDoCatalogo } from '../catalogo'
  * Não entra no orçamento (o comercial edita só o arranjo novo).
  */
 
+/** Valores aceitos por `arranjos[].origem` no modelo ProjetoFV. */
+export const ORIGENS_VALIDAS = new Set(['original', 'ampliacao'])
+
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null)
 const fmt = (n, casas = 2) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas })
 
@@ -87,7 +90,9 @@ export default function SistemaExistente({ projeto, salvarEtapa = null, editavel
       const base = existentes[0] ?? {}
       const arranjo = {
         ...base, id: base.id ?? 'existente', rotulo: base.rotulo ?? 'Sistema existente', tipo: 'existente',
-        origem: base.origem ?? 'manual', somente_leitura: false,
+        // `origem` no banco só aceita 'original' | 'ampliacao' ('manual' derrubava o save inteiro).
+        // Usina de outra empresa = 'original'; quem diz que é existente é `tipo`.
+        origem: ORIGENS_VALIDAS.has(base.origem) ? base.origem : 'original', somente_leitura: false,
         paineis: rasc.paineis.map((p) => ({ ...p, quantidade: quantidade(p.quantidade) })),
         inversores: rasc.inversores.map((i) => ({ ...i, quantidade: quantidade(i.quantidade) })),
       }
