@@ -133,12 +133,21 @@ laranja padrão presente. `EmpresaContext` sem uma linha alterada.
 
 ## 6. Achados e limitações — leia esta parte
 
-**Não há captura do sistema rodando.** `preview_start` não lê o `launch.json`
-deste worktree, só o do projeto principal, que serviria o código errado, e subir
-dev server por outro caminho não é permitido aqui. A evidência visual que
-apresentei antes é a prévia das três opções, que é um mock — não uma captura do
-app. Build, testes e as medições acima são evidência real; a aparência final na
-tela, não. **Vale uma passada visual sua antes de qualquer merge.**
+**A conferência visual foi feita, e achou um defeito que build e teste não
+achavam.** O app subiu no worktree (frontend na 5174; backend na 5001 com
+`USE_MEMORY_STORAGE=true`, sem `.env` e sem tocar o Mongo). A tela de login
+estava em degradê **azul→laranja**: a Fase 4 trocou `text-`, `bg-` e `border-`,
+mas gradiente usa `from-`/`via-`/`to-`, que eu nunca havia substituído. Eram 12
+gradientes em 4 arquivos, corrigidos no commit `6fe4e6c7`.
+
+Isto é a lição do trabalho: a prova de preservação e os 2365 testes garantem que
+nada quebrou, mas **não garantem que a tela ficou certa**. Só olhar garante.
+
+**A conferência cobriu só duas telas.** O backend é fail-closed e recusa
+autenticar sem MongoDB — proteção deliberada, que removeu um bloco demo que
+concedia sessão de administrador sem banco. Não a contornei. Logo, só pude ver o
+que não exige login: **login e calculadora**. As telas internas — sidebar,
+header, tabelas, wizard FV, catálogo — **seguem sem conferência visual**.
 
 **Ganho de acessibilidade não planejado.** `text-slate-400` dá 2.8:1 sobre
 branco e reprovava em AA nos 413 lugares onde estava. Virou `brand-muted`
@@ -155,9 +164,34 @@ passam a se apoiar em fundo em vez de borda.
 **218 classes `slate` continuam no código**, nos tons sem equivalente declarado
 no site (`slate-200`, `400` e `700` como fundo, `300` em texto). Mesma razão.
 
-## 7. Pendências
+## 7. Achado fora do escopo: a página `/calculadora`
 
-- Passada visual nas telas principais, por você.
-- Decisão sobre a borda de campo (item acima).
-- Eventual token de borda forte no site, se a decisão for essa.
+Encontrada ao procurar uma tela que abrisse sem login. **Nenhum link do sistema
+aponta para ela** — não está em menu, sidebar nem botão. Mas não é código morto:
+
+```
+/calculadora (pública, sem login)  →  POST /api/calculadora
+  →  backend/src/routes/calculadora.js  →  new Lead(...).save()  →  MongoDB
+```
+
+`server.js:168` tem uma proteção feita sob medida para ela: corpo de até 10 KB
+lido antes do parser de 50 MB, anti-DoS, porque a rota é pública e sem
+autenticação — parte do hardening de rotas de cálculo de 13/12/2026.
+
+Ela não aparece na navegação porque não é tela interna: é landing pública para
+cliente, como a proposta e a cotação públicas. Antes de qualquer remoção é
+preciso saber se o site institucional linka para ela e se ainda chegam leads
+pela tabela `leads`. Se as duas respostas forem não, a remoção limpa leva a
+página, a rota e o modelo `Lead` — não só o arquivo.
+
+## 8. Pendências
+
+- **Conferência visual das telas internas** — bloqueada por login; precisa de
+  MongoDB ou de você olhando.
+- Decisão sobre a borda de campo (seção 6).
+- Decisão sobre a `/calculadora` (seção 7).
+- Painéis informativos seguem no azul do Tailwind. O site declara um
+  `sky` (`#e4f5f8`) que poderia servir de base para uma família "informação"
+  institucional — mas faltam tons de borda e texto, e inventá-los é proibido
+  pelo pacote. Fica para decisão.
 - Nada foi enviado: `git push` segue pendente de sua autorização.
