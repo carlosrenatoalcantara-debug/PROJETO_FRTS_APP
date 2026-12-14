@@ -139,6 +139,7 @@ async function _folha(req) {
   // Proteção CA: a MESMA do unifilar do projeto (saída do inversor, ou soma dos
   // micros da fase mais carregada, + 5 % → disjuntor padrão). Best-effort.
   let protecaoCa = null
+  let protecaoCc = null
   try {
     const refMod = projeto?.equipamentos?.paineis?.[0]?.equipamento_id
     const moduloCatalogo = refMod && mongoose.Types.ObjectId.isValid(refMod) ? await Equipamento.findById(refMod).lean() : null
@@ -147,9 +148,10 @@ async function _folha(req) {
     const e = u?.especificacoes
     const disj = Number(e?.disjuntor_ac_a)
     if (Number.isFinite(disj) && disj > 0) protecaoCa = { disjuntor_a: disj, corrente_a: Number(e?.corrente_ac_a) || null }
+    protecaoCc = { tipo: e?.protecao_cc ?? null, fusivel_a: Number(e?.fusivel_string_a) || null }
   } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
-    composicao, composicaoExistente, catalogoInversores, protecaoCa, areaModulosM2 })
+    composicao, composicaoExistente, catalogoInversores, protecaoCa, protecaoCc, areaModulosM2 })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null
   if (pedido && !pedido.atendido_em && !montada.bloqueios.some((b) => pedido.codigos?.includes(b.codigo))) {

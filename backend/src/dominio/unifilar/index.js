@@ -318,6 +318,8 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
       dps: protecaoCC === 'integrada' && modelo.protecoes.dps
         ? { ...modelo.protecoes.dps, modelo: 'Integrado ao inversor' } : modelo.protecoes.dps,
       protecao_cc: protecaoCC,
+      // Fusível gPV por string (NBR 16690), quando exigido — é a "corrente de proteção CC" da string box.
+      fusivel_string_a: Number(modelo.protecoes?.fusivelString?.corrente_a) > 0 ? Number(modelo.protecoes.fusivelString.corrente_a) : null,
       corrente_ac_origem: modelo.corrente_ac_origem,
       // Avisos sem bloqueio (ex.: NOCT não cadastrado), com o link de edição.
       avisos: (modelo.avisos ?? []).map((a) => ({ ...a,

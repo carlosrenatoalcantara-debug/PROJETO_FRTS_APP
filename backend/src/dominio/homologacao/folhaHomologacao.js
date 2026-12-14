@@ -340,7 +340,7 @@ function camposEquipamentos(comp, prefixo, grupo) {
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null, areaModulosM2 = null } = {}) {
+export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null, protecaoCc = null, areaModulosM2 = null } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -401,7 +401,13 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const disjProjeto = num(protecaoCa?.disjuntor_a)
   const disjCa = disjProjeto ?? (inversores.length === 1 && Number(inversores[0].quantidade ?? 1) === 1
     ? disjuntorCaSugerido({ potenciaKw: inversores[0].potencia_kw, fases: fasesInv, correnteSaidaA: cat0?.corrente_ac_saida }) : null)
-  const correnteCc = num(cat0?.corrente_max_por_mppt)
+  // Proteção CC (portal: "Corrente proteção CC") = corrente do DISPOSITIVO que protege o lado CC.
+  // String box com fusível gPV → a do fusível (unifilar). Integrada ao inversor → limite por MPPT do
+  // cadastro (nunca a soma dos MPPTs).
+  const tipoCc = tem('protecao_cc_tipo') ? dados.protecao_cc_tipo
+    : (projeto?.unifilar_opcoes?.protecao_cc === 'string_box' ? 'string_box' : 'integrada')
+  const fusivelCc = tipoCc === 'string_box' ? num(protecaoCc?.fusivel_a) : null
+  const correnteCc = fusivelCc ?? num(cat0?.corrente_max_por_mppt)
   const opcao = (lista, chave) => lista.find((o) => o.chave === chave)?.rotulo ?? null
   const sim = (b) => (b === true ? 'Sim' : b === false ? 'Não' : null)
 

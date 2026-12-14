@@ -230,6 +230,17 @@ ok(formatarDocumento('52998224725') === '529.982.247-25' && formatarDocumento('1
   const fc = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova' }, composicao: comp,
     catalogoInversores: { e1: { corrente_max_por_mppt: 16, corrente_ac_saida: 30 } } })
   ok(campo(fc, 'protecao_cc_a').valor === '16' && campo(fc, 'protecao_cc_a').acao === 'conferir', 'corrente CC do cadastro do inversor (16 A)')
+  // Portal: "Corrente proteção CC" = do DISPOSITIVO. String box com fusível → o fusível; nunca a soma dos MPPTs.
+  const cat16 = { e1: { corrente_max_por_mppt: 16, corrente_max_entrada: 48, corrente_ac_saida: 30 } }
+  const sb = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova', protecao_cc_tipo: 'string_box' }, composicao: comp,
+    catalogoInversores: cat16, protecaoCc: { tipo: 'string_box', fusivel_a: 15 } })
+  ok(campo(sb, 'protecao_cc_a').valor === '15', `string box com fusível gPV: corrente do fusível (${campo(sb, 'protecao_cc_a').valor})`)
+  const sbSem = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova', protecao_cc_tipo: 'string_box' }, composicao: comp,
+    catalogoInversores: cat16, protecaoCc: { tipo: 'string_box', fusivel_a: null } })
+  ok(campo(sbSem, 'protecao_cc_a').valor === '16', 'string box sem fusível (dispensado): limite por MPPT')
+  const integ = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'ligacao_nova' }, composicao: comp,
+    catalogoInversores: cat16, protecaoCc: { tipo: 'integrada', fusivel_a: 15 } })
+  ok(campo(integ, 'protecao_cc_a').valor === '16', 'integrada: limite por MPPT (16), não a soma (48) nem o fusível')
   ok(campo(fc, 'protecao_ca_a').valor === '32', 'disjuntor CA pela corrente de saída do cadastro: 30 A + 5 % = 31,5 → 32 A')
   const pr = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'lista_compensacao' }, beneficiarias: [
     { contaContrato: '7002', tipoRateio: 'prioridade', valor: 2 }, { contaContrato: '7001', tipoRateio: 'prioridade', valor: 1 }] })
