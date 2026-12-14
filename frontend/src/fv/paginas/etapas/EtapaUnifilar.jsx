@@ -4,6 +4,7 @@ import { useContrato } from '../../providers/ContratoProvider'
 import BotaoAcao from '../../componentes/BotaoAcao'
 import { useParams } from 'react-router-dom'
 import BotaoSafira from '../../../components/equipamentos/BotaoSafira'
+import { salvarNaPastaDoCliente } from '../../utils/pastaClienteOneDrive'
 
 /** Rótulos legíveis dos campos que o servidor nomeia em `proveniencia`/`lacunas`. */
 const CAMPO = {
@@ -77,6 +78,15 @@ export default function EtapaUnifilar() {
 
   const mostrandoSnapshot = exibindo === 'snapshot' && temSnapshot
   const svgExibido = mostrandoSnapshot ? snapshot.svg : svg
+  const [salvoEm, setSalvoEm] = useState(null)
+  const [erroSalvar, setErroSalvar] = useState(null)
+  async function salvarNaPasta() {
+    setErroSalvar(null)
+    try {
+      const nome = mostrandoSnapshot ? 'Unifilar (congelado).svg' : 'Unifilar.svg'
+      setSalvoEm(await salvarNaPastaDoCliente(projetoId, nome, new Blob([svgExibido], { type: 'image/svg+xml' })))
+    } catch (e) { if (e?.name !== 'AbortError') setErroSalvar(e.message) }
+  }
 
   return (
     <section className="mx-auto max-w-5xl p-6">
@@ -101,8 +111,12 @@ export default function EtapaUnifilar() {
           )}
           <BotaoSafira projetoId={projetoId} />
           <BotaoAcao onAcao={gerar}>Regerar</BotaoAcao>
+          {svgExibido && <BotaoAcao onAcao={salvarNaPasta} variante="secundario">Salvar na pasta do cliente</BotaoAcao>}
         </div>
       </header>
+
+      {salvoEm && <p className="mt-2 text-sm text-emerald-700" role="status">Salvo em {salvoEm}</p>}
+      {erroSalvar && <p className="mt-2 text-sm text-red-600" role="alert">{erroSalvar}</p>}
 
       {/* ── Fonte exibida: atual × snapshot ─────────────────────────────────── */}
       {temSnapshot && (
