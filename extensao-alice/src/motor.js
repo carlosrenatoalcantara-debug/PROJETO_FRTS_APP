@@ -1,0 +1,145 @@
+/**
+ * Alice — motor de preenchimento do portal da concessionária (2026-12-14).
+ *
+ * Recebe a FOLHA do sistema (blocos/campos com `portal_id`) e preenche o Passo 1 do formulário.
+ * Regras aprendidas no portal Cosern (docs/homologacao/COSERN_FORMULARIO_GD.md):
+ *   • o portal é JSF: cada alteração re-renderiza o formulário → sempre reler o elemento pelo id;
+ *   • campos com ação "portal" (endereço, classe, carga, coordenadas…) o portal traz da UC: NÃO digitar;
+ *   • lista de modelos depende do fabricante e demora a carregar: esperar e ler de volta;
+ *   • "Voltar e alterar" corrompe campos: reconferir tudo depois (verificar());
+ *   • NUNCA clica em Validar Dados (cria pedido real) nem aceita atestação: isso é do operador.
+ * Script clássico (sem import): roda como content script e em testes (CommonJS).
+ */
+(function (raiz) {
+  const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9,.]+/g, ' ').trim()
+
+  /** Folha → itens de preenchimento, na ordem do portal. Puro (testável sem DOM). */
+  function itensDaFolha(folha) {
+    const itens = []
+    const add = (campo, parte = null) => {
+      const id = parte ? parte.portal_id : campo.portal_id
+      if (!id) return
+      const valor = parte ? parte.valor : campo.valor
+      itens.push({ chave: parte ? `${campo.chave}.${parte.rotulo}` : campo.chave, id, valor: valor ?? null,
+        acao: campo.acao, escopo: parte ? 'linha' : (campo.portal_escopo ?? null), alternativas: campo.alternativas ?? [] })
+    }
+    for (const b of folha?.blocos ?? []) {
+      for (const c of b.campos ?? []) {
+        if (c.partes?.length) c.partes.forEach((p) => add(c, p))
+        else add(c)
+      }
+    }
+    return itens
+  }
+
+  /** O que é para digitar (sem valor e que o portal não traz) e o que o portal traz sozinho. */
+  function classificar(itens) {
+    const digitar = []; const portal = []; const preencher = []
+    for (const i of itens) {
+      if (i.acao === 'portal') portal.push(i)
+      else if (i.valor === null || i.valor === '') digitar.push(i)
+      else preencher.push(i)
+    }
+    return { preencher, digitar, portal }
+  }
+
+  const todos = (doc) => [...doc.querySelectorAll('input,select,textarea')]
+  /** Reencontra o elemento a cada uso (o JSF o troca). Linhas de equipamento têm prefixo dinâmico. */
+  function achar(doc, id) {
+    return doc.getElementById(`solicitacao:${id}`) ?? todos(doc).find((e) => e.id.endsWith(`:${id}`)) ?? null
+  }
+  const dispara = (el, tipos) => tipos.forEach((t) => el.dispatchEvent(new (el.ownerDocument.defaultView.Event)(t, { bubbles: true })))
+
+  function opcaoPorTexto(sel, texto) {
+    const alvo = norm(texto)
+    const num = /^(\d+)\s*\./.exec(String(texto))   // motivo: "2. Modificação…" × "2.Modificação…"
+    const ops = [...sel.options]
+    return ops.find((o) => norm(o.text) === alvo)
+      ?? (num ? ops.find((o) => new RegExp(`^${num[1]}\\s*\\.`).test(o.text.trim())) : null)
+      ?? ops.find((o) => o.value && norm(o.value) === alvo) ?? null
+  }
+
+  /** Grupo de rádio do PrimeFaces (`id:0`, `id:1`…): escolhe pelo texto do <label>. */
+  function marcarRadio(doc, id, texto) {
+    const alvo = norm(texto)
+    for (let i = 0; i < 12; i++) {
+      const r = doc.getElementById(`solicitacao:${id}:${i}`)
+      if (!r) break
+      const lab = doc.querySelector(`label[for="${r.id}"]`)?.textContent ?? r.value
+      if (norm(lab) === alvo) { r.click(); dispara(r, ['change']); return true }
+    }
+    return false
+  }
+
+  async function preencherUm(doc, item, { esperar }) {
+    const { id, valor } = item
+    if (marcarRadioSeGrupo(doc, id, valor)) { await esperar(); return 'ok' }
+    const el = achar(doc, id)
+    if (!el) return 'ausente'
+    if (el.readOnly || el.disabled) return 'travado'
+    if (el.tagName === 'SELECT') {
+      const op = opcaoPorTexto(el, valor)
+      if (!op) return 'sem_opcao'
+      el.value = op.value; dispara(el, ['change'])
+    } else {
+      el.focus?.(); el.value = String(valor); dispara(el, ['input', 'change', 'blur'])
+    }
+    await esperar()
+    return 'ok'
+  }
+  function marcarRadioSeGrupo(doc, id, valor) {
+    if (!doc.getElementById(`solicitacao:${id}:0`)) return false
+    return marcarRadio(doc, id, valor)
+  }
+
+  /** Espera o select de modelos carregar depois de escolher o fabricante (lista vem por ajax). */
+  async function esperarOpcoes(doc, id, { esperar, tentativas = 20 }) {
+    for (let t = 0; t < tentativas; t++) {
+      const el = achar(doc, id)
+      if (el && el.options && el.options.length > 1) return true
+      await esperar(400)
+    }
+    return false
+  }
+
+  /**
+   * Preenche. `esperar(ms)` é injetado (teste: instantâneo; portal: setTimeout).
+   * Para na primeira falha estrutural de fabricante/modelo? Não: registra e segue; o operador vê o relatório.
+   */
+  async function preencher(doc, folha, { esperar = (ms = 1200) => new Promise((r) => setTimeout(r, ms)), aoProgredir = () => {} } = {}) {
+    const { preencher: lista, digitar, portal } = classificar(itensDaFolha(folha))
+    const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave) }
+    for (const item of lista) {
+      const r = await preencherUm(doc, item, { esperar })
+      if (r === 'ok') relatorio.feitos.push(item.chave)
+      else relatorio.falhas.push({ chave: item.chave, motivo: r, valor: item.valor })
+      // Fabricante muda a lista de modelos: esperar o ajax antes do próximo.
+      if (/fabricante/.test(item.id) && r === 'ok') {
+        const modelo = item.id.replace('fabricante', 'modelo')
+        await esperarOpcoes(doc, modelo, { esperar })
+      }
+      aoProgredir(item, r)
+    }
+    return relatorio
+  }
+
+  /** Lê de volta e compara com a folha (o portal às vezes devolve valor diferente do digitado). */
+  function verificar(doc, folha) {
+    const { preencher: lista } = classificar(itensDaFolha(folha))
+    const divergencias = []
+    for (const i of lista) {
+      const el = achar(doc, i.id)
+      if (!el) continue
+      const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
+      if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
+      if (norm(atual) !== norm(i.valor) && !(/^\d+\./.test(String(i.valor)) && norm(atual).startsWith(norm(i.valor).slice(0, 2)))) {
+        divergencias.push({ chave: i.chave, esperado: i.valor, lido: atual })
+      }
+    }
+    return divergencias
+  }
+
+  const api = { itensDaFolha, classificar, preencher, verificar, achar, norm }
+  if (typeof module !== 'undefined' && module.exports) module.exports = api
+  else raiz.AliceMotor = api
+})(typeof globalThis !== 'undefined' ? globalThis : this)
