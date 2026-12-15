@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { avaliarRedeCA } from '@fortesolar/fv-shared/engenharia/rede-ca'
 import { resolverTensaoRede } from '../../../utils/tensaoRede'
 import IconeEstrutura from '../../componentes/IconeEstrutura'
+import SinalDetalhe from '../../componentes/SinalDetalhe'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { listarCatalogo } from '../../api/agregadosFvApi'
 import SistemaExistente from '../../componentes/SistemaExistente'
@@ -396,6 +397,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       : a?.status === STATUS_SUGESTAO.SEM_DADOS ? '⚠ não avaliado: '
         : semRessalvas(a) ? '✓ ' : '⚠ com ressalva: ')
 
+  const avaliacaoBloqueia = (a) => a?.status === STATUS_SUGESTAO.SEM_SOLUCAO || a?.status === 'tecnologia'
+  const avaliacaoOk = (a) => !avaliacaoBloqueia(a) && a?.status !== STATUS_SUGESTAO.SEM_DADOS && semRessalvas(a)
+
   const linhaQtd = (valor, aoMudar, rotuloAria) => (
     <input
       aria-label={rotuloAria} type="number" min="1" step="1"
@@ -447,10 +451,10 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── INVERSORES ────────────────────────────────────────────────────── */}
-      <div className="grid items-start gap-x-8 lg:grid-cols-2">
-<div>
-<h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
-            <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+      <div className="grid items-start gap-x-8 xl:grid-cols-2">
+      <div>
+      <h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
+      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
         <label className="text-sm">
           <span className="block text-slate-600">Marca do inversor</span>
           <select
@@ -469,12 +473,12 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             ))}
           </select>
         </label>
-        <label className="text-sm">
+        <label className="min-w-[15rem] flex-1 text-sm">
           <span className="block text-slate-600">Modelo</span>
           <select
             aria-label="Inversor" disabled={catalogoCarregando || novoInversor.marca === ''}
             value={novoInversor.id} onChange={(e) => setNovoInversor({ ...novoInversor, id: e.target.value })}
-            className="mt-1 w-60 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-full rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
           >
             <option value="">
               {novoInversor.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
@@ -502,7 +506,6 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         )}
       </div>
 
-      
       <table className="mt-3 w-full text-sm">
         <tbody>
           {atual.inversores.length === 0 && (
@@ -517,7 +520,13 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
                     ? 'potência não informada' : `${inv.potencia_kw} kW`}
                   {inv.tipo ? ` · ${inv.tipo}` : ''}
                 </span>
-                {avaliacaoLinha[i] && (
+                {avaliacaoLinha[i] && !avaliacaoOk(avaliacaoLinha[i]) && (
+                  <SinalDetalhe id={`aviso-inversor-${i}`} cor={corAvaliacao(avaliacaoLinha[i])}
+                    sinal={iconeAvaliacao(avaliacaoLinha[i]).slice(0, 1)}
+                    rotulo={avaliacaoBloqueia(avaliacaoLinha[i]) ? 'incompatível' : null}
+                    descricao={<>{iconeAvaliacao(avaliacaoLinha[i])}{textoAvaliacao(avaliacaoLinha[i])}</>} />
+                )}
+                {avaliacaoLinha[i] && avaliacaoOk(avaliacaoLinha[i]) && (
                   <span className={`block text-xs ${corAvaliacao(avaliacaoLinha[i])}`}>
                     {iconeAvaliacao(avaliacaoLinha[i])}{textoAvaliacao(avaliacaoLinha[i])}
                   </span>
@@ -545,9 +554,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
 
       {/* ── MÓDULOS ───────────────────────────────────────────────────────── */}
       </div>
-<div>
-<h3 className="mt-6 text-sm font-semibold text-slate-900">Módulos</h3>
-            <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+      <div>
+      <h3 className="mt-6 text-sm font-semibold text-slate-900">Módulos</h3>
+      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
         <label className="text-sm">
           <span className="block text-slate-600">Marca do módulo</span>
           <select
@@ -564,12 +573,12 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             ))}
           </select>
         </label>
-        <label className="text-sm">
+        <label className="min-w-[15rem] flex-1 text-sm">
           <span className="block text-slate-600">Modelo</span>
           <select
             aria-label="Módulo" disabled={catalogoCarregando || novoModulo.marca === ''}
             value={novoModulo.id} onChange={(e) => setNovoModulo({ ...novoModulo, id: e.target.value })}
-            className="mt-1 w-60 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-full rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
           >
             <option value="">
               {novoModulo.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
@@ -592,7 +601,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         >
           Adicionar módulo
         </button>
-      
+      </div>
+
       <table className="mt-3 w-full text-sm">
         <tbody>
           {atual.paineis.length === 0 && (
@@ -616,9 +626,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           ))}
         </tbody>
       </table>
-</div>
-</div>
-</div>
+      </div>
+      </div>
 
       {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
       <div className="grid items-start gap-x-8 xl:grid-cols-2">
