@@ -411,11 +411,11 @@ Aterramento:
 9. CABEAMENTO E CONDUTOS
 ────────────────────────────────────────────────────────────────────────────
 Lado DC:
-  - Condutor DC: Cobre isolado, seção conforme queda de tensão <3%
+  - Condutor DC: Cobre isolado, seção conforme memorial de cálculo (capacidade de corrente e queda de tensão)
   - Conduto: Eletroduto flexível ou rígido, classe de proteção conforme ambiente
 
 Lado AC:
-  - Condutor AC: Cobre isolado, seção conforme queda de tensão <1%
+  - Condutor AC: Cobre isolado, seção conforme memorial de cálculo (NBR 5410: queda máx. 4% no circuito terminal)
   - Conduto: Eletroduto rígido, classe de proteção IP65 (ou superior)
 
 10. NORMAS E REGULAMENTAÇÕES APLICÁVEIS

@@ -356,7 +356,7 @@ function secaoNotas(M, W_UTIL, potencia_kw, calculos) {
     `Disjuntor ${calculos?.disjuntor_a || '—'}A Curva C, capacidade mínima 6kA.`,
     `DR ${calculos?.dr_ma || '—'}mA Tipo A, obrigatório NBR 5410.`,
     `Cabo ${calculos?.bitola_cabo_mm2 || '—'}mm² Cu 0,6/1kV (F+N+T por condutor).`,
-    `Queda de tensão: ${calculos?.queda_tensao_pct?.toFixed(2) || '—'}% (limite NBR 5410: 3%).`,
+    `Queda de tensão: ${calculos?.queda_tensao_pct?.toFixed(2) || '—'}% (limite de projeto 3%; NBR 5410: máx. 4% no circuito terminal).`,
     'String Box com DPS Tipo 2 (Classe II) obrigatório.',
     'Aterramento TN-S, resistência ≤ 10 Ω.',
     `Demanda adicional: +${potencia_kw || '—'} kW — verificar disjuntor geral.`,

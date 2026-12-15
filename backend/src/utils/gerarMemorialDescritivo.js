@@ -591,10 +591,11 @@ export function desenharMemorialDescritivo(doc, projetoOriginal, clienteOriginal
   }
 
   subitem('3.3. Verificação da Queda de Tensão (dV)')
-  par(`Considerando a resistividade do cobre rho = 0,0179 Ohm.mm²/m: dV (%) = [(rho x L x Ib) / S] / V x 100. `
-    + `dV (%) = [(0,0179 x ${distancia} x ${fmt(calc.corrente_projeto_a, 2)}) / ${fmt(calc.bitola_cabo_mm2, 1)}] / ${carregador.tensao_entrada_v || 220} x 100 = ${fmt(calc.queda_tensao_pct, 2)}%. `
-    + `Conclusão: a queda de tensão calculada fica ${Number(calc.queda_tensao_pct) <= 3 ? 'dentro' : 'ACIMA'} do limite de 3% exigido pela NBR 5410 `
-    + `para circuitos terminais, ${Number(calc.queda_tensao_pct) <= 3 ? 'validando' : 'exigindo revisão de'} a bitola adotada para os ${distancia} metros do percurso.`)
+  par(`Considerando a resistividade do cobre na temperatura máxima do condutor (PVC 70 °C) rho = 0,0206 Ohm.mm²/m `
+    + `e o fator do circuito k = ${ehTri ? '1,732 (trifásico)' : '2 (monofásico, ida e volta)'}: dV (%) = [(k x rho x L x Ib) / S] / V x 100. `
+    + `dV (%) = [(${ehTri ? '1,732' : '2'} x 0,0206 x ${distancia} x ${fmt(calc.corrente_projeto_a, 2)}) / ${fmt(calc.bitola_cabo_mm2, 1)}] / ${carregador.tensao_entrada_v || 220} x 100 = ${fmt(calc.queda_tensao_pct, 2)}%. `
+    + `Conclusão: a queda de tensão calculada fica ${Number(calc.queda_tensao_pct) <= 3 ? 'dentro' : 'ACIMA'} do limite de projeto de 3%, `
+    + `mais restritivo que o máximo de 4% da NBR 5410 (6.2.7) para circuitos terminais, ${Number(calc.queda_tensao_pct) <= 3 ? 'validando' : 'exigindo revisão de'} a bitola adotada para os ${distancia} metros do percurso.`)
 
   // ── 4. Especificação dos componentes (tabela compacta) ──────────────────
   // BUG-021.2/3/4: TUDO nesta seção vem da ESPECIFICAÇÃO EXECUTIVA — os mesmos valores
