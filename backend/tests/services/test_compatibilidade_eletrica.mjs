@@ -157,8 +157,9 @@ ok('calculos.vmpp_corrigido_quente < vmpp_STC (calor reduz Vmpp)',
   r1.calculos.vmpp_corrigido_quente < MODULO.vmpp,
   `Esperado < ${MODULO.vmpp}, obtido: ${r1.calculos.vmpp_corrigido_quente}`)
 
-ok('calculos.isc_total === 13.92 A (1 string, corrente do módulo)',
-  aprox(r1.calculos.isc_total, 13.92, 0.01))
+ok('calculos.isc_total === 17.40 A (13.92 × 1 × 1,25 — corrente de projeto NBR 16690)',
+  aprox(r1.calculos.isc_total, 17.40, 0.01),
+  `Obtido: ${r1.calculos.isc_total}`)
 
 ok('calculos.impp_total === 13.04 A',
   aprox(r1.calculos.impp_total, 13.04, 0.01))
@@ -270,15 +271,20 @@ ok('Voc não excede (problema só é o MPPT_min, não sobretensão)',
 // SUITE 4 — CORRENTE ISC EXCEDIDA
 // Arranjo: 18 módulos × 3 strings paralelas | Natal-RN
 //
-// Pré-cálculo:
-//   Isc_total = 13.92 A × 3 = 41.76 A >> 18 A (corrente_max_mppt) ❌
+// Pré-cálculo (motor atual):
+//   isc_operacao = 13.92 A × 3 = 41.76 A > 25 A (corrente_isc_max declarada) ❌
+//   isc_total    = 41.76 × 1,25 = 52.20 A (corrente de projeto NBR 16690)
+//   Sem corrente_isc_max declarada o critério de curto fica "não avaliado".
 // ═════════════════════════════════════════════════════════════════════════════
 
 suite('SUITE 4 — Corrente Isc excedida (18 módulos × 3 strings paralelas, Natal-RN)')
 
+/** Mesmo inversor, com limite de curto-circuito declarado pelo fabricante. */
+const INVERSOR_ISC = { ...INVERSOR, corrente_isc_max_mppt: 25 }
+
 const r4 = analisarCompatibilidade({
   dados_eletricos_modulo:   MODULO,
-  dados_eletricos_inversor: INVERSOR,
+  dados_eletricos_inversor: INVERSOR_ISC,
   arranjo_proposto: { quantidade_modulos_por_string: 18, quantidade_strings_paralelo: 3 },
   dados_climaticos_regiao:  CLIMA_NATAL,
 })
@@ -290,18 +296,31 @@ ok('erro CORRENTE_ISC_EXCEDIDA presente',
   temErro(r4, 'CORRENTE_ISC_EXCEDIDA'),
   `Erros: ${r4.erros.map(e => e.codigo).join(', ')}`)
 
-ok('isc_total ≈ 41.76 A (13.92 × 3)',
-  aprox(r4.calculos.isc_total, 41.76, 0.05),
+ok('isc_total ≈ 52.20 A (13.92 × 3 × 1,25)',
+  aprox(r4.calculos.isc_total, 52.20, 0.05),
   `Obtido: ${r4.calculos.isc_total}`)
+
+ok('isc_operacao ≈ 41.76 A registrado no erro (13.92 × 3)',
+  aprox(r4.erros.find(e => e.codigo === 'CORRENTE_ISC_EXCEDIDA')?.valores?.isc_operacao, 41.76, 0.05))
 
 ok('isc_total > corrente_max_mppt (18 A)',
   r4.calculos.isc_total > INVERSOR.corrente_max_mppt)
 
-ok('excesso_a ≈ 23.76 A acima do limite',
+ok('excesso_a ≈ 16.76 A acima do limite de curto (41.76 − 25)',
   aprox(
     r4.erros.find(e => e.codigo === 'CORRENTE_ISC_EXCEDIDA')?.valores?.excesso_a,
-    23.76, 0.1
+    16.76, 0.1
   ))
+
+const r4sem = analisarCompatibilidade({
+  dados_eletricos_modulo:   MODULO,
+  dados_eletricos_inversor: INVERSOR,
+  arranjo_proposto: { quantidade_modulos_por_string: 18, quantidade_strings_paralelo: 3 },
+  dados_climaticos_regiao:  CLIMA_NATAL,
+})
+
+ok('sem corrente_isc_max declarada, CORRENTE_ISC_EXCEDIDA não é emitido (critério não avaliado)',
+  naoTemErro(r4sem, 'CORRENTE_ISC_EXCEDIDA'))
 
 ok('strings_paralelo === 3 registrado no erro',
   r4.erros.find(e => e.codigo === 'CORRENTE_ISC_EXCEDIDA')?.valores?.strings_paralelo === 3)
@@ -321,7 +340,7 @@ suite('SUITE 5 — Oversizing exagerado (18 módulos × 4 strings, 39.24/12 = 3.
 
 const r5 = analisarCompatibilidade({
   dados_eletricos_modulo:   MODULO,
-  dados_eletricos_inversor: INVERSOR,
+  dados_eletricos_inversor: INVERSOR_ISC,
   arranjo_proposto: { quantidade_modulos_por_string: 18, quantidade_strings_paralelo: 4 },
   dados_climaticos_regiao:  CLIMA_NATAL,
 })
@@ -344,9 +363,9 @@ ok('potencia_cc_total ≈ 39.24 kWp',
 ok('total_modulos === 72',
   r5.calculos.total_modulos === 72)
 
-ok('CORRENTE_ISC_EXCEDIDA também presente (55.68 A > 18 A)',
+ok('CORRENTE_ISC_EXCEDIDA também presente (55.68 A > 25 A)',
   temErro(r5, 'CORRENTE_ISC_EXCEDIDA'),
-  'Esperado: 13.92 × 4 = 55.68 A > 18 A')
+  'Esperado: 13.92 × 4 = 55.68 A > 25 A (corrente_isc_max declarada)')
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SUITE 6 — FALLBACK CLIMÁTICO

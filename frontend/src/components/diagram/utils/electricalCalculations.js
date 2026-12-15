@@ -137,7 +137,7 @@ export function calcularBitola(corrente_a, comprimento_m, tensao_v = 380) {
 
 /**
  * Calcular queda de tensão
- * Fórmula: V = 2 × R × L × I / 1000, onde R = 0.0179 Ω·mm²/m para cobre @ 70°C
+ * Fórmula: V = 2 × R × L × I / 1000, onde R = 0.0206 Ω·mm²/m (cobre, PVC 70 °C)
  * @param {number} corrente_a - Corrente em A
  * @param {number} comprimento_m - Comprimento em m
  * @param {number} bitola_mm2 - Bitola em mm²
@@ -145,7 +145,7 @@ export function calcularBitola(corrente_a, comprimento_m, tensao_v = 380) {
  * @returns {number} Queda de tensão em percentual (0-100)
  */
 export function calcularQuedaTensao(corrente_a, comprimento_m, bitola_mm2, tensao_v) {
-  const resistividade = 0.0179; // Ω·mm²/m para cobre @ 70°C
+  const resistividade = 0.0206; // Ω·mm²/m — cobre na temperatura máxima do PVC (70 °C)
   const queda_tensao_v = (2 * resistividade * comprimento_m * corrente_a) / bitola_mm2;
   return (queda_tensao_v / tensao_v) * 100;
 }

@@ -596,7 +596,7 @@ export default function InteractiveDiagram({
 
     if (selectedNodeData.tipo === 'cabo' && cableNode) {
       const { bitola_mm2, comprimento_m } = selectedNodeData;
-      const queda = (2 * 0.0179 * comprimento_m * (gridNode?.data.corrente_projeto_a || 32.5)) / bitola_mm2;
+      const queda = (2 * 0.0206 * comprimento_m * (gridNode?.data.corrente_projeto_a || 32.5)) / bitola_mm2;
       const quedaPct = (queda / (gridNode?.data.tensao === '220V' ? 220 : 380)) * 100;
 
       if (quedaPct > 3) {

@@ -76,19 +76,22 @@ export function calcularParametrosNBR5410({
     }
   }
 
-  // Verificação da queda de tensão (ΔU = ρ × L × I / S)
-  // ρ cobre 70°C = 0,0179 Ω·mm²/m · limite NBR 5410: 3% circuito terminal
-  const resistividade = 0.0179
-  let queda_tensao_v = (resistividade * comprimento_cabo_m * corrente_projeto_a) / bitola_cabo_mm2
+  // Verificação da queda de tensão: ΔU = k_f · ρ · L · Ib / S
+  // k_f = 2 (monofásico: ida e volta) ou √3 (trifásico); ρ do cobre na temperatura
+  // máxima do condutor PVC 70 °C = 0,0206 Ω·mm²/m. Limite de PROJETO 3% — mais
+  // restritivo que o máximo da NBR 5410 (4% no circuito terminal, 6.2.7).
+  const resistividade = 0.0206
+  const fator_circuito = Number(numero_fases) === 3 ? Math.sqrt(3) : 2
+  const quedaV = (S) => (fator_circuito * resistividade * comprimento_cabo_m * corrente_projeto_a) / S
+  let queda_tensao_v = quedaV(bitola_cabo_mm2)
   let queda_tensao_pct = (queda_tensao_v / tensao_entrada_v) * 100
 
-  // Se queda > 3%, aumentar bitola até atender o limite
+  // Se queda > 3%, aumentar bitola até atender o limite (só sobe seção)
   if (queda_tensao_pct > 3) {
     for (const cabo of tabelaCobre) {
-      const qt = (resistividade * comprimento_cabo_m * corrente_projeto_a) / cabo.bitola
-      if ((qt / tensao_entrada_v) * 100 <= 3) {
+      if (cabo.bitola > bitola_cabo_mm2 && (quedaV(cabo.bitola) / tensao_entrada_v) * 100 <= 3) {
         bitola_cabo_mm2 = cabo.bitola
-        queda_tensao_v = (resistividade * comprimento_cabo_m * corrente_projeto_a) / bitola_cabo_mm2
+        queda_tensao_v = quedaV(bitola_cabo_mm2)
         queda_tensao_pct = (queda_tensao_v / tensao_entrada_v) * 100
         break
       }
@@ -117,18 +120,28 @@ export function calcularParametrosNBR5410({
   const disjuntor_a = disjuntores_normalizados[idx_disjuntor]
 
   // Capacidade do cabo selecionado (Iz) para verificação Ib ≤ In ≤ Iz
+  // Carga contínua (EV): o cabo nunca fica abaixo do disjuntor (In ≤ Iz). Só sobe seção.
+  for (const cabo of tabelaCobre) {
+    if (cabo.bitola > bitola_cabo_mm2 && (tabelaCobre.find(x => x.bitola === bitola_cabo_mm2)?.capacidade_a || 0) < disjuntor_a) {
+      bitola_cabo_mm2 = cabo.bitola
+      queda_tensao_v = quedaV(bitola_cabo_mm2)
+      queda_tensao_pct = (queda_tensao_v / tensao_entrada_v) * 100
+    }
+  }
   const capacidade_cabo_a = tabelaCobre.find(c => c.bitola === bitola_cabo_mm2)?.capacidade_a || 0
 
   // DR: 30 mA para todos os circuitos EV (NBR 5410 obrigatório — áreas úmidas/externas)
   const dr_ma = 30
 
-  // DPS Tipo 2 (Classe II): tensão conforme sistema
-  const dps_kv = Number(tensao_entrada_v) >= 380 ? 420 : 275
 
   // Tempo de seccionamento automático
-  let tempo_seccionamento_s = 0.2
-  if (tensao_entrada_v <= 120) tempo_seccionamento_s = 0.4
-  if (tensao_entrada_v <= 50)  tempo_seccionamento_s = 5
+  // NBR 5410 Tab. 25 (TN): tempo pela tensão fase-neutro U0, não pela tensão de linha.
+  const U0 = Number(numero_fases) === 3 ? Number(tensao_entrada_v) / Math.sqrt(3) : Number(tensao_entrada_v)
+  const tempo_seccionamento_s = U0 <= 127 ? 0.8 : U0 <= 220 ? 0.4 : U0 <= 380 ? 0.2 : 0.1
+
+  // DPS classe II: Uc ≥ 1,1 · U0 (NBR 5410 6.3.5). 275 V atende U0 até 250 V
+  // (127/220 e 220/380 V); 420 V só quando a fase-neutro passa disso.
+  const dps_kv = 1.1 * U0 <= 275 ? 275 : 420
 
   return {
     corrente_projeto_a:  parseFloat(corrente_projeto_a.toFixed(2)),
@@ -159,7 +172,7 @@ export function validarNBR5410(calculos) {
   const avisos = []
 
   if (calculos.queda_tensao_pct > 3) {
-    erros.push(`Queda de tensão (${calculos.queda_tensao_pct}%) excede 3% permitido pela NBR 5410`)
+    erros.push(`Queda de tensão (${calculos.queda_tensao_pct}%) excede o limite de projeto de 3% (NBR 5410: máx. 4% no circuito terminal)`)
   }
 
   if (calculos.tempo_seccionamento_s > 0.5) {
