@@ -854,7 +854,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   const faltaEquip = !painelSel || !inversorSel
 
   return (
-    <section className="mx-auto max-w-5xl p-6">
+    <section className={naComposicao ? 'py-4' : 'mx-auto max-w-5xl p-6'}>
       <h2 className="text-lg font-semibold text-slate-900">{naComposicao ? 'MPPT e strings' : 'Topologia MPPT'}</h2>
       <p className="mt-1 text-sm text-slate-500">
         A distribuição das strings é sua. O sistema sugere um ponto de partida e

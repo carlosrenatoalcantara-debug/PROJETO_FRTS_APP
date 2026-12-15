@@ -19,7 +19,7 @@ import EtapaProposta from './etapas/EtapaProposta'
  * `foco` = chave da seção a exibir primeiro (rota antiga `/dimensionamento`,
  * `/mppt`…): a página rola até ela.
  */
-function PaginaSecoes({ secoes, foco = null, atalhos = [] }) {
+function PaginaSecoes({ secoes, foco = null, atalhos = [], largura = 'max-w-3xl' }) {
   useEffect(() => {
     if (!foco) return
     const alvo = document.getElementById(`secao-${foco}`)
@@ -29,7 +29,7 @@ function PaginaSecoes({ secoes, foco = null, atalhos = [] }) {
   return (
     <div className="pb-10">
       <nav aria-label="Seções da página" className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur">
-        <ul className="mx-auto flex max-w-3xl flex-wrap gap-2 px-6 py-2 text-xs">
+        <ul className={`mx-auto flex ${largura} flex-wrap gap-2 px-6 py-2 text-xs`}>
           {[...secoes, ...atalhos].map((s) => (
             <li key={s.chave}>
               <a href={`#secao-${s.chave}`} className="rounded px-2 py-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
@@ -84,7 +84,7 @@ const Opcoes = () => <OpcoesDoOrcamento formulario={<FormularioDaOpcao />} />
 
 export function PaginaOrcamento({ foco = null }) {
   return (
-    <PaginaSecoes foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
+    <PaginaSecoes largura="max-w-6xl" foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
       { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: EtapaDimensionamento },
       { chave: 'equipamentos', rotulo: '2 · Opções e equipamentos', Componente: Opcoes },
     ]} atalhos={[

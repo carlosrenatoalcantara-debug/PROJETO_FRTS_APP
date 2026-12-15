@@ -446,7 +446,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── INVERSORES ────────────────────────────────────────────────────── */}
-      <h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
+      <div className="grid items-start gap-x-8 lg:grid-cols-2">
+<div>
+<h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
       <table className="mt-2 w-full text-sm">
         <tbody>
           {atual.inversores.length === 0 && (
@@ -484,7 +486,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             aria-label="Marca do inversor" disabled={catalogoCarregando || tipo === null}
             value={novoInversor.marca}
             onChange={(e) => setNovoInversor({ ...novoInversor, marca: e.target.value, id: '' })}
-            className="mt-1 w-56 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-40 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
           >
             <option value="">
               {catalogoCarregando ? 'carregando catálogo…'
@@ -501,7 +503,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           <select
             aria-label="Inversor" disabled={catalogoCarregando || novoInversor.marca === ''}
             value={novoInversor.id} onChange={(e) => setNovoInversor({ ...novoInversor, id: e.target.value })}
-            className="mt-1 w-96 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-60 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
           >
             <option value="">
               {novoInversor.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
@@ -540,7 +542,9 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       )}
 
       {/* ── MÓDULOS ───────────────────────────────────────────────────────── */}
-      <h3 className="mt-6 text-sm font-semibold text-slate-900">Módulos</h3>
+      </div>
+<div>
+<h3 className="mt-6 text-sm font-semibold text-slate-900">Módulos</h3>
       <table className="mt-2 w-full text-sm">
         <tbody>
           {atual.paineis.length === 0 && (
@@ -572,7 +576,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             aria-label="Marca do módulo" disabled={catalogoCarregando}
             value={novoModulo.marca}
             onChange={(e) => setNovoModulo({ ...novoModulo, marca: e.target.value, id: '' })}
-            className="mt-1 w-56 rounded border border-slate-300 px-2 py-1"
+            className="mt-1 w-40 rounded border border-slate-300 px-2 py-1"
           >
             <option value="">
               {catalogoCarregando ? 'carregando catálogo…' : `selecione a marca (${marcasModulo.length})`}
@@ -587,7 +591,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           <select
             aria-label="Módulo" disabled={catalogoCarregando || novoModulo.marca === ''}
             value={novoModulo.id} onChange={(e) => setNovoModulo({ ...novoModulo, id: e.target.value })}
-            className="mt-1 w-96 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
+            className="mt-1 w-60 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100"
           >
             <option value="">
               {novoModulo.marca === '' ? 'escolha a marca primeiro' : 'não selecionado'}
@@ -611,6 +615,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           Adicionar módulo
         </button>
       </div>
+</div>
+</div>
 
       {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
       <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
@@ -647,23 +653,23 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
-      <dl className="mt-6 divide-y divide-slate-200 rounded border border-slate-200 bg-white text-sm">
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 text-sm lg:grid-cols-4">
         {[
           ['Módulos na composição', `${totalModulos(atual)} un.`],
           ['Potência CC', kwp === null ? '—' : `${kwp} kWp`],
           ['Inversores', `${totalInversores(atual)} un.`],
           ['Potência CA instalada', kwCa === null ? '—' : `${kwCa} kW`],
         ].map(([k, v]) => (
-          <div key={k} className="flex gap-2 px-4 py-2">
-            <dt className="w-52 shrink-0 text-slate-500">{k}</dt>
+          <div key={k} className="bg-white px-3 py-2">
+            <dt className="text-xs text-slate-500">{k}</dt>
             <dd className="text-slate-900">{v}</dd>
           </div>
         ))}
         {/* Sprint B: a necessidade calculada pelo Dimensionamento chega aqui, ao
             lado do que a composição de fato compra. Duas fontes canônicas
             (FV-DOM-052); a diferença é DERIVADA, nunca persistida (INV-58). */}
-        <div className="flex gap-2 px-4 py-2">
-          <dt className="w-52 shrink-0 text-slate-500">Necessidade (dimensionamento)</dt>
+        <div className="col-span-2 bg-white px-3 py-2">
+          <dt className="text-xs text-slate-500">Necessidade (dimensionamento)</dt>
           <dd className={necessidadeKwp === null ? 'text-amber-700' : 'text-slate-900'}>
             {necessidadeKwp === null
               ? 'não calculada — etapa Dimensionamento'
@@ -679,8 +685,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
                 </>}
           </dd>
         </div>
-        <div className="flex gap-2 px-4 py-2">
-          <dt className="w-52 shrink-0 text-slate-500">Quantidade mínima prevista</dt>
+        <div className="col-span-2 bg-white px-3 py-2">
+          <dt className="text-xs text-slate-500">Quantidade mínima prevista</dt>
           <dd className={coerencia.diferenca === null ? 'text-amber-700'
             : coerencia.diferenca === 0 ? 'text-emerald-700' : 'text-slate-600'}>
             {coerencia.previsto === null
