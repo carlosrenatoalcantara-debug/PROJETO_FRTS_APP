@@ -116,6 +116,20 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
   } else if (dc.secao) {
     linhas.push(linha('Cabo CC', { valor: br(dc.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(dc.secao) >= 4 }))
   }
+  const qcc = m.queda_cc
+  if (qcc) {
+    const pior = (qcc.por_mppt ?? []).filter((x) => x.queda_pct !== null).reduce((a, b) => (!a || b.queda_pct > a.queda_pct ? b : a), null)
+    linhas.push(linha('Queda de tensão CC (string)', qcc.status === 'nao_avaliada'
+      ? { valor: 'não avaliada', nota: qcc.motivo ?? null }
+      : {
+        formula: 'ΔU% = 2 × ρ × L × Impp ÷ (S × Vmpp,string) × 100 ;  L = 2 m por módulo por cor ;  ρ = 0,0225 Ω·mm²/m (Cu 90 °C)',
+        calculo: pior ? `2 × 0,0225 × ${br(pior.metros_por_cor, 0)} × ${br(pior.impp_a, 2)} ÷ (${br(qcc.secao_mm2)} × ${br(pior.vstring_v, 1)}) × 100` : null,
+        valor: br(qcc.queda_pct, 2), unidade: '%',
+        criterio: `≤ ${br(qcc.limite_pct)} % (limite de projeto do lado CC)`,
+        conforme: qcc.status === 'ok',
+        nota: qcc.status === 'excede' ? 'Acima do limite: aumente a seção do cabo solar ou reduza o percurso.' : 'Pior MPPT; Vmpp da string no calor.',
+      }))
+  }
   const dps = m.protecoes?.dps
   if (dps) {
     linhas.push(linha('DPS CC', {
@@ -125,6 +139,27 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
     }))
   }
   return linhas
+}
+
+/** Queda de tensão CA pela distância informada no unifilar (2026-12-15). */
+function linhaQuedaCA(m) {
+  const q = m?.queda_ca
+  if (!q || q.distancia_m === null) {
+    return linha('Queda de tensão CA', { valor: 'não avaliada', nota: 'Distância CA não informada na etapa Unifilar.' })
+  }
+  if (q.status === 'nao_avaliada') return linha('Queda de tensão CA', { valor: 'não avaliada', nota: q.motivo ?? null })
+  const k = m.sistema?.fasesAC === 3 ? '√3' : '2'
+  const i = m.topologia === 'micro' ? m.sistema?.iac : m.iac
+  return linha('Queda de tensão CA', {
+    formula: 'ΔU% = k × ρ × L × Ib ÷ (S × V) × 100 ;  ρ = 0,0206 Ω·mm²/m (Cu 70 °C)',
+    calculo: `${k} × 0,0206 × ${br(q.distancia_m, 1)} × ${br(i, 2)} ÷ (${br(q.secao_mm2)} × ${br(m.sistema?.tensaoAC, 0)}) × 100`,
+    valor: br(q.queda_pct, 2), unidade: '%',
+    criterio: `≤ ${br(q.limite_pct)} % (limite de projeto; NBR 5410: máx. 4 % no circuito terminal)`,
+    conforme: q.status === 'ok' || q.status === 'redimensionado',
+    nota: q.status === 'redimensionado'
+      ? `Com ${br(q.secao_criterio_corrente_mm2)} mm² (critério de corrente) a queda seria ${br(q.queda_criterio_corrente_pct, 2)} %: cabo aumentado para ${br(q.secao_mm2)} mm².`
+      : q.status === 'excede' ? `Excede o limite mesmo com a maior seção da tabela (${br(q.queda_secao_maxima_pct, 2)} %): revise o trajeto ou a posição do quadro.` : null,
+  })
 }
 
 function secaoStringCA(m) {
@@ -147,6 +182,7 @@ function secaoStringCA(m) {
     criterio: num(m.protecoes?.djACamp) === null ? null : `Iz ≥ ${br(m.protecoes.djACamp, 0)} A`,
     nota: `${m.sistema?.fasesAC === 3 ? 3 : 2} condutores carregados · ${m.fasesLabel ?? ''}`.trim(),
   }))
+  linhas.push(linhaQuedaCA(m))
   return linhas
 }
 
@@ -218,6 +254,7 @@ function secaoMicroCA(m, limitesMicro = []) {
       nota: m.ramais_gravados ? null : 'Ramais por fase não gravados: micros considerados num circuito só.',
     }))
   }
+  linhas.push(linhaQuedaCA(m))
   return linhas
 }
 

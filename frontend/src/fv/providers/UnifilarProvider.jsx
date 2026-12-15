@@ -40,8 +40,13 @@ export function UnifilarProvider({ children }) {
     setCarregando(true)
     setErro(null)
     try {
-      // `opcoes` pode chegar como evento de clique (Regerar): só a proteção CC conta.
-      setDados(await (opcoes?.protecao_cc ? gerarUnifilar(projetoId, { protecao_cc: opcoes.protecao_cc }) : gerarUnifilar(projetoId)))
+      // `opcoes` pode chegar como evento de clique (Regerar): só proteção CC e distância CA contam.
+      const pedidas = {}
+      if (opcoes?.protecao_cc) pedidas.protecao_cc = opcoes.protecao_cc
+      if (opcoes && typeof opcoes === 'object' && !opcoes.nativeEvent && Object.prototype.hasOwnProperty.call(opcoes, 'distancia_ca_m')) {
+        pedidas.distancia_ca_m = opcoes.distancia_ca_m
+      }
+      setDados(await (Object.keys(pedidas).length ? gerarUnifilar(projetoId, pedidas) : gerarUnifilar(projetoId)))
     } catch (e) {
       // Mensagem e código são do servidor — a UI não os reinterpreta.
       setErro(e.codigo ? `${e.message} (${e.codigo})` : e.message)

@@ -160,6 +160,7 @@ async function _folha(req) {
   // micros da fase mais carregada, + 5 % → disjuntor padrão). Best-effort.
   let protecaoCa = null
   let protecaoCc = null
+  let circuitoCA = null
   try {
     const refMod = projeto?.equipamentos?.paineis?.[0]?.equipamento_id
     const moduloCatalogo = refMod && mongoose.Types.ObjectId.isValid(refMod) ? await Equipamento.findById(refMod).lean() : null
@@ -169,6 +170,8 @@ async function _folha(req) {
     const disj = Number(e?.disjuntor_ac_a)
     if (Number.isFinite(disj) && disj > 0) protecaoCa = { disjuntor_a: disj, corrente_a: Number(e?.corrente_ac_a) || null }
     protecaoCc = { tipo: e?.protecao_cc ?? null, fusivel_a: Number(e?.fusivel_string_a) || null }
+    // Distância e queda CA do unifilar (2026-12-15): vão ao memorial descritivo.
+    circuitoCA = { cabo_mm2: e?.cabo_ac_mm2 ?? null, queda: e?.queda_ca ?? null }
   } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
   const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
     composicao, composicaoExistente, catalogoInversores, protecaoCa, protecaoCc, areaModulosM2, modulosSemDimensao })
@@ -180,7 +183,7 @@ async function _folha(req) {
   }
   return {
     // Contexto interno (memorial descritivo); a rota da folha não o devolve.
-    _ctx: { projeto, composicao, composicaoExistente, cliente },
+    _ctx: { projeto, composicao, composicaoExistente, cliente, circuitoCA },
     pedido_comercial: pedido,
     sucesso: true,
     ...montada,
@@ -317,6 +320,7 @@ export async function memorialDescritivoDoProjeto(req) {
   const { montarMemorialCosern } = await import('../dominio/homologacao/memorialDescritivoCosern.js')
   return montarMemorialCosern({ folha, composicao: _ctx.composicao, composicaoExistente: _ctx.composicaoExistente,
     protocolo: _ctx.projeto?.homologacao?.numero_protocolo ?? null,
+    circuitoCA: _ctx.circuitoCA ?? null,
     rt: rt?.nome ? { nome: rt.nome, registro: registroDoRT(rt) || null } : null })
 }
 
