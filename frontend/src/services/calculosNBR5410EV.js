@@ -117,6 +117,14 @@ export function calcularParametrosNBR5410({
   const disjuntor_a = disjuntores_normalizados[idx_disjuntor]
 
   // Capacidade do cabo selecionado (Iz) para verificação Ib ≤ In ≤ Iz
+  // Carga contínua (EV): o cabo nunca fica abaixo do disjuntor (In ≤ Iz). Só sobe seção.
+  for (const cabo of tabelaCobre) {
+    if (cabo.bitola > bitola_cabo_mm2 && (tabelaCobre.find(x => x.bitola === bitola_cabo_mm2)?.capacidade_a || 0) < disjuntor_a) {
+      bitola_cabo_mm2 = cabo.bitola
+      queda_tensao_v = (resistividade * comprimento_cabo_m * corrente_projeto_a) / bitola_cabo_mm2
+      queda_tensao_pct = (queda_tensao_v / tensao_entrada_v) * 100
+    }
+  }
   const capacidade_cabo_a = tabelaCobre.find(c => c.bitola === bitola_cabo_mm2)?.capacidade_a || 0
 
   // DR: 30 mA para todos os circuitos EV (NBR 5410 obrigatório — áreas úmidas/externas)
@@ -126,9 +134,9 @@ export function calcularParametrosNBR5410({
   const dps_kv = Number(tensao_entrada_v) >= 380 ? 420 : 275
 
   // Tempo de seccionamento automático
-  let tempo_seccionamento_s = 0.2
-  if (tensao_entrada_v <= 120) tempo_seccionamento_s = 0.4
-  if (tensao_entrada_v <= 50)  tempo_seccionamento_s = 5
+  // NBR 5410 Tab. 25 (TN): tempo pela tensão fase-neutro U0, não pela tensão de linha.
+  const U0 = Number(numero_fases) === 3 ? Number(tensao_entrada_v) / Math.sqrt(3) : Number(tensao_entrada_v)
+  const tempo_seccionamento_s = U0 <= 127 ? 0.8 : U0 <= 220 ? 0.4 : U0 <= 380 ? 0.2 : 0.1
 
   return {
     corrente_projeto_a:  parseFloat(corrente_projeto_a.toFixed(2)),

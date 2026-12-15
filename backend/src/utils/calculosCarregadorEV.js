@@ -64,13 +64,13 @@ const MODOS_OPERACAO = {
 function obterEspecificacaoDRNBREIEC618511() {
   return {
     corrente_fuga_max_ma: 30,
-    tipo_recomendado: 'Tipo AC',
-    tipos_disponiveis: ['Tipo AC', 'Tipo A', 'Tipo B'],
+    tipo_recomendado: 'Tipo A',
+    tipos_disponiveis: ['Tipo A', 'Tipo B'],
     descricao:
       'Dispositivo de Proteção Diferencial Residual (DR) obrigatório para carregadores EV',
     norma: 'NBR IEC 61851-1:2021',
     observacao:
-      'Usar Tipo AC padrão. Tipo A para cargas com corrente contínua. Tipo B para instalações com harmônicos significativos.',
+      'Tipo A (com detecção de CC 6 mA no carregador ou RDC-DD) obrigatório em recarga Modo 3 e 4 (Corpo de Bombeiros RN, RT-05-2025). Tipo B quando o fabricante exigir. Tipo AC não é aceito.',
   }
 }
 
@@ -325,15 +325,22 @@ export function executarCalculosProjetoEV(dados) {
     idx_disjuntor += 1
   }
   const disjuntor_a = DISJUNTORES_NBR[idx_disjuntor]
+  // Carga contínua (EV): o cabo nunca fica abaixo do disjuntor (In ≤ Iz). Só sobe seção.
+  for (const c of TABELA_COBRE_NBR) {
+    if (c.bitola > bitola_cabo_mm2 && (TABELA_COBRE_NBR.find(x => x.bitola === bitola_cabo_mm2)?.capacidade_a || 0) < disjuntor_a) {
+      bitola_cabo_mm2 = c.bitola
+      queda_tensao_pct = quedaPct(c.bitola)
+    }
+  }
   const capacidade_cabo_a = TABELA_COBRE_NBR.find(c => c.bitola === bitola_cabo_mm2)?.capacidade_a || 0
 
   const dr_data = obterEspecificacaoDRNBREIEC618511()
   const dr_ma = dr_data.corrente_fuga_max_ma
   const dps_kv = tensao_v >= 380 ? 420 : 275
   const dps_capacidade_a = Math.round(Ib + 20)
-  let tempo_seccionamento_s = 0.2
-  if (tensao_v <= 120) tempo_seccionamento_s = 0.4
-  if (tensao_v <= 50) tempo_seccionamento_s = 5
+  // NBR 5410 Tab. 25 (TN): tempo pela tensão fase-neutro U0, não pela tensão de linha.
+  const U0 = numero_fases === 3 ? tensao_v / Math.sqrt(3) : tensao_v
+  let tempo_seccionamento_s = U0 <= 127 ? 0.8 : U0 <= 220 ? 0.4 : U0 <= 380 ? 0.2 : 0.1
 
   const aterramento_data = resistencia_ohms ? validarAteramentoNBR5410(resistencia_ohms) : null
   const conformidade = {
