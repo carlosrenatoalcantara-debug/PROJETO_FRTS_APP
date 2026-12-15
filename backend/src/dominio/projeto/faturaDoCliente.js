@@ -33,6 +33,12 @@ export function faturaDoCliente(cliente) {
     subgrupo: texto(cliente.subgrupo),
     consumo_mensal_kwh: positivo(cliente.consumo_kwh),
     valor_kwh: positivo(cliente.valor_kwh),
+    // Grupo A (só chega por conta lida; o cadastro do cliente não tem esses campos).
+    grupo_tarifario: texto(cliente.grupo_tarifario),
+    demanda_contratada_kw: positivo(cliente.demanda_contratada_kw),
+    modalidade_tarifaria: texto(cliente.modalidade_tarifaria),
+    consumo_origem: texto(cliente.consumo_origem),
+    grupo_a: cliente.grupo_a && typeof cliente.grupo_a === 'object' ? cliente.grupo_a : null,
   }
   return Object.fromEntries(Object.entries(campos).filter(([, v]) => v !== null))
 }

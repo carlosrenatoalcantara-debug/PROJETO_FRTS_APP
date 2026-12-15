@@ -351,6 +351,7 @@ export function tensaoPortal(v, grupoA = false) {
   return `${t}V`
 }
 
+const MODALIDADES_TARIFARIAS = { verde: 'Horo-sazonal Verde', azul: 'Horo-sazonal Azul', convencional: 'Convencional' }
 const rotuloFases = { 1: 'Monofásica', 2: 'Bifásica', 3: 'Trifásica' }   // como no portal
 
 /**
@@ -556,9 +557,15 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const cat = grupoA ? null : (CATEGORIAS_COSERN.find((x) => x.chave === dados.categoria_padrao) ?? sug.categoria)
   const ramalTipo = dados.ramal_tipo ?? 'aereo'   // padrão da Forte Solar (05/12)
   const isolacao = dados.ramal_isolacao ?? 'xlpe_hepr_cobre'
-  const bitolaTabela = bitolaDaTabela(cat, { ramalTipo, isolacao })
+  // Grupo A: disjuntor e bitola do ramal também vêm da tabela da Cosern, cruzada com a potência dos
+  // inversores (regra do operador, 15/12/2026). `cat` segue null em Grupo A (sem categoria do padrão BT).
+  const catEntrada = cat ?? (grupoA ? categoriaSugerida({ fases: fases ?? 3, potenciaCaKw }).categoria : null)
+  const bitolaTabela = bitolaDaTabela(catEntrada, { ramalTipo, isolacao })
   const tensaoFatura = num(fe.tensao_v) ?? num(String(fe.tipo_ligacao ?? '').match(/(\d{3})\s*V/i)?.[1])
-  const tensao = tensaoFatura ?? (fases === 3 ? 380 : fases ? 220 : (cat ? (cat.fases === 3 ? 380 : 220) : null))
+  // Grupo A: a tensão de atendimento é de média tensão e a fatura não a traz. Não deduzir 380 V
+  // da ligação trifásica (era chute): fica vazia, obrigatória, para o operador preencher.
+  const tensao = grupoA ? tensaoFatura
+    : tensaoFatura ?? (fases === 3 ? 380 : fases ? 220 : (cat ? (cat.fases === 3 ? 380 : 220) : null))
   const nivel = subgrupo ? (/^B/i.test(subgrupo) ? 'Baixa tensão' : /^A[34]/i.test(subgrupo) ? 'Média tensão' : 'Alta tensão')
     : (fases || cat ? 'Baixa tensão' : null)
 
@@ -633,7 +640,14 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
 
   // Análise de acesso: o padrão informado (o existente do cliente) comporta a usina?
   const pGer = num(potenciaCaKw)
-  const pDisp = potenciaDisponivelKw(cat)
+  // Grupo A: potência disponibilizada = demanda contratada (kW) lida da fatura.
+  const contratadaA = grupoA ? num(fe.demanda_contratada_kw) : null
+  const gA = fe.grupo_a ?? {}
+  // A demanda que vale é a REAL (maior medida do ciclo, arredondada p/ cima), não a contratada: cliente
+  // que ultrapassa todo mês tem contrato defasado. O operador ajusta se precisar de mais.
+  const realA = grupoA && num(gA.demanda_real_kw) ? Math.ceil(num(gA.demanda_real_kw)) : null
+  const demandaA = realA ?? contratadaA
+  const pDisp = potenciaDisponivelKw(cat) ?? demandaA
   const cls = classificarGeracao(pGer)
   const precisaAumento = !grupoA && pGer !== null && pDisp !== null && pGer > pDisp
   const sugAumento = precisaAumento ? categoriaSugerida({ fases: cat?.fases ?? fases, potenciaCaKw: pGer }).categoria : null
@@ -647,15 +661,21 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
           : 'Dimensões do Catálogo × quantidade.' }
   const BLOCOS = {
     analise: { titulo: 'Análise de acesso', campos: [
-      c('an_potencia_disponibilizada', 'Potência disponibilizada (kW)', pDisp !== null ? br(pDisp) : null, 'derivado', !grupoA,
-        { nota: cat ? `Padrão ${cat.chave} (${cat.disjuntor_a} A) × FP ${br(0.92)}.` : (grupoA ? 'Grupo A: pela demanda contratada.' : null) }),
+      c('an_potencia_disponibilizada', 'Potência disponibilizada (kW)', pDisp !== null ? br(pDisp) : null, grupoA && demandaA !== null ? 'sistema' : 'derivado', true,
+        { nota: cat ? `Padrão ${cat.chave} (${cat.disjuntor_a} A) × FP ${br(0.92)}.`
+          : (grupoA ? (realA !== null
+            ? `Grupo A: demanda REAL medida na fatura (${br(gA.demanda_real_kw)} kW → ${br(realA)}), não a contratada${contratadaA !== null ? ` (${br(contratadaA)} kW)` : ''}. Ajuste se precisar de mais.`
+            : demandaA !== null ? 'Grupo A: demanda contratada da fatura.' : 'Grupo A: pela demanda contratada (a fatura não trouxe: informe).') : null) }),
       c('an_potencia_geracao', 'Potência de geração (kW)', pGer !== null ? br(pGer) : null, 'derivado', true,
         { nota: 'Soma dos inversores (CA).' }),
       c('an_classificacao', 'Classificação da geração', cls.classe, 'derivado', true),
       c('an_garantia', 'Garantia de fiel cumprimento?', cls.garantia === null ? null : cls.garantia ? 'Sim (acima de 500 kW)' : 'Não', 'derivado'),
       c('an_aumento_carga', 'Aumento de carga?', grupoA || pGer === null || pDisp === null ? null
         : precisaAumento ? `Sim: pedir junto, padrão ${sugAumento?.chave ?? 'maior'}` : 'Não', 'derivado', false,
-        { nota: precisaAumento ? `A usina (${br(pGer)} kW) passa da potência disponibilizada (${br(pDisp)} kW).` : null }),
+        { nota: precisaAumento ? `A usina (${br(pGer)} kW) passa da potência disponibilizada (${br(pDisp)} kW).`
+          : grupoA && pGer !== null && demandaA !== null
+            ? `Grupo A: não há tabela de padrão. Usina ${br(pGer)} kW × demanda ${br(demandaA)} kW${gA.ultrapassagem_kw > 0 ? `; a fatura já tem ultrapassagem de demanda (${br(gA.ultrapassagem_kw)} kW)` : ''}: conferir com a distribuidora.`
+            : null }),
     ] },
     identificacao: { titulo: 'Identificação da Unidade Consumidora', campos: [
       c('motivo', 'Motivo da solicitação', opcao(MOTIVOS, motivo), 'folha', true),
@@ -684,6 +704,15 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     ] },
     unidade: { titulo: null, campos: [
       c('subgrupo', 'Subgrupo tarifário', subgrupo, 'sistema'),
+      // Grupo A: dados que o portal pede só deste cliente e que a conta traz. Ids do portal ainda não levantados.
+      ...(grupoA ? [
+        c('modalidade_tarifaria', 'Modalidade tarifária', MODALIDADES_TARIFARIAS[fe.modalidade_tarifaria] ?? null, fe.modalidade_tarifaria ? 'sistema' : 'folha', true,
+          { nota: fe.modalidade_tarifaria ? null : 'A fatura não identificou verde/azul: informe.' }),
+        c('demanda_contratada_kw', 'Demanda contratada (kW)', demandaA !== null ? br(demandaA) : null, demandaA !== null ? 'sistema' : 'folha', true,
+          { nota: demandaA === null ? 'Não lida da fatura: informe.'
+            : realA !== null && contratadaA !== null && realA > contratadaA * 1.05
+              ? `Real (${br(realA)} kW) acima do contratado na fatura (${br(contratadaA)} kW): paga ultrapassagem. Confira o contrato atual no portal.` : null }),
+      ] : []),
       { ...ed('modalidade', 'Modalidade', { padrao: tem('modalidade') ? null : modSug.chave, origemPadrao: 'derivado',
         fmt: (x) => opcao(MODALIDADES, x), obrigatorio: true }), nota: modSug.nota },
       ed('data_implantacao', 'Data da implantação da unidade geradora', { fmt: (x) => x.split('-').reverse().join('/') }),
@@ -718,14 +747,17 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
       ed('carga_instalada_kw', 'Carga instalada (kW)', { padrao: existeUC ? null : (cat?.carga_max_kw ?? null), origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
       c('nivel_tensao', 'Nível de tensão', nivel, 'derivado', true),
       c('tipo_conexao', 'Tipo de conexão', rotuloFases[fases] ?? txt(fe.tipo_ligacao), 'sistema', true),
-      c('tensao_atendimento', 'Tensão de atendimento', tensaoPortal(tensao, grupoA), tensaoFatura !== null ? 'sistema' : 'derivado', true),
+      c('tensao_atendimento', 'Tensão de atendimento', tensaoPortal(tensao, grupoA), tensaoFatura !== null ? 'sistema' : (grupoA ? 'folha' : 'derivado'), true,
+        grupoA && tensaoFatura === null ? { nota: 'Grupo A: média tensão (ex.: 13.800 V na rede da Cosern). A fatura não informa; confirme no projeto da subestação.' } : {}),
       ...(grupoA ? [] : [c('tipo_padrao_entrada', 'Tipo de padrão de entrada', 'Não Se Aplica', 'fixo', true)]),
-      ed('fator_potencia', 'Fator de potência da carga', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
+      { ...ed('fator_potencia', 'Fator de potência da carga', { padrao: 0.92, origemPadrao: 'padrao', fmt: (x) => br(x), obrigatorio: true }),
+        nota: grupoA && num(gA.fator_potencia_medido) !== null
+          ? `Medido na fatura (ativo × reativo): ${br(gA.fator_potencia_medido, 2)}${gA.fator_potencia_medido < 0.92 ? ', abaixo de 0,92 (há reativo excedente)' : ''}. Padrão 0,92 mantido: confira.` : null },
       ed('ramal_tipo', 'Tipo de ramal de entrada', { padrao: 'aereo', origemPadrao: 'padrao', fmt: (x) => opcao(RAMAL_TIPOS, x), obrigatorio: true }),
       ed('ramal_isolacao', 'Isolação do ramal de entrada', { padrao: 'xlpe_hepr_cobre', origemPadrao: 'padrao',
         fmt: (x) => opcao(RAMAL_ISOLACOES, x), obrigatorio: true }),
       ed('ramal_bitola_mm2', 'Bitola do ramal de entrada (mm²)', { padrao: bitolaTabela, origemPadrao: 'tabela', fmt: (x) => br(x), obrigatorio: true }),
-      ed('disjuntor_entrada_a', 'Corrente de interrupção do disjuntor (A)', { padrao: cat?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
+      ed('disjuntor_entrada_a', 'Corrente de interrupção do disjuntor (A)', { padrao: catEntrada?.disjuntor_a ?? null, origemPadrao: 'tabela', fmt: (x) => br(x, 0), obrigatorio: true }),
       ed('tarifa_branca', 'Possui tarifa branca', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
       ed('carga_perturbadora', 'Possui carga perturbadora', { padrao: false, origemPadrao: 'padrao', fmt: sim }),
     ] },

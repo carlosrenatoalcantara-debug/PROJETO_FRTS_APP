@@ -29,14 +29,21 @@ export function extrairDadosDoTexto(textoOriginal) {
   const distribuidora = extrairDistribuidora(textoOriginal)
   const historico = extrairHistorico12Meses(linhas)
   const classificacao = extrairClassificacao(linhas, textoOriginal)
-  const tipoLigacao = extrairTipoLigacao(linhas, textoOriginal, distribuidora)
+  const ehGrupoA = /^A/i.test(classificacao ?? '')
+  const tipoLigacao = extrairTipoLigacao(linhas, textoOriginal, distribuidora, ehGrupoA)
   const cidade = extrairCidade(linhas)
   const estado = extrairEstado(linhas)
 
   // Calcula dados para auto-preenchimento
-  const { fase, tensao } = extrairFaseETensao(tipoLigacao)
+  const { fase, tensao } = extrairFaseETensao(tipoLigacao, { grupoA: ehGrupoA })
   const grupoTarifario = mapeiaGrupoTarifario(classificacao)
   const irradiancia = obterIrradianciaCity(cidade, estado) || obterIrradianciaFallback(estado)
+  const grupoA = ehGrupoA ? extrairGrupoA(linhas) : null
+  const avisos = []
+  if (grupoA) {
+    if (!historico) avisos.push('Grupo A: o histórico de 12 meses da fatura é um gráfico, sem valores no texto. Consumo e média saem do ciclo lido; confira com as faturas anteriores.')
+    if (!tensao) avisos.push('Grupo A: a fatura não informa a tensão de atendimento (média tensão). Preencha na homologação.')
+  }
 
   const numeroCliente = extrairNumeroCliente(linhas)
   // A UC atual (NNN.NNN.NNN-NN) tem o formato de um CPF: se o CPF impresso veio
@@ -56,17 +63,23 @@ export function extrairDadosDoTexto(textoOriginal) {
     classificacao,
     subgrupo:        extrairSubgrupo(linhas, textoOriginal),
     tipoLigacao,
-    consumoKwh:      historico?.mediaAnual || extrairConsumo(texto),
+    consumoKwh:      historico?.mediaAnual || grupoA?.consumoAtivoTotalKwh || extrairConsumo(texto),
     mediaAnual:      historico?.mediaAnual || null,
     historico12Meses:historico?.historico || null,
     periodoMeses:    historico?.periodoMeses || null,
     valorR:          extrairValor(linhas, texto),
-    valorKwh:        extrairValorKwh(linhas),
+    valorKwh:        extrairValorKwh(linhas) ?? grupoA?.tarifaForaPontaKwh ?? null,
     // Dados auto-preenchimento etapa 2
     grupoTarifario,
     fase,
     tensao,
     irradiancia,
+    // Grupo A (A1–A4/AS): demanda, postos horários, reativo, tarifas. null em Grupo B.
+    modalidadeTarifaria: grupoA ? extrairModalidadeTarifaria(linhas) : null,
+    demandaContratadaKw: grupoA?.demandaContratadaKw ?? null,
+    consumoOrigem:   historico ? 'historico' : (grupoA?.consumoAtivoTotalKwh ? 'ciclo_fatura' : null),
+    grupoA,
+    avisos,
   }
   return dados
 }
@@ -123,8 +136,16 @@ function extrairCpfCnpj(linhas, textoOriginal) {
     const m = linha.match(/CPF\s*:?\s*([\d.*]{3}\.[\d.*]{3}\.[\d.*]{3}-[\d.*]{2})/i)
     if (m) return m[1]
   }
-  // CPF completo no texto
-  const cpfs = [...textoOriginal.matchAll(/\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b/g)]
+  // CNPJ do cliente, rotulado ("CNPJ: 12.345.***/****-**"), completo ou mascarado.
+  // Só a linha do cliente: a da distribuidora vem sem rótulo de cliente e é descartada abaixo.
+  for (const linha of linhas) {
+    if (/COMPANHIA|BENEFICI[ÁA]RIO|PAGADOR/i.test(linha)) continue
+    const m = linha.match(/CNPJ\s*:\s*(\d{2}\.\d{3}\.[\d*]{3}\/[\d*]{4}-[\d*]{2})/i)
+    if (m) return m[1]
+  }
+  // O texto sem a UC: "7.654.321.098-76" contém "654.321.098-76", que NÃO é CPF.
+  const semUc = textoOriginal.replace(/\d{1,3}(?:\.\d{3}){2,3}-\d{2}(?=\s*(?:\n|$))/g, ' ')
+  const cpfs = [...semUc.matchAll(/(?<![\d.])(\d{3}\.\d{3}\.\d{3}-\d{2})(?![\d-])/g)]
   if (cpfs.length > 0) return cpfs[cpfs.length - 1][1]
   // CNPJ - segundo da lista (primeiro é da distribuidora)
   const cnpjs = [...textoOriginal.matchAll(/\b(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\b/g)]
@@ -133,8 +154,8 @@ function extrairCpfCnpj(linhas, textoOriginal) {
   return null
 }
 
-/** UC no formato da REN 1.095/2024: NNN.NNN.NNN-NN. */
-const FORMATO_UC = /^\d{3}\.\d{3}\.\d{3}-\d{2}$/
+/** UC: NNN.NNN.NNN-NN (3 blocos) ou N.NNN.NNN.NNN-NN (4 blocos, Grupo A). */
+const FORMATO_UC = /^\d{1,3}(?:\.\d{3}){2,3}-\d{2}$/
 
 function extrairNumeroCliente(linhas) {
   // Formato ATUAL: rótulo "NÚMERO DA UNIDADE CONSUMIDORA" e o valor
@@ -143,7 +164,7 @@ function extrairNumeroCliente(linhas) {
   // na mesma página e não podem ser confundidos com a UC.
   const idxUc = findLine(linhas, /N[ÚU]MERO\s*DA\s*UNIDADE\s*CONSUMIDORA/i)
   if (idxUc >= 0) {
-    const mesma = linhas[idxUc].match(/CONSUMIDORA\s*:?\s*(\d{3}\.\d{3}\.\d{3}-\d{2})\b/i)
+    const mesma = linhas[idxUc].match(/CONSUMIDORA\s*:?\s*(\d{1,3}(?:\.\d{3}){2,3}-\d{2})\b/i)
     if (mesma) return mesma[1]
     const val = nextLine(linhas, idxUc)
     if (val && FORMATO_UC.test(val)) return val
@@ -240,6 +261,13 @@ function extrairCidade(linhas) {
 
 function extrairEstado(linhas) {
   const ufs = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']
+  // A UF é a da linha do CEP ("59000-000 CIDADE RN"). Antes pegava o fim de qualquer
+  // linha: "RUA X 2145 -PR" (PR = ponto de referência) virava Paraná.
+  for (const linha of linhas) {
+    if (/MERMOZ|BALDO/i.test(linha)) continue
+    const m = linha.match(/^\d{5}-\d{3}\s+.+\s([A-Z]{2})$/)
+    if (m && ufs.includes(m[1])) return m[1]
+  }
   for (const linha of linhas) {
     if (linha.toUpperCase().includes('MERMOZ')) continue
     const m = linha.match(/\b([A-Z]{2})$/)
@@ -264,15 +292,19 @@ function extrairClassificacao(linhas, textoOriginal) {
 
 function extrairSubgrupo(linhas, textoOriginal) {
   // COSERN: "CLASSIFICAÇÃO: B1 RESIDENCIAL -RESIDENCIAL"
-  for (const linha of linhas) {
-    if (/CLASSIFICA[ÇC][ÃA]O/i.test(linha)) {
-      if (/BAIXA\s*RENDA|SOCIAL/i.test(linha)) return 'Residencial Baixa Renda'
-      if (/RESIDENCIAL/i.test(linha)) return 'Residencial'
-      if (/COMERCIAL/i.test(linha)) return 'Comercial'
-      if (/INDUSTRIAL/i.test(linha)) return 'Industrial'
-      if (/RURAL/i.test(linha)) return 'Rural'
-      if (/PODER\s*P[ÚU]BLICO/i.test(linha)) return 'Poder Público'
-    }
+  // Grupo A: a classe vem na linha SEGUINTE ("CLASSIFICAÇÃO: A4 Horo-sazonal Verde" /
+  // "INDUSTRIAL -- INDUSTRIAL TIPO DE FORNECIMENTO: ..."). Se há linha de classificação, a classe
+  // sai dela e da seguinte — nunca do texto livre (o rodapé tem "Comercial 0800…").
+  const iClasse = findLine(linhas, /CLASSIFICA[ÇC][ÃA]O/i)
+  if (iClasse >= 0) {
+    const trecho = `${linhas[iClasse]} ${linhas[iClasse + 1] || ''}`
+    if (/BAIXA\s*RENDA|SOCIAL/i.test(trecho)) return 'Residencial Baixa Renda'
+    if (/RESIDENCIAL/i.test(trecho)) return 'Residencial'
+    if (/COMERCIAL/i.test(trecho)) return 'Comercial'
+    if (/INDUSTRIAL/i.test(trecho)) return 'Industrial'
+    if (/RURAL/i.test(trecho)) return 'Rural'
+    if (/PODER\s*P[ÚU]BLICO/i.test(trecho)) return 'Poder Público'
+    return null
   }
   const tipos = [
     { nome: 'Residencial Baixa Renda', padrao: /BAIXA\s*RENDA|SOCIAL/i },
@@ -287,7 +319,18 @@ function extrairSubgrupo(linhas, textoOriginal) {
   return null
 }
 
-function extrairTipoLigacao(linhas, textoOriginal, distribuidora) {
+/** Modalidade do Grupo A na linha da classificação: "A4 Horo-sazonal Verde" → 'verde'. */
+function extrairModalidadeTarifaria(linhas) {
+  const i = findLine(linhas, /CLASSIFICA[ÇC][ÃA]O/i)
+  if (i < 0) return null
+  const l = linhas[i]
+  if (/HORO[- ]?SAZONAL\s+VERDE|\bVERDE\b/i.test(l)) return 'verde'
+  if (/HORO[- ]?SAZONAL\s+AZUL|\bAZUL\b/i.test(l)) return 'azul'
+  if (/CONVENCIONAL/i.test(l)) return 'convencional'
+  return null
+}
+
+function extrairTipoLigacao(linhas, textoOriginal, distribuidora, grupoA = false) {
   // P1-TENSAO-380V-PARSER-01: detecta voltagem explícita na linha (440V, 380V, 220V, 127V)
   const tensaoNaLinha = (linha) => {
     const m = linha.match(/\b(440|380|220|127)\s*V\b/i)
@@ -301,7 +344,7 @@ function extrairTipoLigacao(linhas, textoOriginal, distribuidora) {
       const candidatas = [linhas[i], linhas[i + 1] || '']
       for (const l of candidatas) {
         const v = tensaoNaLinha(l)
-        if (/TRIF[AÁ]SICO/i.test(l)) return `Trifásico ${v || '380'}V`
+        if (/TRIF[AÁ]SICO/i.test(l)) return v ? `Trifásico ${v}V` : (grupoA ? 'Trifásico' : 'Trifásico 380V')
         if (/BIF[AÁ]SICO/i.test(l)) return `Bifásico ${v || '220'}V`
         if (/MONOF[AÁ]SICO/i.test(l)) return `Monofásico ${v || '220'}V`
       }
@@ -317,8 +360,9 @@ function extrairTipoLigacao(linhas, textoOriginal, distribuidora) {
 
   if (/TRIF[AÁ]SICO/i.test(textoOriginal)) {
     // Prioridade: tensão explícita no texto; fallback: 380V (padrão BR para trifásico)
-    const v = tensaoExplicita || '380'
-    return `Trifásico ${v}V`
+    if (tensaoExplicita) return `Trifásico ${tensaoExplicita}V`
+    // Grupo A: a fatura não traz a tensão de atendimento; 380 V seria chute (a rede é média tensão).
+    return grupoA ? 'Trifásico' : 'Trifásico 380V'
   }
   if (/BIF[AÁ]SICO/i.test(textoOriginal)) return 'Bifásico 220V'
   if (/MONOF[AÁ]SICO/i.test(textoOriginal)) return isNeo ? 'Monofásico 220V' : 'Monofásico 127V'
@@ -494,17 +538,18 @@ export function mapeiaGrupoTarifario(classificacao) {
     'B2': 'B2 - Rural',
     'B3': 'B3 - Demais Classes',
     'B4': 'B4 - Iluminação Pública',
-    'A1': 'A1 - Altíssima Tensão',
-    'A2': 'A2 - Alta Tensão',
-    'A3': 'A3 - Média Tensão',
-    'A3a': 'A3a - Média Tensão (até 30 kV)',
-    'A4': 'A4 - Baixa Tensão',
+    'A1': 'A1 - Altíssima Tensão (230 kV ou mais)',
+    'A2': 'A2 - Alta Tensão (88 a 138 kV)',
+    'A3': 'A3 - Alta Tensão (69 kV)',
+    'A3A': 'A3a - Média Tensão (30 a 44 kV)',
+    'A3a': 'A3a - Média Tensão (30 a 44 kV)',
+    'A4': 'A4 - Média Tensão (2,3 a 25 kV)',
     'AS': 'AS - Subgrupo Especial',
   }
   return mapeamento[classificacao] || classificacao || null
 }
 
-export function extrairFaseETensao(tipoLigacao) {
+export function extrairFaseETensao(tipoLigacao, { grupoA = false } = {}) {
   // Extrai fase e tensão do tipo de ligação
   if (!tipoLigacao) return { fase: null, tensao: null }
 
@@ -520,9 +565,135 @@ export function extrairFaseETensao(tipoLigacao) {
     tensao = '220'
   } else if (tipo.includes('trif')) {
     fase = 'Trifásico'
-    tensao = tipo.includes('220') ? '220' : '380'
+    // Grupo A sem tensão explícita: não inventa 380 (a tensão de atendimento é de média tensão).
+    tensao = tipo.includes('220') ? '220' : (tipo.includes('380') || !grupoA ? '380' : null)
   }
 
   return { fase, tensao }
 }
 
+
+// ─── GRUPO A (A1–A4/AS) ───────────────────────────────────────────────────────
+
+/** "33.326,85" → 33326.85 ; vazio/ilegível → null. */
+function numBR(x) {
+  if (x === undefined || x === null) return null
+  const n = parseFloat(String(x).replace(/\./g, '').replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+const NUM = '(\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?|\\d+(?:,\\d+)?)'
+
+/** Linha do quadro de itens: "<rótulo> <unid> <quant> <preço unit> <valor> …". */
+function itemFatura(linhas, rotulo) {
+  const re = new RegExp(`^${rotulo}\\s+(?:kWh|kW|kVAr|kVARh)\\s+${NUM}\\s+${NUM}\\s+${NUM}`, 'i')
+  for (const l of linhas) {
+    const m = l.match(re)
+    if (m) return { quantidade: numBR(m[1]), preco: numBR(m[2]), valor: numBR(m[3]) }
+  }
+  return null
+}
+
+/** Linha da tabela do medidor: "<medidor> <grandeza> <posto> <ant> <atual> <const> <consumo>". */
+function leituraMedidor(linhas, grandeza, posto) {
+  const re = new RegExp(`^\\d{6,}\\s+${grandeza}\\s+${posto}\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM}$`, 'i')
+  for (const l of linhas) {
+    const m = l.match(re)
+    if (m) return numBR(m[4])
+  }
+  return null
+}
+
+/** Linha do demonstrativo de consumo: "Consumo Reativo Excedente Na Ponta 102,00 113,00 1,00000 0,00 11,00". */
+function demonstrativo(linhas, rotulo) {
+  const re = new RegExp(`^${rotulo}\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM}$`, 'i')
+  for (const l of linhas) {
+    const m = l.match(re)
+    if (m) return numBR(m[5])
+  }
+  return null
+}
+
+/**
+ * Dados de fatura do Grupo A. Layout da Cosern (A4 horo-sazonal verde, conferido numa fatura
+ * real em 15/12/2026). Tudo que não achar fica null — nada é inventado.
+ *
+ *  • consumo FATURADO × MEDIDO: o faturado (TUSD/TE) é o medido + perda de transformação
+ *    (2,5 % na fatura conferida: 32.514 → 33.326,85). Para dimensionar a usina vale o MEDIDO.
+ *  • fator de potência: derivado do ativo e do reativo medidos (a fatura não o imprime).
+ */
+export function extrairGrupoA(linhas) {
+  const t = linhas.join('\n')
+  const demandaContratadaKw = (() => {
+    const m = t.match(/Demanda\s+Contratada\s+(\d+(?:[.,]\d+)?)/i)
+    return m ? numBR(m[1]) : null
+  })()
+  const perda = (() => {
+    const m = t.match(/Perda\s+de\s+Transforma[çc][ãa]o(?:\s+de)?\s*:?\s*(\d+(?:,\d+)?)\s*%/i)
+    return m ? numBR(m[1]) : null
+  })()
+  const dem = itemFatura(linhas, 'Demanda\\s+Ativa')
+  const ultrap = itemFatura(linhas, 'Demanda\\s+Ativa\\s+Ultrap')
+  const tusdP = itemFatura(linhas, 'Consumo-TUSD\\s+NPonta')
+  const tusdFP = itemFatura(linhas, 'Consumo-TUSD\\s+F\\.Ponta')
+  const teP = itemFatura(linhas, 'Consumo-TE\\s+Na\\s+Ponta')
+  const teFP = itemFatura(linhas, 'Consumo-TE\\s+F\\.Ponta')
+
+  const ativaPonta = leituraMedidor(linhas, 'Energia\\s+Ativa', 'Ponta')
+  const ativaForaPonta = leituraMedidor(linhas, 'Energia\\s+Ativa', 'Fora\\s+Ponta')
+  const reativoPonta = demonstrativo(linhas, 'Consumo\\s+Reativo\\s+Na\\s+Ponta')
+  const reativoForaPonta = demonstrativo(linhas, 'Consumo\\s+Reativo\\s+Fora\\s+de\\s+Ponta')
+  const soma = (a, b) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0))
+  const ativaTotal = soma(ativaPonta, ativaForaPonta)
+  const reativoTotal = soma(reativoPonta, reativoForaPonta)
+  const fp = ativaTotal && reativoTotal !== null
+    ? Number((ativaTotal / Math.sqrt(ativaTotal ** 2 + reativoTotal ** 2)).toFixed(3)) : null
+  const tarifa = (a, b) => (a && b ? Number((a.preco + b.preco).toFixed(5)) : null)
+
+  const ref = t.match(/REF:M[ÊE]S\/ANO\s*\n?\s*(\d{2}\/\d{4})/i)
+  const venc = t.match(/VENCIMENTO\s*\n?\s*(\d{2}\/\d{2}\/\d{4})/i)
+  const ciclo = t.match(/LEITURA\s+ANTERIOR\s+(\d{2}\/\d{2}\/\d{4})\s+LEITURA\s+ATUAL\s+(\d{2}\/\d{2}\/\d{4})\s+N[°º]\s*DE\s*DIAS\s+(\d+)/i)
+  const medidor = t.match(/^(\d{6,})\s+Energia\s+Ativa/im)
+
+  return {
+    referencia: ref ? ref[1] : null,
+    vencimento: venc ? venc[1] : null,
+    leituraAnterior: ciclo ? ciclo[1] : null,
+    leituraAtual: ciclo ? ciclo[2] : null,
+    diasCiclo: ciclo ? Number(ciclo[3]) : null,
+    medidor: medidor ? medidor[1] : null,
+    demandaContratadaKw,
+    // Demanda máxima MEDIDA por posto (kW) e a corrigida pela fatura.
+    demandaMedidaPontaKw: leituraMedidor(linhas, 'Demanda\\s+Ativa', 'Ponta'),
+    demandaMedidaForaPontaKw: leituraMedidor(linhas, 'Demanda\\s+Ativa', 'Fora\\s+Ponta'),
+    demandaCorrigidaPontaKw: demonstrativo(linhas, 'Demanda\\s+M[áa]xima\\s+Corrigida\\s+Na\\s+Ponta'),
+    demandaCorrigidaForaPontaKw: demonstrativo(linhas, 'Demanda\\s+M[áa]xima\\s+Corrigida\\s+Fora\\s+de\\s+Ponta'),
+    // Demanda REAL do ciclo: a maior entre as medidas e as corrigidas (kW). É o que o cliente usa de
+    // fato, não o contratado: com ultrapassagem todo mês, o contratado está errado.
+    demandaRealKw: (() => {
+      const v = [leituraMedidor(linhas, 'Demanda\\s+Ativa', 'Ponta'), leituraMedidor(linhas, 'Demanda\\s+Ativa', 'Fora\\s+Ponta'),
+        demonstrativo(linhas, 'Demanda\\s+M[áa]xima\\s+Corrigida\\s+Na\\s+Ponta'), demonstrativo(linhas, 'Demanda\\s+M[áa]xima\\s+Corrigida\\s+Fora\\s+de\\s+Ponta')]
+        .filter((x) => x !== null && x > 0)
+      return v.length ? Math.max(...v) : null
+    })(),
+    demandaFaturadaKw: dem?.quantidade ?? null,
+    ultrapassagemKw: ultrap?.quantidade ?? null,
+    ultrapassagemValorR: ultrap?.valor ?? null,
+    // Consumo ativo MEDIDO por posto (kWh).
+    consumoAtivoPontaKwh: ativaPonta,
+    consumoAtivoForaPontaKwh: ativaForaPonta,
+    consumoAtivoTotalKwh: ativaTotal,
+    // Consumo FATURADO (já com a perda de transformação).
+    consumoFaturadoPontaKwh: tusdP?.quantidade ?? null,
+    consumoFaturadoForaPontaKwh: tusdFP?.quantidade ?? null,
+    perdaTransformacaoPct: perda,
+    reativoPontaKvarh: reativoPonta,
+    reativoForaPontaKvarh: reativoForaPonta,
+    reativoExcedentePontaKvarh: demonstrativo(linhas, 'Consumo\\s+Reativo\\s+Excedente\\s+Na\\s+Ponta'),
+    reativoExcedenteForaPontaKvarh: demonstrativo(linhas, 'Consumo\\s+Reativo\\s+Excedente\\s+Fora\\s+de\\s+Ponta'),
+    fatorPotenciaMedido: fp,
+    // R$/kWh COM tributos (TUSD + TE). Fora da ponta é o que a usina compensa.
+    tarifaPontaKwh: tarifa(tusdP, teP),
+    tarifaForaPontaKwh: tarifa(tusdFP, teFP),
+    tarifaDemandaKw: dem?.preco ?? null,
+  }
+}

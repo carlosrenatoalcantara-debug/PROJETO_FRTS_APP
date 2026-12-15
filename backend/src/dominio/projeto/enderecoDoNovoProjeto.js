@@ -24,8 +24,25 @@ export class ErroEnderecoProjeto extends Error {
 }
 
 /** Dados da conta (formato de /api/fatura/extrair, ou digitados) no formato do cadastro. */
+const snake = (k) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
+/** Bloco do Grupo A de /api/fatura/extrair (camelCase) → chaves do schema (snake_case). null → omitido. */
+function grupoAParaCadastro(g) {
+  if (!g || typeof g !== 'object') return undefined
+  const permitidas = ['referencia', 'medidor', 'demandaRealKw', 'demandaMedidaPontaKw', 'demandaMedidaForaPontaKw', 'demandaCorrigidaPontaKw',
+    'demandaCorrigidaForaPontaKw', 'demandaFaturadaKw', 'ultrapassagemKw', 'consumoAtivoPontaKwh', 'consumoAtivoForaPontaKwh',
+    'perdaTransformacaoPct', 'reativoPontaKvarh', 'reativoForaPontaKvarh', 'reativoExcedentePontaKvarh',
+    'reativoExcedenteForaPontaKvarh', 'fatorPotenciaMedido', 'tarifaPontaKwh', 'tarifaForaPontaKwh', 'tarifaDemandaKw', 'diasCiclo']
+  return Object.fromEntries(permitidas.map((k) => [snake(k), g[k] ?? null]))
+}
+
 export function contaParaCadastro(d = {}) {
   return {
+    // Grupo A (demanda, modalidade, postos, reativo): vem só de conta lida da fatura.
+    grupo_tarifario: d.grupoTarifario ?? d.grupo_tarifario,
+    demanda_contratada_kw: d.demandaContratadaKw ?? d.demanda_contratada_kw,
+    modalidade_tarifaria: d.modalidadeTarifaria ?? d.modalidade_tarifaria,
+    consumo_origem: d.consumoOrigem ?? d.consumo_origem,
+    grupo_a: grupoAParaCadastro(d.grupoA ?? d.grupo_a),
     numero_cliente: d.numeroCliente ?? d.numero_cliente,
     codigo_instalacao: d.codigoInstalacao ?? d.codigo_instalacao,
     distribuidora: d.distribuidora,
