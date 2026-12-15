@@ -8,7 +8,8 @@
  *
  * Quantidade: o que o modelo determina (disjuntores, fusíveis) e, desde
  * 2026-12-08, o PADRÃO DE OBRA da Forte Solar para o resto (regra do usuário):
- *   • cabo: 25 m por condutor (cada perna/cor);
+ *   • cabo CA: 25 m por condutor (cada perna/cor) — ou a distância CA do unifilar;
+ *   • cabo solar CC: 2 m por módulo (regra do RT, 2026-12-15);
  *   • eletroduto: 1 barra a cada 3 m de percurso (25 m por circuito);
  *   • fixação: 3 parafusos, 3 buchas e 3 abraçadeiras por eletroduto;
  *   • curva: 1 a cada 3 eletrodutos;
@@ -24,6 +25,7 @@
 /** Padrão de obra (2026-12-08). Mudar aqui muda a lista inteira. */
 export const PADRAO_OBRA = Object.freeze({
   metros_por_condutor: 25,
+  metros_cc_por_modulo: 2,
   metros_por_eletroduto: 3,
   fixacao_por_eletroduto: 3,
   eletrodutos_por_curva: 3,
@@ -93,8 +95,14 @@ function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada', obr
   const origem = rotulo
   const fases = m.sistema?.fasesAC
   const nStrings = (m.mppts ?? []).reduce((s, mp) => s + (num(mp.numStrings) ?? 0), 0) * nInversores
-  out.push(cabo({ bitola: m.cabos?.dc?.secao, isolamento: ISOLAMENTO.SOLAR, grupo: 'CC', origem,
-    condutores: nStrings ? 2 * nStrings : null, nota: nStrings ? notaCabo(2 * nStrings, `${nStrings} string(s): positivo vermelho e negativo preto`) : 'Metragem: ida e volta de cada string até o inversor.' }))
+  const nModulos = (m.mppts ?? []).reduce((s, mp) => s + (num(mp.numStrings) ?? 0) * (num(mp.modPorString) ?? 0), 0) * nInversores
+  // Cabo solar: 2 m por módulo (total, metade positivo vermelho, metade negativo preto).
+  const solar = cabo({ bitola: m.cabos?.dc?.secao, isolamento: ISOLAMENTO.SOLAR, grupo: 'CC', origem, condutores: nModulos ? 1 : null,
+    metros: nModulos ? nModulos * PADRAO_OBRA.metros_cc_por_modulo : null,
+    nota: nModulos
+      ? `${PADRAO_OBRA.metros_cc_por_modulo} m por módulo × ${nModulos} módulo(s), ${nStrings} string(s): metade positivo vermelho, metade negativo preto.`
+      : 'Metragem: ida e volta de cada string até o inversor.' })
+  out.push(solar)
   for (const mp of m.mppts ?? []) {
     if (!mp.fusivel?.exigido || num(mp.fusivel.corrente_a) === null) continue
     const tensao = num(mp.vocMax) !== null && mp.vocMax > 1000 ? 1500 : 1000

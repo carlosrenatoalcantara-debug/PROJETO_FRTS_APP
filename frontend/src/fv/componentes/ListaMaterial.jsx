@@ -7,7 +7,7 @@ import { cadastrarMaterialDaLista, obterListaMaterial } from '../api/agregadosFv
  * O servidor tira os itens do MESMO modelo do unifilar e casa cada um com o
  * Catálogo Mestre (o mesmo do EV). Tem preço de referência → aparece; não
  * tem → fica em branco; não existe no catálogo → pergunta se quer cadastrar.
- * Metragem de cabo e infraestrutura: padrão de obra (25 m por condutor etc.), ajustado pelo instalador no link.
+ * Metragem de cabo e infraestrutura: padrão de obra (CA 25 m por condutor ou a distância do unifilar; CC 2 m por módulo etc.), ajustado pelo instalador no link.
  */
 const GRUPOS = ['CC', 'CA', 'Quadro', 'Aterramento', 'Infraestrutura']
 const moeda = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? ''

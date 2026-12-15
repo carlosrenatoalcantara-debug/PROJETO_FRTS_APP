@@ -85,6 +85,8 @@ const caboCA = (l) => l.itens.find((i) => i.grupo === 'CA' && i.categoria === 'c
 const terra = (l) => l.itens.find((i) => i.grupo === 'Aterramento' && i.categoria === 'cabos')
 ok(caboCA(l0).quantidade === 2 * 25, 'lista sem distância: CA 2 × 25 m (padrão)')
 ok(caboCA(l40).quantidade === 2 * 40 && terra(l40).quantidade === 40, `lista com 40 m: CA 2 × 40 = ${caboCA(l40).quantidade} m; terra ${terra(l40).quantidade} m`)
+const solarCC = (l) => l.itens.find((i) => i.grupo === 'CC' && i.categoria === 'cabos')
+ok(solarCC(l0).quantidade === 40 && solarCC(l40).quantidade === 40, 'cabo solar CC: 2 m × 20 módulos = 40 m (não depende da distância CA)')
 const eletrodutos = (l) => l.itens.filter((i) => /^Eletroduto/.test(i.descricao)).reduce((s, i) => s + i.quantidade, 0)
 ok(eletrodutos(l0) === 18 && eletrodutos(l40) === 9 + 14, `eletroduto: CC 9 barras + CA ceil(40/3) = 14 → ${eletrodutos(l40)}`)
 

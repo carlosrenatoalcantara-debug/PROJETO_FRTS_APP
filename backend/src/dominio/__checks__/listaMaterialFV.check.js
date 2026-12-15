@@ -46,7 +46,7 @@ if (process.env.MOSTRAR_LISTA) for (const i of lS.itens) console.log('   S', i.g
 const q = (l, re) => l.itens.find((i) => re.test(i.descricao))?.quantidade
 const nStr = (uS.modelo?.mppts ?? []).reduce((s, m) => s + m.numStrings, 0)
 ok(solar.kit === true && /Vem no kit/.test(solar.nota) && lS.itens.filter((i) => i.kit).length === 1, 'cabo CC marcado "vem no kit"; o resto se compra')
-ok(solar.quantidade === 2 * nStr * PADRAO_OBRA.metros_por_condutor, `cabo solar: 25 m × 2 condutores × ${nStr} strings = ${solar.quantidade} m`)
+ok(solar.quantidade === 20 * PADRAO_OBRA.metros_cc_por_modulo && PADRAO_OBRA.metros_cc_por_modulo === 2, `cabo solar: 2 m × 20 módulos (${nStr} strings) = ${solar.quantidade} m`)
 ok(q(lS, /^Cabo .*450\/750$/) === 2 * 25 && q(lS, /verde\/amarelo/) === 25, 'mono: CA 2 × 25 m (fase + neutro), terra 25 m')
 ok(lS.itens.filter((i) => /^Eletroduto/.test(i.descricao)).reduce((s, i) => s + i.quantidade, 0) === 2 * 9 && q(lS, /^Curva/) === 6, 'eletroduto: 2 percursos × 9 barras; curva 1 a cada 3')
 ok(q(lS, /^Abraçadeira/) === 54 && q(lS, /^Parafuso/) === 54 && q(lS, /^Bucha/) === 54, 'fixação: 3 de cada por eletroduto')
