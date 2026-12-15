@@ -127,6 +127,27 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
   return linhas
 }
 
+/** Queda de tensão CA pela distância informada no unifilar (2026-12-15). */
+function linhaQuedaCA(m) {
+  const q = m?.queda_ca
+  if (!q || q.distancia_m === null) {
+    return linha('Queda de tensão CA', { valor: 'não avaliada', nota: 'Distância CA não informada na etapa Unifilar.' })
+  }
+  if (q.status === 'nao_avaliada') return linha('Queda de tensão CA', { valor: 'não avaliada', nota: q.motivo ?? null })
+  const k = m.sistema?.fasesAC === 3 ? '√3' : '2'
+  const i = m.topologia === 'micro' ? m.sistema?.iac : m.iac
+  return linha('Queda de tensão CA', {
+    formula: 'ΔU% = k × ρ × L × Ib ÷ (S × V) × 100 ;  ρ = 0,0206 Ω·mm²/m (Cu 70 °C)',
+    calculo: `${k} × 0,0206 × ${br(q.distancia_m, 1)} × ${br(i, 2)} ÷ (${br(q.secao_mm2)} × ${br(m.sistema?.tensaoAC, 0)}) × 100`,
+    valor: br(q.queda_pct, 2), unidade: '%',
+    criterio: `≤ ${br(q.limite_pct)} % (limite de projeto; NBR 5410: máx. 4 % no circuito terminal)`,
+    conforme: q.status === 'ok' || q.status === 'redimensionado',
+    nota: q.status === 'redimensionado'
+      ? `Com ${br(q.secao_criterio_corrente_mm2)} mm² (critério de corrente) a queda seria ${br(q.queda_criterio_corrente_pct, 2)} %: cabo aumentado para ${br(q.secao_mm2)} mm².`
+      : q.status === 'excede' ? `Excede o limite mesmo com a maior seção da tabela (${br(q.queda_secao_maxima_pct, 2)} %): revise o trajeto ou a posição do quadro.` : null,
+  })
+}
+
 function secaoStringCA(m) {
   const linhas = []
   const iac = num(m.iac)
@@ -147,6 +168,7 @@ function secaoStringCA(m) {
     criterio: num(m.protecoes?.djACamp) === null ? null : `Iz ≥ ${br(m.protecoes.djACamp, 0)} A`,
     nota: `${m.sistema?.fasesAC === 3 ? 3 : 2} condutores carregados · ${m.fasesLabel ?? ''}`.trim(),
   }))
+  linhas.push(linhaQuedaCA(m))
   return linhas
 }
 
@@ -218,6 +240,7 @@ function secaoMicroCA(m, limitesMicro = []) {
       nota: m.ramais_gravados ? null : 'Ramais por fase não gravados: micros considerados num circuito só.',
     }))
   }
+  linhas.push(linhaQuedaCA(m))
   return linhas
 }
 

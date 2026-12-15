@@ -60,6 +60,13 @@ export function Documento({ m }) {
         <strong className="ml-6">Potência total dos módulos (kW):</strong> {v(g.gerador.potencia_kw)}</p>
       <Conversores titulo="Estrutura do(s) inversor(es) utilizado(s) na usina" rotuloConectados="Conectados ao(s) inversor(es)" b={g.inversores} />
       <Conversores titulo="Estrutura do(s) micro inversor(es) utilizado(s) na usina" rotuloConectados="Conectados ao(s) micro inversor(es)" b={g.micros} />
+      {g.circuito_ca && (
+        <>
+          <h4 className="mt-4 font-semibold">Circuito CA de conexão (inversor ao quadro/padrão de entrada)</h4>
+          <p className="my-1"><strong>Distância:</strong> {v(g.circuito_ca.distancia_m)} <strong className="ml-6">Cabo:</strong> {v(g.circuito_ca.cabo_mm2)}{' '}
+            <strong className="ml-6">Queda de tensão:</strong> {v(g.circuito_ca.queda_pct)} ({g.circuito_ca.criterio})</p>
+        </>
+      )}
 
       <h3 className="mt-5 font-bold">4.3 Certificação</h3>
       <p className="my-1">{m.certificacao.introducao}</p>

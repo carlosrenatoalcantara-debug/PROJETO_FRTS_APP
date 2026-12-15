@@ -99,7 +99,25 @@ const ROTULOS = {
  * @param {string} [p.protocolo]  número da solicitação no portal, se já houver
  * @param {{nome, registro}} [p.rt]
  */
-export function montarMemorialCosern({ folha, composicao = null, composicaoExistente = null, protocolo = null, rt = null } = {}) {
+/**
+ * Circuito CA (inversor/junção → quadro) pela distância informada no unifilar
+ * (2026-12-15). Informativo: não entra em lacunas (o modelo Cosern não o exige).
+ */
+function blocoCircuitoCA(circuitoCA) {
+  const q = circuitoCA?.queda
+  if (!q || q.distancia_m === null || q.distancia_m === undefined) return null
+  const cabo = q.secao_mm2 ?? num(circuitoCA?.cabo_mm2)
+  const avaliada = q.status !== 'nao_avaliada' && Number.isFinite(Number(q.queda_pct))
+  return {
+    distancia_m: `${br(q.distancia_m, 1)} m`,
+    cabo_mm2: cabo !== null && cabo !== undefined ? `${br(cabo)} mm²` : null,
+    queda_pct: avaliada ? `${br(q.queda_pct)} %` : 'não avaliada',
+    criterio: `limite de projeto ${br(q.limite_pct ?? 3)} % (NBR 5410: máx. 4 % no circuito terminal)`,
+    conforme: avaliada ? q.status !== 'excede' : null,
+  }
+}
+
+export function montarMemorialCosern({ folha, composicao = null, composicaoExistente = null, protocolo = null, rt = null, circuitoCA = null } = {}) {
   const f = (k) => campoDaFolha(folha, k)
   const lacunas = []
   const exigir = (chave, valor) => { if (valor === null || valor === undefined || valor === '') lacunas.push(ROTULOS[chave] ?? chave); return valor ?? null }
@@ -158,6 +176,7 @@ export function montarMemorialCosern({ folha, composicao = null, composicaoExist
       gerador,
       inversores: blocoConversores(string, protecao),
       micros: blocoConversores(micros, protecao),
+      circuito_ca: blocoCircuitoCA(circuitoCA),
     },
     certificacao: TEXTO_CERTIFICACAO,
     seguranca: TEXTO_SEGURANCA,

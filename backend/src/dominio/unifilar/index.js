@@ -26,6 +26,7 @@ import { adaptarProjetoParaUnifilar, lacunasDaProveniencia } from './adaptarProj
 import { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR } from './integridade.js'
 import { composicaoUnifilarDoProjeto, entradaDoArranjo, MODO, MOTIVO_COMPOSICAO } from './composicaoUnifilar.js'
 import { comporUnifilarMultiarranjo } from './composicaoSVG.js'
+import { aplicarQuedaCAString, aplicarQuedaCAMicro } from './quedaTensaoCA.js'
 
 export { adaptarProjetoParaUnifilar, lacunasDaProveniencia }
 export { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR }
@@ -94,6 +95,8 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
   // Lado CC do string: proteção integrada ao inversor é o padrão; string box é
   // opção do projeto (2026-12-05). Micro não tem proteção CC.
   const protecaoCC = projeto?.unifilar_opcoes?.protecao_cc === 'string_box' ? 'string_box' : 'integrada'
+  // Distância CA (m) inversor/junção → quadro (2026-12-15). Sem ela: queda não avaliada.
+  const distanciaCA = projeto?.unifilar_opcoes?.distancia_ca_m ?? null
 
   // ── Representabilidade — F14-6B ───────────────────────────────────────────
   // Antes de qualquer cálculo: o documento consegue representar ESTE projeto?
@@ -122,7 +125,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
 
     // FV-DOM-031C: microinversor tem desenho e modelo PRÓPRIOS. A bifurcação é
     // aqui, no domínio, e não dentro dos motores.
-    if (entrada.topologia === 'micro') return { ...gerarUnifilarMicro(entrada, proveniencia), arranjo_id: arranjo.id ?? null }
+    if (entrada.topologia === 'micro') return { ...gerarUnifilarMicro(entrada, proveniencia, distanciaCA), arranjo_id: arranjo.id ?? null }
 
     if (arranjo.modeloEletrico?.incompleto) {
       return recusar(impedimentoDadosFaltando(arranjo.modeloEletrico.faltando), proveniencia)
@@ -137,7 +140,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     if (voc) return recusar(voc, proveniencia)
 
     // O memorial de cálculo confronta o Voc com o MESMO limite que o portão usou.
-    return { ...gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC),
+    return { ...gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA),
       arranjo_id: arranjo.id ?? null, limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
       janela_mppt: arranjo.janelaMppt ?? null }
   }
@@ -172,8 +175,8 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     }
 
     const r = entrada.topologia === 'micro'
-      ? gerarUnifilarMicro(entrada, proveniencia)
-      : gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico, protecaoCC)
+      ? gerarUnifilarMicro(entrada, proveniencia, distanciaCA)
+      : gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA)
     if (r.impedimento) return r
 
     resultados.push({ arranjo, resultado: r })
@@ -192,7 +195,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
   // ramais por fase e a proteção geral de um quadro só. É o que a
   // concessionária vê ligado no padrão. Módulos diferentes ou string: não
   // se inventa o integrado — ficam só os diagramas por arranjo.
-  const integrado = unifilarIntegradoMicro(composicao, proveniencia)
+  const integrado = unifilarIntegradoMicro(composicao, proveniencia, distanciaCA)
   if (integrado) {
     blocos.unshift({
       titulo: 'Sistema completo — todos os arranjos integrados',
@@ -211,6 +214,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     especificacoes.disjuntor_ac_a = integrado.especificacoes.disjuntor_ac_a ?? null
     especificacoes.cabo_ac_mm2 = integrado.especificacoes.cabo_ac_mm2 ?? null
     especificacoes.integrado = integrado.especificacoes
+    especificacoes.queda_ca = integrado.especificacoes.queda_ca ?? null
   }
 
   return {
@@ -239,6 +243,14 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
   }
 }
 
+/** Pior avaliação de queda CA: a de maior ΔU; sem nenhuma avaliada, a primeira (não avaliada). */
+function piorQuedaCA(quedas) {
+  const lista = quedas.filter(Boolean)
+  const avaliadas = lista.filter((q) => Number.isFinite(q.queda_pct))
+  if (!avaliadas.length) return lista[0] ?? null
+  return avaliadas.reduce((a, b) => (b.queda_pct > a.queda_pct ? b : a))
+}
+
 /** Mesmo módulo em todos os arranjos (por catálogo, senão por modelo). */
 function _mesmoModulo(arranjos) {
   const chave = (a) => String(a.painel?.equipamento_id ?? a.painel?.id ?? a.painel?.modelo ?? '').trim().toUpperCase()
@@ -246,13 +258,13 @@ function _mesmoModulo(arranjos) {
   return chaves.size === 1 && !chaves.has('')
 }
 
-export function unifilarIntegradoMicro(composicao, proveniencia) {
+export function unifilarIntegradoMicro(composicao, proveniencia, distanciaCA = null) {
   const arranjos = composicao?.arranjos ?? []
   if (arranjos.length < 2 || !arranjos.every((a) => a.topologia === 'micro') || !_mesmoModulo(arranjos)) return null
   const entradas = arranjos.map((a) => entradaDoArranjo(composicao, a))
   const micros = entradas.flatMap((e) => e.micros ?? [])
   if (!micros.length) return null
-  const r = gerarUnifilarMicro({ ...entradas[0], micros }, proveniencia)
+  const r = gerarUnifilarMicro({ ...entradas[0], micros }, proveniencia, distanciaCA)
   return r?.impedimento || !r?.svg ? null : r
 }
 
@@ -282,8 +294,8 @@ function impedimentoDaComposicao(composicao) {
  * motor desenha COM ele em vez de remontar a mesma engenharia. Sem ele, monta
  * aqui — é o caminho de quem chama esta função sem passar pela composição.
  */
-function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null, protecaoCC = 'integrada') {
-  const modelo = modeloPronto ?? montarModeloEletrico({
+function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null, protecaoCC = 'integrada', distanciaCA = null) {
+  const modeloBase = modeloPronto ?? montarModeloEletrico({
     painel: entrada.painel,
     inversor: entrada.inversor,
     arranjoMPPTs: entrada.arranjoMPPTs,
@@ -292,7 +304,10 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
     uf: entrada.uf,
     estrito: true,
   })
-  if (modelo.incompleto) return recusar(impedimentoDadosFaltando(modelo.faltando), proveniencia)
+  if (modeloBase.incompleto) return recusar(impedimentoDadosFaltando(modeloBase.faltando), proveniencia)
+  // Queda CA pela distância informada: pode subir o cabo CA ANTES do desenho,
+  // para o SVG, o memorial e a lista de material lerem a mesma seção.
+  const { modelo, queda: quedaCA } = aplicarQuedaCAString(modeloBase, distanciaCA)
 
   const svg = gerarUnifilarSVG({ ...entrada, modeloEletrico: modelo, protecaoCC }, ativos)
 
@@ -326,6 +341,7 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
         link_edicao: a.equipamento_id ? `/equipamentos/${a.equipamento === 'modulo' ? 'modulos' : 'inversores'}?editar=${a.equipamento_id}` : null })),
       fases: modelo.sistema.fasesAC,
       tensao_ac_v: modelo.sistema.tensaoAC,
+      queda_ca: quedaCA,
     },
   }
 }
@@ -372,6 +388,8 @@ function agregarEspecificacoes(resultados) {
     fases: unanime('fases'),
     tensao_ac_v: unanime('tensao_ac_v'),
     n_arranjos: resultados.length,
+    // Queda CA do projeto = a PIOR entre os arranjos (cada inversor tem seu trecho).
+    queda_ca: piorQuedaCA(specs.map((s) => s?.queda_ca)),
     por_arranjo: resultados.map(({ arranjo, resultado }) => ({
       arranjo_id: arranjo.id,
       rotulo: arranjo.rotulo,
@@ -393,8 +411,8 @@ function agregarEspecificacoes(resultados) {
  * projeto não forneceu ao adapter) e as do MODELO (o que o catálogo não
  * declarou sobre módulo e micro).
  */
-function gerarUnifilarMicro(entrada, proveniencia) {
-  const modelo = montarModeloMicro({
+function gerarUnifilarMicro(entrada, proveniencia, distanciaCA = null) {
+  const modeloBase = montarModeloMicro({
     // FV-DOM-031D: os elétricos vêm do CATÁLOGO (`painelMicro`, lido pela SSOT);
     // marca/modelo/potência continuam vindo do projeto. Um objeto só, sem tocar
     // no `painel` que o caminho string consome.
@@ -403,6 +421,7 @@ function gerarUnifilarMicro(entrada, proveniencia) {
     dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao },
     uf: entrada.uf,
   })
+  const { modelo, queda: quedaCA } = aplicarQuedaCAMicro(modeloBase, distanciaCA)
 
   const svg = gerarUnifilarMicroSVG(modelo, {
     cliente: entrada.nomeCliente,
@@ -452,6 +471,7 @@ function gerarUnifilarMicro(entrada, proveniencia) {
       dps: modelo.protecoes?.dps_cc ?? null,
       fases: modelo.sistema.fasesAC,
       tensao_ac_v: modelo.sistema.tensaoAC,
+      queda_ca: quedaCA,
     },
   }
 }

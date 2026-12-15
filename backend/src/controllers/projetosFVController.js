@@ -1138,6 +1138,20 @@ export const gerarUnifilarProjeto = async (req, res) => {
       projeto.unifilar_opcoes = { ...(projeto.unifilar_opcoes ?? {}), protecao_cc: protecaoCcPedida }
     }
 
+    // Distância CA (m) inversor/junção → quadro (2026-12-15): grava e calcula a
+    // queda CA com ela. `null` apaga (queda volta a "não avaliada").
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'distancia_ca_m')) {
+      const bruto = req.body.distancia_ca_m
+      const distancia = bruto === null || bruto === '' ? null : Number(bruto)
+      if (distancia !== null && !(Number.isFinite(distancia) && distancia > 0 && distancia <= 1000)) {
+        return res.status(400).json({ erro: 'distancia_ca_m deve ser um número entre 0 e 1000 m (ou null)' })
+      }
+      const valor = distancia === null ? null : +distancia.toFixed(1)
+      await ProjetoFV.updateOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' }),
+        { $set: { 'unifilar_opcoes.distancia_ca_m': valor } })
+      projeto.unifilar_opcoes = { ...(projeto.unifilar_opcoes ?? {}), distancia_ca_m: valor }
+    }
+
     // Ativos tornam os símbolos clicáveis (gêmeo digital). São opcionais: sem
     // eles o diagrama sai igual, apenas estático — por isso a falha aqui não
     // derruba a geração.

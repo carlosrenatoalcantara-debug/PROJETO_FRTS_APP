@@ -1254,6 +1254,8 @@ const projetoFVSchema = new mongoose.Schema({
    */
   unifilar_opcoes: {
     protecao_cc: { type: String, enum: ['integrada', 'string_box', null], default: null },
+    // Distância CA (m) inversor/junção → quadro: queda de tensão CA (2026-12-15).
+    distancia_ca_m: { type: Number, min: 0, max: 1000, default: null },
   },
 
   /**

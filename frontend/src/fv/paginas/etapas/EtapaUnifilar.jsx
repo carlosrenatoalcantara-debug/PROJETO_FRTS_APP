@@ -45,6 +45,47 @@ const ESPECIFICACOES_MICRO = ESPECIFICACOES
       : [e])
 
 /**
+ * Distância CA (m) inversor/junção → quadro (2026-12-15). Grava no projeto e o
+ * servidor recalcula a queda CA (e, se passar de 3 %, o cabo). Vazio apaga.
+ */
+function CampoDistanciaCA({ valorAtual, carregando, gerar }) {
+  const [texto, setTexto] = useState(valorAtual == null ? '' : String(valorAtual))
+  const [erroLocal, setErroLocal] = useState(null)
+  const [base, setBase] = useState(valorAtual)
+  if (valorAtual !== base) { setBase(valorAtual); setTexto(valorAtual == null ? '' : String(valorAtual)) }
+  function aplicar() {
+    const t = texto.trim().replace(',', '.')
+    const d = t === '' ? null : Number(t)
+    if (d !== null && !(Number.isFinite(d) && d > 0 && d <= 1000)) { setErroLocal('Informe de 0,1 a 1000 m'); return }
+    setErroLocal(null)
+    if (d === (valorAtual ?? null)) return
+    gerar({ distancia_ca_m: d })
+  }
+  return (
+    <label className="flex items-center gap-2 text-sm text-slate-700">
+      Distância CA (m)
+      <input aria-label="Distância CA (m)" inputMode="decimal" className="w-20 rounded border border-slate-300 px-2 py-1 text-sm"
+        value={texto} disabled={carregando} placeholder="—"
+        title="Comprimento do cabo CA do inversor (ou junção dos micros) até o quadro/padrão"
+        onChange={(e) => setTexto(e.target.value)} onBlur={aplicar}
+        onKeyDown={(e) => { if (e.key === 'Enter') aplicar() }} />
+      {erroLocal && <span className="text-xs text-red-600" role="alert">{erroLocal}</span>}
+    </label>
+  )
+}
+
+/** Texto da queda CA declarada pelo servidor (sem recálculo). */
+function textoQuedaCA(q) {
+  if (!q) return null
+  if (q.status === 'nao_avaliada') return { cor: 'slate', texto: `Queda de tensão CA não avaliada — ${q.motivo ?? 'informe a distância CA'}.` }
+  const pct = String(q.queda_pct).replace('.', ',')
+  const lim = `limite de projeto ${q.limite_pct}%; NBR 5410: máx. 4% no circuito terminal`
+  if (q.status === 'ok') return { cor: 'emerald', texto: `Queda de tensão CA: ${pct}% em ${q.distancia_m} m (${lim}).` }
+  if (q.status === 'redimensionado') return { cor: 'amber', texto: `Queda de tensão CA: ${String(q.queda_criterio_corrente_pct).replace('.', ',')}% com ${q.secao_criterio_corrente_mm2} mm² em ${q.distancia_m} m — cabo CA aumentado para ${q.secao_mm2} mm² (queda ${pct}%; ${lim}).` }
+  return { cor: 'red', texto: `Queda de tensão CA de ${pct}% em ${q.distancia_m} m (cabo ${q.secao_mm2} mm²) excede o limite de ${q.limite_pct}% mesmo com a maior seção da tabela — revise o trajeto ou a posição do quadro.` }
+}
+
+/**
  * EtapaUnifilar — FV-UX-016.
  *
  * Apresenta o unifilar produzido pelo motor canônico (FV-DOM-007B). Este
@@ -108,6 +149,9 @@ export default function EtapaUnifilar() {
                 <option value="string_box">String box</option>
               </select>
             </label>
+          )}
+          {especificacoes && !impedimento && (
+            <CampoDistanciaCA valorAtual={especificacoes.queda_ca?.distancia_m ?? null} carregando={carregando} gerar={gerar} />
           )}
           <BotaoSafira projetoId={projetoId} />
           <BotaoAcao onAcao={gerar}>Regerar</BotaoAcao>
@@ -214,6 +258,13 @@ export default function EtapaUnifilar() {
           </div>
         </div>
       )}
+
+      {!mostrandoSnapshot && textoQuedaCA(especificacoes?.queda_ca) && (() => {
+        const q = textoQuedaCA(especificacoes.queda_ca)
+        const cls = { slate: 'border-slate-200 bg-slate-50 text-slate-700', emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+          amber: 'border-amber-200 bg-amber-50 text-amber-900', red: 'border-red-200 bg-red-50 text-red-800' }[q.cor]
+        return <p className={`mt-4 rounded border p-3 text-sm ${cls}`} role="status">{q.texto}</p>
+      })()}
 
       {/* Dados de referência usados sem bloquear (ex.: NOCT ausente). */}
       {!mostrandoSnapshot && especificacoes?.avisos?.length > 0 && (

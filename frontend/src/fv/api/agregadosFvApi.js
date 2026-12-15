@@ -354,7 +354,11 @@ export function validarRateioBeneficiarias(projetoId, beneficiarias) {
  */
 export function gerarUnifilar(projetoId, opcoes = null) {
   // Corpo só para trocar a proteção CC (grava a opção no projeto e desenha com ela).
-  const init = opcoes?.protecao_cc ? { method: 'POST', body: json({ protecao_cc: opcoes.protecao_cc }) } : { method: 'POST' }
+  // Corpo só com as opções pedidas: proteção CC e/ou distância CA (null apaga).
+  const corpo = {}
+  if (opcoes?.protecao_cc) corpo.protecao_cc = opcoes.protecao_cc
+  if (opcoes && Object.prototype.hasOwnProperty.call(opcoes, 'distancia_ca_m')) corpo.distancia_ca_m = opcoes.distancia_ca_m
+  const init = Object.keys(corpo).length ? { method: 'POST', body: json(corpo) } : { method: 'POST' }
   return enviar(`${base(projetoId)}/unifilar/gerar`, init, 'gerarUnifilar')
 }
 
