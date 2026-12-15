@@ -29,7 +29,7 @@
  * Puro: sem I/O, sem React, sem dependência de node.
  */
 import {
-  calcularTemperaturas, calcularVocMaxString, calcularVmppMinString,
+  temperaturasDeProjeto, calcularVocMaxString, calcularVmppMinString,
   calcularIscMax, calcularCorrenteAC, selecionarCabo, coefParaFracao,
 } from './engenhariaNormativa.js'
 import { protecaoCoordenada, circuitoDaJuncao, correnteMicroProjeto } from './correnteMicro.js'
@@ -412,9 +412,11 @@ export function avaliarComposicaoMicro({ modelos = [], totalModulos = null, pote
  * @param {Object} [p.dadosConsumo] { tipoLigacao, tensao }
  * @param {string} [p.uf]
  */
-export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {}, uf = null } = {}) {
+export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {}, uf = null, temperaturas = null } = {}) {
   const lacunas = []
-  const { tmin, tmax } = calcularTemperaturas(uf)
+  // 2026-12-15: histórico do local (INPE/NASA) manda; a UF é fallback.
+  const tProj = temperaturasDeProjeto(uf, temperaturas)
+  const { tmin, tmax } = tProj
 
   // ── Módulo — sem default: ausência é lacuna ───────────────────────────────
   const voc = _num(painel?.voc)
@@ -534,7 +536,7 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
 
   return {
     topologia: 'micro',
-    temperatura: { tmin, tmax },
+    temperatura: { tmin, tmax, origem: tProj.origem, fonte: tProj.fonte },
     modulo: { marca: painel?.marca ?? null, modelo: painel?.modelo ?? null, potenciaW: pmpp, voc, vmpp, isc },
     modelos,
     sistema: {

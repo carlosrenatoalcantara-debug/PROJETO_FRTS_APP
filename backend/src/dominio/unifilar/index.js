@@ -302,6 +302,7 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
     dimensionamento: entrada.dimensionamento,
     dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao },
     uf: entrada.uf,
+    temperaturas: entrada.temperaturas ?? null,
     estrito: true,
   })
   if (modeloBase.incompleto) return recusar(impedimentoDadosFaltando(modeloBase.faltando), proveniencia)
@@ -424,6 +425,7 @@ function gerarUnifilarMicro(entrada, proveniencia, distanciaCA = null) {
     micros: entrada.micros,
     dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao },
     uf: entrada.uf,
+    temperaturas: entrada.temperaturas ?? null,
   })
   const { modelo, queda: quedaCA } = aplicarQuedaCAMicro(modeloBase, distanciaCA)
 
