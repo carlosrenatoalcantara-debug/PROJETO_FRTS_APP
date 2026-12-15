@@ -701,11 +701,12 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
                 ? `${coerencia.previsto} un. — composição confere`
                 : `${coerencia.previsto} un. — diferença de ${coerencia.diferenca > 0 ? '+' : ''}${coerencia.diferenca}`}
             {coerencia.diferenca !== null && coerencia.diferenca !== 0 && (
-              <span className="block text-xs text-slate-500">
+              <details className="text-xs text-slate-500">
+                <summary className="cursor-pointer text-slate-500 hover:text-slate-800">por quê?</summary>
                 Diferença esperada quando o Dimensionamento rodou antes de haver
                 módulo escolhido — ele usa 550 W de referência. Recalcule o
                 Dimensionamento para obter a quantidade do módulo desta composição.
-              </span>
+              </details>
             )}
           </dd>
         </div>
@@ -718,18 +719,21 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         </AlertaCompacto>
       )}
 
-      {multiModelo(atual) && (
-        <p className="mt-3 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          A composição tem {atual.paineis.length} modelos de módulo. As etapas de
-          Dimensionamento, Topologia MPPT e Unifilar ainda trabalham com um modelo
-          por vez e usarão o primeiro da lista.
-        </p>
-      )}
+      <details className="mt-3 text-xs text-slate-600">
+        <summary className="cursor-pointer text-slate-500 hover:text-slate-800">Notas</summary>
+        {multiModelo(atual) && (
+          <p className="mt-3 rounded border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            A composição tem {atual.paineis.length} modelos de módulo. As etapas de
+            Dimensionamento, Topologia MPPT e Unifilar ainda trabalham com um modelo
+            por vez e usarão o primeiro da lista.
+          </p>
+        )}
 
-      <p className="mt-4 text-xs text-slate-500">
-        O detalhamento de MPPT e strings, com a validação elétrica canônica,
-        fica na seção abaixo.
-      </p>
+        <p className="mt-4 text-xs text-slate-500">
+          O detalhamento de MPPT e strings, com a validação elétrica canônica,
+          fica na seção abaixo.
+        </p>
+      </details>
 
       {erroSalvar && <p role="alert" className="mt-3 text-xs text-red-600">{erroSalvar}</p>}
       {salvo && !alterado && <p className="mt-3 text-xs text-emerald-700">Composição salva.</p>}
