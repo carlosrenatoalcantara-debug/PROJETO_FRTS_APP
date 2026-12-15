@@ -80,6 +80,28 @@ export function calcularTemperaturas(uf) {
   return TEMPERATURAS_UF[(uf || '').toUpperCase()] || TEMP_PADRAO
 }
 
+/**
+ * Temperaturas de PROJETO — 2026-12-15 (decisão do RT).
+ *
+ * O histórico do LOCAL (fonte escolhida no projeto: INPE ou NASA) manda; a
+ * tabela por UF é só o fallback quando o projeto não tem o histórico gravado.
+ * Valores fora de faixa física (ou Tmín ≥ Tmáx) são ignorados — nunca um dado
+ * corrompido decide o Voc a frio.
+ *
+ * @param {string|null} uf
+ * @param {{tmin?:number, tmax?:number, fonte?:string}|null} [historico]
+ * @returns {{tmin:number, tmax:number, origem:'local'|'uf', fonte:string|null}}
+ */
+export function temperaturasDeProjeto(uf, historico = null) {
+  const n = (v) => (v === null || v === undefined || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null))
+  const tmin = n(historico?.tmin)
+  const tmax = n(historico?.tmax)
+  const valido = tmin !== null && tmax !== null && tmin >= -40 && tmin <= 35 && tmax >= 15 && tmax <= 60 && tmin < tmax
+  if (valido) return { tmin, tmax, origem: 'local', fonte: historico?.fonte ?? null }
+  const t = calcularTemperaturas(uf)
+  return { tmin: t.tmin, tmax: t.tmax, origem: 'uf', fonte: null }
+}
+
 // ─── PRIMITIVAS CANÔNICAS (FV-DOM-025) ───────────────────────────────────────
 //
 // Este bloco é a FONTE ÚNICA das regras elétricas decididas na FV-DOM-023/024.
@@ -473,6 +495,8 @@ export function montarModeloEletrico({
   dimensionamento = {},
   dadosConsumo    = {},
   uf              = null,
+  // 2026-12-15: histórico de temperatura do local { tmin, tmax, fonte }; sem ele, tabela da UF.
+  temperaturas    = null,
   // 2026-12-06 (itens 8 e 9): `estrito` = nenhum valor inventado. Faltando dado
   // do módulo ou do inversor, devolve `{ incompleto: true, lacunas, faltando }`
   // em vez de desenhar com 49,5 V / 13,9 A / 550 W / 5 kW / P÷(V×0,95). O fluxo
@@ -480,7 +504,8 @@ export function montarModeloEletrico({
   estrito         = false,
 }) {
   // ── Temperatura de projeto ──────────────────────────────────────────────────
-  const { tmin, tmax } = calcularTemperaturas(uf)
+  const tProj = temperaturasDeProjeto(uf, temperaturas)
+  const { tmin, tmax } = tProj
 
   // ── Parâmetros do módulo ────────────────────────────────────────────────────
   // coef_temp_voc e temp_noct só existem em DADOS_ELETRICOS_PAINEIS (catálogo elétrico)
@@ -611,7 +636,7 @@ export function montarModeloEletrico({
   const disjLabel  = fasesAC === 1 ? '1P' : fasesAC === 2 ? '2P' : '3P'
 
   return {
-    temperatura: { tmin, tmax, uf: uf ?? '—' },
+    temperatura: { tmin, tmax, uf: uf ?? '—', origem: tProj.origem, fonte: tProj.fonte },
     sistema: {
       potenciaCC:  +(numPaineisTotal * pmpp / 1000).toFixed(2),
       potenciaCA:  invPotKW,

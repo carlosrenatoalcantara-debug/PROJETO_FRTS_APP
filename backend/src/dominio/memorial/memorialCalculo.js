@@ -258,6 +258,16 @@ function secaoMicroCA(m, limitesMicro = []) {
   return linhas
 }
 
+/** De onde veio a temperatura de projeto (2026-12-15): histórico do local ou tabela por UF. */
+const ROTULO_FONTE_CLIMA = { nasa_power: 'NASA POWER', inpe_labren: 'INPE / LABREN', inmet: 'INMET', manual: 'informado no projeto', meteostat: 'Meteostat' }
+function notaTemperatura(temp, uf) {
+  if (temp?.origem === 'local') {
+    const f = temp.fonte ? (ROTULO_FONTE_CLIMA[temp.fonte] ?? temp.fonte) : null
+    return `Histórico do local${f ? ` (${f})` : ''}`
+  }
+  return uf ? `Tabela por UF (${uf}) — o projeto não tem o histórico do local` : 'UF não informada — valor padrão'
+}
+
 // ─── Montagem ───────────────────────────────────────────────────────────────
 
 /** Os modelos que o unifilar usou, sempre como lista (SINGLE vira lista de 1). */
@@ -327,8 +337,8 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
   }
 
   const premissas = [
-    linha('Temperatura mínima de projeto', { valor: br(temp?.tmin, 0), unidade: '°C', nota: uf ? `Tabela por UF (${uf})` : 'UF não informada — valor padrão' }),
-    linha('Temperatura máxima de projeto', { valor: br(temp?.tmax, 0), unidade: '°C', nota: uf ? `Tabela por UF (${uf})` : 'UF não informada — valor padrão' }),
+    linha('Temperatura mínima de projeto', { valor: br(temp?.tmin, 0), unidade: '°C', nota: notaTemperatura(temp, uf) }),
+    linha('Temperatura máxima de projeto', { valor: br(temp?.tmax, 0), unidade: '°C', nota: notaTemperatura(temp, uf) }),
     linha('Rede', { valor: [fases === 3 ? 'Trifásica' : fases === 2 ? 'Bifásica' : fases === 1 ? 'Monofásica' : null, tensao ? `${tensao} V` : null, '60 Hz'].filter(Boolean).join(' · ') }),
     linha('Margem de proteção CA', { valor: `${br((MARGEM_PROTECAO - 1) * 100, 0)} %`, nota: 'Disjuntor não trabalha no limite da corrente (regra do RT)' }),
     linha('Normas', { valor: [

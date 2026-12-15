@@ -224,6 +224,7 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
     tensao: entrada.tensao,
     distribuidora: entrada.distribuidora,
     uf: entrada.uf,
+    temperaturas: entrada.temperaturas ?? null,
     estrutura: entrada.estrutura,
     painelMicro: entrada.painelMicro,
     dimensionamento: entrada.dimensionamento,
@@ -292,6 +293,7 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
         dimensionamento,
         dadosConsumo: { tipoLigacao: projetoVM.tipo_ligacao, tensao: projetoVM.tensao },
         uf: projetoVM.uf,
+        temperaturas: projetoVM.temperaturas,
         estrito: true,
       })
       : null

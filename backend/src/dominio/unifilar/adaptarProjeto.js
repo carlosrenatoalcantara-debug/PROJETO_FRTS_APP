@@ -33,6 +33,7 @@ import { classificarTopologiaInversor, TOPOLOGIA } from '@fortesolar/fv-shared/i
 // BUG-QA-01: as MESMAS funções que o frontend usa ao salvar a distribuição.
 // Reusar é o que garante que derivar aqui dê o valor que teria sido persistido.
 import { capacidadeDoMicro, distribuirEntreMicros } from '@fortesolar/fv-shared/engenharia/microinversores'
+import { obterLocalProjeto } from '../local/obterLocalProjeto.js'
 
 /** Primeiro valor não-nulo, junto com o rótulo da fonte que o forneceu. */
 function primeiro(candidatos) {
@@ -296,6 +297,9 @@ export function adaptarProjetoParaUnifilar(projeto, { nomeCliente = null, modulo
     ['localizacao.estado', projeto.localizacao?.estado],
     ['localizacao.uf', projeto.localizacao?.uf],
   ])
+  // 2026-12-15 (decisão do RT): Tmín/Tmáx do HISTÓRICO do local (fonte escolhida
+  // no projeto — INPE ou NASA) mandam; a tabela por UF fica como fallback no motor.
+  const temperaturas = temperaturasDoProjeto(projeto)
   const cliente = primeiro([
     ['opts.nomeCliente', nomeCliente],
     ['clienteId.nome', projeto.clienteId?.nome],
@@ -363,6 +367,7 @@ export function adaptarProjetoParaUnifilar(projeto, { nomeCliente = null, modulo
     tensao: tensao.valor != null ? String(tensao.valor) : '220',
     distribuidora: distribuidora.valor ?? 'CONCESSIONÁRIA',
     uf: uf.valor ?? null,
+    temperaturas,
   }
 
   /**
@@ -403,4 +408,20 @@ export function lacunasDaProveniencia(proveniencia) {
   return Object.entries(proveniencia)
     .filter(([, fonte]) => fonte === null)
     .map(([campo]) => campo)
+}
+
+/**
+ * Histórico de temperatura do projeto ({ tmin, tmax, fonte }) ou null — a mesma
+ * precedência da etapa MPPT (`climaDoProjeto` no frontend): o que está gravado
+ * no Local/`localizacao` do projeto; sem os dois valores, null (o motor cai na
+ * tabela da UF).
+ */
+export function temperaturasDoProjeto(projeto) {
+  const n = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+  let clima = null
+  try { clima = obterLocalProjeto(projeto)?.clima ?? null } catch { clima = null }
+  const tmin = n(clima?.temperatura_min_c)
+  const tmax = n(clima?.temperatura_max_c)
+  if (tmin === null || tmax === null) return null
+  return { tmin, tmax, fonte: clima.fonte_climatica ?? clima.fonte_irradiancia ?? 'localizacao' }
 }

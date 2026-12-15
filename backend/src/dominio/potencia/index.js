@@ -197,6 +197,7 @@ export function instaladaDoProjeto(projeto, { moduloCatalogo = null } = {}) {
         painel: { ...entrada.painel, ...(entrada.painelMicro ?? {}) },
         micros: entrada.micros,
         dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao }, uf: entrada.uf,
+        temperaturas: entrada.temperaturas ?? null,
       })
       // O modelo que a composição já montou para o desenho — o mesmo objeto,
       // não um recálculo equivalente.
@@ -206,6 +207,7 @@ export function instaladaDoProjeto(projeto, { moduloCatalogo = null } = {}) {
         painel: entrada.painel, inversor: entrada.inversor,
         arranjoMPPTs: entrada.arranjoMPPTs, dimensionamento: entrada.dimensionamento,
         dadosConsumo: { tipoLigacao: entrada.tipo_ligacao, tensao: entrada.tensao }, uf: entrada.uf,
+        temperaturas: entrada.temperaturas ?? null,
       }))
 
     const v = num(modelo?.sistema?.potenciaCC)
