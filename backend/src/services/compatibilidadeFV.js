@@ -18,19 +18,22 @@
 import { lerInversor, paraDimensionamento } from '../equipamentos/inversores/index.js'
 import { lerModulo } from '../equipamentos/modulos/index.js'
 import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
-import { caboSolarCC, fusivelDeString, FATOR_ISC_NBR16690 } from '@fortesolar/fv-shared/engenharia/normativa'
+import { caboSolarCC, fusivelDeString, FATOR_ISC_NBR16690, calcularTemperaturas, coefParaFracao } from '@fortesolar/fv-shared/engenharia/normativa'
 import { protecaoCoordenada } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 
 // ─── Constantes elétricas e de segurança ─────────────────────────────────────
-const FATOR_TEMPERATURA_VOC = 1.15      // Voc cresce ~15% a -10°C (cidades RN, p.ex. Caicó madrugada)
+// Fator FIXO só quando a ficha não declara o coeficiente de Voc (2026-12-15):
+// conservador (equivale a Tmín ≈ −28 °C com −0,28 %/°C) e sempre com aviso.
+// Com o coeficiente, vale o real: Voc × [1 + α × (Tmín da UF − 25)].
+const FATOR_TEMPERATURA_VOC = 1.15
 const FATOR_SOBRE_CORRENTE = 1.25       // NBR 5410 — proteção contra sobrecorrente
 const FAIXA_DC_AC_RATIO_MIN = 0.8       // P_DC / P_AC mínimo (sub-dimensionado)
 const FAIXA_DC_AC_RATIO_MAX = 1.25      // máximo (oversize aceitável em latitude baixa)
 const TENSAO_REDE_MONOFASICA = 220
 const TENSAO_REDE_TRIFASICA = 380
 
-// Tabela ABNT NBR 5410 (simplificada) — bitola mínima por corrente em ampacidade B1 (cabos PVC)
-// Aproximação: condutores em eletroduto embutido em alvenaria, 30°C, 2 carregados
+// NBR 5410 Tab. 36 — método B1 (eletroduto embutido em alvenaria), Cu/PVC 70 °C,
+// 30 °C, coluna de 3 condutores carregados (a mais restritiva: vale também para 2).
 const TABELA_BITOLA_NBR_5410 = [
   { ate_amps: 15,   mm2: 1.5 },
   { ate_amps: 21,   mm2: 2.5 },
@@ -167,7 +170,7 @@ export const LIMITES_STRINGS = Object.freeze({ modulos_total: 20000, modulos_ser
  * @param {number} input.qtd_modulos_total
  * @returns {Object} { configuracao, alertas, ok }
  */
-export function montarStrings({ modulo, inversor, qtd_modulos_total }) {
+export function montarStrings({ modulo, inversor, qtd_modulos_total, uf = null }) {
   const alertas = []
 
   // P0-MOD-SSOT-01: o guard checava só `voc` e `isc` porque os outros dois campos
@@ -232,7 +235,17 @@ export function montarStrings({ modulo, inversor, qtd_modulos_total }) {
   }
 
   // Limite de módulos em série (Voc corrigido por temperatura)
-  const voc_corrigido = modulo.voc * FATOR_TEMPERATURA_VOC
+  // Voc a frio pelo coeficiente REAL da ficha e a Tmín da UF (mesma regra do motor
+  // do unifilar). Sem coeficiente: fator fixo conservador + aviso.
+  const coefNum = Number(modulo.coef_temp_voc)
+  const coefAbs = Number.isFinite(coefNum) && coefNum < 0 ? coefParaFracao(coefNum) : null
+  const tmin = calcularTemperaturas(uf).tmin
+  const fatorVoc = coefAbs !== null ? 1 + coefAbs * (tmin - 25) : FATOR_TEMPERATURA_VOC
+  if (coefAbs === null) {
+    alertas.push({ nivel: 'aviso', codigo: 'VOC_SEM_COEFICIENTE',
+      mensagem: `Ficha do módulo sem coeficiente de temperatura do Voc: usado fator conservador ${FATOR_TEMPERATURA_VOC} no Voc a frio. Cadastre o coeficiente para o cálculo real.` })
+  }
+  const voc_corrigido = modulo.voc * fatorVoc
   const max_modulos_serie = Math.floor(inversor.voc_max_dc / voc_corrigido)
   const min_modulos_serie = Math.ceil(inversor.mppt_min_v / modulo.vmpp || 1)
 

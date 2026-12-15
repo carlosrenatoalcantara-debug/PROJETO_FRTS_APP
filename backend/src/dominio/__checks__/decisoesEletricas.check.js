@@ -99,12 +99,15 @@ const MOTOR_INTOCADO = []
   // só a precondição mudou. Se alguma delas for tocada, este check acusa.
   for (const arquivo of MOTOR_GUARD_REFORCADO) {
     const fonte = ler(arquivo)
-    ok(fonte.includes('const voc_corrigido = modulo.voc * FATOR_TEMPERATURA_VOC'),
-      `${path.basename(arquivo)}: correção térmica intacta`)
+    // Decisão do RT 2026-12-15: Voc a frio pelo coeficiente REAL da ficha e a Tmín
+    // da UF; o fator 1,15 só vale sem coeficiente (conservador, com aviso).
+    ok(fonte.includes('const voc_corrigido = modulo.voc * fatorVoc')
+      && fonte.includes('coefAbs !== null ? 1 + coefAbs * (tmin - 25) : FATOR_TEMPERATURA_VOC'),
+      `${path.basename(arquivo)}: correção térmica pelo coeficiente real (1,15 só sem ficha)`)
     ok(fonte.includes('const max_modulos_serie = Math.floor(inversor.voc_max_dc / voc_corrigido)'),
       `${path.basename(arquivo)}: limite de série intacto`)
     ok(fonte.includes('FATOR_TEMPERATURA_VOC = 1.15'),
-      `${path.basename(arquivo)}: fator 1,15 preservado (não equivalente, e não foi tocado)`)
+      `${path.basename(arquivo)}: fator 1,15 preservado como fallback sem coeficiente`)
     ok(fonte.includes('campos_faltantes'),
       `${path.basename(arquivo)}: guard passou a NOMEAR o que falta`)
   }

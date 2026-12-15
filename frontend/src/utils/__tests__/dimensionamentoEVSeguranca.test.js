@@ -5,7 +5,7 @@ import { executarCalculosProjetoEV } from '../../../../backend/src/utils/calculo
 // Trava as regras de segurança do cálculo EV (NBR 5410, NBR 17019, Bombeiros RN)
 // nos DOIS motores (frontend e backend), que precisam dar o mesmo resultado.
 
-const IZ = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 109, 50: 134, 70: 170, 95: 207, 120: 239 }
+const IZ = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 110, 50: 134, 70: 171, 95: 207, 120: 239 }
 
 const front = (c) => calcularParametrosNBR5410({
   potencia_kw: 7, tensao_entrada_v: c.v, numero_fases: c.fases,

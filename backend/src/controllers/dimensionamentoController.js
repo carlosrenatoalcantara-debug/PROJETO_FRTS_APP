@@ -98,6 +98,8 @@ export async function calcularStrings(req, res) {
       modulo: moduloSpecs,
       inversor: inversorSpecs,
       qtd_modulos_total,
+      // UF da instalação (Tmín de projeto do Voc a frio); sem ela, a tabela usa o padrão.
+      uf: typeof req.body?.uf === 'string' ? req.body.uf.trim().toUpperCase() || null : null,
     })
 
     res.json({
