@@ -2,6 +2,7 @@ import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useEffect, useMemo, useState } from 'react'
 import { avaliarRedeCA } from '@fortesolar/fv-shared/engenharia/rede-ca'
 import { resolverTensaoRede } from '../../../utils/tensaoRede'
+import IconeEstrutura from '../../componentes/IconeEstrutura'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { listarCatalogo } from '../../api/agregadosFvApi'
 import SistemaExistente from '../../componentes/SistemaExistente'
@@ -621,13 +622,17 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
       <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
         <legend className="text-sm font-semibold text-slate-900">Estrutura</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7">
           {TIPOS_ESTRUTURA.map(({ valor, rotulo }) => (
-            <label key={valor} className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm ${
-              estrutura.tipo === valor ? 'border-slate-900 bg-slate-50' : 'border-slate-200'}`}>
-              <input type="radio" name="estrutura-tipo" value={valor}
+            <label key={valor} title={rotulo}
+              className={`flex cursor-pointer flex-col items-center gap-1 rounded border px-1 py-1.5 text-center focus-within:ring-2 focus-within:ring-slate-400 ${
+                estrutura.tipo === valor ? 'border-slate-900 bg-slate-50 text-slate-900' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>
+              <input type="radio" name="estrutura-tipo" value={valor} className="sr-only"
                 checked={estrutura.tipo === valor} onChange={() => mudarEstrutura('tipo', valor)} />
-              <span className="text-slate-900">{rotulo}</span>
+              <IconeEstrutura tipo={valor} />
+              <span className="text-[11px] leading-tight text-slate-900">
+                {rotulo.startsWith('Telhado ') ? <><span className="sr-only">Telhado </span>{rotulo.slice(8)}</> : rotulo}
+              </span>
             </label>
           ))}
         </div>
