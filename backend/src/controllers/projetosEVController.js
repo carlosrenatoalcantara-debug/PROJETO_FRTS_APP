@@ -353,6 +353,10 @@ export const atualizarProjetoEV = async (req, res) => {
             || []
           dadosAtualizacao.calculos_nbr = { ...resultados.calculos_nbr, materiais: materiaisPreservados }
           dadosAtualizacao.conformidade_norms = resultados.conformidade_norms
+          // Pontos de recarga (um circuito por ponto), alimentador e avisos de dados presumidos.
+          dadosAtualizacao.circuitos_ev = resultados.circuitos
+          dadosAtualizacao.alimentador_ev = resultados.alimentador
+          dadosAtualizacao.avisos_calculo_ev = resultados.avisos
 
           // Atualizar informações de aterramento
           if (resultados.detalhes.aterramento) {
@@ -477,6 +481,9 @@ export const calcularNormasProjetoEV = async (req, res) => {
       calculos_nbr: resultados.calculos_nbr,
       conformidade_norms: resultados.conformidade_norms,
       detalhes: resultados.detalhes,
+      circuitos: resultados.circuitos,
+      alimentador: resultados.alimentador,
+      avisos: resultados.avisos,
     })
   } catch (err) {
     console.error('❌ Erro ao calcular normas:', err)

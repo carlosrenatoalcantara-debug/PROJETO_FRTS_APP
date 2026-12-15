@@ -252,3 +252,36 @@ test('BUG-023 (item 2): Características Gerais usa a corrente CONFIGURADA quand
   assert.match(texto, /17,59 A/)
   assert.match(texto, /11 kW/)
 })
+
+// Pior caso de conteúdo: vários pontos de recarga, corrente do datasheet ausente
+// (dados presumidos) e nome longo — continua em até 2 páginas, sem sobreposição, e a
+// conclusão NÃO declara conformidade enquanto houver dado a confirmar.
+test('Pontos de recarga, dados presumidos e conclusão condicional — layout e texto', async () => {
+  for (const fases of [1, 3]) {
+    const p = projetoDe({ fases, limitado: true, cliente: { nome: 'Azevedo Hamilton Pereira da Silva Nogueira de Albuquerque Filho Junior' } })
+    p.carregadores = [{ ...p.carregadores[0], corrente_entrada_a: undefined, quantidade: 3 }]
+    const paginas = await caixasPorPagina(await render(p))
+    assert.ok(paginas.length <= 2, `memorial usou ${paginas.length} páginas (fases=${fases})`)
+    paginas.forEach((itens, pg) => {
+      for (const it of itens) assert.ok(it.y + it.h <= A4.H - 8, `p${pg + 1}: "${it.str}" vaza o rodapé`)
+      for (let i = 0; i < itens.length; i++) {
+        for (let j = i + 1; j < itens.length; j++) {
+          assert.ok(!cruzam(itens[i], itens[j]), `p${pg + 1}: "${itens[i].str}" sobrepõe "${itens[j].str}"`)
+        }
+      }
+    })
+    const texto = paginas.flat().map(i => i.str).join(' ').replace(/\s+/g, ' ')
+    assert.match(texto, /3\.4\. Pontos de Recarga e Alimentador/)
+    assert.match(texto, /DADOS A CONFIRMAR/)
+    assert.match(texto, /NÃO pode ser declarado conforme/)
+    assert.doesNotMatch(texto, /estando tecnicamente apto/)
+  }
+})
+
+test('Sem pendências, a conclusão continua declarando o circuito apto', async () => {
+  const paginas = await caixasPorPagina(await render(projetoDe({ fases: 1, limitado: false })))
+  const texto = paginas.flat().map(i => i.str).join(' ').replace(/\s+/g, ' ')
+  assert.match(texto, /tecnicamente apto/)
+  assert.doesNotMatch(texto, /NÃO pode ser declarado/)
+  assert.doesNotMatch(texto, /DADOS A CONFIRMAR/)
+})

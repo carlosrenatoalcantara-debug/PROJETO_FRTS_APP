@@ -921,10 +921,28 @@ export default function NovaPropostaEV() {
                   <Metric label="Disjuntor" value={`${calculos.disjuntor_a} A`} cor="yellow" nota={`Ib ≤ In ≤ Iz (${calculos.capacidade_cabo_a}A)`} />
                   <Metric label="DR" value={`${calculos.dr_ma} mA`} cor="purple" />
                   <Metric label="DPS" value={`${calculos.dps_kv} V`} cor="orange" nota="Tipo 2 / Classe II" />
-                  <Metric label="Queda de tensão" value={`${calculos.queda_tensao_pct?.toFixed(2)} %`} cor={calculos.queda_tensao_pct > 3 ? 'red' : 'green'} nota="limite NBR: 3%" />
+                  <Metric label="Queda de tensão" value={`${calculos.queda_tensao_pct?.toFixed(2)} %`} cor={calculos.queda_tensao_pct > 3 ? 'red' : 'green'} nota="limite de projeto: 3%" />
                   {carregadores[0]?.ocpp && <Metric label="OCPP" value={typeof carregadores[0].ocpp === 'string' ? carregadores[0].ocpp : 'Sim'} cor="blue" />}
                   {carregadores[0]?.tipo_conector && <Metric label="Conector" value={carregadores[0].tipo_conector} cor="slate" />}
                 </div>
+                {(() => {
+                  // Avisos de engenharia: só informam, não alteram nenhum cálculo.
+                  const pontos = carregadores.reduce((s, c) => s + Math.max(1, Math.floor(Number(c.quantidade) || 1)), 0)
+                  const semCorrente = carregadores.some(c => !Number(c.corrente_entrada_a))
+                  if (pontos < 2 && !semCorrente) return null
+                  return (
+                    <div className="mt-3 space-y-1 text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded p-2">
+                      {pontos > 1 && (
+                        <p className="flex items-start gap-1"><AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                          {pontos} pontos de recarga: o dimensionamento acima é de um único circuito. Cada ponto exige circuito dedicado com disjuntor e DR próprios (NBR 17019); os circuitos por ponto e o alimentador do quadro saem no memorial.</p>
+                      )}
+                      {semCorrente && (
+                        <p className="flex items-start gap-1"><AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                          Carregador sem corrente de entrada no catálogo: corrente estimada pela potência (fp 0,95). Informe a corrente do datasheet.</p>
+                      )}
+                    </div>
+                  )
+                })()}
               </CardBody>
             </Card>
           )}

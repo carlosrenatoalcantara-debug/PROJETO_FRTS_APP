@@ -34,6 +34,7 @@
 import { registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 import { numeroDaUC } from '../dominio/cliente/unidadeConsumidora.js'
 import { especificacaoDoProjeto } from '@fortesolar/diagram-engine/adapters/especificacao-ev'
+import { executarCalculosProjetoEV } from './calculosCarregadorEV.js'
 
 // Capacidade de condução (Iz) por bitola — NBR 5410 Tab.36 (Cu 70°C, método B1),
 // a MESMA tabela usada pelos dois motores de cálculo. Só para exibição.
@@ -411,6 +412,15 @@ export function desenharMemorialDescritivo(doc, projetoOriginal, clienteOriginal
   // MÍNIMO exigido; a especificação diz o ADOTADO. As duas coisas aparecem no documento
   // com esses nomes — nunca uma se passando pela outra.
   const esp = especificacaoDoProjeto(projeto)
+  // Pontos de recarga, alimentador e dados presumidos: recalculados aqui (função pura) para
+  // valer também em projetos salvos antes desses campos. Falha → memorial segue sem eles.
+  let extraCalc = { circuitos: [], alimentador: null, dados_presumidos: [] }
+  try {
+    if (Array.isArray(projeto.carregadores) && projeto.carregadores.length) {
+      const r = executarCalculosProjetoEV(projeto)
+      if (!r.erro) extraCalc = r
+    }
+  } catch { /* memorial nunca quebra por isto */ }
 
   const margem = 26
   const largura = doc.page.width - margem * 2
@@ -597,6 +607,18 @@ export function desenharMemorialDescritivo(doc, projetoOriginal, clienteOriginal
     + `Conclusão: a queda de tensão calculada fica ${Number(calc.queda_tensao_pct) <= 3 ? 'dentro' : 'ACIMA'} do limite de projeto de 3%, `
     + `mais restritivo que o máximo de 4% da NBR 5410 (6.2.7) para circuitos terminais, ${Number(calc.queda_tensao_pct) <= 3 ? 'validando' : 'exigindo revisão de'} a bitola adotada para os ${distancia} metros do percurso.`)
 
+  if (extraCalc.circuitos.length > 1 && extraCalc.alimentador) {
+    const al = extraCalc.alimentador
+    subitem('3.4. Pontos de Recarga e Alimentador')
+    par(`O projeto tem ${extraCalc.circuitos.length} pontos de recarga. Cada ponto exige circuito dedicado com disjuntor e DR próprios `
+      + `(NBR 17019), dimensionado como acima. Alimentador do quadro (fator de demanda 1): corrente de ${fmt(al.corrente_projeto_a, 2)} A `
+      + `na fase mais carregada, disjuntor mínimo de ${al.disjuntor_a ?? '—'} A e condutor mínimo de ${al.bitola_cabo_mm2 ?? '—'} mm². `
+      + `${al.observacao}`)
+  }
+  if (extraCalc.dados_presumidos.length) {
+    par(`DADOS A CONFIRMAR antes da execução: ${extraCalc.dados_presumidos.join('; ')}.`, { negrito: true, cor: '#b45309' })
+  }
+
   // ── 4. Especificação dos componentes (tabela compacta) ──────────────────
   // BUG-021.2/3/4: TUDO nesta seção vem da ESPECIFICAÇÃO EXECUTIVA — os mesmos valores
   // que o Unifilar desenha e a Lista de Materiais compra. Nunca mais do Motor.
@@ -637,7 +659,16 @@ export function desenharMemorialDescritivo(doc, projetoOriginal, clienteOriginal
 
   // ── Conclusão Técnica (FEATURE-006 item 3) — TEXTO FIXO ───────────────────
   secao('Conclusão Técnica')
-  par(`Com base nos dados da unidade consumidora, nas informações fornecidas pelo fabricante do equipamento, na vistoria `
+  // A conclusão só afirma conformidade quando não há pendência no próprio cálculo.
+  const pendencias = []
+  if (Number(calc.queda_tensao_pct) > 3) pendencias.push('a queda de tensão está acima do limite de projeto de 3%')
+  if (abaixoDoMinimo) pendencias.push('a especificação adotada está abaixo do mínimo dimensionado')
+  if (extraCalc.dados_presumidos.length) pendencias.push('há dados presumidos a confirmar (Seção 3)')
+  if (pendencias.length) {
+    par(`O circuito destinado à alimentação do carregador de veículo elétrico ainda NÃO pode ser declarado conforme às `
+      + `ABNT NBR 5410 e ABNT NBR 17019: ${pendencias.join('; ')}. Resolver estas pendências e emitir nova revisão deste memorial `
+      + `antes da execução.`, { negrito: true, cor: '#b91c1c' })
+  } else par(`Com base nos dados da unidade consumidora, nas informações fornecidas pelo fabricante do equipamento, na vistoria `
     + `técnica realizada e nos dimensionamentos apresentados neste memorial, conclui-se que o circuito destinado à alimentação `
     + `do carregador de veículo elétrico atende aos requisitos das ABNT NBR 5410 e ABNT NBR 17019, estando tecnicamente apto `
     + `para execução conforme as especificações deste documento.`)
