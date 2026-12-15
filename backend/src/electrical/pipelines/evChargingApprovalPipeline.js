@@ -173,7 +173,10 @@ function executeWarningInvariants(energyContext, mobilityData) {
     overcurrent_enabled: protecoes.overcurrent_protection === true
   }
 
-  // Stage 2: Queda de Tensão (voltage drop)
+  // Stage 2: chave histórica `queda_tensao`. ATENÇÃO: este estágio NÃO calcula queda
+  // de tensão — mede a razão demanda simultânea / limite da rede (≤ 70%). A queda
+  // real (k·ρ·L·Ib/S, NBR 5410 6.2.7) é calculada em utils/calculosCarregadorEV.js.
+  // Chave e saída mantidas para não quebrar consumidores e a suíte golden.
   const demandaSimultanea = mobilityData.demanda_simultanea_kw || 0
   const gridLimit = energyContext.grid_limit_kw || 0
   const loadRatio = gridLimit > 0 ? demandaSimultanea / gridLimit : 0

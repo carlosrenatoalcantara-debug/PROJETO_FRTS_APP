@@ -63,8 +63,9 @@ export function calcularParametrosNBR5410({
     { bitola: 240,  capacidade_a: 360  },
   ]
 
-  // Fator de correção temperatura 40°C (NBR 5410 Tab.36)
-  const fator_temperatura = 0.95
+  // Fator de correção de temperatura k1 para 40 °C ambiente, isolação PVC
+  // (NBR 5410 Tab. 40): 0,87. Garagem/abrigo no Nordeste chega a 40 °C.
+  const fator_temperatura = 0.87
   const corrente_corrigida_a = corrente_maxima_a / fator_temperatura
 
   // Iz >= corrente_corrigida_a: seleciona bitola mínima adequada

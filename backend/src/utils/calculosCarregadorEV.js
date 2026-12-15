@@ -4,21 +4,6 @@
  * E requisitos do Corpo de Bombeiros do RN (RT-05-2025)
  */
 
-// Tabela de bitolas conforme NBR 5410
-const TABELA_BITOLAS = {
-  // Corrente (A) -> { bitola_minima_mm2, capacidade_amperes_cu, dist_max_5pct }
-  10: { bitola: 1.5, capacidade: 13, dist_max_5pct: 38 },
-  16: { bitola: 2.5, capacidade: 17.5, dist_max_5pct: 27 },
-  20: { bitola: 2.5, capacidade: 17.5, dist_max_5pct: 27 },
-  25: { bitola: 4, capacidade: 27, dist_max_5pct: 50 },
-  32: { bitola: 6, capacidade: 34, dist_max_5pct: 73 },
-  40: { bitola: 10, capacidade: 50, dist_max_5pct: 121 },
-  50: { bitola: 16, capacidade: 68, dist_max_5pct: 205 },
-  63: { bitola: 25, capacidade: 89, dist_max_5pct: 339 },
-  80: { bitola: 35, capacidade: 113, dist_max_5pct: 476 },
-  100: { bitola: 50, capacidade: 134, dist_max_5pct: 571 },
-}
-
 const MODOS_OPERACAO = {
   1: {
     nome: 'Recarga Normal (Residencial)',
@@ -235,39 +220,6 @@ export function determinarModoOperacao(tipo_carregador, potencia_kw = 0) {
  * @param {object} dados - Dados do projeto com potencia_kw, tensao_v, comprimento_m, resistencia_ohms
  * @returns {object} Objeto com cálculos_nbr e conformidade_norms
  */
-/**
- * Gera lista de materiais necessários para instalação de carregador EV.
- * EV-BUGFIX-02:
- *   - DPS: 2 unidades (NBR 5410 6.3.5.2 — fase + neutro)
- *   - Eletroduto: ceil(distancia / 3m) barras
- *   - Abraçadeiras: 3 por barra
- *   - Bucha + parafuso: 4 por barra
- */
-function gerarListaMaterialesNBRProjeto(potencia_kw, tipo_carregador, bitola_mm2, disjuntor_a, dr_ma, comprimento_m) {
-  const BARRA_M = 3
-  const distancia = Math.max(0, Number(comprimento_m) || 0)
-  const barras = Math.max(1, Math.ceil(distancia / BARRA_M))
-  const abracadeiras = barras * 3
-  const fixacoes = barras * 4
-  return [
-    { item: 'Carregador EV', especificacao: `${tipo_carregador} ${potencia_kw}kW`, quantidade: 1, unidade: 'un' },
-    { item: 'Cabo de alimentação', especificacao: `${bitola_mm2} mm² (Cu, 0,6/1kV)`, quantidade: distancia, unidade: 'm' },
-    { item: 'Disjuntor termomagnético', especificacao: `${disjuntor_a}A Curva C`, quantidade: 1, unidade: 'un' },
-    { item: 'Dispositivo DR', especificacao: `${dr_ma}mA Tipo A`, quantidade: 1, unidade: 'un' },
-    // EV-BUGFIX-02: DPS mínimo 2 (NBR 5410)
-    { item: 'DPS (Proteção contra Surtos)', especificacao: 'Classe II, Uc ≥ 1,1·U0 (275 V em 127/220 e 220/380 V)', quantidade: 2, unidade: 'un' },
-    // EV-BUGFIX-02: eletroduto em barras
-    { item: 'Eletroduto rígido', especificacao: `Proteção mecânica · barras de ${BARRA_M}m`, quantidade: barras, unidade: 'barra' },
-    // EV-BUGFIX-02: abraçadeiras 3/barra
-    { item: 'Abraçadeira', especificacao: `Fixação do eletroduto (3/barra)`, quantidade: abracadeiras, unidade: 'un' },
-    // EV-BUGFIX-02: bucha + parafuso 4/barra
-    { item: 'Bucha + parafuso', especificacao: `Fixação em alvenaria (4/barra)`, quantidade: fixacoes, unidade: 'jogo' },
-    { item: 'Fita isolante', especificacao: 'Vedação de conexões', quantidade: 5, unidade: 'rolo' },
-    { item: 'Haste de aterramento', especificacao: '2,4m cobre 16mm dia', quantidade: 1, unidade: 'un' },
-    { item: 'Tomadas/conectores', especificacao: 'Conforme carregador', quantidade: 2, unidade: 'un' },
-  ]
-}
-
 // BUG-017: tabela de condutores (Cu 70°C, eletroduto — NBR 5410 Tab.36) IDÊNTICA ao
 // motor do frontend (services/calculosNBR5410EV.js). Fonte de valores única entre os motores.
 const TABELA_COBRE_NBR = [
@@ -299,9 +251,11 @@ export function executarCalculosProjetoEV(dados) {
   const Ib = carregador.corrente_entrada_a ? Number(carregador.corrente_entrada_a) : corrente_calculada
   const corrente_projeto_a = parseFloat(Ib.toFixed(2))
 
-  // Condutor: Iz ≥ Ib·1,25 (carga contínua NBR 5410 9.5.1.1) corrigido por temperatura (0,95).
+  // Condutor: Iz ≥ Ib·1,25 (folga para carga contínua) corrigido por temperatura:
+  // k1 = 0,87 para 40 °C ambiente, PVC (NBR 5410 Tab. 40). MESMO fator do frontend.
+  const FATOR_TEMPERATURA_40C = 0.87
   const corrente_maxima_a = Ib * 1.25
-  const corrente_corrigida = corrente_maxima_a / 0.95
+  const corrente_corrigida = corrente_maxima_a / FATOR_TEMPERATURA_40C
   let bitola_cabo_mm2 = 2.5
   for (const c of TABELA_COBRE_NBR) { if (c.capacidade_a >= corrente_corrigida) { bitola_cabo_mm2 = c.bitola; break } }
 
@@ -387,5 +341,4 @@ export {
   validarAteramentoNBR5410,
   gerarChecklistConformidadeNormas,
   MODOS_OPERACAO,
-  TABELA_BITOLAS,
 }
