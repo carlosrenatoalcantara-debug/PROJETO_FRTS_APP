@@ -5,7 +5,7 @@ import { executarCalculosProjetoEV } from '../../../../backend/src/utils/calculo
 // Trava as regras de segurança do cálculo EV (NBR 5410, NBR 17019, Bombeiros RN)
 // nos DOIS motores (frontend e backend), que precisam dar o mesmo resultado.
 
-const IZ = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 109, 50: 134 }
+const IZ = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 109, 50: 134, 70: 170, 95: 207, 120: 239 }
 
 const front = (c) => calcularParametrosNBR5410({
   potencia_kw: 7, tensao_entrada_v: c.v, numero_fases: c.fases,
@@ -74,5 +74,47 @@ describe('Cálculo EV — regras de segurança', () => {
         expect(b[k]).toBe(f[k])
       }
     }
+  })
+})
+
+describe('Cálculo EV — vários pontos, alimentador e dados presumidos', () => {
+  const W = { marca: 'WEG', modelo: 'W7', potencia_kw: 7.4, tensao_entrada_v: 220, numero_fases: 1, corrente_entrada_a: 32 }
+  const T = { marca: 'X', modelo: 'T22', potencia_kw: 22, tensao_entrada_v: 380, numero_fases: 3, corrente_entrada_a: 32 }
+
+  it('resultado principal (1º carregador) não muda quando há mais carregadores', () => {
+    const so = executarCalculosProjetoEV({ carregadores: [W], comprimento_cabo_m: 25 })
+    const varios = executarCalculosProjetoEV({ carregadores: [W, T], comprimento_cabo_m: 25 })
+    expect(varios.calculos_nbr).toEqual(so.calculos_nbr)
+    expect(varios.conformidade_norms).toEqual(so.conformidade_norms)
+  })
+
+  it('um circuito por ponto (quantidade expandida) e alimentador somando por fase', () => {
+    const r = executarCalculosProjetoEV({ carregadores: [{ ...W, quantidade: 2 }, T], comprimento_cabo_m: 25 })
+    expect(r.circuitos).toHaveLength(3)
+    expect(r.circuitos.map(c => c.disjuntor_a)).toEqual([40, 40, 40])
+    // monofásicos somados na mesma fase (conservador) + trifásico em todas
+    expect(r.alimentador.corrente_por_fase_a).toEqual({ L1: 96, L2: 32, L3: 32 })
+    expect(r.alimentador.disjuntor_a).toBeGreaterThanOrEqual(96 * 1.05)
+    expect(IZ[r.alimentador.bitola_cabo_mm2]).toBeGreaterThanOrEqual(r.alimentador.disjuntor_a)
+    expect(r.alimentador.queda_tensao).toBe('nao_avaliada')
+    expect(r.avisos.join(' ')).toMatch(/3 pontos de recarga/)
+  })
+
+  it('um ponto só: sem alimentador e sem aviso de pontos', () => {
+    const r = executarCalculosProjetoEV({ carregadores: [W], comprimento_cabo_m: 25 })
+    expect(r.circuitos).toHaveLength(1)
+    expect(r.alimentador).toBeNull()
+    expect(r.dados_presumidos).toEqual([])
+    expect(r.avisos).toEqual([])
+  })
+
+  it('dados que faltam viram "dado presumido" (o cálculo continua, como antes)', () => {
+    const r = executarCalculosProjetoEV({ carregadores: [{ tipo: 'AC_Mono' }] })
+    expect(r.calculos_nbr.disjuntor_a).toBeGreaterThan(0)
+    const txt = r.dados_presumidos.join(' | ')
+    expect(txt).toMatch(/7 kW/)
+    expect(txt).toMatch(/220 V/)
+    expect(txt).toMatch(/fases/)
+    expect(txt).toMatch(/30 m/)
   })
 })

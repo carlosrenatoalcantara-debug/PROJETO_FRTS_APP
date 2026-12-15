@@ -230,12 +230,111 @@ const TABELA_COBRE_NBR = [
 ]
 const DISJUNTORES_NBR = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200]
 
+/**
+ * Dados que o cálculo de UM carregador teve de presumir por falta de informação.
+ * Não bloqueia o cálculo (projetos existentes continuam funcionando), mas o memorial
+ * passa a listar o que precisa ser confirmado antes da execução.
+ */
+function dadosPresumidosCarregador(carregador = {}, dados = {}) {
+  const presumidos = []
+  if (!Number(carregador.corrente_entrada_a)) {
+    presumidos.push(Number(carregador.potencia_kw)
+      ? 'corrente de entrada estimada pela potência com fp = 0,95 (informar a corrente do datasheet)'
+      : 'potência presumida em 7 kW e corrente estimada com fp = 0,95 (informar o datasheet)')
+  }
+  if (!Number(carregador.tensao_entrada_v) && !Number(dados.tensao_sistema)) presumidos.push('tensão presumida em 220 V')
+  if (!Number(carregador.numero_fases)) presumidos.push('número de fases deduzido pelo tipo do carregador')
+  if (!Number(dados.comprimento_cabo_m)) presumidos.push('comprimento do circuito presumido em 30 m')
+  return presumidos
+}
+
+/**
+ * Projeto com mais de um ponto de recarga: cada ponto tem circuito dedicado
+ * (NBR 17019) e o alimentador do quadro soma as correntes por fase, com fator de
+ * demanda 1. Sem a distribuição das fases informada, todos os monofásicos são
+ * somados na mesma fase (soma conservadora).
+ */
+function calcularCircuitosEAlimentador(dados) {
+  const pontos = []
+  dados.carregadores.forEach((c, i) => {
+    const qtd = Math.max(1, Math.floor(Number(c?.quantidade) || 1))
+    for (let k = 0; k < qtd; k++) pontos.push({ carregador: c, indice: i })
+  })
+  const circuitos = pontos.map((p, n) => {
+    const r = calcularCircuitoEV(p.carregador, dados)
+    return {
+      ponto: n + 1,
+      carregador: [p.carregador?.marca, p.carregador?.modelo].filter(Boolean).join(' ') || `Carregador ${p.indice + 1}`,
+      numero_fases: r.numero_fases,
+      corrente_projeto_a: r.calculos_nbr.corrente_projeto_a,
+      disjuntor_a: r.calculos_nbr.disjuntor_a,
+      bitola_cabo_mm2: r.calculos_nbr.bitola_cabo_mm2,
+      queda_tensao_pct: r.calculos_nbr.queda_tensao_pct,
+      dr_ma: r.calculos_nbr.dr_ma,
+      conforme: r.conformidade_norms.conforme,
+    }
+  })
+  if (circuitos.length < 2) return { circuitos, alimentador: null }
+
+  const porFase = { L1: 0, L2: 0, L3: 0 }
+  for (const c of circuitos) {
+    if (c.numero_fases === 3) { porFase.L1 += c.corrente_projeto_a; porFase.L2 += c.corrente_projeto_a; porFase.L3 += c.corrente_projeto_a }
+    else porFase.L1 += c.corrente_projeto_a
+  }
+  const corrente = Math.max(porFase.L1, porFase.L2, porFase.L3)
+  const usaTresFases = circuitos.some(c => c.numero_fases === 3)
+  const sel = selecionarProtecaoECabo(corrente)
+  return {
+    circuitos,
+    alimentador: {
+      corrente_por_fase_a: {
+        L1: +porFase.L1.toFixed(2), L2: +porFase.L2.toFixed(2), L3: +porFase.L3.toFixed(2),
+      },
+      corrente_projeto_a: +corrente.toFixed(2),
+      fator_demanda: 1,
+      disjuntor_a: sel.disjuntor_a,
+      bitola_cabo_mm2: sel.bitola_cabo_mm2,
+      numero_fases: usaTresFases ? 3 : 1,
+      queda_tensao: 'nao_avaliada',
+      observacao: 'Fases dos monofásicos não informadas: correntes somadas na mesma fase (critério conservador). '
+        + 'Comprimento do alimentador não informado: queda de tensão não avaliada.',
+    },
+  }
+}
+
+/** Disjuntor (margem de 5%) e cabo (1,25 · Ib / 0,87, nunca abaixo do disjuntor) para uma corrente. */
+function selecionarProtecaoECabo(Ib) {
+  const corrigida = (Ib * 1.25) / 0.87
+  let bitola = TABELA_COBRE_NBR.find(c => c.capacidade_a >= corrigida)?.bitola ?? null
+  let idx = DISJUNTORES_NBR.findIndex(d => d >= Ib)
+  if (idx === -1) return { disjuntor_a: null, bitola_cabo_mm2: null }
+  if ((DISJUNTORES_NBR[idx] - Ib) / Ib < 0.05 && idx < DISJUNTORES_NBR.length - 1) idx += 1
+  const disjuntor_a = DISJUNTORES_NBR[idx]
+  if (bitola === null) return { disjuntor_a, bitola_cabo_mm2: null }
+  const cabo = TABELA_COBRE_NBR.find(c => c.bitola >= bitola && c.capacidade_a >= disjuntor_a)
+  return { disjuntor_a, bitola_cabo_mm2: cabo ? cabo.bitola : null }
+}
+
 export function executarCalculosProjetoEV(dados) {
   if (!dados.carregadores || dados.carregadores.length === 0) {
     return { erro: 'Nenhum carregador definido' }
   }
 
-  const carregador = dados.carregadores[0]
+  // O resultado principal continua sendo o do PRIMEIRO carregador (compatível com a
+  // tela, o PDF e os projetos salvos). Os demais pontos e o alimentador vêm à parte.
+  const principal = calcularCircuitoEV(dados.carregadores[0], dados)
+  const { circuitos, alimentador } = calcularCircuitosEAlimentador(dados)
+  const dados_presumidos = [...new Set(dados.carregadores.flatMap(c => dadosPresumidosCarregador(c, dados)))]
+  const avisos = []
+  if (circuitos.length > 1) {
+    avisos.push(`Projeto com ${circuitos.length} pontos de recarga: cada ponto exige circuito dedicado com disjuntor e DR próprios (NBR 17019).`)
+  }
+  for (const d of dados_presumidos) avisos.push(`Dado presumido: ${d}.`)
+  const { numero_fases: _nf, ...resultado } = principal
+  return { ...resultado, circuitos, alimentador, dados_presumidos, avisos }
+}
+
+function calcularCircuitoEV(carregador, dados) {
   const potencia_kw = carregador.potencia_kw || 7
   // BUG-017: MESMOS inputs e MESMA metodologia do motor do frontend (elimina divergência).
   const tensao_v = carregador.tensao_entrada_v || dados.tensao_sistema || 220
@@ -312,6 +411,7 @@ export function executarCalculosProjetoEV(dados) {
   }
 
   return {
+    numero_fases,
     calculos_nbr: {
       corrente_projeto_a,
       corrente_maxima_a: parseFloat(corrente_maxima_a.toFixed(2)),
