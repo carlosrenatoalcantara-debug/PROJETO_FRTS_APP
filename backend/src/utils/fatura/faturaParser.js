@@ -5,6 +5,7 @@
  * normalizada com `{valor, fonte, confianca}` por campo.
  */
 import { ALIASES, _normalizar, indiceDoPrimeiroAlias, temAlias } from './faturaAliases.js'
+import { extrairGrupoA as extrairGrupoAEstruturado } from '../../dominio/fatura/textoFatura.js'
 
 const MESES_PT = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ']
 
@@ -119,7 +120,37 @@ export function extrairGrupoA(texto) {
   if (t.includes('thb azul') || /\bmodalidade(?:\s+tarifaria)?\s+azul/.test(t)) modalidade = 'azul'
   else if (t.includes('thb verde') || /\bmodalidade(?:\s+tarifaria)?\s+verde/.test(t)) modalidade = 'verde'
 
-  const ehGrupoA = Object.values(dadosA).some((v) => v != null) || /\bgrupo\s+a\b/.test(t)
+  if (!modalidade) {
+    const h = t.match(/horo[- ]?sazonal\s+(verde|azul)/)
+    if (h) modalidade = h[1]
+  }
+
+  // Layout estruturado (Cosern): linhas do quadro de itens e do medidor. Quando existe, vale mais
+  // que a heurística por alias, que pegava o eixo do gráfico (75) como demanda medida, o número
+  // da nota fiscal como UC e "102" (leitura do medidor) como energia reativa.
+  const g = extrairGrupoAEstruturado(String(texto || '').split('\n').map((l) => l.trim()))
+  // Só com as LINHAS estruturadas (tabela do medidor / item de demanda faturada): "Demanda contratada 75 kW"
+  // em texto livre continua pela heurística por alias.
+  const estruturado = g.consumoAtivoTotalKwh != null || g.demandaFaturadaKw != null
+  if (estruturado) {
+    const reativoExc = g.reativoExcedentePontaKvarh == null && g.reativoExcedenteForaPontaKvarh == null ? null
+      : (g.reativoExcedentePontaKvarh ?? 0) + (g.reativoExcedenteForaPontaKvarh ?? 0)
+    const maxMed = Math.max(g.demandaMedidaPontaKw ?? 0, g.demandaMedidaForaPontaKw ?? 0)
+    const novo = {
+      demanda_contratada: g.demandaContratadaKw,
+      demanda_medida: maxMed > 0 ? maxMed : null,
+      demanda_ponta: g.demandaMedidaPontaKw,
+      demanda_fora_ponta: g.demandaMedidaForaPontaKw,
+      consumo_ponta: g.consumoAtivoPontaKwh,
+      consumo_fora_ponta: g.consumoAtivoForaPontaKwh,
+      energia_reativa: reativoExc,
+      fator_potencia: g.fatorPotenciaMedido,
+      ultrapassagem: g.ultrapassagemKw,
+    }
+    // Valor estruturado vence; onde ele não achou, fica o da heurística.
+    for (const [k, v] of Object.entries(novo)) if (v != null) dadosA[k] = v
+  }
+  const ehGrupoA = estruturado || Object.values(dadosA).some((v) => v != null) || /\bgrupo\s+a\b/.test(t)
   return { eh_grupo_a: ehGrupoA, modalidade, ...dadosA }
 }
 
@@ -142,16 +173,30 @@ export function parsearFatura(texto, opts = {}) {
   const grpA = extrairGrupoA(t)
 
   const ucIdx = indiceDoPrimeiroAlias(tnorm, 'numero_uc')
-  const numUcMatch = ucIdx >= 0 ? t.slice(ucIdx).match(/\b(\d{6,15})\b/) : null
+  // Rótulo + UC formatada (N.NNN.NNN.NNN-NN ou NNN.NNN.NNN-NN) tem prioridade: o primeiro número
+  // de 6–15 dígitos depois do rótulo pode ser a nota fiscal, o medidor ou o código de débito.
+  const ucFormatada = t.match(/N[ÚU]MERO\s+DA\s+UNIDADE\s+CONSUMIDORA\s*:?\s*(\d{1,3}(?:\.\d{3}){2,3}-\d{2})\b/i)
+  const numUcMatch = ucFormatada ? [null, ucFormatada[1]]
+    : (ucIdx >= 0 ? t.slice(ucIdx).match(/\b(\d{6,15})\b/) : null)
   const numUc = numUcMatch ? numUcMatch[1] : null
 
   // Consumo atual (kWh) — próximo do alias.
   const consumoIdx = indiceDoPrimeiroAlias(tnorm, 'consumo_kwh')
-  const consumoKwh = _numProximo(tnorm, consumoIdx)
+  // Grupo A: o consumo do ciclo é ponta + fora da ponta MEDIDOS (o primeiro número perto do alias
+  // era o faturado da ponta, 243,95 — 0,7 % do consumo).
+  const somaPostos = (grpA.consumo_ponta ?? 0) + (grpA.consumo_fora_ponta ?? 0)
+  const consumoKwh = grpA.eh_grupo_a && (grpA.consumo_ponta != null || grpA.consumo_fora_ponta != null)
+    ? somaPostos : _numProximo(tnorm, consumoIdx)
 
   // CPF/CNPJ por regex (com ou sem máscara).
-  const cpfCnpjMatch = t.match(/(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})/)
-  const cpfCnpj = cpfCnpjMatch ? cpfCnpjMatch[1] : null
+  // CNPJ rotulado do cliente primeiro (mascarado pela distribuidora → não é documento válido: null).
+  // O primeiro CNPJ do texto é o da DISTRIBUIDORA (e a UC "7.654.321.098-76" contém um falso CPF).
+  const cnpjCliente = t.split('\n').filter((l) => !/COMPANHIA|BENEFICI[ÁA]RIO|PAGADOR/i.test(l))
+    .map((l) => l.match(/CNPJ\s*:\s*(\d{2}\.\d{3}\.[\d*]{3}\/[\d*]{4}-[\d*]{2})/i)).find(Boolean)
+  const semUc = t.replace(/\d{1,3}(?:\.\d{3}){2,3}-\d{2}(?=\s*(?:\n|$))/g, ' ')
+  const cpfCnpjMatch = cnpjCliente ?? semUc.match(/(?<![\d.])(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})(?![\d-])/)
+  const cpfCnpjBruto = cpfCnpjMatch ? cpfCnpjMatch[1] : null
+  const cpfCnpj = cpfCnpjBruto && !cpfCnpjBruto.includes('*') ? cpfCnpjBruto : null
 
   // CEP.
   const cepMatch = t.match(/\b(\d{5})-?(\d{3})\b/)
