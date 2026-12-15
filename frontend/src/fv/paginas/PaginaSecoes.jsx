@@ -84,7 +84,7 @@ const Opcoes = () => <OpcoesDoOrcamento formulario={<FormularioDaOpcao />} />
 
 export function PaginaOrcamento({ foco = null }) {
   return (
-    <PaginaSecoes largura="max-w-6xl" foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
+    <PaginaSecoes largura="max-w-[96rem]" foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
       { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: EtapaDimensionamento },
       { chave: 'equipamentos', rotulo: '2 · Opções e equipamentos', Componente: Opcoes },
     ]} atalhos={[

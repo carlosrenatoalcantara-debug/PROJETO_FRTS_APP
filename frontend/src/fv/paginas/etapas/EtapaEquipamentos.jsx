@@ -621,6 +621,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
 </div>
 
       {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
+      <div className="grid items-start gap-x-8 xl:grid-cols-2">
       <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
         <legend className="text-sm font-semibold text-slate-900">Estrutura</legend>
         <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -659,7 +660,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 text-sm lg:grid-cols-4">
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 text-sm lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
         {[
           ['Módulos na composição', `${totalModulos(atual)} un.`],
           ['Potência CC', kwp === null ? '—' : `${kwp} kWp`],
@@ -711,6 +712,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           </dd>
         </div>
       </dl>
+      </div>
 
       {lacunas.length > 0 && (
         <AlertaCompacto className="mt-3" resumo={`${lacunas.length} item(ns) sem potência declarada no catálogo`}>

@@ -438,7 +438,7 @@ export default function EtapaDimensionamento() {
   const temNumeros = numeros.some(([, v]) => v != null)
 
   return (
-    <section className="mx-auto max-w-6xl p-6">
+    <section className="mx-auto max-w-[96rem] p-6">
       <div className="rounded border border-slate-300 bg-white p-4" data-testid="quadro-necessidade">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold text-slate-900">Necessidade do cliente</h2>
