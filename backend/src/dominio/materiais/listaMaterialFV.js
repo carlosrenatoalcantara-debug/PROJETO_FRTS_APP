@@ -9,7 +9,7 @@
  * Quantidade: o que o modelo determina (disjuntores, fusíveis) e, desde
  * 2026-12-08, o PADRÃO DE OBRA da Forte Solar para o resto (regra do usuário):
  *   • cabo CA: 25 m por condutor (cada perna/cor) — ou a distância CA do unifilar;
- *   • cabo solar CC: 2 m por módulo (regra do RT, 2026-12-15);
+ *   • cabo solar CC: 2 m por módulo POR COR — vermelho (+) e preto (−) (regra do RT, 2026-12-15);
  *   • eletroduto: 1 barra a cada 3 m de percurso (25 m por circuito);
  *   • fixação: 3 parafusos, 3 buchas e 3 abraçadeiras por eletroduto;
  *   • curva: 1 a cada 3 eletrodutos;
@@ -96,11 +96,12 @@ function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada', obr
   const fases = m.sistema?.fasesAC
   const nStrings = (m.mppts ?? []).reduce((s, mp) => s + (num(mp.numStrings) ?? 0), 0) * nInversores
   const nModulos = (m.mppts ?? []).reduce((s, mp) => s + (num(mp.numStrings) ?? 0) * (num(mp.modPorString) ?? 0), 0) * nInversores
-  // Cabo solar: 2 m por módulo (total, metade positivo vermelho, metade negativo preto).
-  const solar = cabo({ bitola: m.cabos?.dc?.secao, isolamento: ISOLAMENTO.SOLAR, grupo: 'CC', origem, condutores: nModulos ? 1 : null,
-    metros: nModulos ? nModulos * PADRAO_OBRA.metros_cc_por_modulo : null,
+  // Cabo solar: 2 m por módulo POR COR — positivo vermelho e negativo preto.
+  const porCor = nModulos ? nModulos * PADRAO_OBRA.metros_cc_por_modulo : null
+  const solar = cabo({ bitola: m.cabos?.dc?.secao, isolamento: ISOLAMENTO.SOLAR, grupo: 'CC', origem, condutores: nModulos ? 2 : null,
+    metros: porCor,
     nota: nModulos
-      ? `${PADRAO_OBRA.metros_cc_por_modulo} m por módulo × ${nModulos} módulo(s), ${nStrings} string(s): metade positivo vermelho, metade negativo preto.`
+      ? `${PADRAO_OBRA.metros_cc_por_modulo} m por módulo por cor × ${nModulos} módulo(s) (${nStrings} string(s)): ${br(porCor)} m vermelho (+) e ${br(porCor)} m preto (−).`
       : 'Metragem: ida e volta de cada string até o inversor.' })
   out.push(solar)
   for (const mp of m.mppts ?? []) {
@@ -125,7 +126,10 @@ function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada', obr
       condutores: nInversores, nota: notaCabo(nInversores, 'terra', dCA) }))
   }
   // Percursos: CC (módulos → inversor) e CA (inversor → quadro), um de cada por inversor.
-  obra.percursos.push(...Array(nInversores).fill(percurso(m.cabos?.dc?.secao)), ...Array(nInversores).fill(percurso(m.cabos?.ac?.secao, dCA)))
+  // Percurso CC: o comprimento da maior string pela regra de 2 m por módulo.
+  const maiorString = Math.max(0, ...(m.mppts ?? []).map((mp) => num(mp.modPorString) ?? 0))
+  const metrosCC = maiorString ? maiorString * PADRAO_OBRA.metros_cc_por_modulo : null
+  obra.percursos.push(...Array(nInversores).fill(percurso(m.cabos?.dc?.secao, metrosCC)), ...Array(nInversores).fill(percurso(m.cabos?.ac?.secao, dCA)))
   obra.fases = Math.max(obra.fases, Number(fases) || 1)
   return out
 }
@@ -183,7 +187,7 @@ export function itensInfraestrutura({ itens, obra, ampliacao = false }) {
     out.push(item('conexoes_infraestrutura', `Eletroduto PVC rígido ${diam} (barra 3 m)`, {
       grupo: 'Infraestrutura', quantidade: n,
       nota: medidos.length
-        ? `${grupo.length} percurso(s); ${medidos.length} pela distância CA do unifilar, ${grupo.length - medidos.length} × ${P.metros_por_condutor} m; ÷ ${P.metros_por_eletroduto} m por barra.`
+        ? `${grupo.length} percurso(s): ${grupo.map((x) => `${br(x.metros ?? P.metros_por_condutor)} m`).join(' + ')} ÷ ${P.metros_por_eletroduto} m por barra (CC: 2 m por módulo da maior string; CA: distância do unifilar ou ${P.metros_por_condutor} m). Ajuste na obra.`
         : `${grupo.length} percurso(s) × ${P.metros_por_condutor} m ÷ ${P.metros_por_eletroduto} m por barra. Ajuste na obra.` }))
   }
   eletroduto('3/4"', lista.filter((x) => x.bitola < 10))

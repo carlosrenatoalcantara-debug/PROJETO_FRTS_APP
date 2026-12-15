@@ -266,6 +266,14 @@ export default function EtapaUnifilar() {
         return <p className={`mt-4 rounded border p-3 text-sm ${cls}`} role="status">{q.texto}</p>
       })()}
 
+      {!mostrandoSnapshot && especificacoes?.queda_cc && especificacoes.queda_cc.status !== 'nao_avaliada' && (
+        <p className={`mt-2 rounded border p-3 text-sm ${especificacoes.queda_cc.status === 'ok'
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`} role="status">
+          Queda de tensão CC (pior string, {especificacoes.queda_cc.metros_por_modulo_por_cor} m por módulo por cor): {String(especificacoes.queda_cc.queda_pct).replace('.', ',')}%
+          {especificacoes.queda_cc.status === 'ok' ? ` (limite de projeto ${especificacoes.queda_cc.limite_pct}%).` : ` — acima do limite de ${especificacoes.queda_cc.limite_pct}%: aumente o cabo solar.`}
+        </p>
+      )}
+
       {/* Dados de referência usados sem bloquear (ex.: NOCT ausente). */}
       {!mostrandoSnapshot && especificacoes?.avisos?.length > 0 && (
         <ul className="mt-4 flex flex-col gap-1 rounded border border-amber-200 bg-amber-50 p-3">

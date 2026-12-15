@@ -10,7 +10,7 @@
  *   node backend/src/dominio/__checks__/quedaTensaoCA.check.js
  */
 import { gerarUnifilarDoProjeto } from '../unifilar/index.js'
-import { calcularQuedaCA, avaliarQuedaCA, aplicarQuedaCAMicro, normalizarDistanciaCA } from '../unifilar/quedaTensaoCA.js'
+import { calcularQuedaCA, avaliarQuedaCA, aplicarQuedaCAMicro, normalizarDistanciaCA, avaliarQuedaCCString } from '../unifilar/quedaTensaoCA.js'
 import { montarListaMaterialFV } from '../materiais/listaMaterialFV.js'
 import { montarMemorialCalculo } from '../memorial/memorialCalculo.js'
 import { montarMemorialCosern } from '../homologacao/memorialDescritivoCosern.js'
@@ -86,9 +86,9 @@ const terra = (l) => l.itens.find((i) => i.grupo === 'Aterramento' && i.categori
 ok(caboCA(l0).quantidade === 2 * 25, 'lista sem distância: CA 2 × 25 m (padrão)')
 ok(caboCA(l40).quantidade === 2 * 40 && terra(l40).quantidade === 40, `lista com 40 m: CA 2 × 40 = ${caboCA(l40).quantidade} m; terra ${terra(l40).quantidade} m`)
 const solarCC = (l) => l.itens.find((i) => i.grupo === 'CC' && i.categoria === 'cabos')
-ok(solarCC(l0).quantidade === 40 && solarCC(l40).quantidade === 40, 'cabo solar CC: 2 m × 20 módulos = 40 m (não depende da distância CA)')
+ok(solarCC(l0).quantidade === 80 && solarCC(l40).quantidade === 80, 'cabo solar CC: 2 m × 20 módulos × 2 cores = 80 m (não depende da distância CA)')
 const eletrodutos = (l) => l.itens.filter((i) => /^Eletroduto/.test(i.descricao)).reduce((s, i) => s + i.quantidade, 0)
-ok(eletrodutos(l0) === 18 && eletrodutos(l40) === 9 + 14, `eletroduto: CC 9 barras + CA ceil(40/3) = 14 → ${eletrodutos(l40)}`)
+ok(eletrodutos(l0) === 4 + 9 && eletrodutos(l40) === 4 + 14, `eletroduto: CC ceil(10/3) = 4 + CA ceil(40/3) = 14 → ${eletrodutos(l40)}`)
 
 // ── 5 · Micro (circuito geral) ──────────────────────────────────────────────
 const mMicro = { topologia: 'micro', sistema: { iac: 30, fasesAC: 1, tensaoAC: 220 },
@@ -99,6 +99,16 @@ const com = aplicarQuedaCAMicro(mMicro, 40)
 ok(com.queda.status === 'redimensionado' && com.modelo.cabos.ca.secao === String(com.queda.secao_mm2) && com.modelo.circuito_geral.cabo_mm2 === com.queda.secao_mm2,
   `micro 40 m: geral 6 → ${com.queda.secao_mm2} mm² (${com.queda.queda_pct} %), cabos.ca e circuito_geral iguais`)
 ok(com.modelo.circuito_geral.disjuntor_a === 40 && mMicro.cabos.ca.secao === '6', 'micro: disjuntor inalterado; original não mutado')
+
+// ── 5b · Queda CC (2 m por módulo por cor) ──────────────────────────────────
+const qcc = u0.especificacoes.queda_cc
+ok(qcc && qcc.status === 'ok' && qcc.queda_pct > 0 && qcc.queda_pct <= 3, `queda CC string avaliada sem distância: ${qcc?.queda_pct} %`)
+ok(qcc.por_mppt.every((x) => x.metros_por_cor === 2 * x.modulos), 'L = 2 m × módulos da string, por cor')
+const lcc = linhasMem.find((l) => l.rotulo === 'Queda de tensão CC (string)')
+ok(lcc && lcc.conforme === true && /%/.test(lcc.criterio), `memorial: linha de queda CC (${lcc?.valor} %)`)
+const qExc = avaliarQuedaCCString({ cabos: { dc: { secao: '4' } }, modulos: { pmpp: 650, vmpp: 10 }, mppts: [{ mppt: 1, modPorString: 10, vmppMin: 60 }] })
+ok(qExc.status === 'excede' && qExc.queda_pct > 3, `queda CC acima de 3 % é declarada (${qExc.queda_pct} %)`)
+ok(avaliarQuedaCCString({ cabos: { dc: { secao: '4' } }, modulos: { pmpp: 650, vmpp: 0 }, mppts: [] }).status === 'nao_avaliada', 'Vmpp 0 → não avaliada (sem divisão por zero)')
 
 // ── 6 · Memorial Cosern ─────────────────────────────────────────────────────
 const folha = { blocos: [] }

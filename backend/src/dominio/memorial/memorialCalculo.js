@@ -116,6 +116,20 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
   } else if (dc.secao) {
     linhas.push(linha('Cabo CC', { valor: br(dc.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(dc.secao) >= 4 }))
   }
+  const qcc = m.queda_cc
+  if (qcc) {
+    const pior = (qcc.por_mppt ?? []).filter((x) => x.queda_pct !== null).reduce((a, b) => (!a || b.queda_pct > a.queda_pct ? b : a), null)
+    linhas.push(linha('Queda de tensão CC (string)', qcc.status === 'nao_avaliada'
+      ? { valor: 'não avaliada', nota: qcc.motivo ?? null }
+      : {
+        formula: 'ΔU% = 2 × ρ × L × Impp ÷ (S × Vmpp,string) × 100 ;  L = 2 m por módulo por cor ;  ρ = 0,0225 Ω·mm²/m (Cu 90 °C)',
+        calculo: pior ? `2 × 0,0225 × ${br(pior.metros_por_cor, 0)} × ${br(pior.impp_a, 2)} ÷ (${br(qcc.secao_mm2)} × ${br(pior.vstring_v, 1)}) × 100` : null,
+        valor: br(qcc.queda_pct, 2), unidade: '%',
+        criterio: `≤ ${br(qcc.limite_pct)} % (limite de projeto do lado CC)`,
+        conforme: qcc.status === 'ok',
+        nota: qcc.status === 'excede' ? 'Acima do limite: aumente a seção do cabo solar ou reduza o percurso.' : 'Pior MPPT; Vmpp da string no calor.',
+      }))
+  }
   const dps = m.protecoes?.dps
   if (dps) {
     linhas.push(linha('DPS CC', {

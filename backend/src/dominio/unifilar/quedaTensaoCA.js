@@ -116,3 +116,41 @@ export function aplicarQuedaCAMicro(modelo, distancia) {
     queda,
   }
 }
+
+// ─── Lado CC — string (2026-12-15) ──────────────────────────────────────────
+/**
+ * Queda de tensão CC de cada string, pela regra de obra do RT: 2 m de cabo por
+ * módulo POR COR (L = 2 × n). Circuito de ida e volta:
+ *
+ *   ΔU% = 2 · ρ · L · Impp / (S · Vstring) × 100
+ *
+ * ρ = 0,0225 Ω·mm²/m (cobre a 90 °C — cabo ao sol, conservador); Impp = Pmpp ÷
+ * Vmpp (STC); Vstring = Vmpp mínimo da string no calor (o pior caso). Limite de
+ * projeto 3 %. Não troca o cabo (vem no kit): acima do limite, declara.
+ */
+export const RHO_CU_90C = 0.0225
+export const LIMITE_QUEDA_CC_PCT = 3
+export const METROS_CC_POR_MODULO_POR_COR = 2
+
+export function avaliarQuedaCCString(modelo) {
+  const s = _num(modelo?.cabos?.dc?.secao)
+  const pmpp = _num(modelo?.modulos?.pmpp)
+  const vmpp = _num(modelo?.modulos?.vmpp)
+  const base = { limite_pct: LIMITE_QUEDA_CC_PCT, metros_por_modulo_por_cor: METROS_CC_POR_MODULO_POR_COR, rho: RHO_CU_90C }
+  if (s === null || s <= 0 || pmpp === null || pmpp <= 0 || vmpp === null || vmpp <= 0) {
+    return { ...base, status: 'nao_avaliada', motivo: 'cabo CC ou ficha do módulo (Pmpp/Vmpp) ausentes', queda_pct: null, por_mppt: [] }
+  }
+  const impp = pmpp / vmpp
+  const porMppt = (modelo.mppts ?? []).map((mp) => {
+    const n = _num(mp.modPorString)
+    const v = _num(mp.vmppMin)
+    if (n === null || n <= 0 || v === null || v <= 0) return { mppt: mp.mppt, queda_pct: null }
+    const l = METROS_CC_POR_MODULO_POR_COR * n
+    return { mppt: mp.mppt, modulos: n, metros_por_cor: l, impp_a: +impp.toFixed(2), vstring_v: v,
+      queda_pct: +((2 * RHO_CU_90C * l * impp) / (s * v) * 100).toFixed(2) }
+  })
+  const vals = porMppt.map((x) => x.queda_pct).filter((x) => x !== null)
+  if (!vals.length) return { ...base, status: 'nao_avaliada', motivo: 'strings sem Vmpp calculado', queda_pct: null, por_mppt: porMppt }
+  const pior = Math.max(...vals)
+  return { ...base, status: pior <= LIMITE_QUEDA_CC_PCT ? 'ok' : 'excede', queda_pct: pior, secao_mm2: s, impp_a: +impp.toFixed(2), por_mppt: porMppt }
+}

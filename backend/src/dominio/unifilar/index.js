@@ -26,7 +26,7 @@ import { adaptarProjetoParaUnifilar, lacunasDaProveniencia } from './adaptarProj
 import { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR } from './integridade.js'
 import { composicaoUnifilarDoProjeto, entradaDoArranjo, MODO, MOTIVO_COMPOSICAO } from './composicaoUnifilar.js'
 import { comporUnifilarMultiarranjo } from './composicaoSVG.js'
-import { aplicarQuedaCAString, aplicarQuedaCAMicro } from './quedaTensaoCA.js'
+import { aplicarQuedaCAString, aplicarQuedaCAMicro, avaliarQuedaCCString } from './quedaTensaoCA.js'
 
 export { adaptarProjetoParaUnifilar, lacunasDaProveniencia }
 export { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR }
@@ -307,7 +307,10 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
   if (modeloBase.incompleto) return recusar(impedimentoDadosFaltando(modeloBase.faltando), proveniencia)
   // Queda CA pela distância informada: pode subir o cabo CA ANTES do desenho,
   // para o SVG, o memorial e a lista de material lerem a mesma seção.
-  const { modelo, queda: quedaCA } = aplicarQuedaCAString(modeloBase, distanciaCA)
+  const { modelo: modeloCA, queda: quedaCA } = aplicarQuedaCAString(modeloBase, distanciaCA)
+  // Queda CC (2 m por módulo por cor): sempre avaliada; vai no modelo para o memorial.
+  const quedaCC = avaliarQuedaCCString(modeloCA)
+  const modelo = { ...modeloCA, queda_cc: quedaCC }
 
   const svg = gerarUnifilarSVG({ ...entrada, modeloEletrico: modelo, protecaoCC }, ativos)
 
@@ -342,6 +345,7 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
       fases: modelo.sistema.fasesAC,
       tensao_ac_v: modelo.sistema.tensaoAC,
       queda_ca: quedaCA,
+      queda_cc: quedaCC,
     },
   }
 }

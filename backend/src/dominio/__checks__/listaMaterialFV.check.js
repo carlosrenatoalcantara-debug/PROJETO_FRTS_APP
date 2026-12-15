@@ -46,10 +46,10 @@ if (process.env.MOSTRAR_LISTA) for (const i of lS.itens) console.log('   S', i.g
 const q = (l, re) => l.itens.find((i) => re.test(i.descricao))?.quantidade
 const nStr = (uS.modelo?.mppts ?? []).reduce((s, m) => s + m.numStrings, 0)
 ok(solar.kit === true && /Vem no kit/.test(solar.nota) && lS.itens.filter((i) => i.kit).length === 1, 'cabo CC marcado "vem no kit"; o resto se compra')
-ok(solar.quantidade === 20 * PADRAO_OBRA.metros_cc_por_modulo && PADRAO_OBRA.metros_cc_por_modulo === 2, `cabo solar: 2 m × 20 módulos (${nStr} strings) = ${solar.quantidade} m`)
+ok(solar.quantidade === 2 * 20 * PADRAO_OBRA.metros_cc_por_modulo && PADRAO_OBRA.metros_cc_por_modulo === 2, `cabo solar: 2 m × 20 módulos × 2 cores (${nStr} strings) = ${solar.quantidade} m`)
 ok(q(lS, /^Cabo .*450\/750$/) === 2 * 25 && q(lS, /verde\/amarelo/) === 25, 'mono: CA 2 × 25 m (fase + neutro), terra 25 m')
-ok(lS.itens.filter((i) => /^Eletroduto/.test(i.descricao)).reduce((s, i) => s + i.quantidade, 0) === 2 * 9 && q(lS, /^Curva/) === 6, 'eletroduto: 2 percursos × 9 barras; curva 1 a cada 3')
-ok(q(lS, /^Abraçadeira/) === 54 && q(lS, /^Parafuso/) === 54 && q(lS, /^Bucha/) === 54, 'fixação: 3 de cada por eletroduto')
+ok(lS.itens.filter((i) => /^Eletroduto/.test(i.descricao)).reduce((s, i) => s + i.quantidade, 0) === 4 + 9 && q(lS, /^Curva/) === 5, 'eletroduto: CC 5 módulos × 2 m = 10 m → 4 barras; CA 25 m → 9; curva 1 a cada 3')
+ok(q(lS, /^Abraçadeira/) === 39 && q(lS, /^Parafuso/) === 39 && q(lS, /^Bucha/) === 39, 'fixação: 3 de cada por eletroduto')
 ok(lS.itens.some((i) => /^Eletroduto PVC rígido 3\/4"/.test(i.descricao)) && lS.itens.some((i) => /^Eletroduto PVC rígido 1"/.test(i.descricao)), 'diâmetro por percurso: CC 4 mm² → 3/4"; CA 10 mm² → 1"')
 ok(q(lS, /^DPS CA/) === 1 && lS.itens.some((i) => i.descricao === 'Quadro de sobrepor 4 posições'), 'mono: 1 DPS CA; quadro de 4 posições (1 disjuntor + 1 DPS)')
 ok(q(lS, /^Barra de aterramento/) === 1, 'barra de aterramento com conectores')
