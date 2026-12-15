@@ -343,9 +343,9 @@ describe('A2 · Tmin/Tmax pela UF', () => {
     return validar.mock.calls[0][0].dados_climaticos_regiao
   }
 
-  it('20 · RN sem Tmin/Tmax persistidos → tabela canônica (14 / 38)', async () => {
+  it('20 · RN sem Tmin/Tmax persistidos → tabela canônica (18 / 38, decisão do RT 2026-12-15)', async () => {
     const c = await comProjeto({ cidade: 'Natal', estado: 'RN' })
-    expect(c.temperatura_min_historica_c).toBe(14)
+    expect(c.temperatura_min_historica_c).toBe(18)
     expect(c.temperatura_max_historica_c).toBe(38)
   })
 

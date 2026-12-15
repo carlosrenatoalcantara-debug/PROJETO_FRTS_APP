@@ -404,7 +404,7 @@ Lado AC (Saída):
 
 Aterramento:
   - Eletrodo de aterramento: Haste tipo cantoneira L50x50x5mm, comprimento 2,4m
-  - Resistência: ≤ 10Ω (ou conforme norma local)
+  - Resistência: ≤ 10 Ω (ABNT NBR 5419-3; seccionamento automático conforme NBR 5410)
   - Condutor de aterramento: Cobre nu, seção dimensionada conforme ABNT NBR 16690
   - Continuidade: Barramento de terra centralizado
 

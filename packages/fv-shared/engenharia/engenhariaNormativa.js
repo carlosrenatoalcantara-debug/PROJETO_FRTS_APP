@@ -48,7 +48,7 @@ export const TEMPERATURAS_UF = {
   PB: { tmin: 12, tmax: 38 },
   PE: { tmin: 12, tmax: 38 },
   PI: { tmin: 12, tmax: 42 }, // Piauí: clima mais quente do país
-  RN: { tmin: 14, tmax: 38 },
+  RN: { tmin: 18, tmax: 38 }, // RT 2026-12-15: Tmín de projeto 18 °C (igual a CLIMA_PADRAO_UF)
   SE: { tmin: 14, tmax: 36 },
 
   // Centro-Oeste

@@ -120,8 +120,10 @@ function obterEspecificacaoConector(tipo_conector) {
 }
 
 /**
- * Calcula resistência de aterramento conforme NBR 5410
- * Máximo permitido: 10Ω (preferível < 5Ω)
+ * Resistência de aterramento — 2026-12-15.
+ * Referência ABNT: NBR 5419-3 recomenda ≈ 10 Ω para o eletrodo de aterramento;
+ * a NBR 5410 exige o seccionamento automático (no TT: RA × IΔn ≤ 50 V), que um
+ * DR de 30 mA atende com folga em 10 Ω. Projeto: ≤ 10 Ω (preferível < 5 Ω).
  *
  * @param {number} resistencia_medida_ohms - Resistência medida em Ohms
  * @returns {object} { resistencia_medida, max_permitida, conforme, recomendacao }
@@ -143,7 +145,7 @@ function validarAteramentoNBR5410(resistencia_medida_ohms) {
           ? '⚠ Aceitável (considere melhorar)'
           : '✗ Não conforme (aumentar eletrodos)',
     unidade: 'Ω',
-    norma: 'NBR 5410:2004',
+    norma: 'ABNT NBR 5419-3 (≈ 10 Ω) e NBR 5410 (seccionamento automático)',
   }
 }
 
@@ -173,12 +175,16 @@ function gerarChecklistConformidadeNormas(dados_projeto) {
       calculos_dimensionamento: {
         'Corrente de projeto calculada (NBR 5410)': !!dados_projeto.calculos_nbr?.corrente_projeto_a,
         'Bitola do condutor definida (NBR 5410)': !!dados_projeto.calculos_nbr?.bitola_cabo_mm2,
-        'Queda de tensão verificada (máx 3%)': (dados_projeto.calculos_nbr?.queda_tensao_pct || 0) <= 3,
+        // Sem valor calculado não é "verificada" (antes `|| 0` contava como conforme).
+        'Queda de tensão verificada (máx 3%)': Number.isFinite(Number(dados_projeto.calculos_nbr?.queda_tensao_pct))
+          && dados_projeto.calculos_nbr?.queda_tensao_pct !== null && Number(dados_projeto.calculos_nbr.queda_tensao_pct) <= 3,
         'Disjuntor dimensionado (NBR 5410)': !!dados_projeto.calculos_nbr?.disjuntor_a,
       },
       protecoes: {
         'DR 30mA especificado (NBR IEC 61851-1)': dados_projeto.calculos_nbr?.dr_ma === 30,
-        'Aterramento < 10Ω (NBR 5410)': (dados_projeto.resistencia_aterramento_ohms || 0) <= 10,
+        // Sem medição informada não está conforme (antes `|| 0` dava 0 Ω = conforme).
+        'Aterramento ≤ 10 Ω (NBR 5419-3; NBR 5410 seccionamento automático)': Number(dados_projeto.resistencia_aterramento_ohms) > 0
+          && Number(dados_projeto.resistencia_aterramento_ohms) <= 10,
         'Tipo de conector definido (NBR IEC 62196)': !!dados_projeto.tipo_conector,
         'SPDA especificado (se ao ar livre)': !dados_projeto.conformidade_norms?.spda_necessario || !!dados_projeto.conformidade_norms?.spda_necessario === false,
       },
@@ -225,8 +231,8 @@ export function determinarModoOperacao(tipo_carregador, potencia_kw = 0) {
 const TABELA_COBRE_NBR = [
   { bitola: 1.5, capacidade_a: 15.5 }, { bitola: 2.5, capacidade_a: 21 }, { bitola: 4, capacidade_a: 28 },
   { bitola: 6, capacidade_a: 36 }, { bitola: 10, capacidade_a: 50 }, { bitola: 16, capacidade_a: 68 },
-  { bitola: 25, capacidade_a: 89 }, { bitola: 35, capacidade_a: 109 }, { bitola: 50, capacidade_a: 134 },
-  { bitola: 70, capacidade_a: 170 }, { bitola: 95, capacidade_a: 207 }, { bitola: 120, capacidade_a: 239 },
+  { bitola: 25, capacidade_a: 89 }, { bitola: 35, capacidade_a: 110 }, { bitola: 50, capacidade_a: 134 },
+  { bitola: 70, capacidade_a: 171 }, { bitola: 95, capacidade_a: 207 }, { bitola: 120, capacidade_a: 239 },
 ]
 const DISJUNTORES_NBR = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200]
 

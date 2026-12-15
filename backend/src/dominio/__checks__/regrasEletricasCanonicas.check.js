@@ -274,9 +274,11 @@ secao('12 · `/strings` NÃO foi consolidado — divergência conhecida')
 // `mppts[]`. A FV-UX-021 provou que não é equivalente; consolidá-lo exigiria
 // alterar fórmula sem equivalência. Fica fora, declarado.
 const OUTRO = ler('backend/src/services/compatibilidadeFV.js')
+// 2026-12-15 (decisão do RT): Voc a frio passa a usar o coeficiente real da
+// ficha (`coefParaFracao`) e a Tmín da UF; 1,15 fica só como fallback sem ficha.
 ok(OUTRO.includes('FATOR_TEMPERATURA_VOC = 1.15'),
-  'montarStrings mantém o fator fixo 1,15 — intocado por falta de equivalência')
-ok(!OUTRO.includes('coefParaFracao'), 'e não foi migrado nesta sprint')
+  'montarStrings mantém 1,15 apenas como fallback sem coeficiente')
+ok(OUTRO.includes('coefParaFracao') && OUTRO.includes('calcularTemperaturas(uf)'), 'e usa o coeficiente real e a Tmín da UF')
 
 console.log(falhas === 0
   ? '\nOK — uma implementação das regras; Q1–Q5 aplicadas; topologia segue autoral.'
