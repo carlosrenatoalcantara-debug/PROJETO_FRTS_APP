@@ -97,9 +97,22 @@ export function temperaturasDeProjeto(uf, historico = null) {
   const tmin = n(historico?.tmin)
   const tmax = n(historico?.tmax)
   const valido = tmin !== null && tmax !== null && tmin >= -40 && tmin <= 35 && tmax >= 15 && tmax <= 60 && tmin < tmax
-  if (valido) return { tmin, tmax, origem: 'local', fonte: historico?.fonte ?? null }
   const t = calcularTemperaturas(uf)
-  return { tmin: t.tmin, tmax: t.tmax, origem: 'uf', fonte: null }
+  if (!valido) return { tmin: t.tmin, tmax: t.tmax, origem: 'uf', fonte: null, tmin_origem: 'uf', tmax_origem: 'uf' }
+  // Decisão do RT (2026-12-15, "decisões mais seguras"): envoltória. O histórico
+  // do local (NASA/INPE/manual) é MÉDIA climatológica — mais branda que o extremo
+  // da tabela INMET por UF. Vale o mais severo: Tmín menor (Voc máx) e Tmáx
+  // maior (Vmpp mín). O local só manda quando é mais severo que a tabela.
+  const tminLocal = tmin <= t.tmin
+  const tmaxLocal = tmax >= t.tmax
+  return {
+    tmin: tminLocal ? tmin : t.tmin,
+    tmax: tmaxLocal ? tmax : t.tmax,
+    origem: 'local', fonte: historico?.fonte ?? null,
+    tmin_origem: tminLocal ? 'local' : 'uf',
+    tmax_origem: tmaxLocal ? 'local' : 'uf',
+    historico: { tmin, tmax },
+  }
 }
 
 // ─── PRIMITIVAS CANÔNICAS (FV-DOM-025) ───────────────────────────────────────
@@ -636,7 +649,7 @@ export function montarModeloEletrico({
   const disjLabel  = fasesAC === 1 ? '1P' : fasesAC === 2 ? '2P' : '3P'
 
   return {
-    temperatura: { tmin, tmax, uf: uf ?? '—', origem: tProj.origem, fonte: tProj.fonte },
+    temperatura: { tmin, tmax, uf: uf ?? '—', origem: tProj.origem, fonte: tProj.fonte, tmin_origem: tProj.tmin_origem, tmax_origem: tProj.tmax_origem, historico: tProj.historico ?? null },
     sistema: {
       potenciaCC:  +(numPaineisTotal * pmpp / 1000).toFixed(2),
       potenciaCA:  invPotKW,

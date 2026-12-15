@@ -536,7 +536,7 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
 
   return {
     topologia: 'micro',
-    temperatura: { tmin, tmax, origem: tProj.origem, fonte: tProj.fonte },
+    temperatura: { tmin, tmax, origem: tProj.origem, fonte: tProj.fonte, tmin_origem: tProj.tmin_origem, tmax_origem: tProj.tmax_origem, historico: tProj.historico ?? null },
     modulo: { marca: painel?.marca ?? null, modelo: painel?.modelo ?? null, potenciaW: pmpp, voc, vmpp, isc },
     modelos,
     sistema: {

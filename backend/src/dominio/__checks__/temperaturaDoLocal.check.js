@@ -3,7 +3,9 @@
  *
  * Decisão do RT: o cálculo elétrico usa a temperatura do HISTÓRICO do local
  * (fonte escolhida no projeto: INPE ou NASA); a tabela por UF é só fallback.
- *   1. `temperaturasDeProjeto`: local válido manda; inválido/ausente → UF;
+ *   1. `temperaturasDeProjeto`: envoltória — vale o mais severo entre o
+ *      histórico do local e a tabela UF (decisão do RT: mais segura);
+ *      inválido/ausente → UF;
  *   2. unifilar string: Voc máx muda com a Tmín do local;
  *   3. memorial de cálculo diz a origem (histórico × tabela UF).
  *
@@ -23,6 +25,12 @@ ok(temperaturasDeProjeto('RN', null).tmin === 18 && temperaturasDeProjeto('RN', 
 ok(temperaturasDeProjeto('RN', { tmin: 40, tmax: 36 }).origem === 'uf', 'Tmín ≥ Tmáx: ignorado → UF')
 ok(temperaturasDeProjeto('RN', { tmin: 'x', tmax: 36 }).origem === 'uf', 'Tmín não numérica: ignorada → UF')
 ok(temperaturasDeProjeto('RN', { tmin: -80, tmax: 36 }).origem === 'uf', 'Tmín fora de faixa física: ignorada → UF')
+const tUF = temperaturasDeProjeto('RN', null)
+const brando = temperaturasDeProjeto('RN', { tmin: 22, tmax: tUF.tmax - 4, fonte: 'nasa_power' })
+ok(brando.tmin === tUF.tmin && brando.tmin_origem === 'uf' && brando.historico.tmin === 22, `histórico mais brando (22 °C): vale a UF ${tUF.tmin} °C`)
+ok(brando.tmax === tUF.tmax && brando.tmax_origem === 'uf', `Tmáx local menor que a UF: vale a UF ${tUF.tmax} °C`)
+const severo = temperaturasDeProjeto('RN', { tmin: 16, tmax: tUF.tmax + 3 })
+ok(severo.tmin_origem === 'local' && severo.tmax === tUF.tmax + 3 && severo.tmax_origem === 'local', 'histórico mais severo nos dois extremos: vale o local')
 
 // 2 · unifilar
 const FICHA = { voc: 45.3, vmpp: 37.9, isc: 18.26, coef_temp_voc: -0.25 }
@@ -53,6 +61,9 @@ ok(uLoc.especificacoes.voc_max_v > uUF.especificacoes.voc_max_v, `Voc máx sobe 
 const nota = (u) => (montarMemorialCalculo({ projeto: base, unifilar: u }).premissas ?? []).find((l) => l.rotulo === 'Temperatura mínima de projeto')?.nota
 ok(/Histórico do local \(NASA POWER\)/.test(nota(uLoc) ?? ''), `memorial: "${nota(uLoc)}"`)
 ok(/Tabela por UF \(RN\)/.test(nota(uUF) ?? ''), `memorial: "${nota(uUF)}"`)
+const uBrando = gerar({ ...base, localizacao: { ...base.localizacao, temperatura_min_historica_c: 22, temperatura_max_historica_c: 30, fonte_climatica: 'nasa_power' } })
+ok(uBrando.modelo.temperatura.tmin === 18 && uBrando.especificacoes.voc_max_v === uUF.especificacoes.voc_max_v, 'histórico brando não reduz o Voc máx da UF')
+ok(/mais severa que o histórico do local \(NASA POWER\) \(22 °C\)/.test(nota(uBrando) ?? ''), `memorial: "${nota(uBrando)}"`)
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os checks passaram')
 process.exit(falhas ? 1 : 0)
