@@ -450,37 +450,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       <div className="grid items-start gap-x-8 lg:grid-cols-2">
 <div>
 <h3 className="mt-6 text-sm font-semibold text-slate-900">Inversor</h3>
-      <table className="mt-2 w-full text-sm">
-        <tbody>
-          {atual.inversores.length === 0 && (
-            <tr><td className="py-2 text-slate-400">nenhum inversor na composição</td></tr>
-          )}
-          {atual.inversores.map((inv, i) => (
-            <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-slate-100">
-              <td className="py-2 text-slate-900">
-                {[inv.marca, inv.modelo].filter(Boolean).join(' ') || '—'}
-                <span className="ml-2 text-slate-500">
-                  {inv.potencia_kw === null || inv.potencia_kw === undefined
-                    ? 'potência não informada' : `${inv.potencia_kw} kW`}
-                  {inv.tipo ? ` · ${inv.tipo}` : ''}
-                </span>
-                {avaliacaoLinha[i] && (
-                  <span className={`block text-xs ${corAvaliacao(avaliacaoLinha[i])}`}>
-                    {iconeAvaliacao(avaliacaoLinha[i])}{textoAvaliacao(avaliacaoLinha[i])}
-                  </span>
-                )}
-              </td>
-              <td className="w-32 py-2">{linhaQtd(inv.quantidade, (v) => alterarQtdInversor(i, v), `Quantidade do inversor ${i + 1}`)}</td>
-              <td className="w-24 py-2 text-right">
-                <button type="button" onClick={() => removerInversor(i)}
-                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+            <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
         <label className="text-sm">
           <span className="block text-slate-600">Marca do inversor</span>
           <select
@@ -532,6 +502,37 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         )}
       </div>
 
+      
+      <table className="mt-3 w-full text-sm">
+        <tbody>
+          {atual.inversores.length === 0 && (
+            <tr><td className="py-2 text-slate-400">nenhum inversor na composição</td></tr>
+          )}
+          {atual.inversores.map((inv, i) => (
+            <tr key={`${inv.equipamento_id}-${i}`} className="border-b border-slate-100">
+              <td className="py-2 text-slate-900">
+                {[inv.marca, inv.modelo].filter(Boolean).join(' ') || '—'}
+                <span className="ml-2 text-slate-500">
+                  {inv.potencia_kw === null || inv.potencia_kw === undefined
+                    ? 'potência não informada' : `${inv.potencia_kw} kW`}
+                  {inv.tipo ? ` · ${inv.tipo}` : ''}
+                </span>
+                {avaliacaoLinha[i] && (
+                  <span className={`block text-xs ${corAvaliacao(avaliacaoLinha[i])}`}>
+                    {iconeAvaliacao(avaliacaoLinha[i])}{textoAvaliacao(avaliacaoLinha[i])}
+                  </span>
+                )}
+              </td>
+              <td className="w-32 py-2">{linhaQtd(inv.quantidade, (v) => alterarQtdInversor(i, v), `Quantidade do inversor ${i + 1}`)}</td>
+              <td className="w-24 py-2 text-right">
+                <button type="button" onClick={() => removerInversor(i)}
+                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
       {avisoFase && (
         <AlertaCompacto className="mt-3" resumo={avisoFase}>{null}</AlertaCompacto>
       )}
@@ -546,31 +547,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </div>
 <div>
 <h3 className="mt-6 text-sm font-semibold text-slate-900">Módulos</h3>
-      <table className="mt-2 w-full text-sm">
-        <tbody>
-          {atual.paineis.length === 0 && (
-            <tr><td className="py-2 text-slate-400">nenhum módulo na composição</td></tr>
-          )}
-          {atual.paineis.map((p, i) => (
-            <tr key={`${p.equipamento_id}-${i}`} className="border-b border-slate-100">
-              <td className="py-2 text-slate-900">
-                {[p.marca, p.modelo].filter(Boolean).join(' ') || '—'}
-                <span className="ml-2 text-slate-500">
-                  {p.potencia_w === null || p.potencia_w === undefined
-                    ? 'potência não informada' : `${p.potencia_w} W`}
-                </span>
-              </td>
-              <td className="w-32 py-2">{linhaQtd(p.quantidade, (v) => alterarQtdModulo(i, v), `Quantidade do módulo ${i + 1}`)}</td>
-              <td className="w-24 py-2 text-right">
-                <button type="button" onClick={() => removerModulo(i)}
-                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+            <div className="mt-3 flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-slate-50 p-3">
         <label className="text-sm">
           <span className="block text-slate-600">Marca do módulo</span>
           <select
@@ -615,7 +592,31 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         >
           Adicionar módulo
         </button>
-      </div>
+      
+      <table className="mt-3 w-full text-sm">
+        <tbody>
+          {atual.paineis.length === 0 && (
+            <tr><td className="py-2 text-slate-400">nenhum módulo na composição</td></tr>
+          )}
+          {atual.paineis.map((p, i) => (
+            <tr key={`${p.equipamento_id}-${i}`} className="border-b border-slate-100">
+              <td className="py-2 text-slate-900">
+                {[p.marca, p.modelo].filter(Boolean).join(' ') || '—'}
+                <span className="ml-2 text-slate-500">
+                  {p.potencia_w === null || p.potencia_w === undefined
+                    ? 'potência não informada' : `${p.potencia_w} W`}
+                </span>
+              </td>
+              <td className="w-32 py-2">{linhaQtd(p.quantidade, (v) => alterarQtdModulo(i, v), `Quantidade do módulo ${i + 1}`)}</td>
+              <td className="w-24 py-2 text-right">
+                <button type="button" onClick={() => removerModulo(i)}
+                  className="text-xs text-slate-500 hover:text-red-600">remover</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+</div>
 </div>
 </div>
 
