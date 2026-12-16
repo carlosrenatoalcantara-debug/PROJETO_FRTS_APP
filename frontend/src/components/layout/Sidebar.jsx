@@ -65,12 +65,11 @@ export default function Sidebar() {
             className="w-9 h-9 rounded-lg object-contain bg-white/10 p-0.5 shrink-0"
           />
         ) : (
-          <div
-            className="flex items-center justify-center w-9 h-9 rounded-lg shrink-0"
-            style={{ backgroundColor: corAtivo }}
-          >
-            <Sun size={20} className="text-white" />
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="Forte Solar"
+            className="w-9 h-9 rounded-lg object-contain bg-white p-0.5 shrink-0"
+          />
         )}
         {!recolhida && (
           <div className="overflow-hidden">

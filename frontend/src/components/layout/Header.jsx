@@ -1,4 +1,4 @@
-import { Bell, Search, User } from 'lucide-react'
+import { Bell, Search } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useEmpresa } from '../../contexts/EmpresaContext'
 
@@ -54,12 +54,11 @@ export default function Header() {
               className="w-8 h-8 rounded-full object-contain border border-slate-200 bg-white p-0.5"
             />
           ) : (
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center"
-              style={{ backgroundColor: corPrimaria }}
-            >
-              <User size={16} className="text-white" />
-            </div>
+            <img
+              src="/icon-192.png"
+              alt="Forte Solar"
+              className="w-8 h-8 rounded-full object-contain border border-slate-200 bg-white p-0.5"
+            />
           )}
         </button>
       </div>
