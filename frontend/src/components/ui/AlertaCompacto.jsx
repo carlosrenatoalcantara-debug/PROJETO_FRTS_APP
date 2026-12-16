@@ -29,7 +29,8 @@ export default function AlertaCompacto({ nivel = 'aviso', resumo, children, clas
         title={temDetalhe ? (aberto ? 'Ocultar detalhes' : 'Ver detalhes') : undefined}
         className="flex w-full items-center gap-1.5 px-2 py-1 text-left disabled:cursor-default">
         <Icone size={14} aria-hidden className={`shrink-0 ${icone}`} />
-        <span className="min-w-0 flex-1 truncate font-medium">{resumo}</span>
+        {/* Com detalhe, o resumo cabe numa linha; sem detalhe, ele É a mensagem e não pode ser cortado. */}
+        <span className={`min-w-0 flex-1 font-medium ${temDetalhe ? 'truncate' : ''}`} title={typeof resumo === 'string' ? resumo : undefined}>{resumo}</span>
         {temDetalhe && <ChevronDown size={14} aria-hidden className={`shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} />}
       </button>
       {temDetalhe && (
