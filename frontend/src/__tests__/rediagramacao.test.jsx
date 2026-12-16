@@ -16,6 +16,8 @@ describe('Rediagramação 2026-12-16', () => {
   it('alerta sem detalhe: só o resumo, botão inerte', () => {
     render(<AlertaCompacto resumo="Aviso curto">{null}</AlertaCompacto>)
     expect(screen.getByRole('button', { name: /Aviso curto/ }).disabled).toBe(true)
+    // sem detalhe, o resumo é a mensagem inteira: não pode ser cortado
+    expect(screen.getByText('Aviso curto').className).not.toMatch(/truncate/)
   })
   it('cores padrão antigas viram as da logo; cor escolhida é mantida', () => {
     expect(corDaMarca('#F97316')).toBe('#48887b')

@@ -1,3 +1,4 @@
+import AlertaCompacto from '../ui/AlertaCompacto'
 /**
  * ConfiguradorArranjoFV.jsx — Sprint 2 (completo)
  *
@@ -759,14 +760,13 @@ export default function ConfiguradorArranjoFV({
 
       {/* Aviso: dados elétricos ausentes */}
       {(semMod || semInv) && (
-        <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+        <AlertaCompacto resumo={`Dados elétricos ${semMod && semInv ? 'do módulo e do inversor' : semMod ? 'do módulo' : 'do inversor'} não mapeados — compatibilidade indisponível`}>
           <span>
             {semMod && <>Dados elétricos do módulo não mapeados{linkModulo && <> — <a href={linkModulo} target="_blank" rel="noopener noreferrer" className="underline font-semibold">editar módulo no catálogo ↗</a></>}. </>}
             {semInv && <>Dados elétricos do inversor não mapeados (tensão máx., corrente/MPPT, faixa MPPT){linkInversor && <> — <a href={linkInversor} target="_blank" rel="noopener noreferrer" className="underline font-semibold">editar {ehMicro ? 'microinversor' : 'inversor'} no catálogo ↗</a></>}. </>}
             Análise de compatibilidade indisponível. Depois de salvar no catálogo, selecione o equipamento de novo.
           </span>
-        </div>
+        </AlertaCompacto>
       )}
 
       {!projetoId && (
@@ -1135,12 +1135,13 @@ export default function ConfiguradorArranjoFV({
               <span>{b}</span>
             </div>
           ))}
-          {avisos.map((a, i) => (
-            <div key={i} className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              <span>{a}</span>
-            </div>
-          ))}
+          {avisos.length > 0 && (
+            <AlertaCompacto resumo={avisos.length === 1 ? avisos[0] : `${avisos.length} avisos de dimensionamento`}>
+              {avisos.length === 1 ? null : (
+                <ul className="list-disc space-y-0.5 pl-4">{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>
+              )}
+            </AlertaCompacto>
+          )}
         </div>
       )}
 

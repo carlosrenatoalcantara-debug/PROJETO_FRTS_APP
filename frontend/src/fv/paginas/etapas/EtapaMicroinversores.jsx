@@ -1,3 +1,4 @@
+import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useMemo, useState } from 'react'
 import { obterCamposEditaveis } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { useProjeto } from '../../providers/ProjetoProvider'
@@ -438,12 +439,12 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             <div className="mt-3">
               <p className="text-xs font-medium text-slate-600">Arranjos</p>
               {!plano || plano.arranjos === null ? (
-                <p className="mt-1 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <AlertaCompacto className="mt-1" resumo={`Sem regra de arranjo${b._fabricante ? ` para ${b._fabricante}` : ''} — nenhum agrupamento proposto`}>
                   Regra de arranjo não declarada no SSOT — limite de microinversores por ramal ausente
                   {b._fabricante ? ` para ${b._fabricante}` : ''} — nem no catálogo deste
                   modelo, nem como regra de fabricante. Nenhum agrupamento foi proposto:
                   a regra de outro fabricante não se aplica aqui. {linkCadastro(b)}.
-                </p>
+                </AlertaCompacto>
               ) : (
                 <>
                   <ul className="mt-1 flex flex-wrap gap-2">
@@ -588,9 +589,9 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
             ))}
 
             {r?.lacunas?.length > 0 && (
-              <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <AlertaCompacto className="mt-2" resumo={`Catálogo sem ${r.lacunas.length} dado(s) deste modelo`}>
                 O catálogo não declara: {r.lacunas.map((k) => ROTULO[k] ?? k).join(', ')}. Nenhum valor foi assumido. {linkCadastro(b)}.
-              </p>
+              </AlertaCompacto>
             )}
             {r?.bloqueios?.map((m) => (
               <p key={m} role="alert" className="mt-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -618,9 +619,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
 
           {ligacaoNormal && <p className="mt-2 text-xs text-slate-600">{ligacaoNormal}</p>}
           {avisoFase && (
-            <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              ⚠ {avisoFase}
-            </p>
+            <AlertaCompacto className="mt-2" resumo={avisoFase}>{null}</AlertaCompacto>
           )}
 
           {!composicao.fases ? (
