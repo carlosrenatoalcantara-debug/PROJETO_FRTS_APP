@@ -5,20 +5,23 @@ export default {
     extend: {
       colors: {
         primary: {
-          50:  '#fff7ed',
-          100: '#ffedd5',
-          200: '#fed7aa',
-          300: '#fdba74',
-          400: '#fb923c',
-          500: '#f97316',
-          600: '#ea580c',
-          700: '#c2410c',
-          800: '#9a3412',
-          900: '#7c2d12',
+          // 2026-12-16: verde da logo Forte Solar (#48887b).
+          50:  '#f1f7f5',
+          100: '#dcebe7',
+          200: '#bad7cf',
+          300: '#8fbdb1',
+          400: '#65a091',
+          500: '#48887b',
+          600: '#3a6f64',
+          700: '#315a52',
+          800: '#2a4944',
+          900: '#243d39',
         },
+        // Amarelo da logo — destaque pontual (selos, contadores).
+        destaque: { 400: '#fec53d', 500: '#fdb206', 600: '#d99500' },
         sidebar: {
-          bg:     '#0f172a',
-          hover:  '#1e293b',
+          bg:     '#1f3d39',
+          hover:  'rgba(255,255,255,0.10)',
           active: '#1d4ed8',
           text:   '#94a3b8',
           textActive: '#f8fafc',

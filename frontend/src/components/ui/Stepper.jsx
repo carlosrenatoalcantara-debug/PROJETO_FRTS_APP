@@ -24,7 +24,7 @@ export default function Stepper({ etapas, etapaAtual, onIrPara }) {
                   ativa     ? 'text-white ring-2 ring-offset-2' : '',
                   futura    ? 'bg-slate-200 text-slate-400 cursor-default' : '',
                 ].filter(Boolean).join(' ')}
-                style={ativa ? { backgroundColor: 'var(--cor-primaria, #f97316)', ringColor: 'var(--cor-primaria, #f97316)' } : undefined}
+                style={ativa ? { backgroundColor: 'var(--cor-primaria,#48887b)', ringColor: 'var(--cor-primaria,#48887b)' } : undefined}
               >
                 {concluida ? <Check size={14} /> : e.num}
               </button>
@@ -34,7 +34,7 @@ export default function Stepper({ etapas, etapaAtual, onIrPara }) {
                 concluida ? 'text-emerald-600' : '',
                 futura    ? 'text-slate-400'  : '',
               ].filter(Boolean).join(' ')}
-              style={ativa ? { color: 'var(--cor-primaria, #f97316)' } : undefined}
+              style={ativa ? { color: 'var(--cor-primaria,#48887b)' } : undefined}
               >
                 {e.rotulo}
               </span>
@@ -44,7 +44,7 @@ export default function Stepper({ etapas, etapaAtual, onIrPara }) {
             {idx < etapas.length - 1 && (
               <div
                 className="h-0.5 w-5 sm:w-8 shrink-0 mx-0.5 mb-5 rounded-full transition-colors duration-300"
-                style={{ backgroundColor: e.num < etapaAtual ? 'var(--cor-primaria, #f97316)' : '#e2e8f0' }}
+                style={{ backgroundColor: e.num < etapaAtual ? 'var(--cor-primaria,#48887b)' : '#e2e8f0' }}
               />
             )}
           </div>

@@ -81,7 +81,7 @@ export default function OpcoesDoOrcamento({ formulario }) {
     : [{ _id: projetoId, opcao_rotulo: 'Opção 01', semGrupo: true }]
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Equipamentos</h2>
       <p className="mt-1 text-sm text-slate-500">
         Uma opção por kit. Abra a opção para escolher topologia, inversor, módulos,

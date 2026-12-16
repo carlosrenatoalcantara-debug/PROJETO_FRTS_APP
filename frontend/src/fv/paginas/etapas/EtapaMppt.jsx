@@ -1,3 +1,4 @@
+import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useEffect, useMemo, useState } from 'react'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import {
@@ -543,7 +544,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   // `topo` só quando a seção é o elemento de primeiro nível (caminho micro).
   // No caminho string ela já vive dentro de um <section> com a mesma largura.
   const secaoPreliminar = ({ topo = false } = {}) => (
-    <section className={topo ? 'mx-auto max-w-3xl px-6 pt-6' : 'mt-6'}>
+    <section className={topo ? 'mx-auto max-w-5xl px-6 pt-6' : 'mt-6'}>
       <h3 className="text-sm font-semibold text-slate-900">Configuração elétrica preliminar</h3>
       <p className="mt-1 text-xs text-slate-500">
         Definida antes do inversor — é ela que dirá, na próxima etapa, quais
@@ -627,9 +628,9 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       </dl>
 
       {lacunasPrelim.length > 0 && (
-        <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <AlertaCompacto className="mt-2" resumo={`Faltam ${lacunasPrelim.length} dado(s) para pedir os inversores compatíveis`}>
           Falta para pedir os inversores compatíveis: {lacunasPrelim.join('; ')}.
-        </p>
+        </AlertaCompacto>
       )}
       {preliminarCompleta(prelimEditada) && (
         <p className="mt-2 text-xs text-slate-500">
@@ -782,9 +783,9 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
     return (
       <>
         {!naComposicao && secaoPreliminar({ topo: true })}
-        {!naComposicao && <div className="mx-auto max-w-3xl px-6">{secaoInversor()}</div>}
+        {!naComposicao && <div className="mx-auto max-w-5xl px-6">{secaoInversor()}</div>}
         {composicaoEhMista && (
-          <p role="alert" className="mx-auto mt-6 max-w-3xl rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p role="alert" className="mx-auto mt-6 max-w-5xl rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
             A composição mistura microinversores com inversores de outra
             topologia. Nenhum dos dois editores descreve essa mistura, e ela não
             é resolvida por conta própria — separe em arranjos ou revise a
@@ -824,7 +825,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   const faltaEquip = !painelSel || !inversorSel
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">{naComposicao ? 'MPPT e strings' : 'Topologia MPPT'}</h2>
       <p className="mt-1 text-sm text-slate-500">
         A distribuição das strings é sua. O sistema sugere um ponto de partida e
@@ -872,10 +873,10 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
       )}
 
       {lacunas.length > 0 && (
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <AlertaCompacto className="mt-3" resumo={`Catálogo sem ${lacunas.length} dado(s) elétrico(s)`}>
           O catálogo não declara {lacunas.length} dado(s) elétrico(s) — {lacunas.join(', ')}.
           A validação não pode ser feita sem eles, e nenhum valor será assumido.
-        </p>
+        </AlertaCompacto>
       )}
 
       {faltaEquip ? (

@@ -68,7 +68,7 @@ export default function EtapaEstrutura() {
   const foraDaLista = tipoForaDaLista(atual.tipo)
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Estrutura</h2>
       <p className="mt-1 text-sm text-slate-500">
         Como o sistema se fixa. Nenhum material ou preço é definido aqui.

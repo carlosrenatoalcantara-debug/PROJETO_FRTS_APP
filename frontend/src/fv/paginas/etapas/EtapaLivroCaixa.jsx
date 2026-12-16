@@ -261,7 +261,7 @@ export default function EtapaLivroCaixa() {
   if (!alvo) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
   if (!alvo.id) {
     return (
-      <section className="mx-auto max-w-4xl p-6" data-testid="caixa-fechado">
+      <section className="mx-auto max-w-6xl p-6" data-testid="caixa-fechado">
         <h2 className="text-lg font-semibold text-slate-900">Livro caixa</h2>
         <p className="mt-2 text-sm text-slate-600">O livro caixa abre depois do aceite da proposta, só na opção aceita.</p>
         <Link to={`/fv/projetos/${id}/proposta`} className="mt-2 inline-block text-sm underline">Ir para a Proposta</Link>

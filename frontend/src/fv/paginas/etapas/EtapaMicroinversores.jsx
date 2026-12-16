@@ -237,7 +237,7 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
   )
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Topologia — microinversores</h2>
       <p className="mt-1 text-sm text-slate-500">
         Microinversor não tem MPPT nem string: tem entradas, e cada entrada

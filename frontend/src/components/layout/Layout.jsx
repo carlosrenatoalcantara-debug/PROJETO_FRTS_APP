@@ -17,7 +17,7 @@ export default function Layout() {
       <Sidebar />
       <div className="flex flex-col flex-1 overflow-hidden">
         <Header />
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-3 md:p-4">
           {/* key={pathname} reseta o ErrorBoundary ao navegar entre rotas
               — assim um crash em /crm não fica "preso" ao mudar para /clientes. */}
           <ErrorBoundary key={location.pathname}>

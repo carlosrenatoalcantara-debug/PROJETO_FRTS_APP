@@ -24,7 +24,7 @@ export default function EtapaCotacao() {
     ?? null
 
   return (
-    <section className="mx-auto max-w-4xl p-6">
+    <section className="mx-auto max-w-6xl p-6">
       <header className="flex items-baseline justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Cotações</h2>

@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GRUPOS_FLUXO, etapasRaizDoGrupo, progressoDosGrupos, paginaDaEtapa } from '../fluxo'
 import { useOrcamentos } from '../providers/OrcamentosProvider'
+import { FolderOpen, Calculator, FileSignature, Wrench, PackageCheck, Wallet } from 'lucide-react'
+
+/** 2026-12-16 (rediagramação): ícone de cada aba; o nome some em tela estreita. */
+const ICONE_GRUPO = { origem: FolderOpen, comercial: Calculator, formalizacao: FileSignature, execucao: Wrench, entrega: PackageCheck, caixa: Wallet }
 
 /**
  * FluxoNav — menu do projeto em abas de fichário (2026-12-05).
@@ -32,7 +36,7 @@ function ItemEtapa({ etapa, projetoId }) {
       aria-disabled={indisponivel}
       title={indisponivel ? 'Ainda não disponível' : etapa.rotulo}
       className={({ isActive }) => [
-        'rounded px-2.5 py-1 text-sm transition',
+        'rounded px-2 py-0.5 text-sm transition',
         indisponivel ? 'cursor-not-allowed text-slate-300' : 'text-slate-700 hover:bg-slate-100',
         (isActive || ativaPorSecao) && !indisponivel ? 'bg-slate-900 text-white hover:bg-slate-900' : '',
       ].join(' ')}
@@ -66,24 +70,27 @@ export default function FluxoNav({ projetoId }) {
   }
 
   return (
-    // `-top-6`: o <main> do app tem p-6; com top-0 o menu parava 24 px abaixo
-    // da borda e o conteúdo aparecia por cima dele ao rolar.
-    <nav aria-label="Menu do projeto" className="sticky -top-6 z-20 bg-slate-100 pt-2" data-testid="menu-projeto">
+    // `-top-3 md:-top-4`: igual ao padding do <main> do app (p-3 md:p-4); com
+    // top-0 o menu parava abaixo da borda e o conteúdo aparecia por cima ao rolar.
+    <nav aria-label="Menu do projeto" className="sticky -top-3 md:-top-4 z-20 bg-slate-100 pt-1" data-testid="menu-projeto">
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-300 px-3">
         {grupos.map((g) => {
           const on = g.chave === aberta
+          const Icone = ICONE_GRUPO[g.chave] ?? null
           return (
             <button key={g.chave} type="button" role="tab" aria-selected={on} onClick={() => clicar(g)}
-              className={`-mb-px shrink-0 rounded-t-lg border border-b-0 px-3.5 py-1.5 text-sm transition ${
+              aria-label={g.rotulo} title={g.descricao ?? g.rotulo}
+              className={`-mb-px flex shrink-0 items-center gap-1.5 rounded-t-lg border border-b-0 px-3 py-1 text-sm transition ${
                 on ? 'border-slate-300 bg-white font-medium text-slate-900'
                   : `border-transparent hover:bg-white/60 ${g.alcancado ? 'text-emerald-700' : 'text-slate-400'}`}`}>
-              {g.rotulo}
+              {Icone && <Icone size={15} aria-hidden className="shrink-0" />}
+              <span className="hidden sm:inline">{g.rotulo}</span>
             </button>
           )
         })}
       </div>
       {itens.length > 1 && (
-        <ul className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-white px-3 py-2" data-testid="sub-itens">
+        <ul className="flex flex-wrap gap-1 border-b border-slate-200 bg-white px-3 py-1" data-testid="sub-itens">
           {itens.map((e) => <li key={e.chave}><ItemEtapa etapa={e} projetoId={projetoId} /></li>)}
         </ul>
       )}

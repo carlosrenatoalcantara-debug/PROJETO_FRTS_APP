@@ -25,7 +25,7 @@ function Casca({ embutida, children }) {
       </div>
     )
     : (
-      <section className="mx-auto max-w-2xl p-6">
+      <section className="mx-auto max-w-4xl p-6">
         <h2 className="text-lg font-semibold text-slate-900">Aprovação</h2>
         {children}
       </section>
