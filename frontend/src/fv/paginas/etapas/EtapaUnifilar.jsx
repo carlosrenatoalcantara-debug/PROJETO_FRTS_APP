@@ -193,7 +193,7 @@ export default function EtapaUnifilar() {
 
       {/* ── Estado da fase, segundo o servidor ──────────────────────────────── */}
       {liberada === false && (
-        <AlertaCompacto className="mt-3" resumo="Gate: fase de engenharia pendente">
+        <AlertaCompacto className="mt-3" abertoInicial resumo="Gate: fase bloqueada — motivo abaixo">
           Engenharia ainda não liberada pelo Gate{motivo ? `: ${motivo}` : '.'} O diagrama abaixo
           reflete os dados atuais e não substitui o desenho contratado.
         </AlertaCompacto>
