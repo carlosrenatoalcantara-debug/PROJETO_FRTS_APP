@@ -24,8 +24,8 @@ export const PADRAO_EMPRESA = {
   representanteNome:  '',        // 2026-12-05 — assina o contrato pela empresa
   representanteCpf:   '',
   representanteCargo: '',
-  corPrimaria:   '#f97316',
-  corSecundaria: '#0f172a',
+  corPrimaria:   '#48887b',     // 2026-12-16: cores da logo Forte Solar
+  corSecundaria: '#1f3d39',
   responsavelTecnico: {
     nome:          '',
     registro:      '',
@@ -91,6 +91,17 @@ function escurecer(hex, pct) {
   return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')
 }
 
+/**
+ * 2026-12-16: as cores PADRÃO antigas (laranja #f97316 e azul-noite #0f172a)
+ * eram gravadas mesmo sem o usuário escolher. Elas passam a valer como "não
+ * escolhida" e viram as cores da logo. Cor escolhida de verdade fica como está.
+ */
+const CORES_PADRAO_ANTIGAS = { '#f97316': '#48887b', '#0f172a': '#1f3d39' }
+export function corDaMarca(cor) {
+  if (typeof cor !== 'string') return cor
+  return CORES_PADRAO_ANTIGAS[cor.trim().toLowerCase()] ?? cor
+}
+
 function aplicarCSSVars(cor1, cor2) {
   const r = document.documentElement.style
   r.setProperty('--cor-primaria',        cor1)
@@ -151,8 +162,8 @@ function deGrupos(doc) {
   if (Object.keys(rt).length) flat.responsavelTecnico = { ...PADRAO_EMPRESA.responsavelTecnico, ...rt }
   if (br.logo != null) flat.logo = br.logo
   if (br.logoReduzida != null) flat.logoReduzida = br.logoReduzida
-  if (br.corPrimaria != null) flat.corPrimaria = br.corPrimaria
-  if (br.corSecundaria != null) flat.corSecundaria = br.corSecundaria
+  if (br.corPrimaria != null) flat.corPrimaria = corDaMarca(br.corPrimaria)
+  if (br.corSecundaria != null) flat.corSecundaria = corDaMarca(br.corSecundaria)
   if (Object.keys(up).length) flat.uploads = { ...PADRAO_EMPRESA.uploads, ...up }
   if (Array.isArray(doc.dados_bancarios)) flat.dadosBancarios = doc.dados_bancarios
   return flat
@@ -166,7 +177,9 @@ export function EmpresaProvider({ children }) {
   const [empresa, setEmpresa] = useState(() => {
     try {
       const salvo = localStorage.getItem(CHAVE_LS)
-      return salvo ? { ...PADRAO_EMPRESA, ...JSON.parse(salvo) } : PADRAO_EMPRESA
+      if (!salvo) return PADRAO_EMPRESA
+      const e = { ...PADRAO_EMPRESA, ...JSON.parse(salvo) }
+      return { ...e, corPrimaria: corDaMarca(e.corPrimaria), corSecundaria: corDaMarca(e.corSecundaria) }
     } catch {
       return PADRAO_EMPRESA
     }

@@ -90,8 +90,9 @@ function Cabecalho() {
   if (erro) return <p className="p-4 text-sm text-red-600">Erro ao carregar o projeto: {erro}</p>
   return (
     <>
-      <header className="px-4 pt-4">
-        <h1 className="text-xl font-semibold text-slate-900">{projeto?.nome || 'Projeto FV'}</h1>
+      {/* 2026-12-16: nome e cliente numa linha só — libera altura útil. */}
+      <header className="flex flex-wrap items-baseline gap-x-2 px-4 pt-2">
+        <h1 className="text-lg font-semibold text-slate-900">{projeto?.nome || 'Projeto FV'}</h1>
         <p className="text-xs text-slate-500">
           {projeto?.clienteId?.nome || 'Sem cliente vinculado'}
         </p>

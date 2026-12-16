@@ -290,7 +290,7 @@ export default function EtapaProposta() {
   const noUltimoEnvio = (o) => !ult?.opcoes?.length || ult.opcoes.some((x) => String(x) === String(o._id))
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Proposta</h2>

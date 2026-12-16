@@ -30,7 +30,7 @@ function Conteudo() {
   const resumo = resumoDaListagem(entradas)
 
   return (
-    <section className="mx-auto max-w-4xl p-6">
+    <section className="mx-auto max-w-6xl p-6">
       <header className="flex items-baseline justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Projetos Fotovoltaicos</h1>

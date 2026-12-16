@@ -206,7 +206,7 @@ export default function EtapaProjeto() {
   const distribuidoraRaiz = projeto.distribuidora ?? null
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
+    <section className="mx-auto max-w-4xl p-6">
       {/* Dados PESSOAIS do cliente (nome, CPF/CNPJ, contato). O endereço de
           cadastro não aparece: o endereço e a UC que valem são os da
           instalação, no projeto abaixo — evita confusão (2026-12-08). */}

@@ -32,7 +32,7 @@ export default function EtapaBeneficiarias() {
   const status = RATEIO[rateio?.status] ?? RATEIO.incompleto
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <header>
         <h2 className="text-lg font-semibold text-slate-900">Beneficiárias</h2>
         <p className="text-sm text-slate-500">

@@ -1,3 +1,4 @@
+import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useState } from 'react'
 import { useUnifilar } from '../../providers/UnifilarProvider'
 import { useContrato } from '../../providers/ContratoProvider'
@@ -192,21 +193,18 @@ export default function EtapaUnifilar() {
 
       {/* ── Estado da fase, segundo o servidor ──────────────────────────────── */}
       {liberada === false && (
-        <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+        <AlertaCompacto className="mt-3" resumo="Gate: fase de engenharia pendente">
           Engenharia ainda não liberada pelo Gate{motivo ? `: ${motivo}` : '.'} O diagrama abaixo
           reflete os dados atuais e não substitui o desenho contratado.
-        </p>
+        </AlertaCompacto>
       )}
 
       {/* ── Lacunas declaradas pelo servidor ────────────────────────────────── */}
       {/* Com impedimento não houve desenho, então "o motor usou valores padrão"
           descreveria algo que não aconteceu. O motivo técnico já cobre o caso. */}
       {!mostrandoSnapshot && !impedimento && lacunas.length > 0 && (
-        <div className="mt-4 rounded border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm font-medium text-amber-900">
-            {lacunas.length} dado(s) ausente(s) no projeto
-          </p>
-          <p className="mt-1 text-xs text-amber-800">
+        <AlertaCompacto className="mt-3" resumo={`${lacunas.length} dado(s) ausente(s) no projeto`}>
+          <p className="text-xs text-amber-800">
             {/* FV-DOM-031C: a frase depende de qual motor desenhou. O de string
                 cai em valores padrão; o de microinversores não assume nada e
                 deixa o campo em branco. Dizer "usou valores padrão" num projeto
@@ -222,7 +220,7 @@ export default function EtapaUnifilar() {
               </li>
             ))}
           </ul>
-        </div>
+        </AlertaCompacto>
       )}
 
       {erro && (
@@ -276,7 +274,8 @@ export default function EtapaUnifilar() {
 
       {/* Dados de referência usados sem bloquear (ex.: NOCT ausente). */}
       {!mostrandoSnapshot && especificacoes?.avisos?.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-1 rounded border border-amber-200 bg-amber-50 p-3">
+        <AlertaCompacto className="mt-3" resumo={`${especificacoes.avisos.length} aviso(s) de dados de referência`}>
+        <ul className="flex flex-col gap-1">
           {especificacoes.avisos.map((a, i) => (
             <li key={i} className="text-xs text-amber-900">
               ⚠ {a.mensagem}
@@ -286,6 +285,7 @@ export default function EtapaUnifilar() {
           ))}
           <li><BotaoSafira className="mt-1" ids={especificacoes.avisos.map((a) => a.equipamento_id)} /></li>
         </ul>
+        </AlertaCompacto>
       )}
 
       {/* ── Diagrama ────────────────────────────────────────────────────────── */}

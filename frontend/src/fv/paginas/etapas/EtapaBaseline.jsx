@@ -19,7 +19,7 @@ export default function EtapaBaseline() {
 
   if (!temBaseline) {
     return (
-      <section className="mx-auto max-w-2xl p-6">
+      <section className="mx-auto max-w-4xl p-6">
         <h2 className="text-lg font-semibold text-slate-900">Acordo aprovado</h2>
         <p className="mt-4 text-sm text-slate-500">
           Ainda não há acordo congelado. Ele nasce da aprovação de um orçamento.
@@ -32,7 +32,7 @@ export default function EtapaBaseline() {
 
   const totais = conteudo?.orcamento?.totais ?? {}
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <h2 className="text-lg font-semibold text-slate-900">Acordo aprovado</h2>
       <p className="mt-1 text-xs text-slate-500">
         O que foi vendido, congelado no aceite (baseline). Contrato e homologação partem daqui.

@@ -1,3 +1,4 @@
+import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useEffect, useMemo, useState } from 'react'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { listarCatalogo } from '../../api/agregadosFvApi'
@@ -385,7 +386,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
   )
 
   return (
-    <section className={embutida ? 'py-2' : 'mx-auto max-w-3xl p-6'}>
+    <section className={embutida ? 'py-2' : 'mx-auto max-w-5xl p-6'}>
       {/* Dentro do acordeão da opção, o título é o da própria opção. */}
       {!embutida && (
         <>
@@ -511,9 +512,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </div>
 
       {avisoFase && (
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          ⚠ {avisoFase}
-        </p>
+        <AlertaCompacto className="mt-3" resumo={avisoFase}>{null}</AlertaCompacto>
       )}
 
       {/* ── MÓDULOS ───────────────────────────────────────────────────────── */}
@@ -677,10 +676,10 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </dl>
 
       {lacunas.length > 0 && (
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <AlertaCompacto className="mt-3" resumo={`${lacunas.length} item(ns) sem potência declarada no catálogo`}>
           {lacunas.length} item(ns) sem potência declarada no catálogo: {lacunas.join('; ')}.
           A potência total não os inclui, e nenhum valor foi assumido.
-        </p>
+        </AlertaCompacto>
       )}
 
       {multiModelo(atual) && (

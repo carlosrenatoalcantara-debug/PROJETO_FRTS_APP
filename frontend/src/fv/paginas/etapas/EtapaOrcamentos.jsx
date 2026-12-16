@@ -18,7 +18,7 @@ export default function EtapaOrcamentos() {
 
   if (total === 0) {
     return (
-      <section className="mx-auto max-w-3xl p-6">
+      <section className="mx-auto max-w-5xl p-6">
         <h2 className="text-lg font-semibold text-slate-900">Orçamentos</h2>
         {/* FV-UX-030: identifica a opção que este orçamento vai precificar. */}
         <ResumoOpcao className="mt-3 block" />
@@ -33,7 +33,7 @@ export default function EtapaOrcamentos() {
   const aprovadoSeparado = aprovado && String(aprovado._id) !== String(vigente?._id)
 
   return (
-    <section className="mx-auto max-w-3xl p-6">
+    <section className="mx-auto max-w-5xl p-6">
       <header className="flex items-baseline justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Orçamentos</h2>

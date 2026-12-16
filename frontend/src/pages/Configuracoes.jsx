@@ -338,7 +338,7 @@ export const ABAS_CONFIG = [
 function AbasConfiguracoes({ aba, trocar }) {
   return (
     <div role="tablist" aria-label="Seções das configurações"
-      className="sticky -top-6 z-20 flex gap-1 overflow-x-auto border-b border-slate-300 bg-slate-100 px-3 pt-2">
+      className="sticky -top-3 md:-top-4 z-20 flex gap-1 overflow-x-auto border-b border-slate-300 bg-slate-100 px-3 pt-2">
       {ABAS_CONFIG.map((a) => {
         const on = a.chave === aba
         return (

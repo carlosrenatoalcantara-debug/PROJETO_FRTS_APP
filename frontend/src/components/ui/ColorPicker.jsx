@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
 const PALETAS = [
-  '#f97316','#ef4444','#8b5cf6','#3b82f6','#06b6d4',
+  '#48887b','#fdb206','#ef4444','#8b5cf6','#3b82f6','#06b6d4',
   '#10b981','#eab308','#ec4899','#6366f1','#14b8a6',
-  '#0f172a','#1e293b','#374151','#4b5563','#6b7280',
+  '#1f3d39','#1e293b','#374151','#4b5563','#6b7280',
 ]
 
 export default function ColorPicker({ rotulo, valor, onChange }) {
@@ -39,7 +39,7 @@ export default function ColorPicker({ rotulo, valor, onChange }) {
           maxLength={7}
           className="w-28 px-3 py-2 text-sm font-mono rounded-lg border border-slate-300
                      focus:outline-none focus:ring-2 focus:ring-primary-400"
-          placeholder="#f97316"
+          placeholder="#48887b"
         />
 
         {/* Preview */}

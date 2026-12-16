@@ -103,7 +103,7 @@ export default function ChecklistDocumentos({ projetoId, concessionariaInicial }
         <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${pct}%`, backgroundColor: 'var(--cor-primaria,#f97316)' }}
+            style={{ width: `${pct}%`, backgroundColor: 'var(--cor-primaria,#48887b)' }}
           />
         </div>
         <p className="text-xs text-slate-500">{pct}% completo · {info.prazo}</p>
