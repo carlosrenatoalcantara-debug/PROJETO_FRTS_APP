@@ -440,9 +440,12 @@ function camposEquipamentos(comp, prefixo, grupo, areaCampo = null) {
     ...(!modulos.length && areaCampo ? [areaCampo] : []),
     // Portal: "quantidade de módulos geradores" e "potência total do(s) módulo(s) gerador(es)".
     ...(modulos.length ? [
-      campo(`${prefixo}modulos_qtd`, 'Quantidade de módulos geradores', nMod ? String(nMod) : null, { origem: 'derivado' }),
-      campo(`${prefixo}modulos_kwp_total`, 'Potência total do(s) módulo(s) gerador(es) (kWp)', kwp ? br(kwp, 3) : null, { origem: 'derivado',
-        nota: kwp ? null : 'Algum módulo sem potência no cadastro: informe.' }),
+      // Existente: a quantidade já está em cada linha; o campo à parte repetia (e saía vazio no desinstalado).
+      ...(prefixo === 'existente_' ? [] : [campo(`${prefixo}modulos_qtd`, 'Quantidade de módulos geradores', nMod ? String(nMod) : null, { origem: 'derivado' })]),
+      prefixo === 'existente_'
+        ? totalExistente(campo, `${prefixo}modulos_kwp_total`, modulos, (m) => num(m.potencia_w) / 1000, 'do(s) módulo(s)', 'kWp')
+        : campo(`${prefixo}modulos_kwp_total`, 'Potência total do(s) módulo(s) gerador(es) (kWp)', kwp ? br(kwp, 3) : null, { origem: 'derivado',
+          nota: kwp ? null : 'Algum módulo sem potência no cadastro: informe.' }),
       ...(areaCampo ? [areaCampo] : []),   // portal: a área vem logo após o total de módulos
     ] : []),
     // Portal: inversor e micro inversor são seções separadas, cada uma com potência unitária,
@@ -483,10 +486,32 @@ function secaoConversores(lista, todos, { prefixo, campo, nome, plural, chave })
   const semPot = ficam.some((v) => !(num(v.potencia_kw) > 0))
   return [
     ...linhas,
+    ...(prefixo === 'existente_'
+      ? [totalExistente(campo, `${prefixo}${chave}_kw_total`, lista, (v) => num(v.potencia_kw), `do(s) ${plural.replace(/es$/, '(es)')}`, 'kW')]
+      : [
     campo(`${prefixo}${chave}_qtd`, `Quantidade de ${plural}`, qtd ? String(qtd) : null, { origem: 'derivado' }),
     campo(`${prefixo}${chave}_kw_total`, `Potência total do(s) ${plural.replace(/es$/, '(es)')} (kW)`, kw && !semPot ? br(kw, 3) : null, { origem: 'derivado',
       nota: semPot ? 'Algum equipamento sem potência unitária no cadastro: o total não fecha.' : null }),
+      ]),
   ]
+}
+
+/**
+ * Total de potência do grupo EXISTENTE: soma o que continua instalado; se tudo foi desinstalado,
+ * mostra o total desinstalado (o rótulo diz qual é). Só fica vazio se faltar potência no cadastro.
+ */
+function totalExistente(campo, chave, lista, potenciaDe, nome, unidade) {
+  const soma = (l) => (l.length && l.every((x) => potenciaDe(x) > 0 && num(x.quantidade) > 0)
+    ? l.reduce((t, x) => t + num(x.quantidade) * potenciaDe(x), 0) : null)
+  const ficam = lista.filter((x) => !desinst(x))
+  const saem = lista.filter(desinst)
+  const base = ficam.length ? ficam : saem
+  const total = soma(base)
+  const fora = ficam.length && saem.length ? soma(saem) : null
+  const situacao = ficam.length ? 'que continua instalada' : 'desinstalada'
+  return campo(chave, `Potência total ${situacao} ${nome} (${unidade})`, total === null ? null : br(total, 3), { origem: 'derivado',
+    nota: total === null ? 'Algum equipamento sem potência ou quantidade: informe.'
+      : fora ? `Desinstalado, fora desta soma: ${br(fora, 3)} ${unidade}.` : null })
 }
 
 /**

@@ -28,8 +28,8 @@ const f = montarFolha({ projeto, dados: { motivo: 'modificacao_projeto' }, compo
 const eq = f.blocos.find((b) => b.chave === 'equipamentos').campos
 const ex = eq.filter((c) => c.grupo?.startsWith('Existente'))
 const nv = eq.filter((c) => c.grupo?.startsWith('Novo'))
-// Cada grupo: módulo + qtd + kWp total, micro + qtd + kW total (o portal pede potência unitária e total).
-ok(ex.length === 6 && nv.length === 6, 'folha: módulo+micro existentes e módulo+micro novos, cada um com seus totais')
+// Novo: módulo + qtd + kWp total, micro + qtd + kW total (o portal pede). Existente: sem o campo de quantidade.
+ok(ex.length === 4 && nv.length === 6, 'folha: módulo+micro existentes e módulo+micro novos, cada um com seus totais')
 const val = (lista, ch) => lista.find((c) => c.chave === ch)?.valor
 ok(val(ex, 'existente_micro_kw_total') === '9' && val(nv, 'micro_kw_total') === '4,5', 'potência total dos micros: 4×2,25 = 9 kW (existente) e 2×2,25 = 4,5 kW (novo)')
 ok(nv.find((c) => c.chave === 'micro_1').partes.some((p) => p.rotulo === 'potência unitária (kW)' && p.valor === '2,25'), 'micro mostra a potência unitária (2,25 kW)')
@@ -81,10 +81,13 @@ ok(venda.potencia_ca_kw === 4.5, `proposta/contrato vendem só o novo (4,5 kW; v
   const lm = confirmado.blocos.find((b) => b.chave === 'equipamentos').campos.find((c) => c.valor?.includes('JKM550'))
   ok(lm.situacao === 'mantido' && lm.situacao_rotulo === 'Continua instalado' && lm.valor.includes('JKM550 (existente)'), 'mantido: "Continua instalado" e modelo "(existente)"')
   ok(!eq.find((c) => c.chave === 'modulo_1').partes.some((p) => /\(existente\)|\(desinstalado\)/.test(p.valor)), 'equipamento novo sem sufixo')
-  ok(ex.find((c) => c.chave === 'existente_modulos_qtd').valor === '20', 'quantidade existente soma só o mantido (20, não 30)')
+  ok(!ex.some((c) => c.chave.endsWith('_qtd')), 'existente sem campo de quantidade à parte (já está em cada linha)')
+  const kwpEx = ex.find((c) => c.chave === 'existente_modulos_kwp_total')
+  ok(kwpEx.valor === '11' && /continua instalada/.test(kwpEx.rotulo) && /3,4 kWp/.test(kwpEx.nota), 'potência existente: soma o que fica (11 kWp) e cita o que saiu')
   ok(/1 item\(ns\) desinstalado|2 item\(ns\) desinstalado/.test(ex[0].grupo) && /2 item/.test(ex[0].grupo), 'título do grupo avisa os desinstalados fora da soma')
   const kwEx = ex.find((c) => c.chave === 'existente_inversor_kw_total')
-  ok(!kwEx || kwEx.valor === null, 'inversor existente desinstalado não soma potência')
+  ok(kwEx.valor === '15' && /desinstalada/.test(kwEx.rotulo), 'inversor todo desinstalado: mostra o total desinstalado (15 kW), sem "falta no cadastro"')
+  ok(eq.find((c) => c.chave === 'modulos_qtd').valor === '40', 'novo mantém a quantidade (campo do portal)')
 }
 
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
