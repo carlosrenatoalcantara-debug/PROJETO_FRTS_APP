@@ -61,6 +61,7 @@ import { AuditLog } from '../models/AuditLog.js'
 // FV-INFRA-058: origem pública pela fonte única.
 import { urlPublica } from '../config/origens.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
+import { avisarVisualizacaoProposta } from '../services/NotificacaoService.js'
 
 // S8.4 — auditoria de ciclo de vida (reaproveita AuditLog; nunca quebra a request)
 async function auditarCiclo(req, acao, projetoId, detalhe = null) {
@@ -2427,6 +2428,8 @@ export const obterPropostaPublica = async (req, res) => {
       validade: share.validade,
       snapshot: share.snapshot,   // snapshot congelado — fonte única de verdade
     })
+    // Aviso no sino ao vendedor — depois da resposta; nunca afeta o cliente.
+    avisarVisualizacaoProposta({ projeto, share, auth: req.auth })
   } catch (err) {
     console.error('❌ Erro ao obter proposta pública:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
@@ -2944,6 +2947,8 @@ export const obterPropostaFVPublica = async (req, res) => {
         aceita_em: aceita.proposta_aceite?.aceita_em ?? null,
       } : null,
     })
+    // Aviso no sino ao vendedor — depois da resposta; nunca afeta o cliente.
+    avisarVisualizacaoProposta({ projeto, share, auth: req.auth })
   } catch (err) {
     console.error('❌ Erro ao abrir proposta pública FV:', err)
     res.status(500).json({ erro: err.message })

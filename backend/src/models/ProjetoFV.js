@@ -497,6 +497,8 @@ const comercialV3Schema = new mongoose.Schema({
       primeiro_acesso: { type: Date,   default: null },
       ultimo_acesso:   { type: Date,   default: null },
       acessos: [{ timestamp: { type: Date }, ip: { type: String } }],
+      // Último aviso "cliente abriu a proposta" — limita a 1 aviso a cada 30 min.
+      ultimo_aviso_em: { type: Date, default: null },
     },
     // 2026-12-01 — por onde este link chegou ao cliente (WhatsApp, e-mail,
     // impresso…). Registro do operador; o envio em si é o link.

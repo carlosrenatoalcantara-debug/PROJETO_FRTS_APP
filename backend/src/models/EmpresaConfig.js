@@ -52,6 +52,8 @@ const empresaConfigSchema = new mongoose.Schema({
   // senha nunca é guardada aqui. A folha de homologação usa como 2ª tentativa do
   // e-mail do solicitante (o portal exige e-mail = conta logada ou do titular da UC).
   portais_concessionarias: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+  // Avisos do sino — quem recebe 'cliente abriu a proposta' (padrão: vendedor do projeto).
+  notificacoes: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
 }, { timestamps: true })
 
 export const EmpresaConfig = mongoose.model('EmpresaConfig', empresaConfigSchema)

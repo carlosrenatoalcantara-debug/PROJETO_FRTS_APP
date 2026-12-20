@@ -7,6 +7,7 @@ import FvPadroesConfig from '../components/configuracoes/FvPadroesConfig'
 import TextosPropostaFvConfig from '../components/configuracoes/TextosPropostaFvConfig'
 import PortaisConcessionariasConfig from '../components/configuracoes/PortaisConcessionariasConfig'
 import PoliticaComercialFvConfig from '../components/configuracoes/PoliticaComercialFvConfig'
+import NotificacoesConfig from '../components/configuracoes/NotificacoesConfig'
 import Card, { CardHeader, CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
@@ -332,6 +333,7 @@ export const ABAS_CONFIG = [
   { chave: 'empresa',    rotulo: 'Empresa' },
   { chave: 'financeiro', rotulo: 'Financeiro' },
   { chave: 'templates',  rotulo: 'Templates' },
+  { chave: 'notificacoes', rotulo: 'Notificações' },
   { chave: 'acessos',    rotulo: 'Acessos' },
 ]
 
@@ -693,7 +695,7 @@ export default function Configuracoes() {
         </button>
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Configurações</h1>
-          <p className="text-sm text-slate-600">Empresa, financeiro, templates e acessos</p>
+          <p className="text-sm text-slate-600">Empresa, financeiro, templates, notificações e acessos</p>
         </div>
       </div>
 
@@ -717,6 +719,8 @@ export default function Configuracoes() {
       )}
 
       {aba === 'templates' && <TemplatesConfig />}
+
+      {aba === 'notificacoes' && <NotificacoesConfig />}
 
       {aba === 'acessos' && (<>
       {/* Alertas */}
