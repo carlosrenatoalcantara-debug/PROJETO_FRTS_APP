@@ -103,8 +103,7 @@ router.post('/reset-password', async (req, res) => {
     // await enviarEmail(email, 'Reset de Senha', linkReset)
 
     // Por enquanto, responder com sucesso
-    console.log(`[RESET] Email enviado para: ${email}`)
-    console.log(`[RESET] Token: ${tokenReset}`)
+    console.log("[RESET] E-mail de redefinição enviado")
 
     res.json({
       sucesso: true,

@@ -76,6 +76,10 @@ export async function conectarBD(tentativas = 1, intervaloMs = 2000) {
       import('../models/Baseline.js')
         .then(({ migrarIndicesBaseline }) => migrarIndicesBaseline())
         .catch((e) => console.error('⚠️ Baseline: migração não carregou:', e.message))
+      // LGPD 2026-12-20: e-mail de cliente único por empresa, não no sistema todo.
+      import('../models/Cliente.js')
+        .then(({ migrarIndicesCliente }) => migrarIndicesCliente())
+        .catch((e) => console.error('⚠️ Cliente: migração não carregou:', e.message))
       return true
     } catch (erro) {
       if (i === 1) {

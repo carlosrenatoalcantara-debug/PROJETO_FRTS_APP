@@ -7,6 +7,21 @@
  */
 import { obterIrradianciaCity, obterIrradianciaFallback } from '../../data/irradianciaRN.js'
 
+/**
+ * Texto de OCR (foto da conta) → o mesmo formato de linhas do pdf-parse:
+ * sem linhas em branco e sem o "lixo" curto que o OCR cola depois de um número
+ * ("001.234.567-89 À '"). Puro.
+ */
+export function normalizarTextoOCR(texto) {
+  return String(texto || '')
+    .split('\n')
+    .map((l) => l.replace(/\s+$/, '').replace(/(\d)(?:\s+[^\s\d]{1,2})+$/u, '$1').trim()
+      // Histórico: o OCR enxerta um caractere entre o mês e o ano ("MARZ26", "AGO?26").
+      .replace(/^(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[^\d\s](\d{2}\s)/i, '$1$2'))
+    .filter(Boolean)
+    .join('\n')
+}
+
 /** Texto da fatura → objeto devolvido por POST /api/fatura/extrair (caminho PDF). */
 export function extrairDadosDoTexto(textoOriginal) {
   const linhas = textoOriginal.split('\n').map(l => l.trim())
@@ -23,10 +38,14 @@ export function extrairDadosDoTexto(textoOriginal) {
   const grupoTarifario = mapeiaGrupoTarifario(classificacao)
   const irradiancia = obterIrradianciaCity(cidade, estado) || obterIrradianciaFallback(estado)
 
+  const numeroCliente = extrairNumeroCliente(linhas)
+  // A UC atual (NNN.NNN.NNN-NN) tem o formato de um CPF: se o CPF impresso veio
+  // mascarado ou ilegível (OCR), o achado "CPF completo no texto" seria a UC.
+  const docBruto = extrairCpfCnpj(linhas, textoOriginal)
   const dados = {
     nome:            extrairNomeCliente(linhas),
-    ...separarDocumentoMascarado(extrairCpfCnpj(linhas, textoOriginal)),
-    numeroCliente:   extrairNumeroCliente(linhas),
+    ...separarDocumentoMascarado(numeroCliente && docBruto === numeroCliente ? null : docBruto),
+    numeroCliente,
     codigoInstalacao:extrairCodigoInstalacao(linhas),
     endereco:        extrairEnderecoCliente(linhas),
     bairro:          extrairBairro(linhas),

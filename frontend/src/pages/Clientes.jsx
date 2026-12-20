@@ -59,10 +59,8 @@ function ModalNovoClienteComPDF({ onClose, onSalvo }) {
       const formDataUpload = new FormData()
       formDataUpload.append('fatura', file)
 
-      // Passa chave Gemini do localStorage para o backend processar imagens
+      // LGPD: a conta (PDF ou foto) é lida no servidor; nenhuma chave de IA externa é enviada.
       const headers = {}
-      const geminiKey = localStorage.getItem('geminiApiKey')
-      if (geminiKey) headers['X-Gemini-Key'] = geminiKey
 
       const res = await fetch(`${API_URL}/api/fatura/extrair`, {
         method: 'POST',

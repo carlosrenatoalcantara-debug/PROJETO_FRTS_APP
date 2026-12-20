@@ -1,3 +1,4 @@
+import { anonimizarAcessos } from '../services/retencaoDados.js'
 import { vetoExcluirOpcao } from '../dominio/opcoes/excluirOpcao.js'
 import { ProjetoFV, FREEZE_STATUS, FREEZE_STATUS_TRAVADOS, ehFreezeStatusValido } from '../models/ProjetoFV.js'
 // FV-UX-006 (F3.1): máquina de estados do Projeto FV — fonte única.
@@ -2403,6 +2404,7 @@ export const obterPropostaPublica = async (req, res) => {
     share.tracking.ultimo_acesso = agora
     if (!share.tracking.primeiro_acesso) share.tracking.primeiro_acesso = agora
     share.tracking.acessos = Array.isArray(share.tracking.acessos) ? share.tracking.acessos : []
+    share.tracking.acessos = anonimizarAcessos(share.tracking.acessos, agora)   // LGPD: IP vencido sai
     if (share.tracking.acessos.length < 200) share.tracking.acessos.push({ timestamp: agora, ip })
     projeto.markModified('governanca.comercial.compartilhamentos')
     await projeto.save()
@@ -2923,6 +2925,7 @@ export const obterPropostaFVPublica = async (req, res) => {
     share.tracking.ultimo_acesso = agora
     if (!share.tracking.primeiro_acesso) share.tracking.primeiro_acesso = agora
     share.tracking.acessos = Array.isArray(share.tracking.acessos) ? share.tracking.acessos : []
+    share.tracking.acessos = anonimizarAcessos(share.tracking.acessos, agora)   // LGPD: IP vencido sai
     if (share.tracking.acessos.length < 200) share.tracking.acessos.push({ timestamp: agora, ip })
     projeto.markModified('governanca.comercial.compartilhamentos')
     await projeto.save()

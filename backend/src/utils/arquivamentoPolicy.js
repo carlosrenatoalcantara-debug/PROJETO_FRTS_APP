@@ -162,6 +162,12 @@ export function agendarTarefasManutencao() {
     await compactarDadosAntigos(180)
   })
 
+  // LGPD: IP de acesso vencido (6 meses, Marco Civil) é apagado — todo dia às 03:30
+  cron.schedule('30 3 * * *', async () => {
+    const { anonimizarIpsAntigos } = await import('../services/retencaoDados.js')
+    await anonimizarIpsAntigos()
+  })
+
   console.log('✅ Tarefas de manutenção agendadas com sucesso')
 }
 

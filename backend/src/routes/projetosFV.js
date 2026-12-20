@@ -89,13 +89,7 @@ import {
 
 const router = Router()
 
-// ── DEBUG ────────────────────────────────────────────────────────────────────
-router.use((req, res, next) => {
-  if (req.path === '/' && req.method === 'POST') {
-    console.log(`[ROUTE_DEBUG] POST /api/projetos-fv - Body:`, req.body)
-  }
-  next()
-})
+// LGPD 2026-12-20: o log de DEBUG que imprimia o corpo inteiro (dados do cliente) saiu.
 
 // ── Funil v2 (S2 — endpoints encadeados sem efeito no fluxo legado) ─────────
 router.post('/preparar-com-fatura', prepararComFatura)
