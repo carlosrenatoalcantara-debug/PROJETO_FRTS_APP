@@ -146,6 +146,28 @@ const NOVO = {
   ],
 }
 
+describe('Safira — botão Atualizar', () => {
+  it('busca de novo e diz quando atualizou', async () => {
+    montar()
+    await screen.findByText('Trina Solar TSM-NEG21C')
+    const antes = global.fetch.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }))
+    expect(await screen.findByText(/Atualizado às \d{2}:\d{2}/)).toBeTruthy()
+    const urls = global.fetch.mock.calls.slice(antes).map(([u]) => u)
+    expect(urls).toContain('/api/safira/estado')
+    expect(urls.some((u) => u.startsWith('/api/safira/propostas?'))).toBe(true)
+  })
+
+  it('falha: mostra o erro e não diz que atualizou', async () => {
+    montar()
+    await screen.findByText('Trina Solar TSM-NEG21C')
+    global.fetch = vi.fn(() => resp({ ok: false, erro: 'MongoDB indisponível.' }, 503))
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }))
+    expect(await screen.findByText('MongoDB indisponível.')).toBeTruthy()
+    expect(screen.queryByText(/Atualizado às/)).toBeNull()
+  })
+})
+
 describe('Safira — cadastrar por ficha', () => {
   function montarNovo() {
     global.fetch = vi.fn((url, op = {}) => {
