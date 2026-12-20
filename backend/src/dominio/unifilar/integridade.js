@@ -34,6 +34,8 @@
  */
 
 import { obterTopologiaProjeto } from '../topologia/obterTopologiaProjeto.js'
+import { avaliarRedeCA, STATUS_REDE } from '@fortesolar/fv-shared/engenharia/rede-ca'
+import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
 
 /** Por que o desenho foi recusado. Toda recusa nomeia um destes. */
 export const MOTIVOS_UNIFILAR = Object.freeze({
@@ -49,6 +51,10 @@ export const MOTIVOS_UNIFILAR = Object.freeze({
   DISTRIBUICAO_MICRO_INDETERMINADA: 'DISTRIBUICAO_MICRO_INDETERMINADA',
   // BUG-QA-02: Voc da string acima do limite de entrada do inversor.
   VOC_ACIMA_DO_LIMITE:  'VOC_ACIMA_DO_LIMITE',
+  // Auditoria 2026-12-20: o mesmo portão para a corrente de curto por MPPT.
+  ISC_ACIMA_DO_LIMITE:  'ISC_ACIMA_DO_LIMITE',
+  ISC_MAX_NAO_DECLARADO: 'ISC_MAX_NAO_DECLARADO',
+  REDE_CA_INCOMPATIVEL: 'REDE_CA_INCOMPATIVEL',
 })
 
 const num = (v) => {
@@ -125,6 +131,96 @@ export function avaliarVocContraInversor({ vocMax, limite, inversor = null, arra
       tensao_max_entrada_v: lim,
       inversor: inversor ?? null,
       ...(arranjo ? { arranjo_id: arranjo } : {}),
+    },
+  }
+}
+
+/** Limite de curto do MPPT `i` (0-based): grupo, lista da ficha, ou o do inversor. */
+export function limiteCurtoDoMppt(limites, i) {
+  if (!limites) return null
+  const g = limites.por_mppt?.[i]?.isc_max
+  if (g != null) return g
+  const l = limites.isc_lista?.[i]
+  if (l != null && limites.isc_lista.length > 1) return l
+  return limites.isc_max ?? null
+}
+
+/**
+ * Portão de corrente de curto por MPPT (auditoria 2026-12-20).
+ *
+ * Isc × strings em paralelo é a corrente que a entrada recebe em curto: acima
+ * do limite que o fabricante declara (`corrente_isc_max`), o inversor pode ser
+ * danificado — é o único critério de corrente que reprova (classificarCorrenteCC).
+ * A tela MPPT já recusava; o servidor gravava sem reconferir, e o unifilar só
+ * barrava o Voc. Agora o documento também recusa.
+ *
+ * Inversor do catálogo sem o limite declarado: o RT decidiu (2026-12-20) não
+ * emitir assim — recusa pedindo o dado (a Safira preenche). Sem vínculo com o
+ * catálogo (`limites` null) não avalia, como o portão de Voc.
+ *
+ * @returns {null|{codigo,motivo,detalhe}}
+ */
+export function avaliarIscContraInversor({ mppts, isc, limites, inversor = null, arranjo = null } = {}) {
+  const i = Number(isc)
+  if (!Array.isArray(mppts) || !mppts.length || !(i > 0)) return null
+  // Inversor sem vínculo com o catálogo: não há ficha onde ler nem onde
+  // preencher — NÃO AVALIADO, como o portão de Voc (o memorial registra).
+  if (!limites) return null
+  const link = limites?.equipamento_id ? `/equipamentos/inversores?editar=${limites.equipamento_id}` : null
+  const semLimite = []
+  for (let k = 0; k < mppts.length; k++) {
+    const n = Number(mppts[k]?.numStrings)
+    if (!(n > 0)) continue
+    const lim = limiteCurtoDoMppt(limites, k)
+    if (lim === null) { semLimite.push(k + 1); continue }
+    const corrente = +(i * n).toFixed(2)
+    if (corrente > lim) {
+      return {
+        codigo: MOTIVOS_UNIFILAR.ISC_ACIMA_DO_LIMITE,
+        motivo: `MPPT ${k + 1}: a corrente de curto-circuito chega a ${corrente} A (${i} A × ${n} string(s)) e a entrada do `
+          + `inversor aceita no máximo ${lim} A. Reduza as strings em paralelo nesse MPPT ou troque o módulo/inversor.`,
+        detalhe: { mppt: k + 1, isc_modulo_a: i, strings: n, isc_arranjo_a: corrente, corrente_isc_max_a: lim,
+          inversor: inversor ?? null, link_edicao: link, ...(arranjo ? { arranjo_id: arranjo } : {}) },
+      }
+    }
+  }
+  if (semLimite.length) {
+    return {
+      codigo: MOTIVOS_UNIFILAR.ISC_MAX_NAO_DECLARADO,
+      motivo: `A ficha do inversor${inversor ? ` ${inversor}` : ''} no catálogo não tem a corrente máxima de curto-circuito `
+        + `por MPPT (Isc máx.). Sem ela não dá para garantir que a entrada suporta os módulos. `
+        + 'Cadastre o valor da ficha do fabricante no inversor (ou use o botão Safira) e gere de novo.',
+      detalhe: { mppts_sem_limite: semLimite, campo: 'corrente_isc_max', inversor: inversor ?? null,
+        link_edicao: link, ...(arranjo ? { arranjo_id: arranjo } : {}) },
+    }
+  }
+  return null
+}
+
+/**
+ * Rede CA do inversor contra a da instalação (auditoria 2026-12-20): 60 Hz e a
+ * tensão da ligação. Devolve `{ avaliacao, impedimento }` — impedimento só no
+ * caso INEQUÍVOCO (ficha que exclui 60 Hz, trifásico 127/220 em rede 380);
+ * atenção e não avaliado seguem para o memorial, sem bloquear.
+ */
+export function avaliarRedeDoInversor({ especificacoes, tensaoRede, inversor = null, arranjo = null } = {}) {
+  if (!especificacoes) return { avaliacao: null, impedimento: null }
+  const esp = {
+    frequencia_hz: valorCampo(especificacoes, 'frequencia_hz'),
+    faixa_frequencia_hz: especificacoes.faixa_frequencia_hz ?? null,
+    tensao_ac: valorCampo(especificacoes, 'tensao_ac'),
+    faixa_tensao_rede: especificacoes.faixa_tensao_rede ?? null,
+    fases: valorCampo(especificacoes, 'fases'),
+  }
+  const avaliacao = avaliarRedeCA(esp, { tensaoRede })
+  if (avaliacao.status !== STATUS_REDE.INCOMPATIVEL) return { avaliacao, impedimento: null }
+  const motivos = [avaliacao.frequencia, avaliacao.tensao].filter((x) => x.status === STATUS_REDE.INCOMPATIVEL).map((x) => x.motivo)
+  return {
+    avaliacao,
+    impedimento: {
+      codigo: MOTIVOS_UNIFILAR.REDE_CA_INCOMPATIVEL,
+      motivo: `${motivos.join(' ')} Confira a ficha do fabricante e o cadastro do inversor${inversor ? ` ${inversor}` : ''}.`,
+      detalhe: { rede_ca: avaliacao, inversor: inversor ?? null, ...(arranjo ? { arranjo_id: arranjo } : {}) },
     },
   }
 }

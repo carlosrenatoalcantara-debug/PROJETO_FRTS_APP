@@ -14,6 +14,18 @@
  */
 
 import { criarSchemaInterno } from './schema.js'
+import { avaliarFrequencia } from '@fortesolar/fv-shared/engenharia/rede-ca'
+
+/**
+ * Frequência a gravar: se a ficha atende 60 Hz (lista "50/60", ou faixa que
+ * contém 60), grava 60 — a rede brasileira. Senão, o que veio. Exportada p/ check.
+ */
+export function frequenciaParaRede(frequencia, faixa) {
+  if (frequencia === null || frequencia === undefined || frequencia === '') return frequencia
+  const r = avaliarFrequencia({ frequencia_hz: frequencia, faixa_frequencia_hz: faixa ?? null }, 60)
+  if (r.status === 'ok') return 60
+  return frequencia
+}
 import { derivarTopologia, normalizarEntradasPorMppt, gruposDeMpptsDetalhe } from '../equipamentos/inversores/index.js'
 
 /**
@@ -37,7 +49,8 @@ export function mapearEspecificacoes(v = {}) {
   set('faixa_tensao_rede',     v.faixa_tensao_rede)
   set('fases',                 v.fases ?? v.faseAC ?? v.fases_ac)
   set('tipo_conexao_rede',     v.tipo_conexao_rede)
-  set('frequencia_hz',         v.frequencia_hz)
+  // 2026-12-20: ficha "50/60 Hz" lida como 50 — a rede brasileira é 60 Hz.
+  set('frequencia_hz',         frequenciaParaRede(v.frequencia_hz, v.faixa_frequencia_hz))
   set('faixa_frequencia_hz',   v.faixa_frequencia_hz)
   set('corrente_ac_saida',     v.corrente_ac_saida ?? v.correnteACSaida ?? v.corrente_ac_saida_a)
   set('fator_potencia',        v.fator_potencia)

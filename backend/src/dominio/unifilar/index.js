@@ -23,13 +23,13 @@ import { gerarUnifilarMicroSVG } from '@fortesolar/fv-shared/engenharia/unifilar
 import { montarModeloMicro } from '@fortesolar/fv-shared/engenharia/microinversores'
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
 import { adaptarProjetoParaUnifilar, lacunasDaProveniencia } from './adaptarProjeto.js'
-import { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR } from './integridade.js'
+import { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, avaliarIscContraInversor, avaliarRedeDoInversor, modulosDosMicros, MOTIVOS_UNIFILAR } from './integridade.js'
 import { composicaoUnifilarDoProjeto, entradaDoArranjo, MODO, MOTIVO_COMPOSICAO } from './composicaoUnifilar.js'
 import { comporUnifilarMultiarranjo } from './composicaoSVG.js'
 import { aplicarQuedaCAString, aplicarQuedaCAMicro, avaliarQuedaCCString } from './quedaTensaoCA.js'
 
 export { adaptarProjetoParaUnifilar, lacunasDaProveniencia }
-export { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR }
+export { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, avaliarIscContraInversor, modulosDosMicros, MOTIVOS_UNIFILAR }
 export { composicaoUnifilarDoProjeto, entradaDoArranjo, MODO, MOTIVO_COMPOSICAO }
 
 /**
@@ -138,16 +138,32 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
       inversor: entrada.inversor?.modelo ?? null,
     })
     if (voc) return recusar(voc, proveniencia)
+    // Auditoria 2026-12-20 · a mesma barreira para a corrente de curto por MPPT.
+    const iscPortao = avaliarIscContraInversor({
+      mppts: arranjo.modeloEletrico?.mppts,
+      isc: arranjo.modeloEletrico?.modulos?.isc,
+      limites: arranjo.limitesCorrente ?? null,
+      inversor: entrada.inversor?.modelo ?? null,
+    })
+    if (iscPortao) return recusar(iscPortao, proveniencia)
+    const rede = avaliarRedeDoInversor({
+      especificacoes: arranjo.especificacoesInversor,
+      tensaoRede: tensaoRedeDaEntrada(entrada, arranjo.modeloEletrico),
+      inversor: entrada.inversor?.modelo ?? null,
+    })
+    if (rede.impedimento) return recusar(rede.impedimento, proveniencia)
 
     // O memorial de cálculo confronta o Voc com o MESMO limite que o portão usou.
     return { ...gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA),
       arranjo_id: arranjo.id ?? null, limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
-      janela_mppt: arranjo.janelaMppt ?? null }
+      janela_mppt: arranjo.janelaMppt ?? null, limites_corrente: arranjo.limitesCorrente ?? null,
+      rede_ca: rede.avaliacao ?? null }
   }
 
   // ── MULTI — um diagrama por arranjo, num documento só ─────────────────────
   const blocos = []
   const resultados = []
+  const redePorArranjo = new Map()
   for (const arranjo of composicao.arranjos) {
     const entrada = entradaDoArranjo(composicao, arranjo)
     const canonico = composicao.canonico.arranjos.find((x) => x.id === arranjo.id) ?? null
@@ -172,6 +188,23 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
         arranjo: arranjo.id,
       })
       if (voc) return recusar(voc, proveniencia)
+      // Auditoria 2026-12-20 · a mesma barreira para a corrente de curto por MPPT.
+      const iscPortao = avaliarIscContraInversor({
+        mppts: arranjo.modeloEletrico?.mppts,
+        isc: arranjo.modeloEletrico?.modulos?.isc,
+        limites: arranjo.limitesCorrente ?? null,
+        inversor: entrada.inversor?.modelo ?? null,
+        arranjo: arranjo.id,
+      })
+      if (iscPortao) return recusar(iscPortao, proveniencia)
+      const rede = avaliarRedeDoInversor({
+        especificacoes: arranjo.especificacoesInversor,
+        tensaoRede: tensaoRedeDaEntrada(entrada, arranjo.modeloEletrico),
+        inversor: entrada.inversor?.modelo ?? null,
+        arranjo: arranjo.id,
+      })
+      if (rede.impedimento) return recusar(rede.impedimento, proveniencia)
+      redePorArranjo.set(arranjo.id, rede.avaliacao)
     }
 
     const r = entrada.topologia === 'micro'
@@ -234,6 +267,8 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
       modelo: resultado.modelo,
       limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
       janela_mppt: arranjo.janelaMppt ?? null,
+      limites_corrente: arranjo.limitesCorrente ?? null,
+      rede_ca: redePorArranjo.get(arranjo.id) ?? null,
       limites_micro: resultado.limites_micro ?? null,
     })),
     // Modelo do diagrama integrado (todos os micros num quadro): é dele que
@@ -241,6 +276,19 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     modelo_integrado: integrado?.modelo ?? null,
     especificacoes,
   }
+}
+
+/**
+ * Tensão fase-fase da rede para a conferência do inversor: a informada no
+ * projeto (220/380/127/440); senão a que o modelo elétrico adotou (tri = 380).
+ */
+function tensaoRedeDaEntrada(entrada, modelo) {
+  const t = Number(String(entrada?.tensao ?? '').match(/\d+/)?.[0])
+  if ([127, 220, 380, 440].includes(t)) {
+    // "220" num trifásico do RN é o fase-neutro do sistema 220/380.
+    return modelo?.sistema?.fasesAC === 3 && t === 220 ? 380 : t
+  }
+  return Number(modelo?.sistema?.tensaoAC) > 0 ? Number(modelo.sistema.tensaoAC) : null
 }
 
 /** Pior avaliação de queda CA: a de maior ΔU; sem nenhuma avaliada, a primeira (não avaliada). */

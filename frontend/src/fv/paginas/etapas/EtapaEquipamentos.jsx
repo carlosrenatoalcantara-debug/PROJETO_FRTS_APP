@@ -1,5 +1,7 @@
 import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useEffect, useMemo, useState } from 'react'
+import { avaliarRedeCA } from '@fortesolar/fv-shared/engenharia/rede-ca'
+import { resolverTensaoRede } from '../../../utils/tensaoRede'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { listarCatalogo } from '../../api/agregadosFvApi'
 import SistemaExistente from '../../componentes/SistemaExistente'
@@ -248,6 +250,22 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
   const avisoFase = primeiroInversor && primeiroInversor.tipo !== 'micro'
     ? avisoDeFase(projeto?.fatura_extracao?.tipo_ligacao, primeiroInversor.fases ?? null)
     : null
+
+  // Auditoria 2026-12-20: frequência (60 Hz) e tensão do inversor contra a rede
+  // da instalação. Só aviso aqui; o unifilar recusa o caso inequívoco.
+  const avisoRede = (() => {
+    if (!primeiroInversor || primeiroInversor.tipo === 'micro') return null
+    const ref = String(primeiroInversor.equipamento_id ?? primeiroInversor.id ?? '')
+    const eq = (inversores ?? []).find((e) => String(e._id) === ref)
+    if (!eq) return null
+    const tl = projeto?.fatura_extracao?.tipo_ligacao
+    const fe = projeto?.fatura_extracao ?? {}
+    const t = resolverTensaoRede({ tensao: fe.tensao_v ?? fe.tensao, tipoLigacao: tl,
+      concessionaria: fe.concessionaria ?? projeto?.distribuidora, uf: projeto?.localizacao?.estado ?? projeto?.localizacao?.uf ?? projeto?.estado }).valor
+    const r = avaliarRedeCA(eq.especificacoes ?? {}, { tensaoRede: t ? Number(t) : null })
+    const msgs = [r.frequencia, r.tensao].filter((x) => x.status === 'atencao' || x.status === 'incompativel').map((x) => x.motivo)
+    return msgs.length ? { nivel: r.status === 'incompativel' ? 'erro' : 'aviso', msgs } : null
+  })()
 
   const porTecnologia = (() => {
     const restante = new Set((inversores ?? []).map((e) => String(e._id)))
@@ -513,6 +531,12 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
 
       {avisoFase && (
         <AlertaCompacto className="mt-3" resumo={avisoFase}>{null}</AlertaCompacto>
+      )}
+      {avisoRede && (
+        <AlertaCompacto className="mt-3" nivel={avisoRede.nivel} testid="aviso-rede-ca"
+          resumo={avisoRede.nivel === 'erro' ? 'Inversor incompatível com a rede (frequência/tensão)' : 'Confira frequência/tensão do inversor'}>
+          <ul className="pl-4">{avisoRede.msgs.map((m) => <li key={m}>• {m}</li>)}</ul>
+        </AlertaCompacto>
       )}
 
       {/* ── MÓDULOS ───────────────────────────────────────────────────────── */}
