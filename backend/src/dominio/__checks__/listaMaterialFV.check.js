@@ -34,7 +34,7 @@ const projString = {
   fatura_extracao: { tipo_ligacao: 'Monofásico', tensao_v: 220 },
   localizacao: { estado: 'RN', uf: 'RN' },
 }
-const INV = { _id: 'i1', tipo: 'inversor', especificacoes: { tensao_max_entrada: 600, tensao_mppt_min: 120, tensao_mppt_max: 550, corrente_ac_saida: 45.5 } }
+const INV = { _id: 'i1', tipo: 'inversor', especificacoes: { corrente_isc_max: 40, tensao_max_entrada: 600, tensao_mppt_min: 120, tensao_mppt_max: 550, corrente_ac_saida: 45.5 } }
 const uS = gerarUnifilarDoProjeto(projString, { inversoresCatalogo: { i1: INV } })
 ok(!uS.impedimento, `fixture string desenha (${uS.impedimento?.codigo ?? 'ok'})`)
 const lS = montarListaMaterialFV({ projeto: projString, unifilar: uS })
@@ -63,7 +63,11 @@ ok(!lS.itens.some((i) => i.descricao === 'String box'), 'proteção CC integrada
 const proj3 = { ...projString, equipamentos: { ...projString.equipamentos, paineis: [{ ...projString.equipamentos.paineis[0], quantidade: 25 }] },
   engenharia_eletrica: { arranjo: { mppts: [{ mppt: 1, strings_paralelo: 3, modulos_por_string: 5, total_modulos: 15 },
     { mppt: 2, strings_paralelo: 2, modulos_por_string: 5, total_modulos: 10 }] } }, dimensionamento: { num_paineis: 25 } }
-const u3 = gerarUnifilarDoProjeto(proj3, { inversoresCatalogo: { i1: INV } })
+// Auditoria 2026-12-20: 3 × 18,26 A = 54,8 A passa do Isc máx. 40 A → o unifilar recusa.
+ok(gerarUnifilarDoProjeto(proj3, { inversoresCatalogo: { i1: INV } }).impedimento?.codigo === 'ISC_ACIMA_DO_LIMITE',
+  '3 strings de 18,26 A num MPPT de 40 A: unifilar recusa (Isc máx.)')
+const INV60 = { ...INV, especificacoes: { ...INV.especificacoes, corrente_isc_max: 60 } }
+const u3 = gerarUnifilarDoProjeto(proj3, { inversoresCatalogo: { i1: INV60 } })
 const f3 = montarListaMaterialFV({ projeto: proj3, unifilar: u3 }).itens.filter((i) => /^Fusível gPV/.test(i.descricao))
 const esp3 = (u3.modelo?.mppts ?? []).filter((m) => m.fusivel?.exigido).reduce((s, m) => s + 2 * m.numStrings, 0)
 ok(esp3 > 0 && f3.reduce((s, f) => s + (f.quantidade ?? 0), 0) === esp3, `3 strings no MPPT: fusíveis = ${esp3} (${f3.map((f) => f.descricao).join(', ')})`)

@@ -148,7 +148,7 @@ FORMATO PARA INVERSORES — extraia TODOS os campos. Usados no diagrama unifilar
     "faixa_tensao_rede":       <Faixa de tensão da rede, ex: "176~242 Vca / 185~265 Vca" ou null>,
     "fases":                   <Número de fases: 1 ou 3>,
     "tipo_conexao_rede":       <Tipo de conexão, ex: "L+N+PE" ou "3F+N+PE" ou null>,
-    "frequencia_hz":           <Frequência nominal da rede em Hz, ex: 50 ou 60>,
+    "frequencia_hz":           <Frequência nominal em Hz. A rede brasileira é 60 Hz: se a ficha listar 60 (inclusive "50/60 Hz"), devolva 60; 50 só se a ficha disser SÓ 50 Hz>,
     "faixa_frequencia_hz":     <Faixa de frequência, ex: "45~55 / 55~65 Hz" ou null>,
     "corrente_ac_saida":       <Corrente nominal/máxima de saída AC em A — número>,
     "fator_potencia":          <Fator de potência, ex: ">0.99">,

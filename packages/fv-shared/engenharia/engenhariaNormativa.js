@@ -601,6 +601,7 @@ export function montarModeloEletrico({
     const vmppMin = calcularVmppMinString(vmpp, nSer, coefAbs, tmax, noct)
     const iscMaxS = calcularIscMax(isc)
     const iscTotM = +(iscMaxS * m.numStrings).toFixed(1)
+    const fusivel = fusivelDeString({ isc, stringsParalelo: m.numStrings, fusivelSerieMax })
     return {
       mppt:         idx + 1,
       numStrings:   m.numStrings,
@@ -610,7 +611,13 @@ export function montarModeloEletrico({
       iscMaxStr:    iscMaxS,
       iscTotalMPPT: iscTotM,
       dps:          selecionarDPS(vocMax),
-      fusivel:      fusivelDeString({ isc, stringsParalelo: m.numStrings, fusivelSerieMax }),
+      fusivel,
+      // Corrente que o CABO de cada string tem de suportar (NBR 16690 / IEC 62548
+      // Tab. 4): 1,25 × Isc; com fusível, a corrente dele; SEM fusível e 3+
+      // strings em paralelo, a reversa das outras, (n − 1) × 1,25 × Isc.
+      ibCabo:       +Math.max(iscMaxS,
+        (fusivel.exigido && fusivel.corrente_a) || 0,
+        fusivel.exigido === false && m.numStrings >= 3 ? (m.numStrings - 1) * iscMaxS : 0).toFixed(2),
     }
   })
 
@@ -621,14 +628,18 @@ export function montarModeloEletrico({
   const iscTotalDC      = +mpptCalc.reduce((s, m) => s + m.iscTotalMPPT, 0).toFixed(1)
 
   // ── Cabos e proteções ───────────────────────────────────────────────────────
-  const iscStrMax = calcularIscMax(isc)
   // Cabo solar CC (item 7): corrente de projeto 1,25 × Isc UMA vez — ou o
-  // fusível da string, se houver —, corrigida pela temperatura do cabo atrás
-  // do módulo (temperatura de operação na máxima de projeto).
-  const fusivelMaior = Math.max(0, ...mpptCalc.map((m) => (m.fusivel.exigido && m.fusivel.corrente_a) || 0))
+  // fusível da string, ou a reversa sem fusível (ver `ibCabo`) —, corrigida pela
+  // temperatura do cabo atrás do módulo (temperatura de operação na máxima de projeto).
+  const ibCaboDC  = Math.max(0, ...mpptCalc.map((m) => m.ibCabo))
   const tempCabo  = +temperaturaCelula(tmax, noct).toFixed(1)
-  const solar     = caboSolarCC(Math.max(iscStrMax, fusivelMaior), tempCabo)
-  const caboDC    = solar ?? (() => { const { disj: _d, ...c } = selecionarCabo(iscStrMax, { tipo: 'cc' }); return c })()
+  const solar     = caboSolarCC(ibCaboDC, tempCabo)
+  // Fora da tabela do cabo solar (corrente ou temperatura extremas): tabela de
+  // cabo PVC com a corrente de projeto como está (sem novo 1,25), mín. 4 mm².
+  const caboDC    = solar ?? (() => {
+    const { disj: _d, ...c } = selecionarCabo(ibCaboDC, { tipo: 'ca' })
+    return Number(c.secao) >= SECAO_MINIMA_CC_MM2 ? c : { ...c, secao: String(SECAO_MINIMA_CC_MM2) }
+  })()
   // Item 8: corrente CA = a máxima de saída da FICHA do inversor. A fórmula
   // P ÷ (V × 0,95) só sobrevive fora do modo estrito (telas legadas).
   const iac       = correnteAcFicha ?? calcularCorrenteAC(invPotKW, fasesAC, tensaoAC)

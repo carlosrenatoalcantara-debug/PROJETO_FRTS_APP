@@ -47,7 +47,7 @@ const base = {
   fatura_extracao: { tipo_ligacao: 'Monofásico', tensao_v: 220 },
   localizacao: { estado: 'RN', uf: 'RN' },
 }
-const INV = { _id: 'i1', tipo: 'inversor', especificacoes: { tensao_max_entrada: 600, tensao_mppt_min: 120, tensao_mppt_max: 550, corrente_ac_saida: 45.5 } }
+const INV = { _id: 'i1', tipo: 'inversor', especificacoes: { corrente_isc_max: 40, tensao_max_entrada: 600, tensao_mppt_min: 120, tensao_mppt_max: 550, corrente_ac_saida: 45.5 } }
 const gerar = (p) => gerarUnifilarDoProjeto(p, { inversoresCatalogo: { i1: INV } })
 
 const u0 = gerar(base)

@@ -30,7 +30,8 @@
  */
 import {
   temperaturasDeProjeto, calcularVocMaxString, calcularVmppMinString,
-  calcularIscMax, calcularCorrenteAC, selecionarCabo, coefParaFracao,
+  calcularIscMax, calcularCorrenteAC, coefParaFracao,
+  caboSolarCC, temperaturaCelula, NOCT_PADRAO_C,
 } from './engenhariaNormativa.js'
 import { protecaoCoordenada, circuitoDaJuncao, correnteMicroProjeto } from './correnteMicro.js'
 
@@ -522,15 +523,19 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
     ? calcularCorrenteAC(potenciaCA, fasesAC, tensaoAC) : null)
   const geral = protecao.geral ?? (iac === null ? null : { corrente_a: iac, ...protecaoCoordenada(iac, { condutores: fasesAC === 3 ? 3 : 2 }) })
 
-  // Cabo CC módulo → micro: a maior Isc de projeto entre as entradas, pela mesma
-  // regra do cabo CC da string (mín. 4 mm², NBR 16690). Sem Isc do módulo, null.
+  // Cabo CC módulo → micro: a MESMA regra do cabo CC da string — cabo solar
+  // (NBR 16612), Ib = 1,25 × Isc UMA vez (já em `isc_entrada`), corrigido pela
+  // temperatura atrás do módulo, mín. 4 mm². Auditoria 2026-12-20: antes ia para
+  // a tabela de cabo PVC com o 1,25 aplicado de novo (Isc 18,5 A saía 6 mm²).
   const iscsEntrada = modelos.map((m) => m.isc_entrada).filter((v) => v !== null)
   const iscEntradaMax = iscsEntrada.length ? Math.max(...iscsEntrada) : null
-  const caboDC = iscEntradaMax === null ? null : selecionarCabo(iscEntradaMax, { tipo: 'cc' })
+  const tempCaboDC = Number.isFinite(Number(tmax)) ? +temperaturaCelula(tmax, noct ?? NOCT_PADRAO_C).toFixed(1) : null
+  const caboDC = iscEntradaMax === null || tempCaboDC === null ? null : caboSolarCC(iscEntradaMax, tempCaboDC)
   const vocsEntrada = modelos.map((m) => m.voc_entrada_frio).filter((v) => v !== null)
   const vocEntradaMax = vocsEntrada.length ? Math.max(...vocsEntrada) : null
   const cabos = {
-    ...(caboDC ? { dc: { secao: caboDC.secao, disj: null, imax: caboDC.imax } } : {}),
+    ...(caboDC ? { dc: { secao: caboDC.secao, disj: null, imax: caboDC.imax,
+      iz_corrigida: caboDC.iz_corrigida, fator: caboDC.fator, temperatura_c: caboDC.temperatura_c, ib_a: iscEntradaMax } } : {}),
     ...(geral?.disjuntor_a == null ? {} : { ca: { secao: String(geral.cabo_mm2), disj: geral.disjuntor_a, imax: null } }),
   }
 

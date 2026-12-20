@@ -22,7 +22,7 @@ export const CAMPOS_ESSENCIAIS = Object.freeze({
   // corrente de entrada e potência de módulo — nunca oversizing, ver micro).
   inversor: Object.freeze({
     obrigatorios: ['potencia_kw', 'corrente_ac_saida'],
-    complementares: ['fases', 'n_mppts', 'entradas_por_mppt', 'tensao_max_entrada', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_por_mppt'],
+    complementares: ['fases', 'n_mppts', 'entradas_por_mppt', 'tensao_max_entrada', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_por_mppt', 'corrente_isc_max'],
     complementaresMicro: ['entradas', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_entrada', 'potencia_modulo_max_w'],
   }),
 })

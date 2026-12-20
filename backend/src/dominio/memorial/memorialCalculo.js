@@ -18,6 +18,7 @@ import {
 } from '@fortesolar/fv-shared/engenharia/normativa'
 import { MARGEM_PROTECAO } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
+import { limiteCurtoDoMppt } from '../unifilar/integridade.js'
 import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -60,7 +61,7 @@ function criterioJanela(vmpp, janela, dono) {
   }
 }
 
-function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada' } = {}) {
+function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada', limitesCorrente = null, redeCA = null } = {}) {
   const linhas = []
   const t = m.temperatura ?? {}
   const md = m.modulos ?? {}
@@ -70,8 +71,23 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
     valor: `Voc ${br(md.voc)} V · Vmpp ${br(md.vmpp)} V · Isc ${br(md.isc)} A · ${br(md.pmpp, 0)} W · α(Voc) ${br(alfaPct, 3)} %/°C · NOCT ${br(noct, 0)} °C`,
   }))
 
+  // Auditoria 2026-12-20: o inversor opera na rede do cliente (60 Hz, tensão da ligação)?
+  if (redeCA) {
+    const ok = (x) => (x?.status === 'ok' ? true : x?.status === 'incompativel' ? false : null)
+    linhas.push(linha('Inversor × rede CA: frequência', {
+      valor: redeCA.frequencia?.declarado ?? 'não cadastrada',
+      criterio: `Opera em ${redeCA.frequencia_rede_hz ?? 60} Hz (rede brasileira)`,
+      conforme: ok(redeCA.frequencia), nota: redeCA.frequencia?.motivo ?? null,
+    }))
+    linhas.push(linha('Inversor × rede CA: tensão', {
+      valor: redeCA.tensao?.declarado ?? 'não cadastrada',
+      criterio: redeCA.tensao?.alvo_v ? `Ligação em ${br(redeCA.tensao.alvo_v, 0)} V` : 'Tensão da ligação não definida',
+      conforme: ok(redeCA.tensao), nota: redeCA.tensao?.motivo ?? null,
+    }))
+  }
+
   const tCel = num(t.tmax) === null ? null : +temperaturaCelula(t.tmax, noct).toFixed(1)
-  for (const mp of m.mppts ?? []) {
+  for (const [idxMppt, mp] of (m.mppts ?? []).entries()) {
     const n = mp.modPorString
     const fFrio = num(md.coefAbs) === null ? null : Math.max(fatorTermico(md.coefAbs, t.tmin), 0.8)
     const fQuente = num(md.coefAbs) === null || tCel === null ? null : Math.max(fatorTermico(md.coefAbs, tCel), 0.5)
@@ -89,11 +105,26 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
       valor: br(mp.vmppMin, 1), unidade: 'V',
       ...criterioJanela(mp.vmppMin, janela, 'inversor'),
     }))
+    // Auditoria 2026-12-20: a corrente de curto confrontada com o limite do MPPT
+    // (o mesmo que o portão do unifilar usa) e a de projeto com a de trabalho.
+    const limCurto = limiteCurtoDoMppt(limitesCorrente, idxMppt)
+    const iscArranjo = num(md.isc) === null ? null : +(md.isc * mp.numStrings).toFixed(2)
+    linhas.push(linha(`${rot}: corrente de curto-circuito`, {
+      formula: 'Isc,MPPT = Isc × strings em paralelo',
+      calculo: `${br(md.isc)} × ${mp.numStrings}`,
+      valor: br(iscArranjo, 2), unidade: 'A',
+      criterio: limCurto !== null ? `≤ ${br(limCurto, 1)} A (Isc máx. de entrada do MPPT, ficha do inversor)` : 'Isc máx. de entrada do MPPT não cadastrada',
+      conforme: limCurto !== null && iscArranjo !== null ? iscArranjo <= limCurto : null,
+    }))
+    const limTrab = limitesCorrente?.por_mppt?.[idxMppt]?.corrente_max ?? limitesCorrente?.corrente_max ?? null
     linhas.push(linha(`${rot}: corrente de projeto`, {
       formula: `Ib = ${br(FATOR_ISC_NBR16690)} × Isc × strings`,
       calculo: `${br(FATOR_ISC_NBR16690)} × ${br(md.isc)} × ${mp.numStrings}`,
       valor: br(mp.iscTotalMPPT, 2), unidade: 'A',
-      nota: `Por string: ${br(mp.iscMaxStr, 2)} A`,
+      nota: `Por string: ${br(mp.iscMaxStr, 2)} A`
+        + (limTrab !== null && num(mp.iscTotalMPPT) > limTrab
+          ? ` · acima da corrente máx. de trabalho do MPPT (${br(limTrab, 1)} A): o inversor limita a corrente (perda nos picos); cabo e proteção são dimensionados por Ib.`
+          : ''),
     }))
     if (mp.fusivel) {
       linhas.push(linha(`${rot}: proteção de sobrecorrente`, {
@@ -104,8 +135,10 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
   }
 
   const dc = m.cabos?.dc ?? {}
-  // Corrente que dimensiona o cabo: 1,25 × Isc de UMA string, ou o fusível dela se houver.
-  const ibCabo = Math.max(0, ...(m.mppts ?? []).map((x) => Math.max(num(x.iscMaxStr) ?? 0, (x.fusivel?.exigido && num(x.fusivel.corrente_a)) || 0)))
+  // Corrente que dimensiona o cabo: 1,25 × Isc de UMA string, o fusível dela, ou a
+  // reversa das outras sem fusível (3+ em paralelo) — a mesma do motor (`ibCabo`).
+  const ibCabo = Math.max(0, ...(m.mppts ?? []).map((x) => num(x.ibCabo)
+    ?? Math.max(num(x.iscMaxStr) ?? 0, (x.fusivel?.exigido && num(x.fusivel.corrente_a)) || 0)))
   if (num(dc.iz_corrigida) !== null) {
     linhas.push(linha('Cabo solar CC', {
       formula: 'Iz × fator de temperatura ≥ Ib  (cabo atrás do módulo, à temperatura de célula)',
@@ -222,8 +255,16 @@ function secaoMicroCC(m, limitesMicro = []) {
       nota: lim.corrente_max_entrada_a ? `Corrente máx. de entrada do micro (ficha): ${br(lim.corrente_max_entrada_a)} A` : null,
     }))
   }
-  if (m.cabos?.dc?.secao) {
-    linhas.push(linha('Cabo CC módulo → micro', { valor: br(m.cabos.dc.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(m.cabos.dc.secao) >= 4 }))
+  const dcm = m.cabos?.dc
+  if (dcm?.secao && num(dcm.iz_corrigida) !== null && num(dcm.ib_a) !== null) {
+    linhas.push(linha('Cabo solar CC módulo → micro', {
+      formula: 'Iz × fator de temperatura ≥ Ib  (cabo atrás do módulo, à temperatura de célula)',
+      calculo: `${br(dcm.imax, 0)} A × ${br(dcm.fator)} (${br(dcm.temperatura_c, 1)} °C) = ${br(dcm.iz_corrigida, 1)} A`,
+      valor: br(dcm.secao), unidade: 'mm²', criterio: `≥ Ib ${br(dcm.ib_a, 2)} A e mínimo 4 mm²`,
+      conforme: dcm.iz_corrigida >= dcm.ib_a && Number(dcm.secao) >= 4,
+    }))
+  } else if (dcm?.secao) {
+    linhas.push(linha('Cabo CC módulo → micro', { valor: br(dcm.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(dcm.secao) >= 4 }))
   }
   linhas.push(linha('DPS CC', { valor: 'não aplicável', nota: 'Entrada de um módulo (~50 V); a proteção fica no lado CA.' }))
   return linhas
@@ -286,6 +327,8 @@ function modelosDoUnifilar(unifilar) {
     modelo: unifilar.modelo,
     limite_tensao_entrada: unifilar.limite_tensao_entrada ?? null,
     janela_mppt: unifilar.janela_mppt ?? null,
+    limites_corrente: unifilar.limites_corrente ?? null,
+    rede_ca: unifilar.rede_ca ?? null,
     limites_micro: unifilar.limites_micro ?? null,
   }]
 }
@@ -375,7 +418,7 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
       // Com diagrama integrado, a proteção CA é a do quadro único (seção própria).
       if (!integrado) secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoMicroCA(x.modelo) })
     } else {
-      secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC`, subtitulo, linhas: secaoString(x.modelo, { limite: x.limite_tensao_entrada, janela: x.janela_mppt, protecaoCC }) })
+      secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC`, subtitulo, linhas: secaoString(x.modelo, { limite: x.limite_tensao_entrada, janela: x.janela_mppt, protecaoCC, limitesCorrente: x.limites_corrente ?? null, redeCA: x.rede_ca ?? null }) })
       secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoStringCA(x.modelo) })
     }
   }

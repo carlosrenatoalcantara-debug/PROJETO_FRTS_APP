@@ -30,6 +30,7 @@ import { lerModulo } from '@fortesolar/fv-shared/modulos'
 // BUG-QA-02: leitura canônica do envelope do inversor, com os dialetos que o
 // dicionário já declara (`vpv_max` entre eles).
 import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
+import { limitesPorMppt, listaCorrentes } from '@fortesolar/fv-shared/inversores'
 import { arranjosCanonicos } from '../topologia/arranjosCanonicos.js'
 import { obterTopologiaProjeto } from '../topologia/obterTopologiaProjeto.js'
 import {
@@ -131,6 +132,29 @@ function _limiteTensaoEntrada(brutoInversor, inversoresCatalogo) {
   if (!eq) return null
   const v = _n(valorCampo(eq.especificacoes ?? {}, 'tensao_max_entrada'))
   return v !== null && v > 0 ? v : null
+}
+
+/**
+ * Limites de CORRENTE por MPPT da ficha (auditoria 2026-12-20): o portão do
+ * unifilar confere Isc × strings contra o limite de curto, como já faz com o Voc.
+ * Com grupos de MPPT, um limite por MPPT; sem grupos, o do inversor para todos.
+ * `isc_max: null` = a ficha não declara (o portão recusa — decisão do RT).
+ */
+function _limitesCorrente(brutoInversor, inversoresCatalogo) {
+  const eq = brutoInversor?.equipamento_id ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)] : null
+  if (!eq) return null
+  const esp = eq.especificacoes ?? {}
+  const pos = (v) => (Number.isFinite(v) && v > 0 ? v : null)
+  const li = listaCorrentes(valorCampo(esp, 'corrente_isc_max'))
+  const lc = listaCorrentes(valorCampo(esp, 'corrente_max_por_mppt'))
+  return {
+    equipamento_id: String(brutoInversor.equipamento_id),
+    // Sem grupos: um valor só, ou um por MPPT quando a ficha lista vários ("32/16").
+    isc_max: li.length ? pos(Math.max(...li)) : null,
+    isc_lista: li.map(pos),
+    corrente_max: lc.length ? pos(Math.max(...lc)) : null,
+    por_mppt: limitesPorMppt(esp)?.map((l) => ({ isc_max: pos(l.isc_max), corrente_max: pos(l.corrente_max) })) ?? null,
+  }
 }
 
 /** Janela MPPT da ficha do inversor `{min, max}` (V); `null` sem cadastro. */
@@ -314,6 +338,11 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
       limiteTensaoEntrada: _limiteTensaoEntrada(brutoInversor, inversoresCatalogo),
       // Janela MPPT da ficha — só leitura, para o memorial conferir o Vmpp.
       janelaMppt: _janelaMppt(brutoInversor, inversoresCatalogo),
+      // Limites de corrente por MPPT — portão de Isc e memorial.
+      limitesCorrente: _limitesCorrente(brutoInversor, inversoresCatalogo),
+      // Ficha do inversor (SSOT) — portão de rede CA (frequência e tensão).
+      especificacoesInversor: (brutoInversor?.equipamento_id
+        ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)]?.especificacoes : null) ?? null,
     }
   })
 
