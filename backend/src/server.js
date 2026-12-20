@@ -81,6 +81,7 @@ import rotasInstalacoes from './routes/instalacoes.js'   // S4A — write path d
 import rotasPublico from './routes/publico.js'
 import rotasSite from './routes/site.js'   // formulários do site institucional (CORS próprio)
 import rotasEmpresa from './routes/empresa.js'
+import rotasNotificacoes from './routes/notificacoes.js'
 import rotasGestao from './routes/gestao.js'
 import rotasAtivos from './routes/ativos.js'   // P1-ASSET-CORE-01
 import rotasPainel from './routes/painel.js'
@@ -255,6 +256,7 @@ app.use('/api/projetos-fv',  protegerProjetosFV, exigirOrganizacao, rotasProjeto
 app.use('/api/instalacoes',  protegerBloco('fv.engenharia'), exigirOrganizacao, rotasInstalacoes)   // S4A — Instalacao (isolado)
 app.use('/api/publico',      limitarPorIp({ max: 300, janelaMs: 10 * 60 * 1000 }), rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
 app.use('/api/empresa',      EMPRESA, rotasEmpresa)   // S7.1
+app.use('/api/notificacoes', exigirOrganizacao, rotasNotificacoes)   // sino — só os próprios avisos
 app.use('/api/templates',    TEMPLATES, exigirOrganizacao, rotasTemplates)
 // As permissões da própria pessoa — a interface usa para mostrar/ocultar.
 app.get('/api/minhas-permissoes', async (req, res) => {

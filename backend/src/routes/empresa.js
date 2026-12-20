@@ -6,6 +6,7 @@ import { validarFvPadroes } from '../dominio/empresa/fvPadroes.js'
 import { validarTextosProposta, SECOES, MARCADORES, TEXTOS_PADRAO, VALORES_PADRAO } from '../dominio/proposta/textosProposta.js'
 import { MATRIZ_RBAC, PERFIS, MODULOS, mesclarMatriz } from '../services/rbac.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
+import { validarConfigNotificacoes } from '../dominio/notificacoes/visualizacaoProposta.js'
 
 /**
  * Rotas de configuração institucional (S7.1 / S8.3.2) — singleton.
@@ -25,7 +26,7 @@ function _dbOk(res) {
 
 // Grupos institucionais: um campo preenchido só é apagado com `permitir_limpar`.
 const PROTEGIDOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads']
-const GRUPOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads', 'armazenamento', 'politica_comercial_ev', 'fv_padroes', 'textos_proposta_fv', 'portais_concessionarias']
+const GRUPOS = ['empresa_config', 'responsavel_tecnico', 'branding', 'uploads', 'armazenamento', 'politica_comercial_ev', 'fv_padroes', 'textos_proposta_fv', 'portais_concessionarias', 'notificacoes']
 
 async function obterSingleton() {
   let doc = await EmpresaConfig.findOne({ chave: 'default' })
@@ -87,6 +88,8 @@ router.put('/', async (req, res) => {
         }
       }
     }
+    const vNt = validarConfigNotificacoes(req.body.notificacoes)
+    if (!vNt.ok) return res.status(400).json({ erro: vNt.erro, mensagem: vNt.erro, codigo: 'NOTIFICACOES_INVALIDO' })
     const vTx = validarTextosProposta(req.body.textos_proposta_fv)
     if (!vTx.ok) return res.status(400).json({ erro: vTx.erro, mensagem: vTx.erro, codigo: 'TEXTOS_PROPOSTA_INVALIDO' })
     // 2026-12-01 — INCIDENTE: um navegador sem os dados do banco regravou a

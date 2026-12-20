@@ -1,4 +1,5 @@
-import { Bell, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
+import SinoNotificacoes from './SinoNotificacoes'
 import { useLocation } from 'react-router-dom'
 import { useEmpresa } from '../../contexts/EmpresaContext'
 
@@ -37,13 +38,7 @@ export default function Header() {
         </div>
 
         {/* Notificações */}
-        <button className="relative p-2 rounded-lg hover:bg-slate-100 transition-colors">
-          <Bell size={18} className="text-slate-600" />
-          <span
-            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
-            style={{ backgroundColor: corPrimaria }}
-          />
-        </button>
+        <SinoNotificacoes cor={corPrimaria} />
 
         {/* Avatar / Logo empresa */}
         <button className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
