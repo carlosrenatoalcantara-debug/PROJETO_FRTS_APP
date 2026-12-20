@@ -305,13 +305,22 @@ export default function Safira() {
   const [erro, setErro] = useState(null)
   const [disparando, setDisparando] = useState(false)
   const [verHistorico, setVerHistorico] = useState(false)
+  const [atualizando, setAtualizando] = useState(false)
+  const [atualizadoEm, setAtualizadoEm] = useState(null)
 
   const carregar = useCallback(async () => {
     try {
       const [e, p] = await Promise.all([chamar('/api/safira/estado'), chamar('/api/safira/propostas?limite=200')])
       setEstado(e); setPropostas(p.propostas ?? []); setErro(null)
-    } catch (err) { setErro(err.message) }
+      return true
+    } catch (err) { setErro(err.message); return false }
   }, [])
+
+  // Botão Atualizar: mostra que está buscando e quando terminou (antes não dava sinal nenhum).
+  async function atualizar() {
+    setAtualizando(true); setAtualizadoEm(null)
+    try { if (await carregar()) setAtualizadoEm(new Date()) } finally { setAtualizando(false) }
+  }
 
   useEffect(() => { carregar() }, [carregar])
   // Enquanto pesquisa, atualiza a cada 10 s.
@@ -348,8 +357,13 @@ export default function Safira() {
             Roda sozinha todo dia às 6h, 12h e 18h enquanto houver lacuna, e pelo botão Safira no unifilar e na homologação.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variante="secundario" icone={RefreshCw} onClick={carregar}>Atualizar</Button>
+        <div className="flex items-center gap-2">
+          {atualizadoEm && !erro && (
+            <span className="text-xs text-emerald-700" role="status">
+              Atualizado às {atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          )}
+          <Button variante="secundario" icone={RefreshCw} carregando={atualizando} onClick={atualizar}>Atualizar</Button>
           <Button icone={Sparkles} carregando={disparando || estado?.rodando} onClick={rodar}>
             {estado?.rodando ? 'Pesquisando…' : 'Pesquisar agora'}
           </Button>
