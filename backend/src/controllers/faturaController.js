@@ -1,16 +1,17 @@
 import { PDFParse } from 'pdf-parse'
-import { extrairDadosDoTexto, extrairFaseETensao, mapeiaGrupoTarifario, separarDocumentoMascarado } from '../dominio/fatura/textoFatura.js'
+import { extrairDadosDoTexto, extrairFaseETensao, mapeiaGrupoTarifario, separarDocumentoMascarado, normalizarTextoOCR } from '../dominio/fatura/textoFatura.js'
 import { obterIrradianciaCity, obterIrradianciaFallback } from '../data/irradianciaRN.js'
-import { GoogleGenerativeAI } from '@google/generative-ai'
-import { gerarComFallback, ehErroDeModelo, ehErroDeCapacidade } from '../ai/geminiModelos.js'
+import { extrairTextoImagem, extrairTextoPdfEscaneado } from '../ai/ocrImagem.js'
+import { precisaOCR } from '../ai/ocr.js'
 import Anthropic from '@anthropic-ai/sdk'
 import { getAnthropicKey } from '../ai/aiKeys.js'
 import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 
-// ─── Gemini Vision para imagens de fatura ────────────────────────────────────
-// Chave pode vir do env (Railway) ou do header X-Gemini-Key (enviado pelo frontend via localStorage)
-const GEMINI_API_KEY_ENV = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY
-
+// ─── Foto de conta: OCR LOCAL; IA só de reserva (LGPD 2026-12-20) ────────────
+// A conta traz nome, CPF/CNPJ, endereço e UC. Decisão do RT: o Gemini não trata
+// dado pessoal. A foto é lida no servidor (Tesseract, português, sem rede) pelo
+// MESMO parser do PDF; só se faltar o essencial a imagem vai ao Claude (API sem
+// treino com os dados), e isso pode ser desligado com FATURA_IA_RESERVA=nenhuma.
 const PROMPT_FATURA = `Você é especialista em faturas de energia elétrica brasileiras.
 Analise esta imagem de conta de energia e extraia os dados do cliente.
 
@@ -44,29 +45,7 @@ RETORNE APENAS JSON válido, sem markdown, sem explicação. Use null para campo
   "valorKwh": tarifa em R$/kWh como número decimal (ex: 0.987)
 }`
 
-async function extrairComGeminiVision(buffer, mimeType, apiKeyFromHeader) {
-  const GEMINI_API_KEY = apiKeyFromHeader || GEMINI_API_KEY_ENV
-  if (!GEMINI_API_KEY) {
-    throw new Error('Chave Gemini não configurada. Acesse Configurações > Integrações e adicione a chave GeminiVision.')
-  }
-
-  const genAI = new GoogleGenerativeAI(GEMINI_API_KEY)
-
-  const imagePart = {
-    inlineData: {
-      data: buffer.toString('base64'),
-      mimeType,
-    },
-  }
-
-  const { result, modelo } = await gerarComFallback(genAI, [PROMPT_FATURA, imagePart], {
-    generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-  })
-  console.log(`🖼️ Fatura extraída com ${modelo}`)
-  return parseJsonIA(result.response.text(), 'Gemini')
-}
-
-// ─── Claude Vision: fallback quando o Gemini falha (sobrecarga, cota, modelo) ──
+// ─── Claude Vision: reserva quando o OCR local não acha o essencial ──────────
 const MIMES_CLAUDE = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
 async function extrairComClaudeVision(buffer, mimeType) {
@@ -106,6 +85,8 @@ function parseJsonIA(texto, provedor) {
 
 // Endpoint de debug: retorna o texto bruto do PDF linha por linha
 export async function debugFatura(req, res) {
+  // Devolve o texto INTEIRO da conta (nome, CPF, endereço): só fora de produção.
+  if (process.env.NODE_ENV === 'production') return res.status(404).json({ erro: 'Não encontrado' })
   try {
     if (!req.file) return res.status(400).json({ erro: 'Nenhum arquivo enviado' })
     const parser = new PDFParse({ data: req.file.buffer })
@@ -118,6 +99,42 @@ export async function debugFatura(req, res) {
   }
 }
 
+/** A leitura serve ao dimensionamento se trouxe consumo e a distribuidora/classe. */
+export function temEssencialDaFatura(d) {
+  return !!d && Number(d.consumoKwh) > 0 && !!(d.distribuidora || d.classificacao)
+}
+
+/** Resposta da reserva (Claude) no mesmo formato da leitura do PDF. */
+function respostaDaIA(dadosIA, metodo) {
+  const { fase, tensao } = extrairFaseETensao(dadosIA.tipoLigacao)
+  const grupoTarifario = dadosIA.grupoTarifario || mapeiaGrupoTarifario(dadosIA.classificacao)
+  const cidade = dadosIA.cidade || null
+  const estado = dadosIA.estado || null
+  const irradiancia = (cidade && estado)
+    ? (obterIrradianciaCity(cidade, estado) || obterIrradianciaFallback(estado))
+    : (estado ? obterIrradianciaFallback(estado) : null)
+  const historico = Array.isArray(dadosIA.historico12meses)
+    ? dadosIA.historico12meses.filter(h => h && typeof h.consumo === 'number' && h.consumo > 0)
+    : []
+  const mediaAnual = historico.length > 0
+    ? Math.round(historico.reduce((s, h) => s + h.consumo, 0) / historico.length)
+    : (dadosIA.consumoKwh || null)
+  return {
+    ...dadosIA,
+    ...separarDocumentoMascarado(dadosIA.cpfCnpj),
+    grupoTarifario,
+    fase,
+    tensao: dadosIA.tensaoV || tensao,
+    irradiancia,
+    mediaAnual,
+    historico12Meses: historico.length > 0 ? historico : null,
+    periodoMeses: historico.length || null,
+    valorR: dadosIA.valorR || null,
+    _metodo: metodo,
+    _extraidoEm: new Date().toISOString(),
+  }
+}
+
 export async function extrairDadosFatura(req, res) {
   try {
     if (!req.file) return res.status(400).json({ erro: 'Nenhum arquivo enviado' })
@@ -126,83 +143,35 @@ export async function extrairDadosFatura(req, res) {
     const isImagem = mimeType.startsWith('image/') ||
       /\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(req.file.originalname || '')
 
-    console.log(`📄 Processando fatura: ${req.file.originalname} (${mimeType})`)
+    console.log(`📄 Processando fatura (${mimeType || 'tipo desconhecido'})`)
 
-    // ── Imagem → Gemini Vision ────────────────────────────────────────────────
+    // ── Imagem → OCR local (Tesseract); Claude só de reserva ─────────────────
     if (isImagem) {
-      console.log('🖼️ Usando Gemini Vision para imagem...')
-      try {
-        const imgMime = mimeType.startsWith('image/') ? mimeType : 'image/jpeg'
-        const apiKeyFromHeader = req.headers['x-gemini-key'] || null
-        let dadosGemini
-        let metodo = 'gemini_vision'
-        try {
-          dadosGemini = await extrairComGeminiVision(req.file.buffer, imgMime, apiKeyFromHeader)
-        } catch (errGemini) {
-          if (!getAnthropicKey()) throw errGemini
-          console.warn('⚠️ Gemini falhou, tentando Claude Vision:', errGemini.message)
-          try {
-            dadosGemini = await extrairComClaudeVision(req.file.buffer, imgMime)
-            metodo = 'claude_vision'
-          } catch (errClaude) {
-            console.warn('⚠️ Claude Vision falhou:', errClaude.message)
-            throw errGemini // erro primário é o que orienta o usuário
-          }
-        }
-
-        // Complementar com dados calculados a partir do que Gemini extraiu
-        const { fase, tensao } = extrairFaseETensao(dadosGemini.tipoLigacao)
-        // Se Gemini retornou grupoTarifario explícito, usa; senão deriva da classificação
-        const grupoTarifario = dadosGemini.grupoTarifario || mapeiaGrupoTarifario(dadosGemini.classificacao)
-        const cidade = dadosGemini.cidade || null
-        const estado = dadosGemini.estado || null
-        const irradiancia = (cidade && estado)
-          ? (obterIrradianciaCity(cidade, estado) || obterIrradianciaFallback(estado))
-          : (estado ? obterIrradianciaFallback(estado) : null)
-
-        // Calcular média anual a partir do histórico (se Gemini extraiu)
-        const historico = Array.isArray(dadosGemini.historico12meses)
-          ? dadosGemini.historico12meses.filter(h => h && typeof h.consumo === 'number' && h.consumo > 0)
-          : []
-        const mediaAnual = historico.length > 0
-          ? Math.round(historico.reduce((s, h) => s + h.consumo, 0) / historico.length)
-          : (dadosGemini.consumoKwh || null)
-
-        console.log('✓ Gemini extraiu:', {
-          nome: dadosGemini.nome,
-          distribuidora: dadosGemini.distribuidora,
-          consumo: dadosGemini.consumoKwh,
-          historico: historico.length,
-        })
-
-        return res.json({
-          ...dadosGemini,
-          // CPF mascarado na imagem também não vira documento válido.
-          ...separarDocumentoMascarado(dadosGemini.cpfCnpj),
-          // Campos derivados / enriquecidos
-          grupoTarifario,
-          fase,
-          tensao: dadosGemini.tensaoV || tensao,  // prefere extração direta da fatura
-          irradiancia,
-          mediaAnual,
-          historico12Meses: historico.length > 0 ? historico : null,
-          periodoMeses: historico.length || null,
-          valorR: dadosGemini.valorR || null,
-          // Metadados da extração
-          _metodo: metodo,
-          _extraidoEm: new Date().toISOString(),
-        })
-      } catch (geminiErr) {
-        const msg = String(geminiErr?.message || '')
-        console.warn('⚠️ Gemini Vision falhou:', msg)
-        let erro = 'Não foi possível extrair dados da imagem. Tente um PDF ou preencha manualmente.'
-        if (/Chave Gemini/i.test(msg)) erro = msg
-        else if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED|\b403\b/i.test(msg)) erro = 'Chave Gemini inválida ou sem permissão. Verifique GOOGLE_API_KEY.'
-        else if (/\b429\b|quota|RESOURCE_EXHAUSTED/i.test(msg)) erro = 'Cota da IA (Gemini) esgotada. Tente novamente em alguns minutos.'
-        else if (ehErroDeCapacidade(msg)) erro = 'IA (Gemini) sobrecarregada no momento. Tente novamente em instantes.'
-        else if (ehErroDeModelo(msg)) erro = 'Modelo de IA indisponível no momento. Configure GEMINI_MODEL no servidor.'
-        return res.status(422).json({ erro, detalhe: msg.slice(0, 300) })
+      const ocr = await extrairTextoImagem(req.file.buffer)
+      const dadosOcr = ocr.texto ? extrairDadosDoTexto(normalizarTextoOCR(ocr.texto)) : null
+      if (temEssencialDaFatura(dadosOcr)) {
+        console.log(`🖼️ Foto da conta lida no servidor (OCR local, confiança ${ocr.confianca ?? '—'})`)
+        return res.json({ ...dadosOcr, _metodo: 'ocr_local', _confianca_ocr: ocr.confianca, _extraidoEm: new Date().toISOString() })
       }
+
+      const imgMime = mimeType.startsWith('image/') ? mimeType : 'image/jpeg'
+      const reservaLigada = String(process.env.FATURA_IA_RESERVA || 'claude').toLowerCase() !== 'nenhuma'
+      if (reservaLigada && getAnthropicKey() && MIMES_CLAUDE.includes(imgMime)) {
+        try {
+          const dadosIA = await extrairComClaudeVision(req.file.buffer, imgMime)
+          console.log('🖼️ Foto da conta: OCR local insuficiente, extraída pela reserva (Claude)')
+          return res.json(respostaDaIA(dadosIA, 'claude_vision'))
+        } catch (errClaude) {
+          console.warn('⚠️ Reserva (Claude) falhou ao ler a foto da conta:', String(errClaude?.message || '').slice(0, 200))
+        }
+      }
+      // Leitura parcial do OCR ainda ajuda o preenchimento manual.
+      if (dadosOcr && Object.values(dadosOcr).some((v) => v !== null && v !== '' && !(Array.isArray(v) && !v.length))) {
+        return res.json({ ...dadosOcr, _metodo: 'ocr_local_parcial', _confianca_ocr: ocr.confianca,
+          _aviso: 'Leitura parcial da foto: confira e complete os campos. O PDF da conta dá leitura completa.',
+          _extraidoEm: new Date().toISOString() })
+      }
+      return res.status(422).json({ erro: 'Não foi possível ler a foto da conta. Envie o PDF da conta ou preencha manualmente.' })
     }
 
     // ── PDF → PDFParse (lógica original) ────────────────────────────────────
@@ -217,16 +186,20 @@ export async function extrairDadosFatura(req, res) {
       return res.json(templateVazio('Não foi possível extrair dados do PDF.'))
     }
 
-    const dados = extrairDadosDoTexto(textoOriginal)
+    // PDF escaneado (sem texto): OCR local, no servidor.
+    if (precisaOCR(textoOriginal)) {
+      const ocr = await extrairTextoPdfEscaneado(req.file.buffer)
+      if (!ocr.texto.trim()) return res.json(templateVazio('PDF sem texto legível. Preencha manualmente.'))
+      const dadosOcr = extrairDadosDoTexto(normalizarTextoOCR(ocr.texto))
+      console.log(`✓ PDF escaneado lido no servidor (OCR local, confiança ${ocr.confianca ?? '—'})`)
+      return res.json({ ...dadosOcr, _metodo: 'ocr_local', _confianca_ocr: ocr.confianca })
+    }
 
-    console.log('✓ Extraído:', {
-      nome: dados.nome, distribuidora: dados.distribuidora,
-      classificacao: dados.classificacao, tipoLigacao: dados.tipoLigacao,
-      consumo: dados.consumoKwh, valorKwh: dados.valorKwh,
-      cep: dados.cep, cidade: dados.cidade,
-      grupoTarifario: dados.grupoTarifario,
-      fase: dados.fase, tensao: dados.tensao,
-      irradiancia: dados.irradiancia,
+    const dados = extrairDadosDoTexto(textoOriginal)
+    // LGPD: o log registra só que leu e o que serve ao dimensionamento — nunca nome, CPF ou endereço.
+    console.log('✓ Fatura lida (PDF):', {
+      distribuidora: dados.distribuidora, classificacao: dados.classificacao,
+      tipoLigacao: dados.tipoLigacao, consumo: dados.consumoKwh,
     })
 
     res.json(dados)

@@ -62,7 +62,7 @@ export const criarCliente = async (req, res) => {
     } = req.body
 
     if (!nome || !email) {
-      console.warn('❌ Criação de cliente falhou: faltam campos obrigatórios', { nome, email })
+      console.warn('❌ Criação de cliente falhou: faltam campos obrigatórios', { nome: !!nome, email: !!email })
       return res.status(400).json({ mensagem: 'Nome e email são obrigatórios', campos: { nome, email } })
     }
 
@@ -97,18 +97,18 @@ export const criarCliente = async (req, res) => {
     if (usarMemoryStorage()) {
       console.log('⚠️  MongoDB offline - Salvando em memória')
       novo = memoryStore.createCliente(clienteData)
-      console.log('✓ Cliente criado com sucesso (memory storage):', novo._id, `(${nome})`)
+      console.log('✓ Cliente criado (memory storage):', novo._id)
       return res.status(201).json(novo)
     }
 
     // Usar MongoDB se disponível
     novo = new Cliente(carimbarTenant(clienteData, req, { contexto: 'criarCliente' }))
     await novo.save()
-    console.log('✓ Cliente criado com sucesso (MongoDB):', novo._id, `(${nome})`)
+    console.log('✓ Cliente criado (MongoDB):', novo._id)
     res.status(201).json(novo)
   } catch (err) {
     if (err.code === 11000) {
-      console.warn('❌ Email duplicado:', req.body.email)
+      console.warn('❌ Cliente com e-mail já cadastrado')
       return res.status(400).json({ mensagem: 'Email já cadastrado' })
     }
     console.error('❌ Erro ao criar cliente:', err.message)

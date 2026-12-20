@@ -79,6 +79,7 @@ import rotasClientes   from './routes/clientes.js'
 import rotasProjetosFV from './routes/projetosFV.js'
 import rotasInstalacoes from './routes/instalacoes.js'   // S4A — write path do Aggregate Root Instalacao
 import rotasPublico from './routes/publico.js'
+import { ocultarErroInterno } from './middleware/ocultarErroInterno.js'
 import rotasSite from './routes/site.js'   // formulários do site institucional (CORS próprio)
 import rotasEmpresa from './routes/empresa.js'
 import rotasNotificacoes from './routes/notificacoes.js'
@@ -158,7 +159,7 @@ const corsOptions = opcoesCors({
 })
 
 // Site institucional: CORS próprio, sem credenciais — antes do CORS do app.
-app.use('/api/site', rotasSite)
+app.use('/api/site', ocultarErroInterno, rotasSite)
 
 app.use(cors(corsOptions))
 
@@ -248,13 +249,13 @@ app.use('/api/categorias-material', CATALOGO, exigirOrganizacao, rotasCategorias
 // 🔍 Motor de Recomendação de Kits FV (S2.14 — read-only analítico)
 app.use('/api/v1/kits',        CALCULO_TECNICO, rotasKitsV1)
 // app.use('/api/auth-legacy', rotasAuth)  // Rota antiga desabilitada
-app.use('/api/calculadora',  rotasCalculadora)
+app.use('/api/calculadora',  ocultarErroInterno, rotasCalculadora)
 // app.use('/api/carregadores-ev', rotasCarregadoresEV)  // ⚠️ DISABLED: pdfjs-dist blocker
 app.use('/api/dashboard',    PAINEL_FV, exigirOrganizacao, rotasDashboard)
 app.use('/api/clientes',     CADASTRO, exigirOrganizacao, rotasClientes)
 app.use('/api/projetos-fv',  protegerProjetosFV, exigirOrganizacao, rotasProjetosFV)
 app.use('/api/instalacoes',  protegerBloco('fv.engenharia'), exigirOrganizacao, rotasInstalacoes)   // S4A — Instalacao (isolado)
-app.use('/api/publico',      limitarPorIp({ max: 300, janelaMs: 10 * 60 * 1000 }), rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
+app.use('/api/publico',      limitarPorIp({ max: 300, janelaMs: 10 * 60 * 1000 }), ocultarErroInterno, rotasPublico)   // S5 — leitura pública (sem RBAC, é público)
 app.use('/api/empresa',      EMPRESA, rotasEmpresa)   // S7.1
 app.use('/api/notificacoes', exigirOrganizacao, rotasNotificacoes)   // sino — só os próprios avisos
 app.use('/api/templates',    TEMPLATES, exigirOrganizacao, rotasTemplates)

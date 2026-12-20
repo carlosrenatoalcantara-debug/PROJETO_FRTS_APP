@@ -11,7 +11,8 @@ const clienteSchema = new mongoose.Schema({
   email: {
     type: String,
     required: true,
-    unique: true,
+    // LGPD 2026-12-20: único POR EMPRESA (índice abaixo). O `unique` global
+    // fazia a empresa B descobrir que um e-mail já era cliente da empresa A.
     lowercase: true,
     trim: true,
   },
@@ -119,4 +120,27 @@ const clienteSchema = new mongoose.Schema({
   timestamps: true,
 })
 
+export const INDICE_EMAIL_GLOBAL = 'email_1'
+export const INDICE_EMAIL_POR_EMPRESA = 'empresa_email_unico'
+clienteSchema.index({ empresa_id: 1, email: 1 }, { unique: true, name: INDICE_EMAIL_POR_EMPRESA })
+
 export const Cliente = mongoose.model('Cliente', clienteSchema)
+
+/**
+ * Migração (após conectar): troca o índice único GLOBAL de e-mail pelo único
+ * por empresa. Idempotente; falha só registra, não derruba a subida.
+ */
+export async function migrarIndicesCliente(modelo = Cliente) {
+  try {
+    const existentes = await modelo.collection.indexes().catch(() => [])
+    if (existentes.some((i) => i.name === INDICE_EMAIL_GLOBAL)) {
+      await modelo.collection.dropIndex(INDICE_EMAIL_GLOBAL)
+      console.log(`🔧 Cliente: índice ${INDICE_EMAIL_GLOBAL} (e-mail único global) removido`)
+    }
+    await modelo.createIndexes()
+    return true
+  } catch (err) {
+    console.error('⚠️ Cliente: migração de índice falhou:', err.message)
+    return false
+  }
+}
