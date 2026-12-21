@@ -14,7 +14,7 @@ import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa
 import { montarModeloMicro } from '@fortesolar/fv-shared/engenharia/microinversores'
 import { lacunasDoEquipamento } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import {
-  avaliarIscContraInversor, avaliarRedeDoInversor, limiteCurtoDoMppt, MOTIVOS_UNIFILAR,
+  avaliarIscContraInversor, avaliarRedeDoInversor, avisosLimiteHerdado, limiteCurtoDoMppt, MOTIVOS_UNIFILAR,
 } from '../unifilar/integridade.js'
 import { frequenciaParaRede } from '../../ai/normalizarMulti.js'
 
@@ -54,6 +54,14 @@ ok(semLim?.codigo === MOTIVOS_UNIFILAR.ISC_MAX_NAO_DECLARADO, 'sem corrente_isc_
 const grupos = { isc_max: 20, isc_lista: [32, 20], por_mppt: [{ isc_max: 40 }, {}] }
 ok(limiteCurtoDoMppt(grupos, 0) === 40 && limiteCurtoDoMppt(grupos, 1) === 20, 'grupo > lista > inversor')
 ok(avaliarIscContraInversor({ mppts: [{ numStrings: 2 }, { numStrings: 1 }], isc: 18, limites: grupos }) === null, 'MPPT de 40 A aceita 2 × 18 A')
+// MPPT em aberto: vale o do MPPT conhecido, com aviso (decisão do responsável, 2026-12-20)
+const herd = { equipamento_id: 'abc', isc_max: 32, isc_lista: [32], por_mppt: [{ isc_max: 32 }, { isc_max: 32, isc_herdada: true }] }
+const mp11 = [{ numStrings: 1 }, { numStrings: 1 }]
+ok(avaliarIscContraInversor({ mppts: mp11, isc: 14, limites: herd }) === null, 'MPPT 2 em aberto: usa os 32 A do MPPT 1 e emite')
+const avH = avisosLimiteHerdado({ mppts: mp11, limites: herd, inversor: 'X' })
+ok(avH.length === 1 && avH[0].mppts.join() === '2' && /32 A/.test(avH[0].mensagem), 'e avisa o MPPT 2')
+ok(avisosLimiteHerdado({ mppts: [{ numStrings: 1 }], limites: herd }).length === 0, 'MPPT em aberto sem string: sem aviso')
+ok(/outro MPPT/.test(avaliarIscContraInversor({ mppts: [{ numStrings: 1 }, { numStrings: 3 }], isc: 14, limites: herd })?.motivo ?? ''), 'acima do valor usado: recusa dizendo de onde veio')
 ok(avaliarIscContraInversor({ mppts: [{ numStrings: 1 }], isc: 0, limites: lim }) === null, 'Isc 0 → não avalia (sem divisão/NaN)')
 ok(avaliarIscContraInversor({ mppts: [], isc: 14, limites: lim }) === null, 'sem MPPT → não avalia')
 ok(avaliarIscContraInversor({ mppts: [{ numStrings: 1 }], isc: 14, limites: null }) === null, 'inversor fora do catálogo → não avaliado (como Voc)')

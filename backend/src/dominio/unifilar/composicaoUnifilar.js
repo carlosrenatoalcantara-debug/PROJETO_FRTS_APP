@@ -159,7 +159,8 @@ function _limitesCorrente(brutoInversor, inversoresCatalogo) {
     isc_max: li.length ? pos(Math.max(...li)) : null,
     isc_lista: li.map(pos),
     corrente_max: lc.length ? pos(Math.max(...lc)) : null,
-    por_mppt: limitesPorMppt(esp)?.map((l) => ({ isc_max: pos(l.isc_max), corrente_max: pos(l.corrente_max) })) ?? null,
+    por_mppt: limitesPorMppt(esp)?.map((l) => ({ isc_max: pos(l.isc_max), corrente_max: pos(l.corrente_max),
+      isc_herdada: l.isc_herdada === true, corrente_herdada: l.corrente_herdada === true })) ?? null,
   }
 }
 

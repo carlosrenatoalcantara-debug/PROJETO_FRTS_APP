@@ -715,7 +715,7 @@ export function analisarCompatibilidade({
                         `${isc} A × ${strings_paralelo} string(s)) excede a corrente máxima de ` +
                         `curto-circuito declarada pelo fabricante (${corrente_isc_max_mppt} A) em ` +
                         `${excesso} A. Limite absoluto da entrada — reduza strings em paralelo ` +
-                        `ou escolha outro módulo.`,
+                        `ou escolha outro módulo.${corrente.curto_circuito.aviso ? ` ${corrente.curto_circuito.aviso}` : ''}`,
       explicacao_curta: 'Isc do módulo excede o limite de curto-circuito do inversor.',
       valores:          { isc_operacao, corrente_isc_max_mppt, excesso_a: excesso,
                           strings_paralelo, isc_modulo: isc },

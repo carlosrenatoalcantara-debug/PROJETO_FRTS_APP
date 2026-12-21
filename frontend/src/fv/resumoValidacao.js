@@ -23,7 +23,10 @@ export function resumoDoMppt(r) {
   const erros = (r.erros ?? []).filter((e) => !String(e?.codigo ?? '').startsWith('OVERSIZING_'))
   const semErro = erros.length === 0 && (r.compativel === true || (r.erros ?? []).length > 0)
   const okDe = (s) => (s === 'incompativel' ? false : s === 'ok' ? true : null)
-  const faltaDe = (x) => (x?.status === 'nao_avaliado' && x.motivo ? ` — não avaliada: ${x.motivo}` : '')
+  const faltaDe = (x) => (x?.status === 'nao_avaliado' && x.motivo ? ` — não avaliada: ${x.motivo}`
+    : x?.herdado ? ' ⚠ limite de outro MPPT' : '')
+  // Dentro do limite de OUTRO MPPT: ⚠ em vez de ✓ (o deste não está no catálogo).
+  const okCorrente = (x) => (x?.herdado && x.status === 'ok' ? null : okDe(x?.status))
   const linhas = [
     {
       rotulo: 'Tensão no frio',
@@ -40,17 +43,17 @@ export function resumoDoMppt(r) {
     {
       rotulo: 'Corrente de operação',
       texto: `${a1(ac.operacao?.impp_total)} de ${a1(ac.operacao?.limite_a)}${faltaDe(ac.operacao)}`,
-      ok: okDe(ac.operacao?.status),
+      ok: okCorrente(ac.operacao),
     },
     {
       rotulo: 'Corrente de curto-circuito',
       texto: `${a1(ac.curto_circuito?.isc_operacao)} de ${a1(ac.curto_circuito?.limite_a)}${faltaDe(ac.curto_circuito)}`,
-      ok: okDe(ac.curto_circuito?.status),
+      ok: okCorrente(ac.curto_circuito),
     },
   ]
   const faltam = [ac.operacao, ac.curto_circuito].some((x) => x?.status === 'nao_avaliado')
     || linhas.slice(0, 2).some((ln) => ln.ok === null)
-  const atencao = (r.warnings ?? []).some((w) => !String(w?.codigo ?? '').startsWith('OVERSIZING_') && w?.escopo !== 'inversor')
+  const atencao = [ac.operacao, ac.curto_circuito].some((x) => x?.herdado) || (r.warnings ?? []).some((w) => !String(w?.codigo ?? '').startsWith('OVERSIZING_') && w?.escopo !== 'inversor')
   const rotulo = faltam ? '— Compatível no que foi avaliado; há item não avaliado'
     : atencao ? '⚠ Compatível, com atenção' : '✓ Compatível'
   return { compativel: semErro, rotulo, linhas }

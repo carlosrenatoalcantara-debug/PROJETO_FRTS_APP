@@ -110,15 +110,13 @@ export function classificarCorrenteCC({
         motivo: null,
       }
 
-  // Limite herdado de outro MPPT não é o deste: não aprova nem reprova. Fica não
-  // avaliado, dizendo se passou ou não do valor de referência.
+  // Limite deste MPPT em aberto: vale o do MPPT conhecido, com aviso (decisão do
+  // responsável, 2026-12-20). O veredito é o normal; `aviso` diz de onde veio o número.
   for (const [c, herdado, campo] of [[curto, curtoHerdado, 'curto-circuito'], [operacao, trabalhoHerdado, 'operação']]) {
-    if (herdado && c.status !== STATUS_CORRENTE.NAO_AVALIADO) {
-      const passou = c.status !== STATUS_CORRENTE.OK
-      c.status = STATUS_CORRENTE.NAO_AVALIADO
-      c.motivo = `O catálogo não declara o limite de ${campo} deste MPPT; ${c.limite_a} A é de outro MPPT do inversor`
-        + `${passou ? ' e a corrente passa dele' : ''}. Falta o valor da ficha para este MPPT.`
-    }
+    c.herdado = herdado && c.limite_a !== null
+    c.aviso = c.herdado
+      ? `O catálogo não declara o limite de ${campo} deste MPPT; usado o de outro MPPT do inversor (${c.limite_a} A). Confira na ficha do fabricante.`
+      : null
   }
 
   const status = curto.status === STATUS_CORRENTE.INCOMPATIVEL

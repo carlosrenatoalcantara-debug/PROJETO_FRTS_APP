@@ -54,6 +54,22 @@ const mSemJ = montarMemorialCalculo({ projeto: projString, unifilar: uS && gerar
 ok(linhas(mSemJ).find((l) => /Vmpp mínimo/.test(l.rotulo))?.conforme === null, 'sem ficha da janela: não conferido, sem inventar')
 ok(mS.premissas.some((p) => /mínima/.test(p.rotulo) && p.valor !== '—'), 'premissa de temperatura mínima preenchida')
 
+// ── 1b · MPPT sem Isc na ficha: usa o do MPPT conhecido e avisa (2026-12-20) ──
+const INV_H = { ...INV, especificacoes: { ...INV.especificacoes, n_mppts: 2, grupos_mppt: [
+  { mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 32, isc_max_mppt: 40 },
+  { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 16, isc_max_mppt: null },
+] } }
+const projH = { ...projString, engenharia_eletrica: { arranjo: { mppts: [
+  { mppt: 1, strings_paralelo: 1, modulos_por_string: 5, total_modulos: 5 },
+  { mppt: 2, strings_paralelo: 1, modulos_por_string: 5, total_modulos: 5 }] } } }
+const uH = gerarUnifilarDoProjeto(projH, { inversoresCatalogo: { i1: INV_H } })
+ok(typeof uH.svg === 'string', 'MPPT 2 sem Isc máx.: unifilar emitido')
+const avH = (uH.especificacoes?.avisos ?? []).filter((x) => x.codigo === 'LIMITE_MPPT_HERDADO')
+ok(avH.length === 1 && /MPPT 2/.test(avH[0].mensagem) && /editar=i1/.test(avH[0].link_edicao), `com aviso e link: ${avH[0]?.mensagem}`)
+const curtoH = linhas(montarMemorialCalculo({ projeto: projH, unifilar: uH })).filter((l) => /corrente de curto-circuito/.test(l.rotulo))
+ok(curtoH.length === 2 && !curtoH[0].nota && /outro MPPT/.test(curtoH[1].nota ?? ''), 'memorial marca só o MPPT 2')
+ok(!(uS.especificacoes.avisos ?? []).some((x) => x.codigo === 'LIMITE_MPPT_HERDADO'), 'ficha completa: sem aviso')
+
 // ── 2 · Ampliação de micros (existente + novo, mesmo módulo) ─────────────────
 const MOD = { _id: 'm1', tipo: 'modulo', especificacoes: { voc: 45.3, vmpp: 37.9, isc: 18.26, coef_temp_voc: -0.25, potencia_w: 620 } }
 const MICRO = { _id: 'u1', tipo: 'inversor', especificacoes: { corrente_ac_saida: 10.23, fases: 1, tensao_max_entrada: 60, tensao_mppt_min: 16, tensao_mppt_max: 60, corrente_max_por_mppt: 20 } }

@@ -9,6 +9,7 @@ import { situacaoRevisao, revisoesDistintas, limitesComplementares } from '@fort
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
 import { eletricoDoInversor, lacunasEletricas } from '../catalogo'
 import { arranjoParaValidacao } from '../topologia'
+import { resumoDoMppt } from '../resumoValidacao'
 
 const { analisarCompatibilidade } = await import('../../../../backend/src/services/compatibilidadeEletricaService.js')
 
@@ -176,11 +177,19 @@ describe('4 · catálogo: lacunas e revisões', () => {
     expect(r.status).toBe('ok_parcial')
     expect(r.nao_avaliados.map((x) => x.faltando)).toEqual(expect.arrayContaining(['corrente_max_por_mppt', 'corrente_isc_max']))
   })
-  it('limite herdado de outro MPPT não aprova nem reprova', () => {
-    expect(analisar({ inv: { isc_max_herdada: true } }).avaliacao_corrente.curto_circuito.status).toBe('nao_avaliado')
+  it('limite do MPPT em aberto: usa o do MPPT conhecido, com aviso', () => {
+    const r = analisar({ inv: { isc_max_herdada: true } })
+    expect(r.avaliacao_corrente.curto_circuito).toMatchObject({ status: 'ok', herdado: true })
+    expect(r.avaliacao_corrente.curto_circuito.aviso).toMatch(/outro MPPT/)
+    const resumo = resumoDoMppt(r)
+    expect(resumo.rotulo).toMatch(/com atenção/)
+    const linha = resumo.linhas.find((l) => l.rotulo === 'Corrente de curto-circuito')
+    expect(linha.ok).toBeNull()
+    expect(linha.texto).toMatch(/⚠/)
+    // Acima do valor usado: recusa, como o unifilar.
     const acima = analisar({ inv: { isc_max_herdada: true, corrente_isc_max_mppt: 10 } })
-    expect(acima.compativel).toBe(true)
-    expect(acima.avaliacao_corrente.curto_circuito.motivo).toMatch(/passa dele/)
+    expect(acima.compativel).toBe(false)
+    expect(acima.erros.find((e) => e.codigo === 'CORRENTE_ISC_EXCEDIDA').mensagem).toMatch(/outro MPPT/)
   })
   it('revisões com limites diferentes: sem saber qual, nada é avaliado nem inferido', () => {
     const esp = { potencia_kw: 8, tensao_max_entrada: 600, tensao_mppt_min: 80, tensao_mppt_max: 550,

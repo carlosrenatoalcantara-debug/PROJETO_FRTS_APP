@@ -18,7 +18,7 @@ import {
 } from '@fortesolar/fv-shared/engenharia/normativa'
 import { MARGEM_PROTECAO } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
-import { limiteCurtoDoMppt } from '../unifilar/integridade.js'
+import { limiteCurtoDoMppt, curtoHerdadoDoMppt } from '../unifilar/integridade.js'
 import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -115,6 +115,8 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
       valor: br(iscArranjo, 2), unidade: 'A',
       criterio: limCurto !== null ? `≤ ${br(limCurto, 1)} A (Isc máx. de entrada do MPPT, ficha do inversor)` : 'Isc máx. de entrada do MPPT não cadastrada',
       conforme: limCurto !== null && iscArranjo !== null ? iscArranjo <= limCurto : null,
+      nota: limCurto !== null && curtoHerdadoDoMppt(limitesCorrente, idxMppt)
+        ? '⚠ Limite de outro MPPT do inversor: o deste não está no catálogo. Confira na ficha do fabricante.' : null,
     }))
     linhas.push(linha(`${rot}: corrente do arranjo (referência)`, {
       formula: `${br(FATOR_ISC_NBR16690)} × Isc × strings  (NBR 16690, Tabela 5 — circuito do arranjo sem proteção)`,

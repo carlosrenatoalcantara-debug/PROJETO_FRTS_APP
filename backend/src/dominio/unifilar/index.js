@@ -23,7 +23,7 @@ import { gerarUnifilarMicroSVG } from '@fortesolar/fv-shared/engenharia/unifilar
 import { montarModeloMicro } from '@fortesolar/fv-shared/engenharia/microinversores'
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
 import { adaptarProjetoParaUnifilar, lacunasDaProveniencia } from './adaptarProjeto.js'
-import { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, avaliarIscContraInversor, avaliarRedeDoInversor, modulosDosMicros, MOTIVOS_UNIFILAR } from './integridade.js'
+import { avaliarIntegridade, avaliarIntegridadeArranjo, avaliarVocContraInversor, avaliarIscContraInversor, avaliarRedeDoInversor, avisosLimiteHerdado, modulosDosMicros, MOTIVOS_UNIFILAR } from './integridade.js'
 import { composicaoUnifilarDoProjeto, entradaDoArranjo, MODO, MOTIVO_COMPOSICAO } from './composicaoUnifilar.js'
 import { comporUnifilarMultiarranjo } from './composicaoSVG.js'
 import { aplicarQuedaCAString, aplicarQuedaCAMicro, avaliarQuedaCCString } from './quedaTensaoCA.js'
@@ -154,7 +154,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
     if (rede.impedimento) return recusar(rede.impedimento, proveniencia)
 
     // O memorial de cálculo confronta o Voc com o MESMO limite que o portão usou.
-    return { ...gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA),
+    return { ...comAvisos(gerarUnifilarString(entrada, ativos, proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA), arranjo, entrada),
       arranjo_id: arranjo.id ?? null, limite_tensao_entrada: Number(arranjo.limiteTensaoEntrada) > 0 ? Number(arranjo.limiteTensaoEntrada) : null,
       janela_mppt: arranjo.janelaMppt ?? null, limites_corrente: arranjo.limitesCorrente ?? null,
       rede_ca: rede.avaliacao ?? null }
@@ -209,7 +209,7 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
 
     const r = entrada.topologia === 'micro'
       ? gerarUnifilarMicro(entrada, proveniencia, distanciaCA)
-      : gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA)
+      : comAvisos(gerarUnifilarString(entrada, ativosDoArranjo(ativos, arranjo.id), proveniencia, arranjo.modeloEletrico, protecaoCC, distanciaCA), arranjo, entrada)
     if (r.impedimento) return r
 
     resultados.push({ arranjo, resultado: r })
@@ -399,6 +399,15 @@ function gerarUnifilarString(entrada, ativos, proveniencia, modeloPronto = null,
   }
 }
 
+/** Junta às especificações o aviso de MPPT conferido com o limite de outro. */
+function comAvisos(r, arranjo, entrada) {
+  if (!r?.especificacoes) return r
+  const novos = avisosLimiteHerdado({
+    mppts: arranjo.modeloEletrico?.mppts, limites: arranjo.limitesCorrente ?? null, inversor: entrada.inversor?.modelo ?? null,
+  }).map((a) => ({ ...a, link_edicao: a.equipamento_id ? `/equipamentos/inversores?editar=${a.equipamento_id}` : null }))
+  return novos.length ? { ...r, especificacoes: { ...r.especificacoes, avisos: [...(r.especificacoes.avisos ?? []), ...novos] } } : r
+}
+
 /**
  * Especificações do PROJETO a partir das de cada arranjo — F14-6B.
  *
@@ -443,6 +452,8 @@ function agregarEspecificacoes(resultados) {
     n_arranjos: resultados.length,
     // Queda CA do projeto = a PIOR entre os arranjos (cada inversor tem seu trecho).
     queda_ca: piorQuedaCA(specs.map((s) => s?.queda_ca)),
+    // Avisos de cada arranjo no topo, onde a tela lê; o mesmo inversor em dois arranjos avisa uma vez.
+    avisos: [...new Map(specs.flatMap((s) => s?.avisos ?? []).map((a) => [`${a.equipamento_id}|${a.mensagem}`, a])).values()],
     por_arranjo: resultados.map(({ arranjo, resultado }) => ({
       arranjo_id: arranjo.id,
       rotulo: arranjo.rotulo,

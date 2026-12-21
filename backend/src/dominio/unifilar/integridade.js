@@ -145,6 +145,26 @@ export function limiteCurtoDoMppt(limites, i) {
   return limites.isc_max ?? null
 }
 
+/** O limite de curto do MPPT `i` veio de outro MPPT (a ficha não declara o dele)? */
+export const curtoHerdadoDoMppt = (limites, i) => limites?.por_mppt?.[i]?.isc_herdada === true
+
+/**
+ * Avisos (não bloqueiam) dos MPPTs EM USO conferidos com o limite de outro MPPT.
+ * Decisão do responsável (2026-12-20): usa o do MPPT conhecido e avisa.
+ */
+export function avisosLimiteHerdado({ mppts, limites, inversor = null } = {}) {
+  if (!Array.isArray(mppts) || !limites) return []
+  const usados = mppts.map((m, k) => k).filter((k) => Number(mppts[k]?.numStrings) > 0 && curtoHerdadoDoMppt(limites, k))
+  if (!usados.length) return []
+  const valor = limiteCurtoDoMppt(limites, usados[0])
+  return [{
+    codigo: 'LIMITE_MPPT_HERDADO', equipamento: 'inversor', campo: 'corrente_isc_max',
+    equipamento_id: limites.equipamento_id ?? null, mppts: usados.map((k) => k + 1),
+    mensagem: `MPPT ${usados.map((k) => k + 1).join(', ')}: a ficha${inversor ? ` do ${inversor}` : ' do inversor'} no catálogo não traz o Isc máximo `
+      + `deste(s) MPPT(s). Foi usado o de outro MPPT do mesmo inversor (${valor} A). Confira na ficha do fabricante.`,
+  }]
+}
+
 /**
  * Portão de corrente de curto por MPPT (auditoria 2026-12-20).
  *
@@ -178,7 +198,7 @@ export function avaliarIscContraInversor({ mppts, isc, limites, inversor = null,
       return {
         codigo: MOTIVOS_UNIFILAR.ISC_ACIMA_DO_LIMITE,
         motivo: `MPPT ${k + 1}: a corrente de curto-circuito chega a ${corrente} A (${i} A × ${n} string(s)) e a entrada do `
-          + `inversor aceita no máximo ${lim} A. Reduza as strings em paralelo nesse MPPT ou troque o módulo/inversor.`,
+          + `inversor aceita no máximo ${lim} A${curtoHerdadoDoMppt(limites, k) ? ' (limite de outro MPPT: o deste não está no catálogo)' : ''}. Reduza as strings em paralelo nesse MPPT ou troque o módulo/inversor.`,
         detalhe: { mppt: k + 1, isc_modulo_a: i, strings: n, isc_arranjo_a: corrente, corrente_isc_max_a: lim,
           inversor: inversor ?? null, link_edicao: link, ...(arranjo ? { arranjo_id: arranjo } : {}) },
       }
