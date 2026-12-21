@@ -65,6 +65,19 @@ const localizacaoV3Schema = new mongoose.Schema({
   fonte_climatica:             { type: String, default: 'manual' },
   fonte_climatica_confianca:   { type: Number, default: null },
   atualizado_clima_em:         { type: Date,   default: null },
+
+  // 2026-12-20: "é aqui", confirmado no mapa. Sem isto a proposta não leva foto
+  // aérea (ver dominio/projeto/pontoConfirmado.js).
+  ponto_confirmado: {
+    type: new mongoose.Schema({
+      latitude:       { type: Number, required: true },
+      longitude:      { type: Number, required: true },
+      zoom:           { type: Number, default: 19 },
+      confirmado_em:  { type: Date,   default: null },
+      confirmado_por: { type: String, default: null },
+    }, { _id: false }),
+    default: null,
+  },
 }, { _id: false })
 
 /**

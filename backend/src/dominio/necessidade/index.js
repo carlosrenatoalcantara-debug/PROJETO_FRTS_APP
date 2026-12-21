@@ -22,7 +22,7 @@ export const CAMPOS_DIM_DA_OPCAO = Object.freeze(['num_paineis', 'area_total_m2'
 /** Campos de `localizacao` que são do lugar (o mesmo para todas as opções). */
 export const CAMPOS_LOCAL_DO_GRUPO = Object.freeze([
   'latitude', 'longitude', 'irradiancia_kwh_kwp_dia', 'fonte_irradiancia',
-  'geocoding_origem', 'geocoding_confianca', 'geocodificado_em',
+  'geocoding_origem', 'geocoding_confianca', 'geocodificado_em', 'ponto_confirmado',
 ])
 
 /** Parte de `dimensionamento` que vale para o grupo. */

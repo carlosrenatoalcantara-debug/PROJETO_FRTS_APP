@@ -14,6 +14,7 @@ import {
 } from '../../necessidade'
 import { lerPreliminar } from '../../topologiaPreliminar'
 import GraficoHspMensal from '../../componentes/GraficoHspMensal'
+import LocalInstalacao from '../../componentes/LocalInstalacao'
 
 /**
  * EtapaDimensionamento — potência, geração e nº de módulos — FV-UX-020.
@@ -559,6 +560,10 @@ export default function EtapaDimensionamento() {
               {' '}({lat.toFixed(4)}, {lon.toFixed(4)}).
             </p>
           )}
+          <LocalInstalacao
+            localizacao={projeto.localizacao} latitude={lat} longitude={lon} origem={origemCoordenadas}
+            endereco={projeto.localizacao?.endereco_completo ?? projeto.fatura_extracao?.endereco ?? null}
+            salvar={(dados) => acoes.salvarEtapa('localizacao', dados)} />
           {!consultando && !erroHsp && (hspFonte?.mensal || hspFonte?.base?.mensal) && (
             <GraficoHspMensal
               mensal={hspFonte.mensal ?? hspFonte.base.mensal}

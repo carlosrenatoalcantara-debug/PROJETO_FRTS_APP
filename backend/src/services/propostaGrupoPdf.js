@@ -11,6 +11,7 @@ import PDFDocument from 'pdfkit'
 import { readFileSync, existsSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
+import { FOTO } from './fotoDoLocalService.js'
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const LOGO_PADRAO = path.resolve(AQUI, '../assets/proposta/logo-forte-solar.png')
@@ -39,7 +40,7 @@ function lerLogo(logo) {
   return existsSync(LOGO_PADRAO) ? readFileSync(LOGO_PADRAO) : null
 }
 
-export function renderizarPropostaGrupo(d) {
+export function renderizarPropostaGrupo(d, { fotoLocal = null } = {}) {
   const doc = new PDFDocument({ size: 'A4', margins: { top: 80, bottom: 60, left: M, right: M }, bufferPages: true })
   const logo = lerLogo(d.emissor.logo)
   const cabecalho = `PROPOSTA TÉCNICO-COMERCIAL | ${[d.capa.cliente, d.capa.unidade].filter(Boolean).join(' · ').toUpperCase()}`
@@ -145,6 +146,19 @@ export function renderizarPropostaGrupo(d) {
     doc.fillColor(COR.texto).font('Helvetica').fontSize(8.8).text(texto, M + 12, ty, { width: W - 24 })
     doc.y = y + h; doc.x = M
     doc.moveDown(0.6)
+  }
+
+  /** Foto aérea do local, com os créditos que já vêm na imagem. */
+  function fotoAerea(img) {
+    const h = W * (FOTO.altura / FOTO.largura)
+    garantir(h + 22)
+    const y = doc.y
+    try { doc.image(img, M, y, { width: W, height: h }) } catch { return }   // imagem inválida: segue sem
+    doc.rect(M, y, W, h).lineWidth(0.5).stroke(COR.linha)
+    doc.fillColor(COR.suave).font('Helvetica').fontSize(8)
+      .text('Local da instalação: imagem aérea de referência (Google Maps).', M, y + h + 4, { width: W })
+    doc.x = M
+    doc.moveDown(0.3)
   }
 
   /** Barra horizontal de geração com linhas de referência. */
@@ -287,6 +301,7 @@ export function renderizarPropostaGrupo(d) {
       ['Total da fatura', dg.total_r !== null ? brl(dg.total_r) : null],
       [dg.historico.length > 0 ? 'Consumo do período' : 'Consumo médio declarado', consumoTxt ? `${consumoTxt}${dg.historico.length > 0 ? '' : '/mês'}` : null],
     ].filter(([, v]) => v !== null && v !== undefined && v !== ''))   // linha sem dado não vai ao cliente
+    if (fotoLocal) fotoAerea(fotoLocal)
     if (dg.historico.length > 0) {
       h2('Histórico anual de consumo faturado')
       graficoHistorico(dg.historico)
@@ -469,8 +484,8 @@ export function pdfParaBuffer(doc) {
   })
 }
 
-export async function gerarPropostaGrupoPdf(documento) {
-  return pdfParaBuffer(renderizarPropostaGrupo(documento))
+export async function gerarPropostaGrupoPdf(documento, extras = {}) {
+  return pdfParaBuffer(renderizarPropostaGrupo(documento, extras))
 }
 
 export default gerarPropostaGrupoPdf

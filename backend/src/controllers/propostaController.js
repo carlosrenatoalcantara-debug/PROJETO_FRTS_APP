@@ -26,6 +26,8 @@ import { aplicarEscopo, tenantDoReq } from '../dominio/tenancy/index.js'
 import { OrcamentoService } from '../services/OrcamentoService.js'
 import { calcularFinanceiroDoProjeto } from '../dominio/financeiro/index.js'
 import { completarConsumo } from '../dominio/proposta/consumoDaProposta.js'
+import { pontoDaFoto } from '../dominio/projeto/pontoConfirmado.js'
+import { fotoDoLocal } from '../services/fotoDoLocalService.js'
 
 /**
  * Carrega projeto (com escopo de organização) e executa o contrato financeiro.
@@ -163,7 +165,9 @@ export async function pdfDoGrupo({ projetos, base, tenant }) {
   const { montarDocumentoProposta } = await import('../dominio/proposta/documentoProposta.js')
   const { gerarPropostaGrupoPdf } = await import('../services/propostaGrupoPdf.js')
   const documento = montarDocumentoProposta({ opcoes, cliente: base.clienteId ?? null, empresa, hoje: new Date() })
-  const buffer = await gerarPropostaGrupoPdf(documento)
+  // O lugar é do grupo: vale o primeiro ponto confirmado (opção congelada pode não ter).
+  const ponto = [base, ...projetos].map((x) => pontoDaFoto(x.localizacao)).find(Boolean) ?? null
+  const buffer = await gerarPropostaGrupoPdf(documento, { fotoLocal: await fotoDoLocal(ponto) })
   return { buffer, documento }
 }
 

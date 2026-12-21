@@ -1,3 +1,4 @@
+import { carimbarPonto } from '../dominio/projeto/pontoConfirmado.js'
 import { anonimizarAcessos } from '../services/retencaoDados.js'
 import { vetoExcluirOpcao } from '../dominio/opcoes/excluirOpcao.js'
 import { ProjetoFV, FREEZE_STATUS, FREEZE_STATUS_TRAVADOS, ehFreezeStatusValido } from '../models/ProjetoFV.js'
@@ -854,6 +855,14 @@ export const salvarEtapaProjetoFV = async (req, res) => {
 
     switch (etapa) {
       case 'localizacao': {
+        // Quem confirmou o ponto no mapa, e quando, é o servidor que diz.
+        // Escreve em `dados` porque é ele que segue para as opções irmãs.
+        const antes = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' })).select('localizacao').lean()
+        if (dados.ponto_confirmado || antes?.localizacao?.ponto_confirmado) {
+          dados.ponto_confirmado = carimbarPonto({
+            antes: antes?.localizacao, depois: dados, por: req.auth?.email ?? req.auth?.userId ?? null,
+          })
+        }
         $set.localizacao = dados
         // Espelha campos flat de v2 para manter compatibilidade
         if (dados.latitude     !== undefined) $set.latitude            = dados.latitude

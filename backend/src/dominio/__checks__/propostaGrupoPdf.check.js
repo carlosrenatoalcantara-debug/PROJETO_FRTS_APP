@@ -68,10 +68,18 @@ ok(buf.subarray(0, 5).toString() === '%PDF-', 'é PDF')
 const paginas = (buf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length
 // capa + diagnóstico + 3 opções + comparativo + condições + monitoramento = 8
 ok(paginas === 8, `8 páginas (veio ${paginas})`)
+// Foto aérea na página 2: cabe sem criar página nova; imagem inválida não derruba o PDF.
+const { FOTO } = await import('../../services/fotoDoLocalService.js')
+const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z', 'base64')
+const comFoto = await gerarPropostaGrupoPdf(doc, { fotoLocal: process.argv[3] ? (await import('fs')).readFileSync(process.argv[3]) : jpeg })
+const paginasFoto = (comFoto.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length
+ok(paginasFoto === 8 && comFoto.toString('latin1').includes('/DCTDecode'), `com foto continua em 8 páginas (veio ${paginasFoto}), ${FOTO.largura}x${FOTO.altura}`)
+const semImagem = await gerarPropostaGrupoPdf(doc, { fotoLocal: Buffer.from('nao e imagem') })
+ok(semImagem.subarray(0, 5).toString() === '%PDF-', 'imagem inválida: PDF sai sem foto')
 ok(doc.opcoes[1].arranjo.nivel === 'detalhado' && doc.opcoes[1].arranjo.por_inversor === 2,
   'opção 2: 2 inversores iguais × 12 módulos = 24 → detalhado, por inversor × 2')
 ok(doc.opcoes[2].arranjo.blocos.length === 2, 'opção 3 micro com 2 ramais')
-if (process.argv[2]) { writeFileSync(process.argv[2], buf); console.log(`→ ${process.argv[2]}`) }
+if (process.argv[2]) { writeFileSync(process.argv[2], process.argv[3] ? comFoto : buf); console.log(`→ ${process.argv[2]}`) }
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodos os checks passaram.')
 process.exit(falhas ? 1 : 0)
