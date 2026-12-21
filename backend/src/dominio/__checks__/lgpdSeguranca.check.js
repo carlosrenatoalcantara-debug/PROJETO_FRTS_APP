@@ -104,8 +104,8 @@ ok(/anonimizarIpsAntigos/.test(ler('utils/arquivamentoPolicy.js')), 'rotina diá
 // ─── 6. E-mail por empresa e logs ───────────────────────────────────────────
 secao('6 · Cadastro e logs')
 ok(!Cliente.schema.path('email').options.unique, 'e-mail sem unique global')
-ok(Cliente.schema.indexes().some(([campos, op]) => op?.name === INDICE_EMAIL_POR_EMPRESA && op.unique && campos.empresa_id === 1 && campos.email === 1),
-  'índice único (empresa_id, email)')
+ok(Cliente.schema.indexes().some(([campos, op]) => op?.name === INDICE_EMAIL_POR_EMPRESA && op.unique && campos.empresa_id === 1 && campos.email_hash === 1),
+  'índice único (empresa_id, email_hash) — Fase 2: e-mail cifrado')
 ok(/migrarIndicesCliente/.test(ler('config/database.js')), 'migração do índice ao conectar')
 ok(!/Body:`, req\.body/.test(ler('routes/projetosFV.js')), 'log do corpo do projeto removido')
 ok(!/Token: \$\{tokenReset\}/.test(ler('routes/auth.js')), 'token de redefinição fora do log')
