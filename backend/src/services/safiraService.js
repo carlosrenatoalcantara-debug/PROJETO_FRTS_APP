@@ -17,6 +17,7 @@ import {
 import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
+import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
@@ -101,6 +102,24 @@ async function pesquisarNovo(modulo, { buscar, extrair }) {
     ficha: r?.ficha ?? null, variantes: r?.variantes ?? [],
   })
   const itens = r?.itens ?? []
+  // Só o nome difere e a potência do projeto aparece uma única vez na ficha: já
+  // deixa os dados à vista, com o aviso do nome — sem obrigar a escolher de uma lista de um.
+  if (!r?.especificacoes && modulo.potencia_wp) {
+    const daPotencia = itens.filter((i) => Math.abs(Number(i.especificacoes?.potencia_wp) - modulo.potencia_wp) <= 0.5)
+    if (daPotencia.length === 1) {
+      const [i] = daPotencia
+      const lido = { ...r, modelo_ficha: i.modelo, fabricante_ficha: i.fabricante, especificacoes: i.especificacoes }
+      const ficha = montarFichaTexto({
+        fabricante: i.fabricante || modulo.fabricante, modelo: i.modelo, especificacoes: i.especificacoes, variantes: r.variantes,
+        fonte: { origem: r.origem, url: r.url, lido_em: new Date().toISOString() },
+      })
+      const p = propostaNova({ ...equipamento, especificacoes: i.especificacoes }, { fonte: { ...proposta.fonte, modelo_ficha: i.modelo, fabricante_ficha: i.fabricante }, ficha, variantes: r.variantes ?? [] })
+      const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
+      const motivos = motivosParaRevisar(modulo, lido, p, catalogo)
+      // O leitor não teve certeza do modelo: sempre confirma com o operador.
+      return { proposta: { ...p, alertas: motivos.length ? motivos : [`a ficha chama o modelo de "${i.modelo}"`] }, itens, semBusca: false, automatico: false }
+    }
+  }
   if (!r?.especificacoes) {
     const fora = potenciaForaDaFicha(modulo, itens)
     return {
@@ -415,6 +434,11 @@ async function fichaDosProjetos({ itens, arquivo = null, buffer = null, texto = 
       : { 'fonte.chave_projeto': modulo.chave, status: { $in: [...ABERTA, STATUS_PROPOSTA.REJEITADA, STATUS_PROPOSTA.APROVADA] } })
     if (naFila) continue
     const especificacoes = item.especificacoes || {}
+    if (!temDadoEletrico(especificacoes)) {
+      // Cartão vazio na fila não ajuda ninguém: diz a quem enviou.
+      if (enviada && itens.length === 1) throw new ErroSafira('EXTRACAO_VAZIA', `Li o nome (${item.modelo}), mas nenhum valor elétrico desta ficha. Tente de novo ou cadastre pela tela de módulos.`)
+      continue
+    }
     const ficha = montarFichaTexto({
       fabricante: item.fabricante || modulo.fabricante, modelo: item.modelo, especificacoes, variantes: itens.map((v) => v.modelo),
       fonte: { origem: enviada ? ORIGEM_DOCUMENTO.ENVIADO : origem, url, sha256, tamanho_bytes: buffer?.length ?? null, lido_em: new Date().toISOString() },

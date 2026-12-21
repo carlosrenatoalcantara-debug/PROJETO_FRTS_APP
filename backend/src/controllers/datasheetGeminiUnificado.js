@@ -5,6 +5,7 @@ import fs from 'fs'
 import path from 'path'
 
 // S2.6.3 — Cache semântico de datasheets
+import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import {
   computarHashPDF,
   consultarCache,
@@ -296,7 +297,8 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
   if (hashPdf && !forcarReprocessamento) {
     try {
       const cached = await consultarCache(hashPdf, VERSAO_PARSER)
-      if (cached) {
+      // Leitura guardada sem nenhum número (nome lido, tabela não): lê de novo.
+      if (cached && temDadoEletrico(cached.resultado_extraido)) {
         const fab    = cached.fabricante || '?'
         const mod    = cached.modelo     || '?'
         const hits   = cached.total_hits
@@ -418,7 +420,7 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
     }
 
     // ── STEP 4: Persiste no cache ─────────────────────────────────────────────
-    if (hashPdf && !dicas) {
+    if (hashPdf && !dicas && temDadoEletrico(dados)) {
       salvarCache(hashPdf, resultado, {
         arquivo_nome,
         versao_parser: VERSAO_PARSER,

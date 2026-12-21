@@ -49,6 +49,30 @@ export async function compactarPdf(pdfBuffer, { limiteBytes = LIMITE_PDF_IA_BYTE
   }
 }
 
+/**
+ * Páginas como imagem, mesmo em PDF pequeno: para ficha cujos rótulos são
+ * desenho (a camada de texto só tem os números soltos). null = não deu.
+ */
+export async function pdfComoImagem(pdfBuffer) {
+  let origem = null
+  try {
+    const mupdf = await import('mupdf')
+    origem = mupdf.Document.openDocument(pdfBuffer, 'application/pdf')
+    const n = origem.countPages()
+    if (n < 1 || n > MAX_PAGINAS) return null
+    for (const t of TENTATIVAS) {
+      const novo = _redesenhar(mupdf, origem, n, t)
+      if (novo.length <= LIMITE_PDF_IA_BYTES) return novo
+    }
+    return null
+  } catch (e) {
+    console.warn('[pdfComoImagem] falhou:', e?.message || e)
+    return null
+  } finally {
+    origem?.destroy?.()
+  }
+}
+
 function _redesenhar(mupdf, origem, paginas, { dpi, qualidade }) {
   const destino = new mupdf.PDFDocument()
   try {

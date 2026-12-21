@@ -11,7 +11,8 @@
 import { PDFParse } from 'pdf-parse'
 import { getOrchestrator } from '../ai/index.js'
 import { precisaOCR, extrairTextoOCR } from '../ai/ocr.js'
-import { compactarPdf } from '../ai/compactarPdf.js'
+import { compactarPdf, pdfComoImagem } from '../ai/compactarPdf.js'
+import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import { estadoDaLeitura, mensagemDoEstado, ESTADO_LEITURA } from '../dominio/leitura/estadoLeitura.js'
 import { dicasParaLeitura } from '../services/leitorAprendizado.js'
 
@@ -58,7 +59,13 @@ export async function extrairVariantesDoPdf(pdfBuffer, { tipoEsperado = 'inverso
   const orch = getOrchestrator()
   const pdfIA = await compactarPdf(pdfBuffer)
   const dicas = await dicasParaLeitura({ tipo: tipoEsperado, fabricante, ligado: comDicas, excluirModelo })
-  const r = await orch.extrairMulti({ pdfBuffer: pdfIA, textoOCR, tipoEsperado, origemTexto, semCache, dicas })
+  let r = await orch.extrairMulti({ pdfBuffer: pdfIA, textoOCR, tipoEsperado, origemTexto, semCache, dicas })
+  // A IA achou o modelo e nenhum número: rótulos desenhados. Mostra a página como imagem e lê de novo.
+  if (['modulo', 'inversor'].includes(tipoEsperado) && r.ok && r.provider !== 'internal' && !r.itens.some((i) => temDadoEletrico(i.especificacoes))) {
+    const imagem = await pdfComoImagem(pdfBuffer)
+    const r2 = imagem ? await orch.extrairMulti({ pdfBuffer: imagem, textoOCR, tipoEsperado, origemTexto, semCache, dicas }) : null
+    if (r2?.itens?.some((i) => temDadoEletrico(i.especificacoes))) r = { ...r2, relido_como_imagem: true }
+  }
   if (dicas) r.dicas_usadas = true
   // Estado honesto da leitura (cota ≠ ilegível ≠ sem modelos) — vai junto do resultado.
   r.estado = estadoDaLeitura(r, textoOCR)

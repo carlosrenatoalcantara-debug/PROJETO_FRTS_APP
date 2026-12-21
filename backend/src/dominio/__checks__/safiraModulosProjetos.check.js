@@ -14,6 +14,7 @@ import { SafiraProposta, SafiraExecucao, STATUS_PROPOSTA } from '../../models/Sa
 import { Equipamento } from '../../models/Equipamento.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { iniciarRodada, listarPropostas, propostasPorFicha, escolherModelo, aprovarProposta, POR_AUTOMATICO } from '../../services/safiraService.js'
+import { temDadoEletrico } from '../leitura/leituraVazia.js'
 import { ErroFicha } from '../../services/fichaFabricanteService.js'
 
 let falhas = 0
@@ -120,7 +121,7 @@ try {
 
   // ── a ficha é da família e o leitor não sabe qual (casos reais de 21/12) ───
   const linha = (modelo, wp) => ({ modelo, fabricante: 'Znshine', especificacoes: { ...esp, potencia_wp: wp, imp: wp / 42.7 } })
-  const itensZn = [linha('ZXM7-SHLD144 Series 550W', 550), linha('ZXM7-SHLD144 Series 555W', 555)]
+  const itensZn = [linha('ZXM7-SHLD144 Series 550W', 550), linha('ZXM7-SHLD144 Series 555W', 555), linha('ZXM7-SHLD108 Series 555W', 555)]
   ok(/530 a 550 W e não traz 575 W/.test(potenciaForaDaFicha({ potencia_wp: 575 }, [linha('H 530W', 530), linha('H 550W', 550)])), 'potência fora da ficha: diz a faixa')
   ok(potenciaForaDaFicha({ potencia_wp: 555 }, itensZn) === null, 'potência presente: operador escolhe')
   await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({}); await ProjetoFV.collection.deleteMany({})
@@ -141,7 +142,7 @@ try {
   const lz = await listarPropostas()
   ok(lz.find((p) => p.modelo === 'HY-M10/144H 575W').status === 'sem_ficha', '575 W fora da ficha: não pede escolha impossível')
   const pz = lz.find((p) => p.modelo === 'ZXM7-SHLDD144-555/M')
-  ok(pz.status === 'escolher_modelo' && pz.fonte.opcoes.length === 2 && !pz.fonte.opcoes[0].especificacoes, 'dúvida de nome: a tela recebe as opções')
+  ok(pz.status === 'escolher_modelo' && pz.fonte.opcoes.length === 3 && !pz.fonte.opcoes[0].especificacoes, 'dúvida de nome: a tela recebe as opções')
   await escolherModelo(pz._id, 'ZXM7-SHLD144 Series 555W')
   const pz2 = await SafiraProposta.findById(pz._id).lean()
   ok(pz2.status === 'pendente' && pz2.modelo === 'ZXM7-SHLDD144-555/M' && pz2.alertas.some((a) => /Confira o nome/.test(a)) && !pz2.fonte.opcoes, 'escolhido: vira pendente com o nome do projeto e o aviso')
@@ -157,6 +158,26 @@ try {
   ok(recusa === 'JA_DECIDIDA', 'não escolhe duas vezes')
   await ProjetoFV.collection.deleteMany({})
   for (const [n, m, k] of [['A', 'OSDA', 'ODA575-36V-MH'], ['D', 'HELIUS', 'HMF144T10-570HL'], ['E', 'SUNOVA', 'SS-555-72MDH']]) await inserir(n, painel(m, k))
+
+  // ── só o nome difere e a potência é única: dados à vista, com o aviso ─────
+  await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({}); const guardados = await ProjetoFV.collection.find().toArray()
+  await ProjetoFV.collection.deleteMany({}); await inserir('Z', painel('ZNSHINE', 'ZXM7-SHLDD144-555/M'))
+  const u = await iniciarRodada({ gatilho: 'manual', deps: { extrair: async () => ({}), intervaloMs: 0, buscarFicha: async () => ({ origem: 'busca_web', url: 'https://exemplo.test/z.pdf', variantes: [], itens: itensZn.slice(0, 2), especificacoes: null }) } })
+  for (let i = 0; i < 100 && (await SafiraExecucao.findById(u.rodada._id).lean()).status === 'rodando'; i++) await new Promise((f) => setTimeout(f, 50))
+  const [pu] = await listarPropostas()
+  ok(pu.status === 'pendente' && pu.campos.find((c) => c.key === 'potencia_wp').proposto === 555 && /SHLD144/.test(pu.alertas.join()) && await Equipamento.countDocuments() === 0, 'ZNShine 555: mostra os dados e avisa do nome, sem cadastrar sozinha')
+  let vazia = null
+  try { await enviar([{ tipo: 'modulo', modelo: 'ZXM7-SHLDD144-555/M', especificacoes: { dimensoes: '2278x1134x30' } }]) } catch (e) { vazia = e.codigo }
+  ok(vazia === null || vazia === 'EXTRACAO_VAZIA', 'ficha sem números não vira cartão vazio')
+  ok(await SafiraProposta.countDocuments() === 1, 'nenhum cartão vazio criado')
+  await ProjetoFV.collection.deleteMany({}); await ProjetoFV.collection.insertMany(guardados)
+  const f695 = [{ modelo: 'RSM132-8-695', fabricante: 'Risen', potencia_wp: 695, chave: 'x' }]
+  ok(moduloDaFicha({ modelo: 'RSM132-8-695BNDG', especificacoes: { potencia_wp: 695 } }, f695) === f695[0], 'nome contido e mesma potência: candidato')
+  ok(motivosParaRevisar(f695[0], { modelo_ficha: 'RSM132-8-695BNDG', fabricante_ficha: 'Risen', especificacoes: { ...esp, potencia_wp: 695, imp: 695 / 42.7, isc: 17.2 } }, { tipo: 'modulo', campos: [] }).length === 1, '… mas nunca cadastra sozinha')
+  ok(moduloDaFicha({ modelo: 'ZXM7-UPLDD144 Series 595W', especificacoes: { potencia_wp: 595 } }, [{ modelo: 'ZXM7-UPLDD144-595', potencia_wp: 595 }]) !== null, '"Series" no nome não atrapalha')
+  ok(temDadoEletrico({ dados: { variantes: [{ voc_v: '50.5' }] } }) && !temDadoEletrico({ dados: { modelo: 'ODA575', variantes: [{ modelo: 'ODA575', dimensoes: '2278x1134' }] } }), 'leitura só com o nome é reconhecida como vazia')
+  const { pdfComoImagem } = await import('../../ai/compactarPdf.js')
+  ok(await pdfComoImagem(Buffer.from('nada')) === null, 'PDF inválido: não derruba a leitura')
 
   // Busca fora do ar: para na primeira falha.
   await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({})

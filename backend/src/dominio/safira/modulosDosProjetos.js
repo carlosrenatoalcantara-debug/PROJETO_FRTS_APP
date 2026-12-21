@@ -39,8 +39,8 @@ export function potenciaDoItem(item, modelo) {
   return achados.size === 1 ? [...achados][0] : null
 }
 
-/** "…-585W" e "…-585" são o mesmo modelo. */
-export const chaveDoModulo = (modelo) => chaveModelo(modelo).replace(/(\d{3})WP?$/, '$1')
+/** "…-585W", "…-585" e "… Series 585W" são o mesmo modelo. */
+export const chaveDoModulo = (modelo) => chaveModelo(String(modelo ?? '').replace(/\bs[ée]ries?\b/gi, ' ')).replace(/(\d{3})WP?$/, '$1')
 
 function fabricanteDoItem(item, modelo) {
   if (!fabricanteAusente(item?.fabricante)) return String(item.fabricante).trim()
@@ -118,9 +118,18 @@ const nomeSemPotencia = (nome, potencia) => { const k = chaveDoModulo(nome); ret
 export function moduloDaFicha(item, faltando = []) {
   const wp = num(item?.especificacoes?.potencia_wp)
   if (!chaveDoModulo(item?.modelo)) return null
-  return faltando.find((m) => (m.potencia_wp === null || wp === null || Math.abs(wp - m.potencia_wp) <= 0.5)
+  const exato = faltando.find((m) => (m.potencia_wp === null || wp === null || Math.abs(wp - m.potencia_wp) <= 0.5)
     && String(item.modelo).split(/\s+\/\s+/).some((n) => nomeSemPotencia(n, m.potencia_wp) === nomeSemPotencia(m.modelo, m.potencia_wp)
-      && (wp !== null || chaveDoModulo(n) === chaveDoModulo(m.modelo)))) ?? null
+      && (wp !== null || chaveDoModulo(n) === chaveDoModulo(m.modelo))))
+  if (exato || wp === null) return exato ?? null
+  // Mesma potência e um nome contido no outro ("HMF132T12R" × "HMF132T12R-600HL",
+  // "RSM132-8-695" × "RSM132-8-695BNDG"): candidato único vai para a fila com o aviso do nome.
+  const parecidos = faltando.filter((m) => {
+    if (m.potencia_wp === null || Math.abs(wp - m.potencia_wp) > 0.5) return false
+    const [a, b] = [nomeSemPotencia(item.modelo, m.potencia_wp), nomeSemPotencia(m.modelo, m.potencia_wp)]
+    return Math.min(a.length, b.length) >= 7 && (a.includes(b) || b.includes(a))
+  })
+  return parecidos.length === 1 ? parecidos[0] : null
 }
 
 /**
