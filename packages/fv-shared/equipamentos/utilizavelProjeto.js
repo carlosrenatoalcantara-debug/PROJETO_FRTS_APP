@@ -64,6 +64,17 @@ const INVERSOR_STRING = [
   ['corrente_max_por_mppt', (e) => pick(e, ['corrente_max_por_mppt', 'corrente_max_mppt', 'ipv_max'])],
 ]
 
+/**
+ * Inversor que só trabalha com otimizadores (SolarEdge, 2026-12-21): a tensão da
+ * string é fixada pelo próprio inversor, e a ficha não traz janela MPPT. Exigi-la
+ * escondia o equipamento do seletor por um dado que não existe.
+ */
+const INVERSOR_OTIMIZADOR = [
+  INVERSOR_COMUM[0],
+  INVERSOR_STRING[0],
+  ['corrente_max_entrada', (e) => pick(e, ['corrente_max_entrada', 'corrente_max_por_mppt', 'corrente_max_mppt', 'ipv_max'])],
+]
+
 const REGRAS = {
   modulo: [
     ['potencia_wp', (e) => pick(e, CAMPOS_MODULO.potencia_w)],
@@ -84,6 +95,7 @@ function regrasDoInversor(especificacoes, contexto) {
   const topologia = classificarTopologiaInversor(especificacoes || {}, contexto || {})
   // MICRO tem motor próprio e matriz própria — a de string não se aplica.
   if (topologia === TOPOLOGIA.MICRO) return INVERSOR_COMUM
+  if (topologia === TOPOLOGIA.OTIMIZADOR) return INVERSOR_OTIMIZADOR
   return [...INVERSOR_COMUM, ...INVERSOR_STRING]
 }
 

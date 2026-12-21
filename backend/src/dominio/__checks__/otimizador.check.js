@@ -11,6 +11,7 @@ import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { composicaoDoProjeto } from '../../services/arranjosService.js'
 import { arranjoDaOpcao } from '../proposta/arranjoDaOpcao.js'
 import { montarDocumentoProposta } from '../proposta/documentoProposta.js'
+import { avaliarUtilizavel } from '@fortesolar/fv-shared/utilizavel-projeto'
 import { Equipamento } from '../../models/Equipamento.js'
 
 let falhas = 0
@@ -58,6 +59,14 @@ ok(kit.otimizadores === '20 × SolarEdge P1100 · 1 para cada 2 módulos', `prop
 const doc = new ProjetoFV({ nome: 'X', arranjos: comOt.arranjos })
 ok(doc.toObject().arranjos[0].otimizadores[0].quantidade === 20, 'o schema guarda o campo')
 ok(new ProjetoFV({ nome: 'X', arranjos: projeto(st, 'string').arranjos }).toObject().arranjos[0].otimizadores === undefined, 'projeto sem otimizador não ganha campo')
+
+// ── Seletor: inversor com otimizador não precisa de janela MPPT ──────────────
+const seCat = { potencia_kw: 26.4, tensao_max_entrada: 900, corrente_max_entrada: 40, n_mppts: 1 }
+const ctx = { fabricante: 'SolarEdge', modelo: 'SE27.6K' }
+ok(avaliarUtilizavel('inversor', seCat, ctx).utilizavel, 'SolarEdge sem janela MPPT aparece no seletor')
+ok(avaliarUtilizavel('inversor', { ...seCat, tensao_max_entrada: null }, ctx).faltando.includes('tensao_max_entrada'), 'sem tensão máxima continua bloqueado')
+ok(avaliarUtilizavel('inversor', { potencia_kw: 25 }, ctx).faltando.includes('corrente_max_entrada'), 'sem corrente continua bloqueado')
+ok(!avaliarUtilizavel('inversor', seCat, { fabricante: 'Growatt', modelo: 'MID 25KTL3-X' }).utilizavel, 'string comum segue exigindo a janela MPPT')
 
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
 console.log('otimizador: ok')
