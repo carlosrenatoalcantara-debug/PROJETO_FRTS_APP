@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { sugerirDistribuicaoStrings } from '@fortesolar/fv-shared/engenharia/distribuicao-strings'
-import { limitesPorMppt, mpptsDesiguais } from '@fortesolar/fv-shared/inversores'
+import { limitesPorMppt, mpptsDesiguais, sincronizarGruposMppt } from '@fortesolar/fv-shared/inversores'
 import { inversorDoMppt } from '../paginas/etapas/EtapaMppt.jsx'
 import { limitesMpptDoInversor } from '../catalogo'
 
@@ -87,5 +87,50 @@ describe('distribuição com MPPTs diferentes', () => {
     const r = sugerirDistribuicaoStrings({ totalModulos: 20, inversor: { ...base, numero_mppt: 2, entradas_por_mppt: 1, corrente_max_por_mppt: 16, corrente_isc_max: 20 }, modulo, clima })
     expect(r.status).toBe('preliminar')
     expect(r.resumo.total_strings).toBe(2)
+  })
+})
+
+describe('2026-12-19 · 18 A e 24 A: nem por baixo nem por cima', () => {
+  const STR = { subtipo: 'string' }
+  const esp = () => sincronizarGruposMppt({ tipo_topologia: 'STRING', grupos_mppt: [
+    { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 18, isc_max_mppt: 22 },
+    { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 24, isc_max_mppt: 30 }] }, STR).especificacoes
+  const correntes = (e) => limitesPorMppt(e).map((l) => l.corrente_max)
+
+  it('gravar um valor no campo único não iguala os MPPTs; o campo volta ao resumo', () => {
+    for (const valor of [24, 18, 32]) {
+      const r = sincronizarGruposMppt({ ...esp(), corrente_max_por_mppt: valor }, STR)
+      expect(correntes(r.especificacoes)).toEqual([18, 24])
+      expect(r.especificacoes.corrente_max_por_mppt).toBe(24)
+      if (valor !== 24) expect(r.avisos.join(' ')).toMatch(/não altera os grupos/)   // 24 já era o resumo
+      expect(sincronizarGruposMppt(r.especificacoes, STR).acao).toBe('nada')
+    }
+  })
+  it('lista por MPPT no campo único é aceita (diz o valor de cada um)', () => {
+    const r = sincronizarGruposMppt({ ...esp(), corrente_max_por_mppt: '20/26' }, STR)
+    expect(correntes(r.especificacoes)).toEqual([20, 26])
+  })
+  it('MPPTs iguais: o campo único continua mandando', () => {
+    const igual = sincronizarGruposMppt({ tipo_topologia: 'STRING', n_mppts: 2, entradas_por_mppt: [1, 1], corrente_max_por_mppt: 16, corrente_isc_max: 20 }, STR).especificacoes
+    expect(correntes(sincronizarGruposMppt({ ...igual, corrente_max_por_mppt: 20 }, STR).especificacoes)).toEqual([20, 20])
+  })
+  it('texto "24A/18A" com os grupos sabendo os valores vira número, sem mexer nos grupos', () => {
+    const r = sincronizarGruposMppt({ ...esp(), corrente_max_por_mppt: '24A/18A', grupos_mppt_meta: { ...esp().grupos_mppt_meta, assinatura_legado: JSON.stringify([2, [1, 1], [24, 18], [30]]) } }, STR)
+    expect(r.especificacoes.corrente_max_por_mppt).toBe(24)
+    expect(correntes(r.especificacoes)).toEqual([18, 24])
+  })
+  it('só um MPPT conhecido: o campo único corrige esse e não preenche a lacuna', () => {
+    const e = sincronizarGruposMppt({ tipo_topologia: 'STRING', grupos_mppt: [
+      { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 24, isc_max_mppt: 30 },
+      { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: null, isc_max_mppt: null }] }, STR).especificacoes
+    const r = sincronizarGruposMppt({ ...e, corrente_max_por_mppt: 26 }, STR).especificacoes
+    expect(r.grupos_mppt.map((g) => g.corrente_max_mppt)).toEqual([26, null])
+  })
+  it('lacuna usa o menor conhecido', () => {
+    const l = limitesPorMppt({ grupos_mppt: [
+      { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 24, isc_max_mppt: 30 },
+      { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 18, isc_max_mppt: 22 },
+      { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: null, isc_max_mppt: null }] })
+    expect(l[2]).toMatchObject({ corrente_max: 18, isc_max: 22, corrente_herdada: true })
   })
 })

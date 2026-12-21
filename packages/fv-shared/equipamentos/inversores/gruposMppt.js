@@ -273,26 +273,31 @@ export function gruposDeMpptsDetalhe(lista, nMppts = null) {
 /**
  * Limites de CADA MPPT (1 linha por MPPT, na ordem) para a conferência elétrica.
  *
- * Corrente/Isc que o grupo não declara caem no valor do inversor (o maior, que
- * é o que se conferia antes) e saem marcados `*_herdada: true` — conferir contra
- * o do MPPT maior não é mais permissivo que hoje, e a tela avisa a lacuna.
+ * Corrente/Isc que o grupo não declara caem no MENOR valor conhecido do inversor
+ * e saem marcados `*_herdada: true`, para a tela avisar a lacuna.
  *
  * Sem grupos válidos → null (quem chama segue no modelo de MPPTs iguais).
  */
 export function limitesPorMppt(esp = {}) {
   const v = Array.isArray(esp?.grupos_mppt) ? validarGruposMppt(esp.grupos_mppt) : null
   if (!v?.ok) return null
-  const lc = listaCorrentes(valorCampo(esp, 'corrente_max_por_mppt'))
-  const li = listaCorrentes(valorCampo(esp, 'corrente_isc_max'))
-  const tetoC = lc.length ? Math.max(...lc) : null
-  const tetoI = li.length ? Math.max(...li) : null
-  return mpptsDosGrupos(v.grupos).map((l, i) => ({
+  const linhas = mpptsDosGrupos(v.grupos)
+  // Lacuna: o MENOR valor conhecido do inversor (nunca por cima havendo dois). Se só um é
+  // conhecido, é o que há — sai marcado como herdado para a tela avisar.
+  const menor = (k, campo) => {
+    const dosGrupos = linhas.map((l) => l[k]).filter((x) => x != null)
+    const lista = dosGrupos.length ? dosGrupos : listaCorrentes(valorCampo(esp, campo))
+    return lista.length ? Math.min(...lista) : null
+  }
+  const pisoC = menor('corrente_max', 'corrente_max_por_mppt')
+  const pisoI = menor('isc_max', 'corrente_isc_max')
+  return linhas.map((l, i) => ({
     mppt: i + 1,
     strings: l.strings,
-    corrente_max: l.corrente_max ?? tetoC,
-    isc_max: l.isc_max ?? tetoI,
-    corrente_herdada: l.corrente_max == null && tetoC != null,
-    isc_herdada: l.isc_max == null && tetoI != null,
+    corrente_max: l.corrente_max ?? pisoC,
+    isc_max: l.isc_max ?? pisoI,
+    corrente_herdada: l.corrente_max == null && pisoC != null,
+    isc_herdada: l.isc_max == null && pisoI != null,
   }))
 }
 
@@ -422,11 +427,73 @@ export function sincronizarGruposMppt(esp = {}, ctx = {}) {
   if (legadoMudou) {
     const r = gruposDoLegado(base)
     if (!r.grupos) return fim(ACAO_SINCRONIA.SEM_DADOS, {}, r.avisos, r.lacunas)
-    const grupos = _preservarCorrentes(r.grupos, v.grupos, base)
-    return fim(ACAO_SINCRONIA.GRUPOS_RECONSTRUIDOS, { grupos_mppt: grupos, grupos_mppt_meta: novaMeta(grupos, meta?.origem || 'legado', sigL) }, r.avisos, r.lacunas)
+    const { grupos, mantidos } = _naoNivelar(_preservarCorrentes(r.grupos, v.grupos, base), v.grupos, base)
+    // Campo único que os grupos não aceitaram volta a ser o resumo deles.
+    const resumo = _resumoDosGrupos(base, grupos, mantidos)
+    const meta2 = novaMeta(grupos, meta?.origem || 'legado', assinaturaLegado({ ...base, ...resumo }))
+    const avisos = mantidos.length
+      ? [...r.avisos, 'MPPTs com limites diferentes: um valor único não altera os grupos. Para mudar a corrente, edite "MPPTs (grupos)".']
+      : r.avisos
+    return fim(ACAO_SINCRONIA.GRUPOS_RECONSTRUIDOS, { ...resumo, grupos_mppt: grupos, grupos_mppt_meta: meta2 }, avisos, r.lacunas)
+  }
+
+  // Corrente escrita como texto ("32A/18A") com os grupos já sabendo os valores: o campo único vira número.
+  const resumo = _resumoDosGrupos(base, v.grupos)
+  if (Object.keys(resumo).length) {
+    return fim(ACAO_SINCRONIA.LEGADO_ATUALIZADO, {
+      ...resumo, grupos_mppt_meta: novaMeta(v.grupos, meta?.origem || 'legado', assinaturaLegado({ ...base, ...resumo })),
+    })
   }
 
   return fim(ACAO_SINCRONIA.NADA)
+}
+
+/** Campos de corrente: campo único do cadastro × campo do grupo. */
+const _CORRENTES = Object.freeze([['corrente_max_por_mppt', 'corrente_max'], ['corrente_isc_max', 'isc_max']])
+
+/**
+ * MPPTs com limites diferentes não são nivelados por UM valor no campo único
+ * (2026-12-19): o de 18 A passaria a aceitar os 24 A do outro. Mantém o valor de
+ * cada MPPT (mesmo nº de MPPTs). Lista ("24/18") diz o de cada um e é aceita.
+ */
+function _naoNivelar(novos, antigos, esp) {
+  const ln = mpptsDosGrupos(novos)
+  const la = mpptsDosGrupos(antigos)
+  const mantidos = []
+  if (ln.length !== la.length) return { grupos: novos, mantidos }
+  for (const [campo, k] of _CORRENTES) {
+    const lista = listaCorrentes(valorCampo(esp, campo))
+    if (lista.length !== 1) continue
+    const conhecidos = new Set(la.map((l) => l[k]).filter((x) => x != null))
+    if (conhecidos.size >= 2) {
+      ln.forEach((l, i) => { l[k] = la[i][k] })
+      mantidos.push(campo)
+    } else if (conhecidos.size === 1 && la.some((l) => l[k] == null)) {
+      // Só um valor conhecido: corrige quem já o tinha; a lacuna continua lacuna.
+      ln.forEach((l, i) => { l[k] = la[i][k] == null ? null : lista[0] })
+    }
+  }
+  return { grupos: gruposDosMppts(ln), mantidos }
+}
+
+/**
+ * Campo único reescrito a partir dos grupos: quando foi recusado (`forcar`) ou
+ * quando é texto cujos valores os grupos já contêm (nada se perde).
+ */
+function _resumoDosGrupos(base, grupos, forcar = []) {
+  const d = camposDosGrupos(grupos)
+  const linhas = mpptsDosGrupos(grupos)
+  const out = {}
+  for (const [campo, k] of _CORRENTES) {
+    const chave = _chave(base, campo, campo)
+    const bruto = base[chave]
+    if (d[campo] === null) continue
+    if (forcar.includes(campo)) { out[chave] = d[campo]; continue }
+    if (typeof bruto !== 'string') continue
+    const lista = listaCorrentes(bruto)
+    if (lista.length && lista.every((x) => linhas.some((l) => l[k] === x))) out[chave] = d[campo]
+  }
+  return out
 }
 
 export default {

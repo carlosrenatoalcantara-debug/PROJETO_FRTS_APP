@@ -89,11 +89,11 @@ ok(s3.acao === ACAO_SINCRONIA.LEGADO_ATUALIZADO, 'grupos editados → reescreve 
 ok(s3.especificacoes.corrente_max_por_mppt === 30 && s3.especificacoes.n_mppts === 2 && igual(s3.especificacoes.entradas_por_mppt, [2, 1]), 'antigos coerentes com os grupos (maior)')
 ok(sincronizarGruposMppt(s3.especificacoes, STR).acao === ACAO_SINCRONIA.NADA, 'estável depois de reescrever')
 
-// usuário edita um campo antigo no modal (ex.: corrente máx. corrigida para 32)
+// campo único editado com MPPTs diferentes (30 e 15): não altera os grupos (decisão de 19/12/2026)
 const s4 = sincronizarGruposMppt({ ...s3.especificacoes, corrente_max_por_mppt: 32 }, STR)
 ok(s4.acao === ACAO_SINCRONIA.GRUPOS_RECONSTRUIDOS, 'campo antigo editado → reconstrói grupos')
 const l4 = mpptsDosGrupos(s4.especificacoes.grupos_mppt)
-ok(l4[0].corrente_max === 32 && l4[1].corrente_max === 15, 'reconstrução preserva a corrente do MPPT menor já informada')
+ok(l4[0].corrente_max === 30 && l4[1].corrente_max === 15 && s4.especificacoes.corrente_max_por_mppt === 30, 'valor único não altera MPPTs diferentes; o campo volta ao resumo (30)')
 ok(sincronizarGruposMppt(s4.especificacoes, STR).acao === ACAO_SINCRONIA.NADA, 'estável depois de reconstruir')
 
 // estrutura mudou (agora 3 MPPT) → não herda correntes antigas por posição
@@ -130,6 +130,18 @@ ok(igual(gruposDeMpptsDetalhe([{ strings: 2, corrente_max_a: 25, isc_max_a: 32 }
 ok(gruposDeMpptsDetalhe([{ strings: 2, corrente_max_a: 16 }, { strings: 2, corrente_max_a: 16 }, { strings: 2, corrente_max_a: 16 }], 3)?.length === 1, 'MPPTs iguais juntam num grupo')
 ok(gruposDeMpptsDetalhe([{ strings: 2 }, { strings: 1 }], 3) === null, 'tamanho ≠ nº de MPPT → descartado')
 ok(gruposDeMpptsDetalhe([{ strings: 0 }], 1) === null && gruposDeMpptsDetalhe(null) === null, 'lixo → descartado')
+
+// 2026-12-19: texto em campo numérico é apontado; 32 num campo único não nivela 32/18.
+{
+  const { valoresSuspeitos } = await import('../safira/safira.js')
+  const sus = valoresSuspeitos({ tipo: 'inversor', especificacoes: { potencia_kw: 8, corrente_max_por_mppt: '32A/18A' } })
+  ok(sus.some((x) => x.campo === 'corrente_max_por_mppt' && /texto/.test(x.motivo)), 'Safira aponta "32A/18A" como texto que o cálculo não lê')
+  ok(!valoresSuspeitos({ tipo: 'inversor', especificacoes: { potencia_kw: '8', corrente_max_por_mppt: '18,5' } }).some((x) => /texto/.test(x.motivo)), 'número limpo em texto não é apontado')
+  const dois = sincronizarGruposMppt({ tipo_topologia: 'STRING', grupos_mppt: [
+    { mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 32, isc_max_mppt: 40 }, { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 18, isc_max_mppt: 23 }] }, STR).especificacoes
+  const r = sincronizarGruposMppt({ ...dois, corrente_max_por_mppt: 24 }, STR)
+  ok(r.especificacoes.grupos_mppt.map((g) => g.corrente_max_mppt).join() === '32,18' && r.especificacoes.corrente_max_por_mppt === 32, 'valor único não altera MPPTs diferentes')
+}
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodas as verificações passaram.')
 process.exit(falhas ? 1 : 0)

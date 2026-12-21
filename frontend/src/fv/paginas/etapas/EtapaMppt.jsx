@@ -59,7 +59,7 @@ const CODIGOS_POR_MPPT = new Set([
 
 /**
  * Limites do inversor para UM MPPT: com grupos no catálogo, a corrente e o Isc
- * desse MPPT (2026-12-14). Lacuna do grupo cai no valor do inversor e vira aviso.
+ * desse MPPT (2026-12-14). Lacuna do grupo cai no menor valor conhecido e vira aviso.
  */
 export function inversorDoMppt(eletricoInv, limites, i) {
   const lim = limites?.[i]
@@ -68,7 +68,7 @@ export function inversorDoMppt(eletricoInv, limites, i) {
   const faltam = [lim.corrente_herdada ? `corrente máx. (usado ${lim.corrente_max} A)` : null, lim.isc_herdada ? `Isc máx. (usado ${lim.isc_max} A)` : null].filter(Boolean)
   const aviso = faltam.length ? {
     codigo: 'LIMITE_MPPT_HERDADO', severidade: 'recomendacao', nivel: 'atencao',
-    mensagem: `O catálogo não declara ${faltam.join(' e ')} do MPPT ${i + 1}: conferido contra o valor do maior MPPT. Confira na ficha do fabricante.`,
+    mensagem: `O catálogo não declara ${faltam.join(' e ')} do MPPT ${i + 1}: conferido contra o menor valor conhecido do inversor, que pode não ser o deste MPPT (se só o do maior for conhecido, pode estar acima do real). Preencha pela ficha do fabricante.`,
   } : null
   return { inversor, aviso }
 }
