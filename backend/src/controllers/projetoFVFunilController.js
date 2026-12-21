@@ -93,12 +93,10 @@ async function buscarCandidatosCliente(faturaDados) {
   const nome = faturaDados.nome?.trim()
 
   const ors = []
-  if (cpf) {
-    // Como o CPF no banco pode estar formatado, fazemos regex tolerante
-    const cpfRegex = cpf.split('').join('\\D?')
-    ors.push({ cpf_cnpj: { $regex: cpfRegex } })
-  }
-  if (email) ors.push({ email: new RegExp(`^${email}$`, 'i') })
+  // LGPD Fase 2: CPF e e-mail são cifrados — a busca é por igualdade no índice
+  // cego, que já ignora pontuação do CPF e maiúsculas do e-mail.
+  if (cpf) ors.push({ cpf_cnpj: cpf })
+  if (email) ors.push({ email })
   if (nome && nome.length >= 4) {
     // Busca por nome parcial (primeiros 2 nomes)
     const partes = nome.split(/\s+/).slice(0, 2).join(' ')
