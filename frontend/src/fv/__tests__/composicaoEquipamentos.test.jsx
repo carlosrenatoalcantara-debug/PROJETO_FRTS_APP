@@ -268,9 +268,15 @@ describe('FV-UX-029 · a tela compõe', () => {
   it('17 · divergência com o dimensionamento é informada', async () => {
     await montar()
     addModulo('m1', 26)
-    expect(document.body.textContent).toContain('diferença de +2')
+    expect(document.body.textContent).toContain('2 módulo(s) a mais que o previsto')
     fireEvent.change(screen.getByLabelText('Quantidade do módulo 1'), { target: { value: '24' } })
-    expect(document.body.textContent).toContain('composição confere')
+    expect(document.body.textContent).toContain('quantidade confere')
+  })
+
+  it('17b · sem módulo escolhido não acusa diferença', async () => {
+    await montar()
+    expect(screen.getByTestId('totais-composicao').textContent).toContain('escolha os módulos')
+    expect(screen.getByTestId('totais-composicao').textContent).not.toContain('a menos')
   })
 
   it('18 · item sem potência no catálogo vira lacuna declarada', async () => {

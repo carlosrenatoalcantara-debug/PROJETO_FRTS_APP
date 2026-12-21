@@ -669,58 +669,57 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </fieldset>
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 text-sm lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
-        {[
-          ['Módulos na composição', `${totalModulos(atual)} un.`],
-          ['Potência CC', kwp === null ? '—' : `${kwp} kWp`],
-          ['Inversores', `${totalInversores(atual)} un.`],
-          ['Potência CA instalada', kwCa === null ? '—' : `${kwCa} kW`],
-        ].map(([k, v]) => (
-          <div key={k} className="bg-white px-3 py-2">
-            <dt className="text-xs text-slate-500">{k}</dt>
-            <dd className="text-slate-900">{v}</dd>
+      {/* Três linhas (2026-12-20): o que foi montado; o que era necessário; e, só
+          quando a quantidade diverge, um aviso curto. A necessidade vem do
+          Dimensionamento (FV-DOM-052); a diferença é DERIVADA, nunca persistida (INV-58). */}
+      <div data-testid="totais-composicao" className="mt-6 overflow-hidden rounded border border-slate-200 bg-white text-sm">
+        <dl className="grid grid-cols-2 sm:grid-cols-4">
+          {[
+            ['Módulos', `${totalModulos(atual)} un.`],
+            ['Potência CC', kwp === null ? '—' : `${kwp} kWp`],
+            ['Inversores', `${totalInversores(atual)} un.`],
+            ['Potência CA', kwCa === null ? '—' : `${kwCa} kW`],
+          ].map(([k, v]) => (
+            <div key={k} className="px-3 py-1.5">
+              <dt className="text-xs text-slate-500">{k}</dt>
+              <dd className="text-slate-900">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <dl className="grid grid-cols-3 border-t border-slate-200">
+          <div className="px-3 py-1.5">
+            <dt className="text-xs text-slate-500">Necessidade</dt>
+            <dd className={necessidadeKwp === null ? 'text-amber-700' : 'text-slate-900'}>
+              {necessidadeKwp === null ? 'não calculada' : `${necessidadeKwp} kWp`}
+            </dd>
           </div>
-        ))}
-        {/* Sprint B: a necessidade calculada pelo Dimensionamento chega aqui, ao
-            lado do que a composição de fato compra. Duas fontes canônicas
-            (FV-DOM-052); a diferença é DERIVADA, nunca persistida (INV-58). */}
-        <div className="col-span-2 bg-white px-3 py-2">
-          <dt className="text-xs text-slate-500">Necessidade (dimensionamento)</dt>
-          <dd className={necessidadeKwp === null ? 'text-amber-700' : 'text-slate-900'}>
-            {necessidadeKwp === null
-              ? 'não calculada — etapa Dimensionamento'
-              : <>
-                  {necessidadeKwp} kWp
-                  {kwp !== null && (
-                    <span className={`ml-2 text-xs ${kwp >= necessidadeKwp ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {kwp >= necessidadeKwp
-                        ? `composição atende (+${(kwp - necessidadeKwp).toFixed(2)} kWp)`
-                        : `faltam ${(necessidadeKwp - kwp).toFixed(2)} kWp`}
-                    </span>
-                  )}
-                </>}
-          </dd>
-        </div>
-        <div className="col-span-2 bg-white px-3 py-2">
-          <dt className="text-xs text-slate-500">Quantidade mínima prevista</dt>
-          <dd className={coerencia.diferenca === null ? 'text-amber-700'
-            : coerencia.diferenca === 0 ? 'text-emerald-700' : 'text-slate-600'}>
-            {coerencia.previsto === null
-              ? 'não informada — etapa Dimensionamento'
-              : coerencia.diferenca === 0
-                ? `${coerencia.previsto} un. — composição confere`
-                : `${coerencia.previsto} un. — diferença de ${coerencia.diferenca > 0 ? '+' : ''}${coerencia.diferenca}`}
-            {coerencia.diferenca !== null && coerencia.diferenca !== 0 && (
-              <details className="text-xs text-slate-500">
-                <summary className="cursor-pointer text-slate-500 hover:text-slate-800">por quê?</summary>
-                Diferença esperada quando o Dimensionamento rodou antes de haver
-                módulo escolhido — ele usa 550 W de referência. Recalcule o
-                Dimensionamento para obter a quantidade do módulo desta composição.
-              </details>
-            )}
-          </dd>
-        </div>
-      </dl>
+          <div className="px-3 py-1.5">
+            <dt className="text-xs text-slate-500">Módulos previstos</dt>
+            <dd className={coerencia.previsto === null ? 'text-amber-700' : 'text-slate-900'}>
+              {coerencia.previsto === null ? 'não informado' : `${coerencia.previsto} un.`}
+            </dd>
+          </div>
+          <div className="px-3 py-1.5">
+            <dt className="text-xs text-slate-500">Situação</dt>
+            <dd className={totalModulos(atual) === 0 || kwp === null || necessidadeKwp === null ? 'text-slate-500'
+              : kwp >= necessidadeKwp ? 'text-emerald-700' : 'text-amber-700'}>
+              {totalModulos(atual) === 0 ? 'escolha os módulos'
+                : kwp === null || necessidadeKwp === null ? (coerencia.diferenca === 0 ? 'quantidade confere' : '—')
+                  : kwp >= necessidadeKwp ? `atende (+${(kwp - necessidadeKwp).toFixed(2)} kWp)`
+                    : `faltam ${(necessidadeKwp - kwp).toFixed(2)} kWp`}
+            </dd>
+          </div>
+        </dl>
+        {totalModulos(atual) > 0 && coerencia.diferenca !== null && coerencia.diferenca !== 0 && (
+          <details className="border-t border-slate-200 px-3 py-1.5 text-xs text-slate-600">
+            <summary className="cursor-pointer hover:text-slate-900">
+              {Math.abs(coerencia.diferenca)} módulo(s) a {coerencia.diferenca > 0 ? 'mais' : 'menos'} que o previsto — por quê?
+            </summary>
+            Esperado quando o Dimensionamento rodou antes de haver módulo escolhido: ele usa
+            550 W de referência. Recalcule o Dimensionamento para obter a quantidade deste módulo.
+          </details>
+        )}
+      </div>
       </div>
 
       {lacunas.length > 0 && (
