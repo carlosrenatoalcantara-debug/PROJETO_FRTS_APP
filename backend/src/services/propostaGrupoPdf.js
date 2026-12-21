@@ -285,7 +285,7 @@ export function renderizarPropostaGrupo(d) {
     tabelaKV([
       ['Titular', dg.titular], ['Unidade', dg.unidade], ['Classe / fornecimento', dg.classe],
       ['Total da fatura', dg.total_r !== null ? brl(dg.total_r) : null],
-      [dg.historico.length > 0 ? 'Consumo do período' : 'Consumo médio informado', consumoTxt ? `${consumoTxt}${dg.historico.length > 0 ? '' : '/mês'}` : null],
+      [dg.historico.length > 0 ? 'Consumo do período' : 'Consumo médio declarado', consumoTxt ? `${consumoTxt}${dg.historico.length > 0 ? '' : '/mês'}` : null],
     ].filter(([, v]) => v !== null && v !== undefined && v !== ''))   // linha sem dado não vai ao cliente
     if (dg.historico.length > 0) {
       h2('Histórico anual de consumo faturado')

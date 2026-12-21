@@ -42,6 +42,15 @@ export function contaParaCadastro(d = {}) {
   }
 }
 
+/** Consumo mês a mês da conta lida, no formato de `fatura_extracao` (até 12). */
+export function historicoDaConta(conta) {
+  const lista = Array.isArray(conta?.historico12Meses) ? conta.historico12Meses : []
+  return lista
+    .map((m) => ({ mes: String(m?.mes ?? '').trim().slice(0, 12), consumo: Number(m?.consumo) }))
+    .filter((m) => m.mes && Number.isFinite(m.consumo) && m.consumo > 0)
+    .slice(0, 12)
+}
+
 const digitos = (v) => String(v ?? '').replace(/\D/g, '')
 const endNorm = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -109,6 +118,8 @@ export function enderecoDoNovoProjeto({ origem = 'cliente', cliente = null, cont
     if (!fatura.numero_cliente && !localizacao.endereco_completo) {
       throw new ErroEnderecoProjeto('CONTA_VAZIA', 'Informe a conta de energia (ou ao menos a UC ou o endereço da instalação).')
     }
+    const historico = historicoDaConta(conta)
+    if (historico.length) fatura.historico_12meses = historico
     return { fatura, localizacao }
   }
   return { fatura: faturaDoCliente(cliente), localizacao: localizacaoDoCliente(cliente) }

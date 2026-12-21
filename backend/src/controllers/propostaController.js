@@ -25,6 +25,7 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import { aplicarEscopo, tenantDoReq } from '../dominio/tenancy/index.js'
 import { OrcamentoService } from '../services/OrcamentoService.js'
 import { calcularFinanceiroDoProjeto } from '../dominio/financeiro/index.js'
+import { completarConsumo } from '../dominio/proposta/consumoDaProposta.js'
 
 /**
  * Carrega projeto (com escopo de organização) e executa o contrato financeiro.
@@ -117,6 +118,30 @@ export async function visualizarProposta(req, res) {
 }
 
 /**
+ * Conta de energia do cliente e consumo declarado, para completar a fatura do
+ * projeto na hora do PDF. Só leitura; falha aqui não impede a proposta.
+ */
+async function consumoParaProposta({ base, tenant }) {
+  const clienteId = base?.clienteId?._id ?? base?.clienteId ?? null
+  if (!tenant) return { contas: [], consumoDeclarado: null }
+  try {
+    const [{ ContaEnergiaCliente }, { Cotacao }] = await Promise.all([
+      import('../models/ContaEnergiaCliente.js'), import('../models/Cotacao.js')])
+    const [contas, cotacao] = await Promise.all([
+      clienteId
+        ? ContaEnergiaCliente.find({ empresa_id: tenant, clienteId }).select('dados numero_cliente createdAt').sort({ createdAt: -1 }).lean()
+        : [],
+      Cotacao.findOne({ empresa_id: tenant, projeto_ref: base._id, 'premissas.consumo_kwh_mes': { $gt: 0 } })
+        .select('premissas.consumo_kwh_mes').sort({ createdAt: -1 }).lean(),
+    ])
+    return { contas, consumoDeclarado: cotacao?.premissas?.consumo_kwh_mes ?? null }
+  } catch (err) {
+    console.warn('[proposta] consumo do cliente não carregado:', err.message)
+    return { contas: [], consumoDeclarado: null }
+  }
+}
+
+/**
  * Gera o PDF de grupo para uma lista de opções (ProjetoFV planos). Núcleo
  * comum da rota interna e da pública (link do cliente). Termina no termo de
  * aceite, com as alternativas do documento.
@@ -124,10 +149,14 @@ export async function visualizarProposta(req, res) {
 export async function pdfDoGrupo({ projetos, base, tenant }) {
   // A fatura e o cliente são do grupo: vêm do projeto-base.
   const comFatura = projetos.map((p) => (p.fatura_extracao ? p : { ...p, fatura_extracao: base.fatura_extracao }))
-  const opcoes = await Promise.all(comFatura.map(async (projeto) => ({
-    projeto,
-    orcamento: await OrcamentoService.vigenteDoProjeto({ projeto_ref: projeto._id, empresa_id: tenant }).catch(() => null),
-  })))
+  const consumo = await consumoParaProposta({ base, tenant })
+  const opcoes = await Promise.all(comFatura.map(async (p) => {
+    const fatura_extracao = completarConsumo({ projeto: p, ...consumo })
+    return {
+      projeto: fatura_extracao ? { ...p, fatura_extracao } : p,
+      orcamento: await OrcamentoService.vigenteDoProjeto({ projeto_ref: p._id, empresa_id: tenant }).catch(() => null),
+    }
+  }))
   const { EmpresaConfig } = await import('../models/EmpresaConfig.js')
   const empresa = await EmpresaConfig.findOne({ chave: 'default' }).lean()
 
