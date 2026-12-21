@@ -1,0 +1,137 @@
+/**
+ * modulosDosProjetos.js — módulos usados em projeto que não estão no catálogo (puro).
+ *
+ * Achado de 2026-12-21: os projetos importados do SolarMarket citam mais de 150
+ * modelos sem cadastro (o `equipamento_id` deles aponta para um cadastro que não
+ * existe mais). A Safira só olhava o catálogo e nunca os via. Daqui sai a lista
+ * de quem pesquisar, do mais usado ao menos usado, e a regra que decide se o
+ * cadastro pode nascer sozinho ou espera o operador.
+ */
+import { chaveFabricante, chaveModelo, fabricanteAusente } from '../equipamento/identidade.js'
+import { REPESQUISA_DIAS, ESPERA_ERRO_HORAS, valoresSuspeitos, duvidasDosPares } from './safira.js'
+import { STATUS_PROPOSTA } from '../../models/Safira.js'
+
+const POT_MIN = 100
+const POT_MAX = 900
+const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' ? null : (Number.isFinite(Number(v)) ? Number(v) : null))
+
+/** "ODA575-36V-MH", "CS6W-545M": letras e ao menos dois números, com 6+ caracteres. */
+function ehCodigo(token) {
+  const k = chaveModelo(token)
+  return k.length >= 6 && /[A-Z]/.test(k) && (k.match(/\d/g) ?? []).length >= 2 && !/^M?DULO\d+WP?$/.test(k)
+}
+
+/** Modelo sem o nome da linha comercial ("HIKU6 CS6W-545M" → "CS6W-545M"); null = sem código de série. */
+export function modeloLimpo(modelo, marca = '') {
+  const limpar = (s) => String(s ?? '').replace(/\s+\([^)]*\)/g, ' ').replace(/\bbifacial\b/gi, ' ').trim().split(/\s+/).filter(Boolean)
+  const doModelo = limpar(modelo)
+  const i = doModelo.findIndex(ehCodigo)
+  if (i >= 0) return doModelo.slice(i).filter((t) => t !== '-').join(' ')
+  // Importação que jogou o código na marca e deixou o resto do texto no modelo.
+  return limpar(marca).find(ehCodigo) ?? null
+}
+
+/** Potência do módulo: a do projeto, se possível; senão o único número de 300 a 750 do nome. */
+export function potenciaDoItem(item, modelo) {
+  const p = num(item?.potencia_w)
+  if (p !== null && p >= POT_MIN && p <= POT_MAX) return p
+  const achados = new Set((String(modelo ?? '').match(/\d+/g) ?? []).map(Number).filter((n) => n >= 300 && n <= 750))
+  return achados.size === 1 ? [...achados][0] : null
+}
+
+/** "…-585W" e "…-585" são o mesmo modelo. */
+export const chaveDoModulo = (modelo) => chaveModelo(modelo).replace(/(\d{3})WP?$/, '$1')
+
+function fabricanteDoItem(item, modelo) {
+  if (!fabricanteAusente(item?.fabricante)) return String(item.fabricante).trim()
+  // "CANADIAN SOLAR HIKU6 CS6W-545M": a marca vai até o código do modelo.
+  const codigo = chaveModelo(modelo)
+  const tokens = String(item?.marca ?? '').trim().split(/\s+/)
+  const i = tokens.findIndex((t) => ehCodigo(t) || (chaveModelo(t).length >= 4 && codigo.startsWith(chaveModelo(t))))
+  const nome = (i > 0 ? tokens.slice(0, i) : i === 0 ? [] : tokens).join(' ').trim()
+  return fabricanteAusente(nome) ? null : nome
+}
+
+const mesmaMarca = (a, b) => {
+  const x = chaveFabricante(a); const y = chaveFabricante(b)
+  return !!x && !!y && (x.startsWith(y) || y.startsWith(x))
+}
+
+/** Grafia da marca que o catálogo já usa; sem ela, a do projeto. */
+const marcaDoCatalogo = (fabricante, catalogo) => catalogo.find((e) => mesmaMarca(e.fabricante, fabricante))?.fabricante ?? fabricante
+
+/**
+ * @param {Array} projetos  [{ equipamentos: {paineis}, arranjos: [{paineis}] }]
+ * @param {Array} catalogo  cadastros (tipo, fabricante, modelo)
+ * @returns {{ faltando: Array<{chave, fabricante, modelo, potencia_wp, usos}>, semModelo: number }}
+ *   `semModelo`: projetos cujo módulo não diz o código da série (nenhuma busca resolve).
+ */
+export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
+  const modulos = catalogo.filter((e) => e?.tipo === 'modulo')
+  const cadastrados = new Set(modulos.map((e) => chaveDoModulo(e.modelo)))
+  const mapa = new Map()
+  let semModelo = 0
+  for (const p of projetos) {
+    const vistos = new Set()
+    let ilegivel = false
+    for (const grupo of [p?.equipamentos, ...(Array.isArray(p?.arranjos) ? p.arranjos : [])]) {
+      for (const item of Array.isArray(grupo?.paineis) ? grupo.paineis : []) {
+        if (!item || (!item.modelo && !item.marca)) continue
+        if (cadastrados.has(chaveDoModulo(item.modelo))) continue
+        const modelo = modeloLimpo(item.modelo, item.marca)
+        const fabricante = modelo ? fabricanteDoItem(item, modelo) : null
+        if (!modelo || !fabricante) { ilegivel = true; continue }
+        const base = chaveDoModulo(modelo)
+        if (cadastrados.has(base)) continue
+        const potencia = potenciaDoItem(item, modelo)
+        const chave = potencia && !base.includes(String(potencia)) ? `${base}|${potencia}` : base
+        if (vistos.has(chave)) continue
+        vistos.add(chave)
+        const atual = mapa.get(chave)
+        if (atual) { atual.usos++; atual.potencia_wp ??= potencia } else mapa.set(chave, { chave, fabricante: marcaDoCatalogo(fabricante, modulos), modelo, potencia_wp: potencia, usos: 1 })
+      }
+    }
+    if (ilegivel) semModelo++
+  }
+  return { faltando: [...mapa.values()].sort((a, b) => b.usos - a.usos || a.chave.localeCompare(b.chave)), semModelo }
+}
+
+/** Quem pesquisar agora. Aprovado, rejeitado ou na fila não volta; sem ficha espera 30 dias; erro, 6 h. */
+export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora = new Date() } = {}) {
+  const FECHADOS = new Set([STATUS_PROPOSTA.APROVADA, STATUS_PROPOSTA.REJEITADA, STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO])
+  return faltando.filter((m) => {
+    const u = ultimas.get(m.chave)
+    if (!u) return true
+    if (FECHADOS.has(u.status)) return false
+    const espera = u.status === STATUS_PROPOSTA.ERRO ? ESPERA_ERRO_HORAS * 3600000 : REPESQUISA_DIAS * 86400000
+    return agora.getTime() - new Date(u.criada_em).getTime() >= espera
+  })
+}
+
+/**
+ * O cadastro pode nascer sem o operador? Só quando a ficha é do MESMO modelo e
+ * os números se provam entre si. Qualquer dúvida devolve o motivo e a proposta
+ * espera na fila.
+ * @returns {string[]} motivos (vazio = pode cadastrar)
+ */
+export function motivosParaRevisar(modulo, resultado, proposta, catalogo = []) {
+  const e = resultado?.especificacoes ?? {}
+  const m = []
+  // "TSM-DE19 545" = "TSM-545DE19": a potência muda de lugar no nome (e é conferida abaixo).
+  const semPot = (x) => { const k = chaveDoModulo(x); return modulo.potencia_wp ? k.replace(String(modulo.potencia_wp), '') : k }
+  if (semPot(resultado?.modelo_ficha) !== semPot(modulo.modelo)) m.push(`a ficha chama o modelo de "${resultado?.modelo_ficha ?? '—'}"`)
+  if (!mesmaMarca(resultado?.fabricante_ficha, modulo.fabricante)) m.push(`o fabricante da ficha é "${resultado?.fabricante_ficha ?? 'não informado'}"`)
+  const v = Object.fromEntries(['potencia_wp', 'voc', 'isc', 'vmp', 'imp', 'coef_temp_voc'].map((k) => [k, num(e[k])]))
+  const faltam = Object.keys(v).filter((k) => v[k] === null || (k !== 'coef_temp_voc' && v[k] <= 0))
+  if (faltam.length) m.push(`a leitura não trouxe ${faltam.join(', ')}`)
+  else {
+    if (Math.abs(v.vmp * v.imp / v.potencia_wp - 1) > 0.03) m.push(`Vmp × Imp dá ${Math.round(v.vmp * v.imp)} W e a ficha diz ${v.potencia_wp} W`)
+    if (v.coef_temp_voc < -0.45 || v.coef_temp_voc > -0.15) m.push(`coeficiente do Voc ${v.coef_temp_voc} %/°C fora do usual`)
+  }
+  if (modulo.potencia_wp === null) m.push('o projeto não informa a potência')
+  else if (v.potencia_wp !== null && Math.abs(v.potencia_wp - modulo.potencia_wp) > 0.5) m.push(`o projeto usa ${modulo.potencia_wp} W e a ficha diz ${v.potencia_wp} W`)
+  for (const s of valoresSuspeitos({ tipo: 'modulo', especificacoes: e })) m.push(s.motivo)
+  for (const c of duvidasDosPares(proposta, catalogo)) if (c.duvida) m.push(`${c.label}: ${c.duvida}`)
+  if ((resultado?.ficha?.versoes_consideradas ?? []).some((x) => x.divergencias?.length)) m.push('duas versões da ficha discordam')
+  return m
+}

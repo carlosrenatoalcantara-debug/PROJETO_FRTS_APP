@@ -1,0 +1,116 @@
+/**
+ * safiraModulosProjetos.check.js — 2026-12-21
+ *
+ * Os projetos importados citam módulos sem cadastro e a Safira não os via.
+ * Prova: acha, ordena por uso, cadastra sozinha só o que a ficha comprova e
+ * deixa na fila (com o motivo) todo o resto. Dados de projeto fictícios.
+ *
+ *   node backend/src/dominio/__checks__/safiraModulosProjetos.check.js
+ */
+import mongoose from 'mongoose'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import { modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
+import { SafiraProposta, SafiraExecucao, STATUS_PROPOSTA } from '../../models/Safira.js'
+import { Equipamento } from '../../models/Equipamento.js'
+import { ProjetoFV } from '../../models/ProjetoFV.js'
+import { iniciarRodada, listarPropostas, POR_AUTOMATICO } from '../../services/safiraService.js'
+import { ErroFicha } from '../../services/fichaFabricanteService.js'
+
+let falhas = 0
+const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
+const painel = (marca, modelo, potencia_w = null, fabricante = null) => ({ marca, modelo, potencia_w, quantidade: 10, ...(fabricante ? { fabricante } : {}) })
+
+// ── nomes como o SolarMarket escreve ──────────────────────────────────────────
+ok(modeloLimpo('HIKU CS3W-455MS (35MM)') === 'CS3W-455MS', 'tira a linha comercial e a medida')
+ok(modeloLimpo('BIFACIAL HIKU6 CS6W-540MB-AG') === 'CS6W-540MB-AG', 'tira "BIFACIAL HIKU6"')
+ok(modeloLimpo('TP6L72M(H)-445W') === 'TP6L72M(H)-445W', 'parêntese dentro do código fica')
+ok(modeloLimpo('21,33% EFICIENCI', 'JINKO JKM550M-72HL4-V TIGER PRO') === 'JKM550M-72HL4-V', 'código que caiu na marca')
+ok(modeloLimpo('Módulo-620W', 'N PLUS') === null && modeloLimpo('600w Bifacial', 'X') === null, 'sem código de série: não pesquisa')
+ok(potenciaDoItem({ potencia_w: 3 }, 'CS3W-455MS') === 455 && potenciaDoItem({ potencia_w: 0 }, 'TSM-DE18') === null, 'potência absurda do projeto é ignorada')
+
+const catalogo = [{ tipo: 'modulo', fabricante: 'Osda', modelo: 'ODA550-36V-MH' }, { tipo: 'modulo', fabricante: 'Canadian Solar', modelo: 'CS6U-320P' }]
+const P = (...paineis) => ({ equipamentos: { paineis } })
+const r = modulosForaDoCatalogo([
+  P(painel('OSDA', 'ODA575-36V-MH')), P(painel('OSDA SOLAR', 'ODA575-36V-MH')), P(painel('OSDA', 'ODA550-36V-MH')),
+  P(painel('CANADIAN SOLAR HIKU6', 'HIKU6 CS6W-545M', 6)), P(painel('N PLUS', 'Módulo-620W', 620)), { arranjos: [{ paineis: [painel('OSDA', 'ODA575-36V-MH')] }] }, {},
+], catalogo)
+ok(r.faltando.length === 2 && r.faltando[0].modelo === 'ODA575-36V-MH' && r.faltando[0].usos === 3, 'agrupa por modelo e põe o mais usado primeiro')
+ok(r.faltando[1].fabricante === 'Canadian Solar' && r.faltando[1].potencia_wp === 545, 'marca na grafia do catálogo')
+ok(r.semModelo === 1, 'conta o projeto sem código de série')
+
+const agora = new Date('2026-12-21T12:00:00Z')
+const ha = (h, status) => new Map([[r.faltando[0].chave, { status, criada_em: new Date(agora - h * 3600000) }]])
+const volta = (h, s) => escolherModulosNovos(r.faltando, ha(h, s), { agora }).length === 2
+ok(!volta(1, 'erro') && volta(7, 'erro'), 'erro espera 6 h')
+ok(!volta(24 * 29, 'sem_ficha') && volta(24 * 31, 'sem_ficha'), 'sem ficha espera 30 dias')
+ok(!volta(24 * 400, 'rejeitada') && !volta(24 * 400, 'aprovada'), 'rejeitado ou aprovado não volta')
+
+// ── o que pode nascer sozinho ─────────────────────────────────────────────────
+const mod = { modelo: 'ODA575-36V-MH', fabricante: 'Osda', potencia_wp: 575 }
+const esp = { potencia_wp: 575, voc: 51.3, vmp: 42.7, isc: 14.2, imp: 13.47, coef_temp_voc: -0.25 }
+const res = (x = {}, e = {}) => ({ modelo_ficha: 'ODA575-36V-MH', fabricante_ficha: 'OSDA Solar', especificacoes: { ...esp, ...e }, ...x })
+const motivos = (x, e, m = mod) => motivosParaRevisar(m, res(x, e), { tipo: 'modulo', campos: [] }, [])
+ok(motivos().length === 0, 'mesma placa e números coerentes: pode')
+ok(motivos({ modelo_ficha: 'ODA575-36V-MHD' }).length === 1, 'outra versão do modelo: revisar')
+ok(motivos({ fabricante_ficha: 'Jinko Solar' }).length === 1 && motivos({ fabricante_ficha: null }).length === 1, 'outro fabricante ou nenhum: revisar')
+ok(motivos({}, { imp: 12 }).length > 0, 'Vmp × Imp não fecha com a potência: revisar')
+ok(motivos({}, { coef_temp_voc: null }).length === 1, 'sem coeficiente do Voc: revisar')
+ok(motivos({}, { potencia_wp: 580, imp: 13.58 }).length === 1, 'potência diferente da do projeto: revisar')
+ok(motivos({ modelo_ficha: 'TSM-545DE19', fabricante_ficha: 'Trina Solar' }, { potencia_wp: 545, vmp: 31.6, imp: 17.25, voc: 37.9, isc: 18.3 }, { modelo: 'TSM-DE19 545', fabricante: 'Trina Solar', potencia_wp: 545 }).length === 0, 'potência em outro lugar do nome: mesma placa')
+
+// ── banco: rodada inteira ─────────────────────────────────────────────────────
+const srv = await MongoMemoryServer.create()
+await mongoose.connect(srv.getUri())
+try {
+  const inserir = (nome, item, extra = {}) => ProjetoFV.collection.insertOne({ nome, equipamentos: { paineis: [item] }, ...extra })
+  for (const n of ['A', 'B', 'C']) await inserir(n, painel('OSDA', 'ODA575-36V-MH'))
+  await inserir('D', painel('HELIUS', 'HMF144T10-570HL')); await inserir('D2', painel('HELIUS', 'HMF144T10-570HL'))
+  await inserir('E', painel('SUNOVA', 'SS-555-72MDH'))
+  await inserir('F', painel('JINKO', 'JKM460M-60HL4-V'), { excluido: true })
+  const antes = JSON.stringify(await ProjetoFV.collection.find().toArray())
+  const chamados = []
+  const url = 'https://exemplo.test/oda575.pdf'
+  const buscarFicha = async ({ equipamento, soWeb }) => {
+    chamados.push(equipamento.modelo)
+    if (!soWeb) throw new Error('devia ir direto à web')
+    if (equipamento.modelo.startsWith('ODA')) return { origem: 'busca_web', url, variantes: ['ODA575-36V-MH'], ...res() }
+    if (equipamento.modelo.startsWith('HMF')) return { origem: 'busca_web', url: 'https://exemplo.test/h.pdf', variantes: [], modelo_ficha: 'HMF144T10-570HL', fabricante_ficha: 'Helius', especificacoes: { ...esp, potencia_wp: 570, imp: 11 } }
+    throw new ErroFicha('SEM_FICHA', 'não achou')
+  }
+  const rodar = async () => {
+    const x = await iniciarRodada({ gatilho: 'manual', deps: { buscarFicha, extrair: async () => ({}), intervaloMs: 0 } })
+    for (let i = 0; x.rodada && i < 100; i++) {
+      if ((await SafiraExecucao.findById(x.rodada._id).lean()).status !== 'rodando') break
+      await new Promise((f) => setTimeout(f, 50))
+    }
+    return x
+  }
+  const x = await rodar()
+  ok(x.alvos.length === 3 && chamados.join() === 'ODA575-36V-MH,HMF144T10-570HL,SS-555-72MDH', `pesquisa do mais usado ao menos; excluído fica fora — ${chamados.join()}`)
+  const eq = await Equipamento.find().lean()
+  ok(eq.length === 1 && eq[0].modelo === 'ODA575-36V-MH' && eq[0].especificacoes.voc === 51.3, 'só a placa comprovada virou cadastro')
+  ok(eq[0].datasheet_url === url && eq[0].fonte_dados?.voc?.url === url && eq[0].fonte_dados.voc.aprovado_por === POR_AUTOMATICO, 'cadastro guarda o link da ficha e quem gravou')
+  const ps = await listarPropostas()
+  const de = (m) => ps.find((p) => p.modelo === m)
+  ok(de('ODA575-36V-MH').status === STATUS_PROPOSTA.APROVADA && de('ODA575-36V-MH').decidida_por === POR_AUTOMATICO, 'histórico mostra o cadastro automático')
+  ok(de('HMF144T10-570HL').status === STATUS_PROPOSTA.PENDENTE && /Vmp × Imp/.test(de('HMF144T10-570HL').alertas.join()), 'leitura incoerente espera o operador, com o motivo')
+  ok(de('SS-555-72MDH').status === STATUS_PROPOSTA.SEM_FICHA && de('SS-555-72MDH').fonte.usos === 1, 'sem ficha: registrado')
+  chamados.length = 0
+  await rodar()
+  ok(!chamados.includes('SS-555-72MDH') && !chamados.includes('HMF144T10-570HL'), 'segunda rodada não repete')
+  ok(JSON.stringify(await ProjetoFV.collection.find().toArray()) === antes, 'nenhum projeto foi alterado')
+  const antigas = Array.from({ length: 12 }, (_, i) => ({ tipo: 'modulo', modelo: `H${i}`, status: 'sem_ficha', criada_em: new Date(Date.now() + 1000 + i) }))
+  await SafiraProposta.insertMany(antigas)
+  ok((await listarPropostas({ limite: 5 })).some((p) => p.modelo === 'HMF144T10-570HL'), 'histórico longo não esconde o que espera decisão')
+
+  // Busca fora do ar: para na primeira falha.
+  await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({})
+  const y = await iniciarRodada({ gatilho: 'manual', deps: { buscarFicha: async () => { throw new ErroFicha('BUSCA_INDISPONIVEL', 'sem cota') }, extrair: async () => ({}), intervaloMs: 0 } })
+  let fim
+  for (let i = 0; i < 100; i++) { fim = await SafiraExecucao.findById(y.rodada._id).lean(); if (fim.status !== 'rodando') break; await new Promise((f) => setTimeout(f, 50)) }
+  ok(fim.processados === 1 && /2 equipamento/.test(fim.erro ?? ''), `sem cota: para e deixa o resto para depois — ${fim.erro}`)
+} finally {
+  await mongoose.disconnect(); await srv.stop()
+}
+if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
+console.log('safiraModulosProjetos: ok')

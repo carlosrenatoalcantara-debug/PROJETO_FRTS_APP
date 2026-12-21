@@ -2,7 +2,9 @@ import mongoose from 'mongoose'
 
 /**
  * Safira — robô que pesquisa a ficha técnica de módulos e inversores com dado
- * faltando e monta uma fila de propostas. Nada entra no catálogo sem aprovação.
+ * faltando e monta uma fila de propostas. Cadastro existente só muda com aprovação;
+ * módulo usado em projeto e fora do catálogo pode nascer sozinho quando a ficha se
+ * prova (`motivosParaRevisar`, 2026-12-21).
  *
  * SafiraExecucao: uma rodada (botão ou agenda semanal). Também é a trava: só
  * uma rodada por vez.

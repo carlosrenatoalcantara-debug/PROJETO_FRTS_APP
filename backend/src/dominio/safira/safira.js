@@ -493,7 +493,7 @@ export function alertasDaFicha(tipo, esp = {}, texto = '') {
  * @param {{tipo, fabricante, modelo, especificacoes}} item  variante lida no PDF
  * @param {{arquivo?: string, alertas?: string[]}} ctx
  */
-export function propostaNova(item, { arquivo = null, alertas = [] } = {}) {
+export function propostaNova(item, { arquivo = null, alertas = [], fonte = null, ficha = null, variantes = [] } = {}) {
   const linhas = compararComFicha(item.tipo, {}, item.especificacoes || {})
   const campos = linhas.filter((l) => l.situacao !== SITUACAO.CONFERE).map((l) => ({
     key: l.campo.key, label: l.campo.label, atual: null, proposto: l.proposto, situacao: l.situacao, outra_versao_diz: null, suspeito: null,
@@ -505,8 +505,8 @@ export function propostaNova(item, { arquivo = null, alertas = [] } = {}) {
     lacunas: lacunasDoEquipamento(item.tipo, item.especificacoes || {}),
     status: campos.length ? STATUS_PROPOSTA.PENDENTE : STATUS_PROPOSTA.ESCOLHER_MODELO,
     campos, confere: 0, especificacoes_ficha: item.especificacoes || {},
-    fonte: { origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo ?? null, fabricante_ficha: item.fabricante ?? null },
-    alertas,
+    fonte: fonte ?? { origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo ?? null, fabricante_ficha: item.fabricante ?? null },
+    ficha, variantes, alertas,
     mensagem: campos.length ? 'Modelo fora do catálogo: aprovar cria o cadastro.' : 'A ficha não trouxe dados técnicos legíveis deste modelo.',
   }
 }

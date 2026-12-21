@@ -10,13 +10,14 @@ import { Equipamento } from '../models/Equipamento.js'
 import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from '../models/Safira.js'
 import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora, duvidasDosPares,
-  CAMPOS_IDENTIDADE, LIMITE_POR_RODADA,
+  CAMPOS_IDENTIDADE, LIMITE_POR_RODADA, prioridade,
   alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie, propostaDeCorrecao,
 } from '../dominio/safira/safira.js'
 import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
+import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
@@ -48,6 +49,73 @@ export async function rodadaEmAndamento() {
     { $set: { status: STATUS_EXECUCAO.FALHOU, terminada_em: new Date(), erro: 'Interrompida (servidor reiniciou ou passou de 2 h).' } },
   )
   return SafiraExecucao.findOne({ status: STATUS_EXECUCAO.RODANDO }).lean()
+}
+
+/** Quem assina o cadastro que nasceu sem o operador. */
+export const POR_AUTOMATICO = 'Safira (automático)'
+
+/**
+ * Módulos usados em projeto e ausentes do catálogo (2026-12-21), já sem os que
+ * esperam. O vínculo com o projeto fica em `fonte.chave_projeto` da proposta.
+ */
+async function modulosDosProjetos(equipamentos) {
+  const { ProjetoFV } = await import('../models/ProjetoFV.js')
+  const projetos = await ProjetoFV.find({ excluido: { $ne: true } })
+    .select('equipamentos.paineis arranjos.paineis').lean()
+  const { faltando } = modulosForaDoCatalogo(projetos, equipamentos)
+  if (!faltando.length) return []
+  const ultimas = await SafiraProposta.aggregate([
+    { $match: { 'fonte.chave_projeto': { $type: 'string' } } },
+    { $sort: { criada_em: -1 } },
+    { $group: { _id: '$fonte.chave_projeto', status: { $first: '$status' }, criada_em: { $first: '$criada_em' } } },
+  ])
+  return escolherModulosNovos(faltando, new Map(ultimas.map((u) => [u._id, u])))
+}
+
+/** Pesquisa um módulo de projeto; cadastra sozinha só o que se prova, o resto vira proposta. */
+async function pesquisarNovo(modulo, { buscar, extrair }) {
+  const equipamento = {
+    tipo: 'modulo', fabricante: modulo.fabricante, modelo: modulo.modelo,
+    especificacoes: modulo.potencia_wp ? { potencia_wp: modulo.potencia_wp } : {},
+  }
+  const vinculo = { chave_projeto: modulo.chave, usos: modulo.usos }
+  let r
+  try {
+    r = await buscar({ equipamento, soWeb: true, extrair: (buf) => extrair(buf, 'modulo', modulo.fabricante) })
+  } catch (e) {
+    const semBusca = e instanceof ErroFicha && PARA_A_RODADA.has(e.codigo)
+    const status = e instanceof ErroFicha && !semBusca ? STATUS_PROPOSTA.SEM_FICHA : STATUS_PROPOSTA.ERRO
+    return {
+      proposta: { ...propostaDeFalha(equipamento, {}, status, e?.message, e?.codigo ?? null), novo: true, fonte: vinculo },
+      semBusca, automatico: false,
+    }
+  }
+  // Mesmo código com outra pontuação: fica a grafia do fabricante.
+  if (r?.modelo_ficha && chaveModelo(r.modelo_ficha) === chaveModelo(modulo.modelo)) equipamento.modelo = r.modelo_ficha
+  const proposta = propostaNova({ ...equipamento, especificacoes: r?.especificacoes ?? {} }, {
+    fonte: {
+      origem: r?.origem ?? null, url: r?.url ?? null, buscadores: r?.buscadores ?? null,
+      modelo_ficha: r?.modelo_ficha ?? null, fabricante_ficha: r?.fabricante_ficha ?? null, ...vinculo,
+    },
+    ficha: r?.ficha ?? null, variantes: r?.variantes ?? [],
+  })
+  if (!r?.especificacoes) return { proposta: { ...proposta, mensagem: r?.motivo ?? proposta.mensagem }, semBusca: false, automatico: false }
+  const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
+  const motivos = motivosParaRevisar(modulo, r, proposta, catalogo)
+  return { proposta: { ...proposta, alertas: motivos }, semBusca: false, automatico: proposta.status === STATUS_PROPOSTA.PENDENTE && !motivos.length }
+}
+
+/** Grava a proposta do módulo novo e, se provada, cria o cadastro na hora. */
+async function gravarNovo({ proposta, automatico }, execucaoId) {
+  const doc = await SafiraProposta.create({ ...proposta, execucao_id: execucaoId })
+  if (!automatico) return
+  try {
+    await aprovarProposta(doc._id, doc.campos.map((c) => c.key), POR_AUTOMATICO)
+    proposta.status = STATUS_PROPOSTA.APROVADA
+  } catch (e) {
+    // Não cadastrou (ex.: alguém criou o mesmo modelo agora): fica na fila com o motivo.
+    await SafiraProposta.updateOne({ _id: doc._id }, { $push: { alertas: `Não cadastrei sozinha: ${e?.message ?? e}` } })
+  }
 }
 
 /** Catálogo (sem os PDFs em base64) + última proposta de cada equipamento. */
@@ -83,9 +151,15 @@ const rotuloEq = (eq) => [eq?.fabricante, eq?.modelo].filter(Boolean).join(' ') 
 export async function iniciarRodada({ gatilho, por = null, ids = null, limite = LIMITE_POR_RODADA, deps = {} }) {
   if (await rodadaEmAndamento()) throw new ErroSafira('EM_ANDAMENTO', 'A Safira já está pesquisando. Aguarde terminar e chame de novo.')
   const { equipamentos, ultimaProposta, marcas, fichasDeSerie: fichas } = await carregarSelecao()
-  const alvos = escolherAlvos(equipamentos, ultimaProposta, { ids, limite, fichasDeSerie: fichas })
+  let alvos = escolherAlvos(equipamentos, ultimaProposta, { ids, limite, fichasDeSerie: fichas })
+  if (!ids?.length) {
+    // O que trava cálculo primeiro; depois os módulos dos projetos; por último, dado complementar.
+    const novos = (await modulosDosProjetos(equipamentos)).map((modulo) => ({ novo: modulo }))
+    const travam = alvos.filter((a) => prioridade(a) === 0)
+    alvos = [...travam, ...novos, ...alvos.filter((a) => prioridade(a) !== 0)].slice(0, Math.max(0, limite))
+  }
   const porId = new Map(equipamentos.map((e) => [String(e._id), e]))
-  const escolhidos = new Set(alvos.map((a) => String(a.equipamento._id)))
+  const escolhidos = new Set(alvos.filter((a) => a.equipamento).map((a) => String(a.equipamento._id)))
   // Marca escrita diferente em cadastro que não vai ser pesquisado: proposta só de marca, na hora.
   const soMarca = await proporMarcas({ equipamentos, ultimaProposta, marcas, fora: escolhidos, ids })
   const comMarca = new Set(soMarca.map(String))
@@ -94,7 +168,7 @@ export async function iniciarRodada({ gatilho, por = null, ids = null, limite = 
     motivo: comMarca.has(id) ? 'só a marca precisa de ajuste (proposta na fila)'
       : (motivoDeFora(porId.get(id), ultimaProposta.get(id)) ?? 'pesquisado há pouco'),
   }))
-  const resumoAlvos = alvos.map((a) => ({ id: String(a.equipamento._id), rotulo: rotuloEq(a.equipamento) }))
+  const resumoAlvos = alvos.map((a) => ({ id: a.novo ? null : String(a.equipamento._id), rotulo: rotuloEq(a.novo ?? a.equipamento) }))
   if (!alvos.length) return { rodada: null, alvos: [], ignorados, marcas: soMarca.length }
   const execucao = await SafiraExecucao.create({ gatilho, disparada_por: por, alvos: alvos.length })
   executarRodada(execucao._id, { alvos, marcas, fichas, deps }).catch((e) => console.error('[safira] rodada falhou:', e?.message))
@@ -136,6 +210,15 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
       // Busca na web sem cota: os que dependem dela ficam para a próxima rodada
       // (sem gravar "erro" em cada um); correção interna segue, não usa busca.
       if (semBusca && !alvo.correcoes?.length) continue
+      if (alvo.novo) {
+        const achado = await pesquisarNovo(alvo.novo, { buscar, extrair })
+        await gravarNovo(achado, execucaoId)
+        feitas.push(achado.proposta)
+        if (achado.semBusca) semBusca = achado.proposta.mensagem
+        await SafiraExecucao.updateOne({ _id: execucaoId }, { $inc: { processados: 1 }, $set: { resumo: resumir(feitas) } })
+        if (deps.intervaloMs !== 0) await new Promise((r) => setTimeout(r, deps.intervaloMs ?? INTERVALO_MS))
+        continue
+      }
       // Documento completo só agora (PDF guardado em base64 pesa; não vem na seleção).
       const equipamento = (await Equipamento.findById(alvo.equipamento._id).lean()) ?? alvo.equipamento
       const { _semBusca, ...bruta } = await pesquisar(equipamento, alvo, { buscar, extrair, fichas })
@@ -219,8 +302,15 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoe
 /** Fila: pendentes e "escolher modelo" primeiro; depois o histórico recente. */
 export async function listarPropostas({ status = null, limite = 100 } = {}) {
   const filtro = status ? { status: { $in: String(status).split(',') } } : {}
-  const propostas = await SafiraProposta.find(filtro).sort({ criada_em: -1 }).limit(Math.min(Number(limite) || 100, 500))
-    .select('-especificacoes_ficha -ficha').lean()
+  const maximo = Math.min(Number(limite) || 100, 500)
+  const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-especificacoes_ficha -ficha').lean()
+  let propostas = await ler(filtro, maximo)
+  if (!status) {
+    // O que espera decisão nunca sai da lista por causa do histórico (módulos dos projetos, 2026-12-21).
+    const abertas = await ler({ status: { $in: [...ABERTA] } }, 500)
+    const ja = new Set(abertas.map((p) => String(p._id)))
+    propostas = [...abertas, ...propostas.filter((p) => !ja.has(String(p._id)))].sort((a, b) => new Date(b.criada_em) - new Date(a.criada_em))
+  }
   // Valor proposto comparado com equipamentos parecidos (só módulos, só pendentes).
   if (propostas.some((p) => p.tipo === 'modulo' && p.status === STATUS_PROPOSTA.PENDENTE)) {
     const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
@@ -308,13 +398,16 @@ async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
 
   const linhas = compararComFicha(proposta.tipo, {}, comRevisao(proposta, valores))
     .map((l) => ({ ...l, marcado: escolhidos.has(l.campo.key) }))
-  const { especificacoes, fonte } = aplicarFicha({}, linhas, { url: null, modelo: proposta.fonte?.modelo_ficha ?? modelo, fonte: 'safira' })
+  const { especificacoes, fonte } = aplicarFicha({}, linhas, { url: proposta.fonte?.url ?? null, modelo: proposta.fonte?.modelo_ficha ?? modelo, fonte: 'safira' })
   if (!Object.keys(especificacoes).length) throw new ErroSafira('SEM_CAMPOS', 'Marque ao menos um campo técnico para cadastrar.')
   const fd = {}
   for (const [k, v] of Object.entries(fonte)) fd[k] = { ...v, arquivo: proposta.fonte?.arquivo ?? null, aprovado_por: por }
+  const url = proposta.fonte?.url ?? null
+  const ficha = proposta.ficha ? validarFichaTexto(proposta.ficha) : null
   const novo = new Equipamento({
+    ...(url ? { datasheet_url: url } : {}), ...(ficha?.ok ? { ficha_fabricante: ficha.ficha } : {}),
     tipo: proposta.tipo, fabricante, modelo, especificacoes, preco_sugerido: 0, fonte_dados: fd,
-    origem: { tipo: 'manual', fonte: `Safira — ficha enviada${proposta.fonte?.arquivo ? `: ${proposta.fonte.arquivo}` : ''}`, em: new Date() },
+    origem: { tipo: 'manual', fonte: url ? `Safira — ${url}`.slice(0, 500) : `Safira — ficha enviada${proposta.fonte?.arquivo ? `: ${proposta.fonte.arquivo}` : ''}`, em: new Date() },
   })
   await novo.save()
   proposta.equipamento_id = novo._id

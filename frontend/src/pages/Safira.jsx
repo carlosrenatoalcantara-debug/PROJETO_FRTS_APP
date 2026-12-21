@@ -128,7 +128,8 @@ function Proposta({ p: original, aoDecidir }) {
             ) : <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>}
             <div className="text-xs text-slate-500">
               {p.tipo === 'modulo' ? 'Módulo' : 'Inversor'}
-              {p.novo ? ' · novo no catálogo' : ` · faltava: ${faltam.join(', ') || '—'}`} · {p.fonte?.origem === 'ficha_enviada' ? 'lido' : 'pesquisado'} em {dataHora(p.criada_em)}
+              {p.novo ? ` · novo no catálogo${p.fonte?.usos ? ` · usado em ${p.fonte.usos} projeto(s)` : ''}` : ` · faltava: ${faltam.join(', ') || '—'}`} · {p.fonte?.origem === 'ficha_enviada' ? 'lido' : 'pesquisado'} em {dataHora(p.criada_em)}
+              {p.decidida_por === 'Safira (automático)' ? ' · cadastrado automaticamente' : ''}
               {p.fonte?.arquivo ? ` · ${p.fonte.arquivo}` : ''}
             </div>
           </div>
@@ -339,7 +340,7 @@ export default function Safira() {
   const recentes = useMemo(() => {
     const vistos = new Set()
     // Cadastro novo ainda sem equipamento: cada proposta é a sua própria chave.
-    return propostas.filter((p) => { const k = p.equipamento_id ?? p._id; return vistos.has(k) ? false : vistos.add(k) })
+    return propostas.filter((p) => { const k = p.equipamento_id ?? p.fonte?.chave_projeto ?? p._id; return vistos.has(k) ? false : vistos.add(k) })
   }, [propostas])
   const abertas = recentes.filter((p) => ABERTOS.has(p.status))
   const historico = recentes.filter((p) => !ABERTOS.has(p.status))
@@ -353,7 +354,9 @@ export default function Safira() {
           <p className="text-sm text-slate-600">
             Cuida da integridade do catálogo de módulos e inversores: pesquisa a ficha do fabricante (Gemini com Google e Claude
             com busca na web), lê o PDF e propõe os dados que faltam e a marca e o modelo como o fabricante escreve — o que vai
-            no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Nada muda no catálogo sem a sua aprovação.
+            no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Também procura a ficha dos módulos usados nos projetos (inclusive os importados do
+            SolarMarket) que não estão no catálogo: cadastra sozinha quando a ficha é do mesmo modelo e os números conferem; na
+            dúvida, deixa para você decidir. Cadastro que já existe só muda com a sua aprovação.
             Roda sozinha todo dia às 6h, 12h e 18h enquanto houver lacuna, e pelo botão Safira no unifilar e na homologação.
           </p>
         </div>
