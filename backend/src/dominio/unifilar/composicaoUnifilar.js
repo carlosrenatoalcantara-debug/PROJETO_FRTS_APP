@@ -39,6 +39,7 @@ import {
   adaptarPainelDe,
   microsDoArranjo,
   ehMicroPorEquipamento,
+  ehOtimizadorPorEquipamento,
 } from './adaptarProjeto.js'
 
 export const MODO = Object.freeze({
@@ -50,6 +51,8 @@ export const MODO = Object.freeze({
 export const MOTIVO_COMPOSICAO = Object.freeze({
   /** Decisão F14-6B: topologia mista não é suportada — e não se escolhe uma. */
   TOPOLOGIA_MISTA_NAO_SUPORTADA: 'TOPOLOGIA_MISTA_NAO_SUPORTADA',
+  /** 2026-12-21: com otimizador a string não segue a regra de Voc — não se desenha como string. */
+  OTIMIZADOR_NAO_SUPORTADO: 'OTIMIZADOR_NAO_SUPORTADO',
 })
 
 const _n = (v) => {
@@ -182,9 +185,10 @@ function _janelaMppt(brutoInversor, inversoresCatalogo) {
  * senão `string`, que é o default do caminho legado e não muda aqui.
  *
  * Topologias que o schema aceita mas que nenhum dos dois motores desenha
- * (`hibrido`, `otimizador`, `bess`, `off-grid`) continuam caindo em `string`,
+ * (`hibrido`, `bess`, `off-grid`) continuam caindo em `string`,
  * exatamente como hoje. Tratá-las é outra sprint; inaugurar uma recusa nova
- * aqui mudaria o comportamento de projetos que hoje desenham.
+ * aqui mudaria o comportamento de projetos que hoje desenham. `otimizador` é a
+ * exceção (2026-12-21, decisão do usuário): a composição inteira é recusada.
  */
 function topologiaDeDesenho(canonico, brutoInversor) {
   if (canonico?.topologia?.efetiva === 'micro') return 'micro'
@@ -282,6 +286,9 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
       dimensionamento: entrada.dimensionamento,
       modeloEletrico: null,
     }
+    if (ehOtimizadorPorEquipamento(projeto?.equipamentos?.inversor ?? {})) {
+      return { projeto: projetoVM, proveniencia, canonico, arranjos: [unico], modo: MODO.NAO_REPRESENTAVEL, motivo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO }
+    }
     return { projeto: projetoVM, proveniencia, canonico, arranjos: [unico], modo: MODO.SINGLE, motivo: null }
   }
   const single = lista.length === 1
@@ -352,6 +359,16 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
         ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)]?.especificacoes : null) ?? null,
     }
   })
+
+  const comOtimizador = lista.some((a, i) => {
+    const b = brutos[i]
+    if (b?.topologia === 'otimizador') return true
+    const inversores = b?.inversores?.length ? b.inversores : (single ? [projeto?.equipamentos?.inversor] : [])
+    return inversores.some((x) => ehOtimizadorPorEquipamento(x ?? {}))
+  })
+  if (comOtimizador) {
+    return { projeto: projetoVM, proveniencia, canonico, arranjos, modo: MODO.NAO_REPRESENTAVEL, motivo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO }
+  }
 
   const topologias = [...new Set(arranjos.map((a) => a.topologia))]
   if (topologias.length > 1) {

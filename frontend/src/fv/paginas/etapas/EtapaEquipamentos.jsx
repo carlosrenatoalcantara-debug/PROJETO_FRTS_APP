@@ -22,7 +22,7 @@ import {
   TIPOS_ESTRUTURA, TIPO_OUTRO, daEquipamentos, exigeDescricao,
   paraEquipamentos, tipoForaDaLista, validarEstrutura,
 } from '../../estrutura'
-import { TIPOS_TOPOLOGIA, lerPreliminar, paraArranjoPreliminar } from '../../topologiaPreliminar'
+import { TIPOS_SO_ORCAMENTO, TIPOS_TOPOLOGIA, lerPreliminar, paraArranjoPreliminar, soOrcamento } from '../../topologiaPreliminar'
 import {
   STATUS_SUGESTAO, climaDoProjeto, sugestaoParaInversor, rotuloDistribuicao, agrupamentoUniforme,
   semRessalvas, ressalvas,
@@ -30,7 +30,6 @@ import {
 
 /** Topologias que o operador usa e o motor ainda não avalia — exibidas desabilitadas. */
 const TIPOS_SEM_MOTOR = Object.freeze([
-  ['otimizador', 'Otimizador'],
   ['hibrido', 'Híbrido / BESS'],
 ])
 
@@ -124,7 +123,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
     if (!inv) return null
     const cat = (inversores ?? []).find((e) => String(e._id) === String(inv.equipamento_id))
     const t = inv.tipo ?? (cat ? tipoDoInversor(cat) : null)
-    return t === 'string' || t === 'micro' ? t : null
+    return t === 'string' || t === 'micro' || soOrcamento(t) ? t : null
   })()
   const tipo = tipoRasc ?? tipoPersistido ?? tipoInferido
 
@@ -439,7 +438,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       <fieldset aria-label="Tipo de topologia" className="mt-6 text-sm">
         <legend className="text-sm font-semibold text-slate-900">Topologia</legend>
         <div className="mt-2 flex flex-wrap gap-3">
-          {[...TIPOS_TOPOLOGIA, ...TIPOS_SEM_MOTOR.map(([v, r]) => [v, r, true])].map(([v, r, semMotor]) => (
+          {[...TIPOS_TOPOLOGIA, ...TIPOS_SO_ORCAMENTO, ...TIPOS_SEM_MOTOR.map(([v, r]) => [v, r, true])].map(([v, r, semMotor]) => (
             <label key={v} title={semMotor ? 'Ainda sem avaliação pelo motor elétrico' : r}
               className={`flex items-center gap-1 ${semMotor ? 'text-slate-400' : 'text-slate-800'}`}>
               <input type="radio" name="tipo-topologia" value={v} disabled={!!semMotor}
@@ -448,6 +447,12 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
             </label>
           ))}
         </div>
+        {soOrcamento(tipo) && (
+          <p className="mt-2 text-xs text-amber-700">
+            Otimizador: serve para orçamento. Strings, quantidade de otimizadores e unifilar
+            ainda não são conferidos pelo sistema.
+          </p>
+        )}
       </fieldset>
 
       {/* ── INVERSORES ────────────────────────────────────────────────────── */}

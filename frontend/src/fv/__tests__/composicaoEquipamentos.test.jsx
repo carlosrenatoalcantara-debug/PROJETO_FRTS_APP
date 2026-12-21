@@ -488,8 +488,11 @@ describe('Sprint C · seleção hierárquica de equipamentos', () => {
     // Microinversor não tem nenhum modelo string do catálogo.
     fireEvent.click(screen.getByLabelText(/^Microinversor/))
     expect(opcoes('Marca do inversor').slice(1)).toEqual([])
-    // Otimizador e híbrido aparecem, mas desabilitados.
-    expect(screen.getByLabelText(/^Otimizador/).disabled).toBe(true)
+    // Otimizador vale para orçamento e avisa que o projeto elétrico não é feito aqui.
+    expect(screen.getByLabelText(/^Otimizador/).disabled).toBe(false)
+    fireEvent.click(screen.getByLabelText(/^Otimizador/))
+    expect(opcoes('Marca do inversor').slice(1)).toEqual([])
+    expect(screen.getByText(/serve para orçamento/)).toBeTruthy()
     expect(screen.getByLabelText(/^Híbrido/).disabled).toBe(true)
     expect(screen.getByLabelText('Marca do módulo')).toBeTruthy()
   })

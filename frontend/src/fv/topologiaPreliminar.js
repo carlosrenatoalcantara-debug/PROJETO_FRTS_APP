@@ -39,6 +39,20 @@ export const TIPOS_TOPOLOGIA = Object.freeze([
   ['micro', 'Microinversor'],
 ])
 
+/**
+ * Topologias que valem para o ORÇAMENTO, mas ainda sem projeto elétrico
+ * (2026-12-21): a composição é salva e cotada; MPPT, strings e unifilar não são
+ * feitos pelo sistema — e a tela diz isso em vez de tratar como string.
+ */
+export const TIPOS_SO_ORCAMENTO = Object.freeze([
+  ['otimizador', 'Otimizador'],
+])
+
+const TIPOS_ACEITOS = new Set([...TIPOS_TOPOLOGIA, ...TIPOS_SO_ORCAMENTO].map(([v]) => v))
+
+/** O tipo existe só no orçamento, sem projeto elétrico pelo sistema? */
+export const soOrcamento = (tipo) => TIPOS_SO_ORCAMENTO.some(([v]) => v === tipo)
+
 /** Fases que a instalação pode ter, como a etapa Projeto já as grava. */
 export const FASES = Object.freeze(['Monofásico', 'Bifásico', 'Trifásico'])
 
@@ -76,7 +90,7 @@ export function lerPreliminar(projeto) {
   const a = arranjoPrincipal(projeto)
   const c = a?.configuracao_eletrica ?? null
   return {
-    tipo: a?.topologia === 'string' || a?.topologia === 'micro' ? a.topologia : null,
+    tipo: TIPOS_ACEITOS.has(a?.topologia) ? a.topologia : null,
     fases: projeto?.fatura_extracao?.tipo_ligacao ?? null,
     total_modulos: totalDeModulos(projeto),
     modulos_por_string: inteiroPositivo(c?.quantidade_modulos_por_string),
@@ -94,6 +108,7 @@ export function lerPreliminar(projeto) {
 export function lacunasPreliminar(cfg) {
   const faltando = []
   if (cfg?.tipo === null || cfg?.tipo === undefined) faltando.push('tipo de topologia')
+  if (soOrcamento(cfg?.tipo)) faltando.push('projeto elétrico com otimizador — ainda não feito pelo sistema')
   if (!cfg?.fases) faltando.push('fases da instalação — etapa Projeto')
   if (cfg?.total_modulos === null) faltando.push('módulos na composição — etapa Equipamentos')
   if (cfg?.tipo === 'string') {
@@ -147,7 +162,7 @@ export function paraArranjoPreliminar(cfg, arranjoExistente) {
 }
 
 export default {
-  TIPOS_TOPOLOGIA, FASES, inteiroPositivo, totalDeModulos,
+  TIPOS_TOPOLOGIA, TIPOS_SO_ORCAMENTO, soOrcamento, FASES, inteiroPositivo, totalDeModulos,
   lerPreliminar, lacunasPreliminar, preliminarCompleta,
   coerenciaDeModulos, paraArranjoPreliminar,
 }

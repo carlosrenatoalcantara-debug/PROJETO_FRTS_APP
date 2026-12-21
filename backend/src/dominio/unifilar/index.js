@@ -324,6 +324,15 @@ function ativosDoArranjo(ativos, id) {
 
 /** Recusa por não-representabilidade, no mesmo formato dos demais impedimentos. */
 function impedimentoDaComposicao(composicao) {
+  if (composicao.motivo === MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO) {
+    return {
+      codigo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO,
+      motivo: 'Este projeto usa inversor com otimizadores. O sistema ainda não calcula nem '
+        + 'desenha essa topologia, e desenhá-la como string comum descreveria um sistema '
+        + 'diferente do projeto. Faça as strings e o unifilar no SolarEdge Designer.',
+      detalhe: null,
+    }
+  }
   return {
     codigo: MOTIVO_COMPOSICAO.TOPOLOGIA_MISTA_NAO_SUPORTADA,
     motivo: 'O projeto tem arranjos de microinversor e de string no mesmo sistema. '

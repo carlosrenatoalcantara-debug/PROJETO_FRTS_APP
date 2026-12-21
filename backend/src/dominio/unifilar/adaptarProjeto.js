@@ -255,13 +255,22 @@ function projetoEhMicro(projeto = {}) {
  * multiarranjo pergunta pelo inversor DE CADA arranjo, sem escolher nenhum.
  */
 export function ehMicroPorEquipamento(inv = {}) {
-  if (!inv?.modelo && !inv?.marca && !inv?.fabricante && !inv?.tipo) return false
+  return classeDoEquipamento(inv) === TOPOLOGIA.MICRO
+}
+
+/** O inversor só trabalha com otimizadores (SolarEdge)? Mesma classificação. */
+export function ehOtimizadorPorEquipamento(inv = {}) {
+  return classeDoEquipamento(inv) === TOPOLOGIA.OTIMIZADOR
+}
+
+function classeDoEquipamento(inv) {
+  if (!inv?.modelo && !inv?.marca && !inv?.fabricante && !inv?.tipo) return null
   return classificarTopologiaInversor(
     { topologia: inv.tipo ?? null },
     { fabricante: inv.marca ?? inv.fabricante ?? null,
       modelo: inv.modelo ?? null,
       subtipo: inv.subtipo ?? null },
-  ) === TOPOLOGIA.MICRO
+  )
 }
 
 export function adaptarProjetoParaUnifilar(projeto, { nomeCliente = null, moduloCatalogo = null } = {}) {

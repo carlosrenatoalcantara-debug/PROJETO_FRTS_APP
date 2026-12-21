@@ -18,7 +18,7 @@ import { paraArranjos, daArranjos, projecaoLegado, quantidade, arranjoEditavel, 
 // Sprint D0 — configuração elétrica anterior ao inversor. Fonte única do nível
 // preliminar; nunca toca em mppts[]/micros[], que são pós-inversor.
 import {
-  TIPOS_TOPOLOGIA, inteiroPositivo, lerPreliminar, lacunasPreliminar,
+  TIPOS_TOPOLOGIA, soOrcamento, inteiroPositivo, lerPreliminar, lacunasPreliminar,
   preliminarCompleta, coerenciaDeModulos, paraArranjoPreliminar, totalDeModulos,
 } from '../../topologiaPreliminar'
 import EtapaMicroinversores from './EtapaMicroinversores'
@@ -850,6 +850,20 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">{erro}</p>
   if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
+
+  // Otimizador (2026-12-21): o editor de strings aplicaria a regra errada — a
+  // tensão da string é fixada pelo inversor, não pela soma dos Voc dos módulos.
+  if (soOrcamento(preliminar.tipo)) {
+    return (
+      <section className={naComposicao ? 'py-4' : 'mx-auto max-w-5xl p-6'}>
+        <h2 className="text-lg font-semibold text-slate-900">Projeto elétrico com otimizador</h2>
+        <p role="status" className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Ainda não disponível no sistema. O orçamento pode seguir; as strings e o
+          unifilar desta opção devem ser feitos no SolarEdge Designer.
+        </p>
+      </section>
+    )
+  }
 
   const faltaEquip = !painelSel || !inversorSel
 
