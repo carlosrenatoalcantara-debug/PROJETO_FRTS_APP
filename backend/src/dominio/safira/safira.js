@@ -24,6 +24,9 @@ const AGUARDANDO = new Set([STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_M
 /** Campos de identidade (fora de `especificacoes`): vão para o formulário da concessionária. */
 export const CAMPOS_IDENTIDADE = Object.freeze({ fabricante: 'Fabricante', modelo: 'Modelo' })
 
+/** Campos do inversor que o motor lê como um número só. */
+const CAMPOS_SO_NUMERO = Object.freeze(['potencia_kw', 'corrente_ac_saida', 'n_mppts', 'tensao_max_entrada',
+  'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_por_mppt', 'corrente_isc_max', 'corrente_max_entrada'])
 const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n !== 0 ? n : null }
 const SEVERAS = new Set(['critico', 'alto'])
 
@@ -41,6 +44,13 @@ export function valoresSuspeitos(eq) {
   const out = []
   const add = (campo, motivo) => { if (!out.some((x) => x.campo === campo)) out.push({ campo, motivo }) }
   if (eq?.tipo === 'inversor') {
+    // Texto onde o motor exige número ("32A/18A"): ele lê como vazio e bloqueia (2026-12-19).
+    for (const k of CAMPOS_SO_NUMERO) {
+      const v = e[k]
+      if (typeof v === 'string' && v.trim() && !/^-?\d+(?:[.,]\d+)?$/.test(v.trim())) {
+        add(k, `"${v}" está escrito como texto: o cálculo não lê. Informe o número (por MPPT diferente: "MPPTs (grupos)")`)
+      }
+    }
     const p = num(e.potencia_kw); const pmax = num(e.potencia_maxima_kw); const iac = num(e.corrente_ac_saida)
     if (p && pmax && (pmax > p * 3 || pmax < p * 0.9)) add('potencia_maxima_kw', `potência máxima ${pmax} kW não combina com a nominal ${p} kW`)
     if (p && iac) {
