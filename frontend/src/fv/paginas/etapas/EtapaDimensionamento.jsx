@@ -71,15 +71,18 @@ function num(v) {
 
 const texto = (v) => (v === null || v === undefined ? '' : String(v))
 
-/** Premissas informadas pelo usuário. Sem valor inicial — nenhuma é sugerida. */
+/** Premissas do cálculo. Só a folga vem sugerida; perdas seguem a configuração da empresa. */
 const PREMISSAS = [
   { chave: 'irradiancia_kwh_m2_dia', rotulo: 'HSP (kWh/m²·dia)',
     ajuda: 'Horas de sol pleno. Vem da fonte acima; pode ser ajustado.' },
   { chave: 'perdas_pct', rotulo: 'Perdas totais (%)',
     ajuda: 'Cabos, sujeira, temperatura e inversor.' },
   { chave: 'margem_pct', rotulo: 'Folga sobre o consumo (%)',
-    ajuda: 'Quanto gerar além do consumo. 0 = nenhuma.' },
+    ajuda: 'Quanto gerar além do consumo. Sugestão: 10%. 0 = nenhuma.' },
 ]
+
+/** Folga que a tela já traz preenchida (decisão do usuário, 2026-12-21). */
+export const FOLGA_SUGERIDA_PCT = 10
 
 /** Rótulo humano da origem do HSP. A chave vem do servidor; aqui só se traduz. */
 const ORIGEM_HSP = {
@@ -181,7 +184,9 @@ export default function EtapaDimensionamento() {
     // Só o padrão que a EMPRESA configurou entra; sem configuração segue vazio
     // (o fallback do sistema não é imposto a quem não pediu — a tela exige a entrada).
     perdas_pct: '',
-    margem_pct: '',
+    // 2026-12-21: a empresa trabalha com 10% de folga. É sugestão: continua editável,
+    // e 0 digitado vale 0.
+    margem_pct: String(FOLGA_SUGERIDA_PCT),
     ...(perdasPadrao === null ? {} : { perdas_pct: String(perdasPadrao) }),
   }), [projeto, perdasPadrao])
 
@@ -348,6 +353,20 @@ export default function EtapaDimensionamento() {
 
   const [avisoGrupo, setAvisoGrupo] = useState(null)
 
+  /**
+   * 2026-12-21: salvou a necessidade, segue para Equipamentos (as opções).
+   * Espera a página recarregar para a rolagem não parar no lugar errado; com
+   * aviso ou erro para ler, fica onde está.
+   */
+  const [avancar, setAvancar] = useState(false)
+  useEffect(() => {
+    if (!avancar || salvando || carregando) return
+    setAvancar(false)
+    if (avisoGrupo || erroAcao) return
+    const alvo = document.getElementById('secao-equipamentos')
+    if (typeof alvo?.scrollIntoView === 'function') alvo.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [avancar, salvando, carregando, avisoGrupo, erroAcao])
+
   async function salvar() {
     const r = resultado?.resultado
     if (!r) return
@@ -412,6 +431,7 @@ export default function EtapaDimensionamento() {
       setResultado(null)
       setPremissas(null)
       setSalvo(true)
+      setAvancar(true)
     } catch (e) {
       setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
     } finally {

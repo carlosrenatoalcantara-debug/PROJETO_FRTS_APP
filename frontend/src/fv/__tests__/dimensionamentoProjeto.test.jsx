@@ -111,11 +111,39 @@ describe('FV-UX-020 · o cálculo é do servidor', () => {
     }
   })
 
-  it('3 · nenhuma premissa é sugerida — os campos nascem vazios', () => {
+  it('3 · HSP e perdas nascem vazios; só a folga vem sugerida (10%) e é editável', async () => {
     render(<EtapaDimensionamento />)
-    for (const r of ['HSP (kWh/m²·dia)', 'Perdas totais (%)', 'Folga sobre o consumo (%)']) {
+    for (const r of ['HSP (kWh/m²·dia)', 'Perdas totais (%)']) {
       expect(screen.getByLabelText(r).value, r).toBe('')
     }
+    expect(screen.getByLabelText('Folga sobre o consumo (%)').value).toBe('10')
+    preencher('HSP (kWh/m²·dia)', '5.42')
+    preencher('Perdas totais (%)', '18')
+    preencher('Folga sobre o consumo (%)', '0')
+    await waitFor(() => expect(calcularDimensionamento).toHaveBeenCalled())
+    expect(calcularDimensionamento.mock.calls.at(-1)[0].margem_pct).toBe(0)
+  })
+
+  it('3c · salvar leva para Equipamentos; com aviso para ler, fica', async () => {
+    const rolar = vi.fn()
+    const alvo = document.createElement('div')
+    alvo.id = 'secao-equipamentos'
+    alvo.scrollIntoView = rolar
+    document.body.appendChild(alvo)
+    try {
+      render(<EtapaDimensionamento />)
+      premissasPadrao()
+      await screen.findByText(/^Salvar necessidade/)
+      expect(rolar).not.toHaveBeenCalled()
+      salvarEtapa.mockResolvedValueOnce({ grupo: { congeladas: ['Opção 02'] } })
+      salvar()
+      await screen.findByTestId('aviso-grupo')
+      expect(rolar).not.toHaveBeenCalled()
+      premissasPadrao()
+      await screen.findByText(/^Salvar necessidade/)
+      salvar()
+      await waitFor(() => expect(rolar).toHaveBeenCalledTimes(1))
+    } finally { alvo.remove() }
   })
 
   it('3b · HSP já persistido no projeto é leitura, não sugestão', () => {
@@ -329,7 +357,7 @@ describe('FV-UX-020 · nenhuma fórmula no cliente', () => {
       expect(fonte.includes(p), `encontrou \`${p}\``).toBe(false)
     }
     expect(fonte.includes("perdas_pct: ''")).toBe(true)
-    expect(fonte.includes("margem_pct: ''")).toBe(true)
+    expect(fonte.includes('margem_pct: String(FOLGA_SUGERIDA_PCT)')).toBe(true)
   })
 
   it('18 · nenhuma chamada HTTP direta e nenhuma cópia do agregado', async () => {
