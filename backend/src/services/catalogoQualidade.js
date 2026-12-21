@@ -183,12 +183,29 @@ function normalizarSpecsCarregador(equipamento) {
   }
 }
 
+/** Otimizador (2026-12-21): os limites de entrada da ficha e quantos módulos aceita. */
+function normalizarSpecsOtimizador(equipamento) {
+  const esp = equipamento.especificacoes || {}
+  return {
+    _versao: '1.0',
+    potencia_w: num(esp.potencia_w),
+    tensao_max_entrada: num(esp.tensao_max_entrada),
+    tensao_mppt_min: num(esp.tensao_mppt_min),
+    tensao_mppt_max: num(esp.tensao_mppt_max),
+    corrente_isc_max: num(esp.corrente_isc_max),
+    corrente_max_saida: num(esp.corrente_max_saida),
+    tensao_max_saida: num(esp.tensao_max_saida),
+    modulos_max: num(esp.modulos_max),
+  }
+}
+
 function normalizar(equipamento) {
   if (!equipamento) return { specs_canonicas: null, plano: {} }
   let specs_canonicas = null
   if (equipamento.tipo === 'modulo') specs_canonicas = normalizarSpecsModulo(equipamento)
   else if (equipamento.tipo === 'inversor') specs_canonicas = normalizarSpecsInversor(equipamento)
   else if (equipamento.tipo === 'carregador_ev') specs_canonicas = normalizarSpecsCarregador(equipamento)
+  else if (equipamento.tipo === 'otimizador') specs_canonicas = normalizarSpecsOtimizador(equipamento)
 
   // Plano de validação — formato esperado pelas regras
   // P0-EV-CATALOG-MODEL-REFORM-01 (BUG TIPO_INVALIDO): o `tipo` ESTRUTURAL do plano deve ser
@@ -255,6 +272,15 @@ const PESOS_CARREGADOR = {
   corrente_entrada_a: 10,
 }
 
+const PESOS_OTIMIZADOR = {
+  identificacao: 25,
+  potencia_w: 20,
+  tensao_max_entrada: 15,
+  corrente_isc_max: 15,
+  corrente_max_saida: 10,
+  modulos_max: 15,
+}
+
 function temIdentificacaoValida(equipamento) {
   const fab = (equipamento.fabricante || '').trim()
   const mod = (equipamento.modelo || '').trim()
@@ -277,6 +303,7 @@ function calcularCompletude(equipamento, specs_canonicas) {
   if (equipamento.tipo === 'modulo') pesos = PESOS_MODULO
   else if (equipamento.tipo === 'inversor') pesos = PESOS_INVERSOR
   else if (equipamento.tipo === 'carregador_ev') pesos = PESOS_CARREGADOR
+  else if (equipamento.tipo === 'otimizador') pesos = PESOS_OTIMIZADOR
   else return { score: 0, campos_faltantes: ['tipo_desconhecido'] }
 
   let total = 0

@@ -28,6 +28,8 @@ const ALIASES = {
   'bateria':       'bateria',
   'battery':       'bateria',
   'estrutura':     'estrutura',
+  'otimizador':    'otimizador',
+  'optimizer':     'otimizador',
 }
 
 /**
@@ -45,4 +47,4 @@ export function ehCarregadorEV(tipo) {
   return normalizarTipo(tipo) === 'carregador_ev'
 }
 
-export const TIPOS_CANONICOS = ['modulo', 'inversor', 'estrutura', 'bateria', 'carregador_ev']
+export const TIPOS_CANONICOS = ['modulo', 'inversor', 'estrutura', 'bateria', 'carregador_ev', 'otimizador']

@@ -57,7 +57,7 @@ describe('CAT-P0-UNIFY F2 — normalização de tipo', () => {
   })
 
   it('TIPOS_CANONICOS = enum do model', () => {
-    expect(TIPOS_CANONICOS).toEqual(['modulo', 'inversor', 'estrutura', 'bateria', 'carregador_ev'])
+    expect(TIPOS_CANONICOS).toEqual(['modulo', 'inversor', 'estrutura', 'bateria', 'carregador_ev', 'otimizador'])
   })
 })
 

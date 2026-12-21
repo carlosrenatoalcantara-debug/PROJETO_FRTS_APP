@@ -687,7 +687,7 @@ export const REGRAS_ESTRUTURAIS = [
     campo: 'tipo',
     descricao: 'Tipo fora dos valores aceitos',
     valida(specs) {
-      const aceitos = ['modulo','inversor','estrutura','bateria','carregador_ev']
+      const aceitos = ['modulo','inversor','estrutura','bateria','carregador_ev','otimizador']
       if (specs.tipo && !aceitos.includes(specs.tipo)) {
         return {
           ok: false,

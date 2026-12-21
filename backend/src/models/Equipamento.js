@@ -97,7 +97,7 @@ const EquipamentoSchema = new mongoose.Schema(
     // === CAMPOS EXISTENTES (intocados) ====================================
     tipo: {
       type: String,
-      enum: ['modulo', 'inversor', 'estrutura', 'bateria', 'carregador_ev'],
+      enum: ['modulo', 'inversor', 'estrutura', 'bateria', 'carregador_ev', 'otimizador'],
       required: true,
       index: true,
     },
