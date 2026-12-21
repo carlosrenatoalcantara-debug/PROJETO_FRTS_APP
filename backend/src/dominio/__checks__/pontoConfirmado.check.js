@@ -2,6 +2,7 @@
 import { pontoDaFoto, carimbarPonto } from '../projeto/pontoConfirmado.js'
 import { localizacaoDoGrupo } from '../necessidade/index.js'
 import { fotoDoLocal } from '../../services/fotoDoLocalService.js'
+import { chavesGoogleMaps } from '../../services/chaveGoogleMapsService.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
 
 let falhas = 0
@@ -32,12 +33,32 @@ ok(new ProjetoFV({ nome: 'x', localizacao: loc }).toObject().localizacao.ponto_c
 // Serviço da foto, sem rede.
 const aviso = console.warn; const avisos = []; console.warn = (...a) => avisos.push(a.join(' '))
 const resp = (tipo, extra = {}, status = 200) => async (u) => { resp.url = String(u); return new Response(new Uint8Array([1, 2]), { status, headers: { 'content-type': tipo, ...extra } }) }
-ok(await fotoDoLocal(p, { chave: '' }) === null, 'sem chave: sem foto')
-ok(await fotoDoLocal(null, { chave: 'K' }) === null, 'sem ponto: nem consulta')
-ok((await fotoDoLocal(p, { chave: 'K', buscar: resp('image/jpeg') }))?.length === 2 && /zoom=20/.test(resp.url), 'imagem devolvida')
-ok(await fotoDoLocal(p, { chave: 'K', buscar: resp('image/jpeg', { 'x-staticmap-api-warning': 'x' }) }) === null, 'imagem com aviso é recusada')
-ok(await fotoDoLocal(p, { chave: 'K', buscar: resp('text/plain', {}, 403) }) === null, 'chave recusada: sem foto')
-ok(await fotoDoLocal(p, { chave: 'SEGREDO', buscar: async (u) => { throw new Error(String(u)) } }) === null, 'rede fora: sem foto')
+const ver = async (pt, o) => fotoDoLocal(pt, o)
+ok((await ver(p, { chaves: [] })).situacao === 'sem_chave', 'sem chave: sem foto')
+ok((await ver(null, { chaves: ['K'] })).situacao === 'sem_ponto', 'sem ponto: nem consulta')
+const boa = await ver(p, { chaves: ['K'], buscar: resp('image/jpeg') })
+ok(boa.imagem?.length === 2 && boa.situacao === 'ok' && /zoom=20/.test(resp.url), 'imagem devolvida')
+ok((await ver(p, { chaves: ['K'], buscar: resp('image/jpeg', { 'x-staticmap-api-warning': 'x' }) })).imagem === null, 'imagem com aviso é recusada')
+ok((await ver(p, { chaves: ['K'], buscar: resp('text/plain', {}, 403) })).situacao === 'recusada', 'chave recusada: sem foto')
+const segunda = await ver(p, { chaves: ['RUIM', 'BOA'], buscar: async (u) => (String(u).includes('RUIM') ? resp('text/plain', {}, 403) : resp('image/jpeg'))(u) })
+ok(segunda.situacao === 'ok', 'chave recusada: tenta a próxima')
+ok((await ver(p, { chaves: ['SEGREDO'], buscar: async (u) => { throw new Error(String(u)) } })).situacao === 'sem_resposta', 'rede fora: sem foto')
+const ch = (env, cfg) => chavesGoogleMaps({ empresa_id: 'e1', env, dasConfiguracoes: async () => cfg })
+ok((await ch({ GOOGLE_MAPS_STATIC_KEY: 'A' }, 'B')).join() === 'A,B', 'servidor primeiro, Configurações depois')
+ok((await ch({}, 'B')).join() === 'B' && (await ch({ GOOGLE_MAPS_API_KEY: 'B' }, 'B')).join() === 'B', 'só Configurações; sem repetir')
+ok((await chavesGoogleMaps({ env: {} })).length === 0, 'sem empresa: não lê chave de ninguém')
+// Caminho real das Configurações: decifra a chave de quem é da empresa.
+const { default: User } = await import('../../models/User.js')
+const { ApiKey } = await import('../../models/ApiKey.js')
+const { default: EncryptionService } = await import('../../security/encryption.js')
+process.env.ENCRYPTION_KEY = 'ab'.repeat(32)
+let filtroUsuarios, filtroChave
+User.find = (f) => { filtroUsuarios = f; return { select: () => ({ lean: async () => [{ _id: 'u1' }] }) } }
+ApiKey.findOne = (f) => { filtroChave = f; return { sort: () => ({ lean: async () => ({ userId: 'u1', encrypted: new EncryptionService().encrypt('DA-TELA', 'u1') }) }) } }
+ok((await chavesGoogleMaps({ empresa_id: 'e1', env: {} })).join() === 'DA-TELA', 'chave das Configurações é decifrada')
+ok(filtroUsuarios.empresa_id === 'e1' && filtroChave.userId.$in.join() === 'u1' && filtroChave.isActive === true, 'só da própria empresa, e ativa')
+ApiKey.findOne = () => { throw new Error('banco fora') }
+ok((await chavesGoogleMaps({ empresa_id: 'e1', env: {} })).length === 0, 'falha ao ler: segue sem chave')
 console.warn = aviso
 ok(!avisos.join().includes('SEGREDO'), 'chave nunca vai para o log')
 

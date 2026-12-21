@@ -28,6 +28,7 @@ import { calcularFinanceiroDoProjeto } from '../dominio/financeiro/index.js'
 import { completarConsumo } from '../dominio/proposta/consumoDaProposta.js'
 import { pontoDaFoto } from '../dominio/projeto/pontoConfirmado.js'
 import { fotoDoLocal } from '../services/fotoDoLocalService.js'
+import { chavesGoogleMaps } from '../services/chaveGoogleMapsService.js'
 
 /**
  * Carrega projeto (com escopo de organização) e executa o contrato financeiro.
@@ -167,8 +168,9 @@ export async function pdfDoGrupo({ projetos, base, tenant }) {
   const documento = montarDocumentoProposta({ opcoes, cliente: base.clienteId ?? null, empresa, hoje: new Date() })
   // O lugar é do grupo: vale o primeiro ponto confirmado (opção congelada pode não ter).
   const ponto = [base, ...projetos].map((x) => pontoDaFoto(x.localizacao)).find(Boolean) ?? null
-  const buffer = await gerarPropostaGrupoPdf(documento, { fotoLocal: await fotoDoLocal(ponto) })
-  return { buffer, documento }
+  const foto = await fotoDoLocal(ponto, { chaves: ponto ? await chavesGoogleMaps({ empresa_id: tenant }) : [] })
+  const buffer = await gerarPropostaGrupoPdf(documento, { fotoLocal: foto.imagem })
+  return { buffer, documento, foto: foto.situacao }
 }
 
 /** "a,b" | ["a","b"] → ids válidos, ou null quando não pedido. */
@@ -208,12 +210,13 @@ export async function gerarPropostaDeGrupo(req, res) {
       if (!projetos.length) return res.status(404).json({ erro: 'Opção não pertence a esta proposta.' })
     }
 
-    const { buffer, documento } = await pdfDoGrupo({ projetos, base, tenant: tenantDoReq(req) })
+    const { buffer, documento, foto } = await pdfDoGrupo({ projetos, base, tenant: tenantDoReq(req) })
     const sufixo = pedidas && projetos.length === 1 ? `opcao_${projetos[0].opcao_numero ?? 1}` : 'grupo'
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', `inline; filename="proposta_${sufixo}_${id}.pdf"`)
     // Lacunas viajam no cabeçalho (sem dado de cliente): a tela pode avisar.
     res.setHeader('X-Proposta-Lacunas', String(documento.lacunas.length))
+    res.setHeader('X-Proposta-Foto', foto)   // por que saiu, ou não, a foto aérea
     res.send(buffer)
   } catch (err) {
     console.error('Erro ao gerar proposta de grupo:', err)
