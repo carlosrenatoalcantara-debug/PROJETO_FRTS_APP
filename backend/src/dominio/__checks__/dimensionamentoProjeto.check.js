@@ -72,8 +72,10 @@ for (const d of ['?? 18', '|| 18', '?? 10', '|| 10', '?? 5.0', '|| 5.0', '?? 5.5
   '?? 550', '|| 550', '?? 0.8', '?? 4200']) {
   ok(!etapaSemCom.includes(d), `sem default \`${d}\``)
 }
-ok(etapaSemCom.includes("perdas_pct: ''") && etapaSemCom.includes("margem_pct: ''"),
-  'perdas e margem nascem vazias — o usuário decide')
+// 2026-12-21: a folga nasce sugerida em 10% (pedido do usuário), visível e editável.
+ok(etapaSemCom.includes("perdas_pct: ''") && /FOLGA_SUGERIDA_PCT = 10\b/.test(etapaSemCom)
+  && etapaSemCom.includes('margem_pct: String(FOLGA_SUGERIDA_PCT)'),
+  'perdas nascem vazias; a folga é a sugestão declarada de 10%')
 
 secao('5 · As premissas viajam explícitas — o default do motor não decide')
 // Sem irradiância explícita o motor cai no fallback por estado; com ela, não.
