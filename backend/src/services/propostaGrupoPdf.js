@@ -331,6 +331,7 @@ export function renderizarPropostaGrupo(d, { fotoLocal = null } = {}) {
     h1(o.titulo, o.rotulo)
     tabelaKV([
       ['Módulos FV', o.kit.modulos], ['Potência CC', o.kit.potencia_cc], ['Inversores', o.kit.inversores],
+      ...(o.kit.otimizadores ? [['Otimizadores', o.kit.otimizadores]] : []),
       ['Geração estimada', o.kit.geracao_kwh !== null ? `${n0(o.kit.geracao_kwh)} kWh/mês · geração prevista da nova usina` : null],
     ])
     p(o.comentario)

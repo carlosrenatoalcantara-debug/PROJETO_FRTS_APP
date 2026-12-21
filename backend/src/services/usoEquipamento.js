@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 /** Campos do ProjetoFV que apontam para um equipamento do catálogo. */
 const CAMPOS_REF = [
   'equipamentos.paineis', 'equipamentos.inversor',
-  'arranjos.paineis', 'arranjos.inversores', 'arranjos.baterias',
+  'arranjos.paineis', 'arranjos.inversores', 'arranjos.baterias', 'arranjos.otimizadores',
 ]
 
 /** Filtro (puro) de projetos não excluídos que usam qualquer um dos ids. */

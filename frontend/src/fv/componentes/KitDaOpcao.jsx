@@ -58,6 +58,11 @@ export function resumoDoKit(opcao) {
     const q = numero(i.quantidade)
     itens.push(`${q !== null ? `${q} × ` : ''}${nome}${kw !== null ? ` (${NUM.format(kw)} kW)` : ''}`)
   }
+  for (const o of opcao.otimizadores ?? []) {
+    const nome = nomeDe(o)
+    const q = numero(o.quantidade)
+    if (nome) itens.push(`${q !== null ? `${q} × ` : ''}${nome} (otimizador ${o.modulos_por_otimizador === 2 ? '2/1' : '1/1'})`)
+  }
   if (opcao.estrutura) itens.push(`Estrutura: ${opcao.estrutura}`)
   return { cabecalho, energia, itens }
 }

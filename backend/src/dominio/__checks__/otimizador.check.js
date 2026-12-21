@@ -7,6 +7,10 @@ import { gerarUnifilarDoProjeto } from '../unifilar/index.js'
 import { ehMicroPorEquipamento, ehOtimizadorPorEquipamento } from '../unifilar/adaptarProjeto.js'
 import { normalizarTipo, TIPOS_CANONICOS } from '../../utils/catalogo/tipoEquipamento.js'
 import { _internals } from '../../services/catalogoQualidade.js'
+import { ProjetoFV } from '../../models/ProjetoFV.js'
+import { composicaoDoProjeto } from '../../services/arranjosService.js'
+import { arranjoDaOpcao } from '../proposta/arranjoDaOpcao.js'
+import { montarDocumentoProposta } from '../proposta/documentoProposta.js'
 import { Equipamento } from '../../models/Equipamento.js'
 
 let falhas = 0
@@ -38,6 +42,22 @@ const { specs_canonicas, plano } = _internals.normalizar(eq)
 ok(specs_canonicas.potencia_w === 950 && plano.tipo === 'otimizador', 'ficha vira número')
 ok(_internals.calcularCompletude(eq, specs_canonicas).score === 100, 'ficha completa')
 ok(_internals.calcularCompletude({ ...eq, especificacoes: {} }, _internals.normalizar({ ...eq, especificacoes: {} }).specs_canonicas).campos_faltantes.includes('corrente_isc_max'), 'ficha vazia acusa a falta')
+
+// ── Parte 1b · `arranjos[].otimizadores[]` até a proposta ────────────────────
+const comOt = projeto(se, 'otimizador')
+comOt.arranjos[0].otimizadores = [{ marca: 'SolarEdge', modelo: 'P1100', quantidade: 20, modulos_por_otimizador: 2, potencia_w: 1100 }]
+comOt.engenharia_eletrica = { arranjo: { mppts: [{ mppt: 1, strings_paralelo: 2, modulos_por_string: 20 }] }, compatibilidade: { compativel: true } }
+const comp = composicaoDoProjeto(comOt)
+ok(comp.otimizadores.length === 1 && comp.otimizadores[0].quantidade === 20, 'composição traz o otimizador')
+ok(composicaoDoProjeto({ ...comOt, arranjos: [{ ...comOt.arranjos[0], topologia: 'string' }] }).otimizadores.length === 0, 'fora da topologia otimizador não entra')
+ok(composicaoDoProjeto(projeto(st, 'string')).otimizadores.length === 0, 'projeto antigo: lista vazia')
+const a = arranjoDaOpcao(comOt)
+ok(a.blocos === null && a.validacao.status === 'nao_avaliada', 'strings antigas não viram diagrama nem "ok"')
+const kit = montarDocumentoProposta({ opcoes: [{ projeto: comOt, orcamento: null }] }).opcoes[0].kit
+ok(kit.otimizadores === '20 × SolarEdge P1100 · 1 para cada 2 módulos', `proposta: ${kit.otimizadores}`)
+const doc = new ProjetoFV({ nome: 'X', arranjos: comOt.arranjos })
+ok(doc.toObject().arranjos[0].otimizadores[0].quantidade === 20, 'o schema guarda o campo')
+ok(new ProjetoFV({ nome: 'X', arranjos: projeto(st, 'string').arranjos }).toObject().arranjos[0].otimizadores === undefined, 'projeto sem otimizador não ganha campo')
 
 if (falhas) { console.error(`${falhas} falha(s)`); process.exit(1) }
 console.log('otimizador: ok')

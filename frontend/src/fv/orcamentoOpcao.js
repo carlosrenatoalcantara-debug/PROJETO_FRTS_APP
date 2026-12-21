@@ -42,7 +42,7 @@ export function composicaoDaOpcao(projeto) {
 /** Itens de composição da cotação: só o que tem id de catálogo e quantidade ≥ 1. */
 export function composicaoParaCotacao(comp) {
   const itens = []
-  for (const [papel, lista] of [['modulo', comp?.paineis], ['inversor', comp?.inversores]]) {
+  for (const [papel, lista] of [['modulo', comp?.paineis], ['inversor', comp?.inversores], ['otimizador', comp?.otimizadores]]) {
     for (const e of lista ?? []) {
       const q = num(e?.quantidade)
       if (e?.equipamento_id && q !== null && q >= 1) {

@@ -28,7 +28,7 @@ const Unificacao = mongoose.models.SafiraUnificacao || mongoose.model('SafiraUni
 
 /** Onde procurar referências: coleção → caminhos (consulta por ponto atravessa arrays). */
 const ONDE = [
-  ['ProjetoFV', ['equipamentos.paineis', 'equipamentos.inversor', 'arranjos.paineis', 'arranjos.inversores', 'arranjos.baterias', 'arranjos.configuracao_eletrica.micros']
+  ['ProjetoFV', ['equipamentos.paineis', 'equipamentos.inversor', 'arranjos.paineis', 'arranjos.inversores', 'arranjos.baterias', 'arranjos.otimizadores', 'arranjos.configuracao_eletrica.micros']
     .flatMap((c) => [`${c}.equipamento_id`, `${c}.id`])],
   ['ProjetoEV', ['snapshot_carregador.equipamento_id']],
   ['Instalacao', ['geradores.inversor_ref', 'geradores.mppts.strings.composicao.modulo_ref', 'geradores.mppts.strings.otimizador_ref']],

@@ -2585,7 +2585,7 @@ export const listarOpcoesFV = async (req, res) => {
       .select('nome tipo_projeto opcao_numero opcao_rotulo proposta_aceite status '
         + 'dimensionamento.potencia_kwp dimensionamento.num_paineis dimensionamento.geracao_mensal_kwh '
         + 'equipamentos.inversor equipamentos.paineis equipamentos.estrutura '
-        + 'arranjos.topologia arranjos.paineis arranjos.inversores '
+        + 'arranjos.topologia arranjos.paineis arranjos.inversores arranjos.otimizadores '
         + 'arranjos.configuracao_eletrica.micros engenharia_eletrica.arranjo.mppts')
       .sort({ opcao_numero: 1 }).lean()
 
@@ -2637,6 +2637,7 @@ export const listarOpcoesFV = async (req, res) => {
         // persiste `quantidade`. `inversor` continua na resposta como resumo
         // legível; quem precisa da verdade usa `inversores[]`.
         inversores: composicao.inversores,
+        otimizadores: composicao.otimizadores,
         // Resumo do kit nos cartões de opção (Proposta e Orçamento).
         modulos: composicao.modulos.map((m) => ({
           marca: m.marca, modelo: m.modelo, quantidade: m.quantidade, potencia_w: m.potencia_w,

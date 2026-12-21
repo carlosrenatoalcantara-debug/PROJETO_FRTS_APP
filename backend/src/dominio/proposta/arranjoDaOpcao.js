@@ -147,7 +147,11 @@ export function arranjoDaOpcao(projetoInteiro) {
   let porInversor = 1
   let validacao = { status: VALIDACAO.NAO_AVALIADA, texto: 'Compatibilidade elétrica ainda não validada no projeto.' }
 
-  if (topologia === 'micro') {
+  if (topologia === 'otimizador') {
+    // MPPTs gravados antes da troca de topologia não descrevem este sistema:
+    // nem diagrama, nem "ok" herdado da validação de string comum.
+    validacao = { status: VALIDACAO.NAO_AVALIADA, texto: 'A distribuição das strings com otimizadores é definida no projeto executivo.' }
+  } else if (topologia === 'micro') {
     const micros = arranjos.flatMap((a) => a?.configuracao_eletrica?.micros ?? [])
     const r = blocosMicro(micros)
     if (r?.blocos) {
@@ -202,6 +206,7 @@ export function arranjoDaOpcao(projetoInteiro) {
     utilizacao_pct: utilizacao,
     oversizing: o.fator !== null ? { status: o.status, fator: o.fator } : null,
     inversores: comp.inversores,
+    otimizadores: comp.otimizadores,
     blocos,
     // String: os blocos descrevem UM inversor, repetido `por_inversor` vezes.
     por_inversor: porInversor,

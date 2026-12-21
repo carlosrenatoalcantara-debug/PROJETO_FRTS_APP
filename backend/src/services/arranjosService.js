@@ -419,9 +419,20 @@ export function composicaoDoProjeto(projeto, { incluirDesinstalados = false } = 
   }
 
   const topologia = arranjos.find((a) => a.topologia)?.topologia ?? null
+  // Só da topologia otimizador; a mesma marca/modelo/ligação em dois arranjos é um item só.
+  const otimizadores = []
+  for (const o of arranjos.flatMap((a) => (a.topologia === 'otimizador' ? a.otimizadores ?? [] : []))) {
+    const q = Number(o?.quantidade)
+    if (!o?.modelo || !Number.isFinite(q) || q <= 0) continue
+    const lig = Number(o.modulos_por_otimizador) === 2 ? 2 : 1
+    const igual = otimizadores.find((x) => x.marca === (o.marca ?? null) && x.modelo === o.modelo && x.modulos_por_otimizador === lig)
+    if (igual) igual.quantidade += q
+    else otimizadores.push({ marca: o.marca ?? null, modelo: o.modelo, quantidade: q, modulos_por_otimizador: lig, potencia_w: o.potencia_w ?? null, equipamento_id: o.equipamento_id ?? null })
+  }
   return {
     modulos,
     inversores,
+    otimizadores,
     total_modulos: modulos.reduce((a, m) => a + (Number(m.quantidade) || 0), 0),
     total_inversores: inversores.reduce((a, i) => a + (Number(i.quantidade) || 0), 0),
     topologia,

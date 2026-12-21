@@ -143,6 +143,8 @@ export function paraArranjos(composicao, arranjoExistente = null) {
       quantidade: quantidade(i.quantidade),
       equipamento_id: i.equipamento_id,
     })),
+    // Só quando a composição trata do assunto; ausente preserva o que está gravado.
+    ...(composicao?.otimizadores === undefined ? {} : { otimizadores: composicao.otimizadores }),
   }]
 }
 
@@ -178,6 +180,7 @@ export function daArranjos(arranjos) {
   return {
     paineis: (a.paineis ?? []).map((p) => ({ ...p, quantidade: p.quantidade ?? null })),
     inversores: (a.inversores ?? []).map((i) => ({ ...i, quantidade: i.quantidade ?? null })),
+    ...(a.topologia === 'otimizador' && a.otimizadores?.length ? { otimizadores: a.otimizadores.map((o) => ({ ...o })) } : {}),
   }
 }
 

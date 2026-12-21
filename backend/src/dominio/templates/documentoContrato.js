@@ -77,8 +77,10 @@ export function resolverCampos({
       + `${num(m.potencia_w) ? ` (${m.potencia_w} Wp)` : ''}`).join(' + ')
     : null
   const inversores = arranjo?.inversores?.length
-    ? arranjo.inversores.map((c) => `${c.quantidade ?? 1} × ${juntar([c.marca, c.modelo], ' ') ?? 'inversor'}`
-      + `${num(c.potencia_kw) ? ` (${dec(c.potencia_kw)} kW)` : ''}`).join(' + ')
+    ? [...arranjo.inversores.map((c) => `${c.quantidade ?? 1} × ${juntar([c.marca, c.modelo], ' ') ?? 'inversor'}`
+      + `${num(c.potencia_kw) ? ` (${dec(c.potencia_kw)} kW)` : ''}`),
+    // Otimizador vendido precisa constar do contrato, junto do inversor que o exige.
+    ...(arranjo.otimizadores ?? []).map((o) => `${o.quantidade} × ${juntar([o.marca, o.modelo], ' ')} (otimizador)`)].join(' + ')
     : null
 
   // Serviço — receitas do previsto (entrada + parcelas por marco).

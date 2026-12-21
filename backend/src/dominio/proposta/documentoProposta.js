@@ -233,6 +233,9 @@ export function montarDocumentoProposta({ opcoes = [], cliente = null, empresa =
           ? `${comp.map((c) => `${c.quantidade ?? 1} × ${[c.marca, c.modelo].filter(Boolean).join(' ')}${c.potencia_kw ? ` · ${br2(c.potencia_kw)} kW` : ''}`).join(' + ')}`
             + `${arranjo.potencia_ca_kw !== null ? ` · potência CA total de ${br2(arranjo.potencia_ca_kw)} kW` : ''}`
           : null,
+        otimizadores: arranjo.otimizadores?.length
+          ? arranjo.otimizadores.map((x) => `${x.quantidade} × ${[x.marca, x.modelo].filter(Boolean).join(' ')} · ${x.modulos_por_otimizador === 2 ? '1 para cada 2 módulos' : '1 por módulo'}`).join(' + ')
+          : null,
         geracao_kwh: cmp.geracao_nova_kwh,
       },
       comentario: comentarioGeracao({ cmp, consumo: r.consumo, prod }),

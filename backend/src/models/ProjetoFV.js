@@ -886,6 +886,18 @@ const projetoFVSchema = new mongoose.Schema({
       situacao: { type: String, enum: ['mantido', 'desinstalado', null], default: null },
       equipamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Equipamento', default: null },
     }],
+    // Otimizadores de potência (2026-12-21, topologia 'otimizador'). Legado lê undefined.
+    // `quantidade` = placas ÷ `modulos_por_otimizador` (1 = 1/1, 2 = 2/1), gravada com a composição.
+    otimizadores: {
+      type: [new mongoose.Schema({
+        id: String, marca: String, modelo: String,
+        potencia_w: { type: Number, default: null },
+        quantidade: { type: Number, default: null },
+        modulos_por_otimizador: { type: Number, enum: [1, 2], default: 1 },
+        equipamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Equipamento', default: null },
+      }, { _id: false })],
+      default: undefined,
+    },
     // P1-PROJETO-AMPLIACAO-MULTIINVERSOR-IMPLEMENT-01 — BESS por arranjo (FV+BESS)
     baterias: [{
       id: String, marca: String, fabricante: String, modelo: String,

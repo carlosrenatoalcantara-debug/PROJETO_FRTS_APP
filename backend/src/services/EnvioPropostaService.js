@@ -68,7 +68,7 @@ export async function lerOpcoesDoGrupo(grupoId, empresaId) {
     .select('nome opcao_numero opcao_rotulo proposta_aceite '
       + 'dimensionamento.potencia_kwp dimensionamento.num_paineis '
       + 'equipamentos.inversor equipamentos.paineis equipamentos.estrutura '
-      + 'arranjos.id arranjos.tipo arranjos.topologia arranjos.paineis arranjos.inversores '
+      + 'arranjos.id arranjos.tipo arranjos.topologia arranjos.paineis arranjos.inversores arranjos.otimizadores '
       + 'arranjos.configuracao_eletrica.micros engenharia_eletrica.arranjo.mppts')
     .sort({ opcao_numero: 1 }).lean()
 

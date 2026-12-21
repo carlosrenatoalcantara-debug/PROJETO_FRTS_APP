@@ -11,7 +11,7 @@ import {
   painelDoCatalogo, inversorDoCatalogo,
   potenciaDoModulo, potenciaDoInversor, rotuloDoEquipamento,
   rotuloDoInversor, tipoDoInversor, fasesDoInversor, avisoDeFase,
-  TECNOLOGIAS_INVERSOR,
+  TECNOLOGIAS_INVERSOR, eletricoDoModulo,
 } from '../../catalogo'
 import {
   quantidade, totalModulos, totalInversores, potenciaCcKwp, potenciaCaKw,
@@ -22,6 +22,9 @@ import {
   TIPOS_ESTRUTURA, TIPO_OUTRO, daEquipamentos, exigeDescricao,
   paraEquipamentos, tipoForaDaLista, validarEstrutura,
 } from '../../estrutura'
+import {
+  LIGACOES, STATUS_OTIMIZADOR, avaliarOtimizador, comQuantidadeAtual, otimizadorDoCatalogo, textoDaAvaliacao,
+} from '../../otimizadores'
 import { TIPOS_SO_ORCAMENTO, TIPOS_TOPOLOGIA, lerPreliminar, paraArranjoPreliminar, soOrcamento } from '../../topologiaPreliminar'
 import {
   STATUS_SUGESTAO, climaDoProjeto, sugestaoParaInversor, rotuloDistribuicao, agrupamentoUniforme,
@@ -127,10 +130,22 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
   })()
   const tipo = tipoRasc ?? tipoPersistido ?? tipoInferido
 
+  // Catálogo de otimizadores: só é buscado quando a topologia pede.
+  const [otimizadoresCat, setOtimizadoresCat] = useState(null)
+  const precisaOtimizador = soOrcamento(tipo)
+  useEffect(() => {
+    if (!precisaOtimizador) return undefined
+    let vivo = true
+    listarCatalogo('otimizador')
+      .then((r) => vivo && setOtimizadoresCat((r?.equipamentos ?? []).filter((e) => e.tipo === 'otimizador')))
+      .catch((e) => vivo && setErroCatalogo(e.message))
+    return () => { vivo = false }
+  }, [precisaOtimizador])
+
   function mutar(fn) {
     const copia = JSON.parse(JSON.stringify(atual))
     fn(copia)
-    setComposicao(copia)
+    setComposicao(comQuantidadeAtual(copia))
     setSalvo(false)
   }
 
@@ -189,7 +204,11 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       const arranjos = projeto?.arranjos ?? []
       const arranjoExistente = arranjoEditavel(arranjos)
       const outros = outrosArranjos(arranjos)
-      let principal = paraArranjos(atual, arranjoExistente)[0]
+      // Trocou para outra topologia: os otimizadores saem junto.
+      const aGravar = tipoRasc !== null && !soOrcamento(tipoRasc)
+        ? { ...atual, otimizadores: arranjoExistente?.otimizadores || atual.otimizadores ? [] : undefined }
+        : comQuantidadeAtual(atual)
+      let principal = paraArranjos(aGravar, arranjoExistente)[0]
       // O tipo só é gravado quando o operador o escolheu nesta tela.
       if (tipoRasc !== null) {
         const base = lerPreliminar(projeto)
@@ -366,10 +385,35 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
     : null
   const candidatoBloqueado = avaliacaoCandidato?.status === STATUS_SUGESTAO.SEM_SOLUCAO
 
+  const otimizadorAtual = atual.otimizadores?.[0] ?? null
+  const otimizadorCat = otimizadorAtual
+    ? (otimizadoresCat ?? []).find((e) => String(e._id) === String(otimizadorAtual.equipamento_id)) ?? null : null
+  // Vários modelos de placa ou de inversor: vale o pior caso.
+  const avaliarOt = (cat, ligacao) => {
+    const kws = atual.inversores.map((i) => Number(i.potencia_kw)).filter((n) => n > 0)
+    const todas = atual.paineis.map((p) => {
+      const placa = (modulos ?? []).find((e) => String(e._id) === String(p.equipamento_id))
+      return avaliarOtimizador({
+        otimizador: cat, ligacao, tminC: clima.temperatura_min_historica_c,
+        modulo: placa ? eletricoDoModulo(placa) : null,
+        inversorKw: kws.length ? Math.min(...kws) : null,
+      })
+    })
+    return todas.find((a) => a.status === STATUS_OTIMIZADOR.INCOMPATIVEL)
+      ?? todas.find((a) => a.status === STATUS_OTIMIZADOR.NAO_AVALIADO) ?? todas[0] ?? null
+  }
+  const avaliacaoOt = precisaOtimizador && otimizadorCat && !catalogoCarregando
+    ? avaliarOt(otimizadorCat, otimizadorAtual.modulos_por_otimizador) : null
+  const escolherOtimizador = (id, ligacao) => mutar((c) => {
+    const cat = (otimizadoresCat ?? []).find((e) => String(e._id) === String(id))
+    c.otimizadores = cat ? [otimizadorDoCatalogo(cat, ligacao, totalModulos(c))] : []
+  })
+
   // Só bloqueia pelo que está sendo ALTERADO: projeto antigo com inversor
   // incompatível continua podendo salvar a estrutura, por exemplo.
   const mexeuNaComposicao = composicao !== null || tipoRasc !== null
-  const bloqueioSalvar = !validacaoEstrutura.valida || (mexeuNaComposicao && avaliacaoLinha.some(
+  const bloqueioSalvar = !validacaoEstrutura.valida || (mexeuNaComposicao && avaliacaoOt?.status === STATUS_OTIMIZADOR.INCOMPATIVEL)
+    || (mexeuNaComposicao && avaliacaoLinha.some(
     (a) => a?.status === STATUS_SUGESTAO.SEM_SOLUCAO
       || (a?.status === 'tecnologia' && tipoRasc !== null)))
 
@@ -449,8 +493,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         </div>
         {soOrcamento(tipo) && (
           <p className="mt-2 text-xs text-amber-700">
-            Otimizador: serve para orçamento. Strings, quantidade de otimizadores e unifilar
-            ainda não são conferidos pelo sistema.
+            Otimizador: serve para orçamento. As strings e o unifilar ainda não são feitos
+            pelo sistema.
           </p>
         )}
       </fieldset>
@@ -546,6 +590,52 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           ))}
         </tbody>
       </table>
+
+      {precisaOtimizador && (
+        <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm" data-testid="secao-otimizador">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[12rem] flex-1">
+              <span className="block text-slate-600">Otimizador</span>
+              <select aria-label="Modelo do otimizador" disabled={otimizadoresCat === null}
+                value={otimizadorAtual ? String(otimizadorAtual.equipamento_id) : ''}
+                onChange={(e) => escolherOtimizador(e.target.value, otimizadorAtual?.modulos_por_otimizador ?? 1)}
+                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100">
+                <option value="">{otimizadoresCat === null ? 'carregando…' : otimizadoresCat.length ? 'não selecionado' : 'nenhum otimizador no catálogo'}</option>
+                {otimizadorAtual && otimizadoresCat !== null && !otimizadorCat && (
+                  <option value={String(otimizadorAtual.equipamento_id)}>{[otimizadorAtual.marca, otimizadorAtual.modelo].filter(Boolean).join(' ')} (fora do catálogo)</option>
+                )}
+                {(otimizadoresCat ?? []).map((e) => (
+                  <option key={e._id} value={String(e._id)}>{rotuloDoEquipamento(e, e.especificacoes?.potencia_w ?? null, 'W')}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="block text-slate-600">Ligação</span>
+              <select aria-label="Ligação do otimizador" disabled={!otimizadorCat}
+                value={String(otimizadorAtual?.modulos_por_otimizador ?? 1)}
+                onChange={(e) => escolherOtimizador(otimizadorAtual.equipamento_id, Number(e.target.value))}
+                className="mt-1 rounded border border-slate-300 px-2 py-1 disabled:bg-slate-100">
+                {LIGACOES.map(([v, r]) => <option key={v} value={String(v)}>{r}</option>)}
+              </select>
+            </label>
+            <p className="pb-1.5 text-slate-900" data-testid="qtd-otimizadores">
+              {otimizadorAtual?.quantidade ? `${otimizadorAtual.quantidade} un.` : '—'}
+            </p>
+          </div>
+          {avaliacaoOt && (
+            <p aria-label="Avaliação do otimizador" className={`mt-2 text-xs ${avaliacaoOt.status === STATUS_OTIMIZADOR.OK ? 'text-emerald-700'
+              : avaliacaoOt.status === STATUS_OTIMIZADOR.INCOMPATIVEL ? 'text-red-700' : 'text-amber-700'}`}>
+              {textoDaAvaliacao(avaliacaoOt)}
+            </p>
+          )}
+          {!otimizadorAtual && atual.inversores.length > 0 && (
+            <p className="mt-2 text-xs text-amber-700">Escolha o otimizador para ele entrar no orçamento.</p>
+          )}
+          {otimizadorCat?.especificacoes?.observacao && (
+            <p className="mt-1 text-xs text-slate-500">{otimizadorCat.especificacoes.observacao}</p>
+          )}
+        </div>
+      )}
 
       {avisoFase && (
         <AlertaCompacto className="mt-3" resumo={avisoFase}>{null}</AlertaCompacto>

@@ -497,6 +497,35 @@ describe('Sprint C · seleção hierárquica de equipamentos', () => {
     expect(screen.getByLabelText('Marca do módulo')).toBeTruthy()
   })
 
+  it('35o · otimizador: quantidade segue as placas, avalia a placa e grava', async () => {
+    const SE = { _id: 'se', tipo: 'inversor', fabricante: 'SolarEdge', modelo: 'SE27.6K', especificacoes: { potencia: 26.4, fases: 3 } }
+    const ot = (id, modelo, potencia_w, isc) => ({ _id: id, tipo: 'otimizador', fabricante: 'SolarEdge', modelo,
+      especificacoes: { potencia_w, tensao_max_entrada: 125, corrente_isc_max: isc, modulos_max: 2, inversor_min_kw: 25 } })
+    listarCatalogo.mockImplementation((t) => Promise.resolve({ equipamentos: t === 'modulo' ? [M650, M550]
+      : t === 'otimizador' ? [ot('o1', 'P950', 950, 12.5), ot('o2', 'P1100', 1100, 14)] : [INV15, SE] }))
+    await montar()
+    addModulo('m2', 25)
+    fireEvent.click(screen.getByLabelText(/^Otimizador/))
+    put(screen.getByLabelText('Marca do inversor'), 'SolarEdge')
+    put(screen.getByLabelText('Inversor'), 'se')
+    fireEvent.change(screen.getByLabelText('Quantidade do novo inversor'), { target: { value: '1' } })
+    fireEvent.click(screen.getByText('Adicionar inversor'))
+    await waitFor(() => expect(screen.getByLabelText('Modelo do otimizador').disabled).toBe(false))
+    fireEvent.change(screen.getByLabelText('Modelo do otimizador'), { target: { value: 'o1' } })
+    expect(screen.getByLabelText('Avaliação do otimizador').textContent).toMatch(/Isc da placa 14 A, máximo 12,5 A/)
+    expect(screen.getByRole('button', { name: /Salvar/ }).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Modelo do otimizador'), { target: { value: 'o2' } })
+    expect(screen.getByTestId('qtd-otimizadores').textContent).toBe('25 un.')
+    fireEvent.change(screen.getByLabelText('Ligação do otimizador'), { target: { value: '2' } })
+    expect(screen.getByTestId('qtd-otimizadores').textContent).toBe('13 un.')
+    expect(screen.getByLabelText('Avaliação do otimizador').textContent).toMatch(/cabe no otimizador/)
+    fireEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+    await waitFor(() => expect(etapa('arranjos')).toBeTruthy())
+    const a = etapa('arranjos').lista[0]
+    expect(a.topologia).toBe('otimizador')
+    expect(a.otimizadores).toEqual([expect.objectContaining({ modelo: 'P1100', quantidade: 13, modulos_por_otimizador: 2, equipamento_id: 'o2' })])
+  })
+
   it('35b · inversor escolhido mostra a sugestão de strings e grava o tipo', async () => {
     await montar()
     addModulo('m1', 24)
