@@ -97,6 +97,9 @@ function Proposta({ p: original, aoDecidir }) {
   const [valores, setValores] = useState({})
   const [identidade, setIdentidade] = useState({ fabricante: p.fabricante ?? '', modelo: p.modelo ?? '' })
   const aberta = ABERTOS.has(p.status)
+  // A leitura achou a ficha da família e não soube qual coluna é: o operador escolhe aqui.
+  const opcoes = p.status === 'escolher_modelo' && p.fonte?.url ? (p.fonte.opcoes?.map((o) => o.modelo) ?? p.variantes ?? []) : []
+  const [escolha, setEscolha] = useState('')
   const editavel = p.status === 'pendente'
 
   async function decidir(acao) {
@@ -107,6 +110,13 @@ function Proposta({ p: original, aoDecidir }) {
         body: JSON.stringify(acao === 'aprovar' ? { campos: [...marcados], valores, ...(p.novo ? { identidade } : {}) } : {}),
       })
       if (r?.criado) setFeito(r.equipamento_id)
+      aoDecidir()
+    } catch (e) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  async function escolher() {
+    setOcupado(true); setErro(null)
+    try {
+      await chamar(`/api/safira/propostas/${p._id}/escolher`, { method: 'POST', body: JSON.stringify({ modelo: escolha }) })
       aoDecidir()
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
   }
@@ -146,6 +156,16 @@ function Proposta({ p: original, aoDecidir }) {
           <ul className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" aria-label="Conferir na ficha">
             {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
           </ul>
+        )}
+        {opcoes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <select aria-label="Modelo na ficha" value={escolha} onChange={(e) => setEscolha(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
+              <option value="">Qual destes é o modelo?</option>
+              {opcoes.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <Button tamanho="sm" icone={Check} carregando={ocupado} disabled={!escolha || ocupado} onClick={escolher}>Usar este modelo</Button>
+            <span className="text-xs text-slate-500">Os dados aparecem para você conferir antes de aprovar.</span>
+          </div>
         )}
         {editavel && <p className="text-xs text-slate-500">Leitura errada? Corrija o valor na coluna “Na ficha” antes de aprovar.</p>}
 
@@ -408,7 +428,7 @@ export default function Safira() {
 
       <h2 className="font-semibold text-slate-800">Para você decidir ({abertas.length})</h2>
       {abertas.length === 0 && <p className="text-sm text-slate-500">Nenhuma proposta aguardando.</p>}
-      {abertas.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
+      {abertas.map((p) => <Proposta key={`${p._id}-${p.status}`} p={p} aoDecidir={carregar} />)}
 
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setVerHistorico((v) => !v)}>
         {verHistorico ? 'Esconder' : 'Ver'} o histórico ({historico.length})

@@ -9,11 +9,11 @@
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { moduloDaFicha, modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
+import { moduloDaFicha, potenciaForaDaFicha, modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
 import { SafiraProposta, SafiraExecucao, STATUS_PROPOSTA } from '../../models/Safira.js'
 import { Equipamento } from '../../models/Equipamento.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
-import { iniciarRodada, listarPropostas, propostasPorFicha, POR_AUTOMATICO } from '../../services/safiraService.js'
+import { iniciarRodada, listarPropostas, propostasPorFicha, escolherModelo, aprovarProposta, POR_AUTOMATICO } from '../../services/safiraService.js'
 import { ErroFicha } from '../../services/fichaFabricanteService.js'
 
 let falhas = 0
@@ -117,6 +117,46 @@ try {
   const ruim = [{ tipo: 'modulo', fabricante: 'Helius', modelo: 'HMF144T10-570HL', especificacoes: { ...esp, potencia_wp: 570, imp: 11 } }]
   ok((await enviar(ruim)).propostas[0].status === 'pendente' && (await enviar(ruim)).propostas.length === 0 && await Equipamento.countDocuments() === 1, 'leitura incoerente fica na fila, uma vez só')
   ok(moduloDaFicha({ modelo: 'ODA580-36V-MH', especificacoes: { potencia_wp: 580 } }, [mod]) === null, 'outra potência da família não casa')
+
+  // ── a ficha é da família e o leitor não sabe qual (casos reais de 21/12) ───
+  const linha = (modelo, wp) => ({ modelo, fabricante: 'Znshine', especificacoes: { ...esp, potencia_wp: wp, imp: wp / 42.7 } })
+  const itensZn = [linha('ZXM7-SHLD144 Series 550W', 550), linha('ZXM7-SHLD144 Series 555W', 555)]
+  ok(/530 a 550 W e não traz 575 W/.test(potenciaForaDaFicha({ potencia_wp: 575 }, [linha('H 530W', 530), linha('H 550W', 550)])), 'potência fora da ficha: diz a faixa')
+  ok(potenciaForaDaFicha({ potencia_wp: 555 }, itensZn) === null, 'potência presente: operador escolhe')
+  await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({}); await ProjetoFV.collection.deleteMany({})
+  await inserir('Z', painel('ZNSHINE', 'ZXM7-SHLDD144-555/M')); await inserir('Z2', painel('ZNSHINE', 'ZXM7-SHLDD144-555/M'))
+  await inserir('H', painel('HONOR SOLAR HY-M10/144H', 'HY-M10/144H 575W')); await inserir('H2', painel('HONOR SOLAR HY-M10/144H', 'HY-M10/144H 575W'))
+  await inserir('H3', painel('HONOR SOLAR HY-M10/144H', 'HY-M10/144H 550W'))
+  const honor = [530, 550].map((wp) => ({ ...linha(`HY-M10/144H ${wp}W`, wp), fabricante: 'Honor Solar' }))
+  const pesquisados = []
+  const familiaWeb = async ({ equipamento }) => {
+    pesquisados.push(equipamento.modelo)
+    const itens = equipamento.modelo.startsWith('ZXM') ? itensZn : honor
+    return { origem: 'busca_web', url: 'https://exemplo.test/f.pdf', variantes: itens.map((i) => i.modelo), itens, especificacoes: null, motivo: 'A ficha traz 2 modelo(s)…' }
+  }
+  const z = await iniciarRodada({ gatilho: 'manual', deps: { buscarFicha: familiaWeb, extrair: async () => ({}), intervaloMs: 0 } })
+  for (let i = 0; i < 100 && (await SafiraExecucao.findById(z.rodada._id).lean()).status === 'rodando'; i++) await new Promise((f) => setTimeout(f, 50))
+  const h550 = await Equipamento.findOne({ modelo: 'HY-M10/144H 550W' }).lean()
+  ok(h550?.datasheet_url === 'https://exemplo.test/f.pdf' && !pesquisados.includes('HY-M10/144H 550W'), 'ficha achada para a de 575 W cadastra a de 550 W, sem nova busca')
+  const lz = await listarPropostas()
+  ok(lz.find((p) => p.modelo === 'HY-M10/144H 575W').status === 'sem_ficha', '575 W fora da ficha: não pede escolha impossível')
+  const pz = lz.find((p) => p.modelo === 'ZXM7-SHLDD144-555/M')
+  ok(pz.status === 'escolher_modelo' && pz.fonte.opcoes.length === 2 && !pz.fonte.opcoes[0].especificacoes, 'dúvida de nome: a tela recebe as opções')
+  await escolherModelo(pz._id, 'ZXM7-SHLD144 Series 555W')
+  const pz2 = await SafiraProposta.findById(pz._id).lean()
+  ok(pz2.status === 'pendente' && pz2.modelo === 'ZXM7-SHLDD144-555/M' && pz2.alertas.some((a) => /Confira o nome/.test(a)) && !pz2.fonte.opcoes, 'escolhido: vira pendente com o nome do projeto e o aviso')
+  const apz = await aprovarProposta(pz._id, pz2.campos.map((c) => c.key), 'teste')
+  ok((await Equipamento.findById(apz.equipamento_id).lean()).especificacoes.potencia_wp === 555, 'aprovado com os dados da coluna de 555 W')
+  // Proposta antiga (só nomes): relê o PDF; outra potência vira outra placa.
+  const velha = await SafiraProposta.create({ novo: true, tipo: 'modulo', fabricante: 'Honor', modelo: 'HY-M10/144H 575W', status: 'escolher_modelo', variantes: ['HY-M10/144H 530W'], fonte: { origem: 'busca_web', url: 'https://exemplo.test/f.pdf', chave_projeto: 'HYM10144H575' } })
+  await escolherModelo(velha._id, 'HY-M10/144H 530W', { deps: { buscarFicha: familiaWeb } })
+  const v2 = await SafiraProposta.findById(velha._id).lean()
+  ok(v2.modelo === 'HY-M10/144H 530W' && !v2.fonte.chave_projeto && /outra placa/.test(v2.alertas[0]), 'escolher outra potência não finge ser a do projeto')
+  let recusa = null
+  try { await escolherModelo(velha._id, 'X') } catch (e) { recusa = e.codigo }
+  ok(recusa === 'JA_DECIDIDA', 'não escolhe duas vezes')
+  await ProjetoFV.collection.deleteMany({})
+  for (const [n, m, k] of [['A', 'OSDA', 'ODA575-36V-MH'], ['D', 'HELIUS', 'HMF144T10-570HL'], ['E', 'SUNOVA', 'SS-555-72MDH']]) await inserir(n, painel(m, k))
 
   // Busca fora do ar: para na primeira falha.
   await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({})

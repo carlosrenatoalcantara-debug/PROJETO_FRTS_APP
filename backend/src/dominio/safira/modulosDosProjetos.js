@@ -124,6 +124,19 @@ export function moduloDaFicha(item, faltando = []) {
 }
 
 /**
+ * A ficha é da família, mas não traz a potência do projeto (Honor 575 W, 2026-12-21:
+ * PDF de 530 a 550 W). Não há o que escolher: diz a faixa. null = a potência está lá
+ * (ou não dá para saber).
+ */
+export function potenciaForaDaFicha(modulo, itens = []) {
+  const pots = itens.map((i) => num(i?.especificacoes?.potencia_wp))
+  if (!modulo?.potencia_wp || !pots.length || pots.some((p) => p === null)) return null
+  if (pots.some((p) => Math.abs(p - modulo.potencia_wp) <= 0.5)) return null
+  const [min, max] = [Math.min(...pots), Math.max(...pots)]
+  return `A ficha achada é de ${min === max ? `${min} W` : `${min} a ${max} W`} e não traz ${modulo.potencia_wp} W. Envie o PDF da versão certa em "Cadastrar por ficha".`
+}
+
+/**
  * O cadastro pode nascer sem o operador? Só quando a ficha é do MESMO modelo e
  * os números se provam entre si. Qualquer dúvida devolve o motivo e a proposta
  * espera na fila.

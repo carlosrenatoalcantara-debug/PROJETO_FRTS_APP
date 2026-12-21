@@ -8,7 +8,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import {
   iniciarRodada, rodadaEmAndamento, ultimaRodada, listarPropostas,
-  aprovarProposta, rejeitarProposta, ErroSafira, idsDoProjeto, propostasPorFicha,
+  aprovarProposta, rejeitarProposta, escolherModelo, ErroSafira, idsDoProjeto, propostasPorFicha,
 } from '../services/safiraService.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 import { unificar } from '../services/safiraUnificar.js'
@@ -54,6 +54,14 @@ router.post('/propostas/:id/aprovar', async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
     res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req), { valores: req.body?.valores, identidade: req.body?.identidade })) })
+  } catch (err) { falha(res, err) }
+})
+
+/** O operador diz qual modelo da ficha é o certo (a leitura ficou em dúvida). */
+router.post('/propostas/:id/escolher', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
+    res.json({ ok: true, ...(await escolherModelo(req.params.id, req.body?.modelo)) })
   } catch (err) { falha(res, err) }
 })
 

@@ -18,7 +18,7 @@ import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteC
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
-import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha } from '../dominio/safira/modulosDosProjetos.js'
+import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
@@ -100,10 +100,20 @@ async function pesquisarNovo(modulo, { buscar, extrair }) {
     },
     ficha: r?.ficha ?? null, variantes: r?.variantes ?? [],
   })
-  if (!r?.especificacoes) return { proposta: { ...proposta, mensagem: r?.motivo ?? proposta.mensagem }, semBusca: false, automatico: false }
+  const itens = r?.itens ?? []
+  if (!r?.especificacoes) {
+    const fora = potenciaForaDaFicha(modulo, itens)
+    return {
+      proposta: {
+        ...proposta, mensagem: fora ?? r?.motivo ?? proposta.mensagem,
+        ...(fora ? { status: STATUS_PROPOSTA.SEM_FICHA } : { fonte: { ...proposta.fonte, opcoes: itens } }),
+      },
+      itens, semBusca: false, automatico: false,
+    }
+  }
   const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
   const motivos = motivosParaRevisar(modulo, r, proposta, catalogo)
-  return { proposta: { ...proposta, alertas: motivos }, semBusca: false, automatico: proposta.status === STATUS_PROPOSTA.PENDENTE && !motivos.length }
+  return { proposta: { ...proposta, alertas: motivos }, itens, semBusca: false, automatico: proposta.status === STATUS_PROPOSTA.PENDENTE && !motivos.length }
 }
 
 /** Grava a proposta do módulo novo e, se provada, cria o cadastro na hora. */
@@ -208,7 +218,9 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
 
     const feitas = []
     let semBusca = null
+    const daFamilia = new Set()   // módulos resolvidos pela ficha de um irmão nesta rodada
     for (const alvo of alvos) {
+      if (alvo.novo && daFamilia.has(alvo.novo.chave)) continue
       // Busca na web sem cota: os que dependem dela ficam para a próxima rodada
       // (sem gravar "erro" em cada um); correção interna segue, não usa busca.
       if (semBusca && !alvo.correcoes?.length) continue
@@ -216,6 +228,11 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
         const achado = await pesquisarNovo(alvo.novo, { buscar, extrair })
         await gravarNovo(achado, execucaoId)
         feitas.push(achado.proposta)
+        // A mesma ficha costuma trazer outras potências que os projetos usam.
+        if (achado.itens?.length > 1 && achado.proposta.fonte?.url) {
+          const irmaos = await fichaDosProjetos({ itens: achado.itens, menos: alvo.novo.chave, url: achado.proposta.fonte.url, origem: ORIGEM_DOCUMENTO.BUSCA_WEB, execucaoId })
+          for (const p of irmaos) { daFamilia.add(p.fonte.chave_projeto); feitas.push(p) }
+        }
         if (achado.semBusca) semBusca = achado.proposta.mensagem
         await SafiraExecucao.updateOne({ _id: execucaoId }, { $inc: { processados: 1 }, $set: { resumo: resumir(feitas) } })
         if (deps.intervaloMs !== 0) await new Promise((r) => setTimeout(r, deps.intervaloMs ?? INTERVALO_MS))
@@ -232,7 +249,7 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
       // Cota gratuita do Gemini é por minuto: um intervalo entre equipamentos evita o 429.
       if (proposta.fonte?.origem !== 'correcao_interna' && deps.intervaloMs !== 0) await new Promise((r) => setTimeout(r, deps.intervaloMs ?? INTERVALO_MS))
     }
-    const parados = semBusca ? alvos.length - feitas.length : 0
+    const parados = semBusca ? Math.max(0, alvos.length - feitas.length) : 0
     await SafiraExecucao.updateOne({ _id: execucaoId }, {
       $set: {
         status: STATUS_EXECUCAO.CONCLUIDA, terminada_em: new Date(), resumo: resumir(feitas),
@@ -305,7 +322,7 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoe
 export async function listarPropostas({ status = null, limite = 100 } = {}) {
   const filtro = status ? { status: { $in: String(status).split(',') } } : {}
   const maximo = Math.min(Number(limite) || 100, 500)
-  const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-especificacoes_ficha -ficha').lean()
+  const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-especificacoes_ficha -ficha -fonte.opcoes.especificacoes').lean()
   let propostas = await ler(filtro, maximo)
   if (!status) {
     // O que espera decisão nunca sai da lista por causa do histórico (módulos dos projetos, 2026-12-21).
@@ -352,7 +369,7 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
   if (!itens.length) throw new ErroSafira('EXTRACAO_VAZIA', 'A Safira não identificou nenhum modelo nesta ficha. Confira se é a ficha técnica (datasheet) do equipamento.')
 
   const existentes = await Equipamento.find({ tipo }).select('tipo fabricante modelo').lean()
-  if (soProjetos && tipo === 'modulo') return { propostas: await fichaDosProjetos({ itens, existentes, arquivo, buffer, texto }) }
+  if (soProjetos && tipo === 'modulo') return { propostas: await fichaDosProjetos({ itens, arquivo, buffer, texto }) }
   const feitas = []
   for (const bruto of itens) {
     const item = { ...bruto, tipo }
@@ -379,23 +396,28 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
   return { propostas: feitas }
 }
 
-/** Modelos da ficha enviada que os projetos usam e o catálogo não tem. */
-async function fichaDosProjetos({ itens, existentes, arquivo, buffer, texto }) {
-  const faltando = await modulosDosProjetos(existentes, { todos: true })
+/** Modelos da ficha (enviada ou achada na web) que os projetos usam e o catálogo não tem. */
+async function fichaDosProjetos({ itens, arquivo = null, buffer = null, texto = '', url = null, origem = 'ficha_enviada', menos = null, execucaoId = null }) {
+  const enviada = origem === 'ficha_enviada'
+  const existentes = await Equipamento.find({ tipo: 'modulo' }).select('tipo fabricante modelo').lean()
+  const faltando = (await modulosDosProjetos(existentes, { todos: true })).filter((m) => m.chave !== menos)
   const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
-  const sha256 = createHash('sha256').update(buffer).digest('hex')
+  const sha256 = buffer ? createHash('sha256').update(buffer).digest('hex') : null
   const feitas = []
   for (const item of itens) {
     const i = faltando.indexOf(moduloDaFicha(item, faltando))
     if (i < 0) continue
     const [modulo] = faltando.splice(i, 1)
     // Mesma placa em dois PDFs da pasta: a primeira leitura já está na fila.
-    const naFila = await SafiraProposta.exists({ 'fonte.chave_projeto': modulo.chave, 'fonte.origem': 'ficha_enviada', status: STATUS_PROPOSTA.PENDENTE })
+    // Ficha da web não passa por cima de nada já proposto ou rejeitado; o PDF do operador, só do próprio envio.
+    const naFila = await SafiraProposta.exists(enviada
+      ? { 'fonte.chave_projeto': modulo.chave, 'fonte.origem': 'ficha_enviada', status: STATUS_PROPOSTA.PENDENTE }
+      : { 'fonte.chave_projeto': modulo.chave, status: { $in: [...ABERTA, STATUS_PROPOSTA.REJEITADA, STATUS_PROPOSTA.APROVADA] } })
     if (naFila) continue
     const especificacoes = item.especificacoes || {}
     const ficha = montarFichaTexto({
       fabricante: item.fabricante || modulo.fabricante, modelo: item.modelo, especificacoes, variantes: itens.map((v) => v.modelo),
-      fonte: { origem: ORIGEM_DOCUMENTO.ENVIADO, url: null, sha256, tamanho_bytes: buffer.length, lido_em: new Date().toISOString() },
+      fonte: { origem: enviada ? ORIGEM_DOCUMENTO.ENVIADO : origem, url, sha256, tamanho_bytes: buffer?.length ?? null, lido_em: new Date().toISOString() },
     })
     const proposta = propostaNova({
       tipo: 'modulo', fabricante: modulo.fabricante, especificacoes,
@@ -403,14 +425,14 @@ async function fichaDosProjetos({ itens, existentes, arquivo, buffer, texto }) {
     }, {
       ficha, variantes: itens.map((v) => v.modelo),
       fonte: {
-        origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo, fabricante_ficha: item.fabricante ?? null,
+        origem, url, arquivo, modelo_ficha: item.modelo, fabricante_ficha: item.fabricante ?? null,
         chave_projeto: modulo.chave, usos: modulo.usos,
       },
     })
     // PDF escolhido pelo operador: sem o nome do fabricante no texto, vale o código do modelo.
-    const lido = { ...item, modelo_ficha: item.modelo, fabricante_ficha: fabricanteAusente(item.fabricante) ? modulo.fabricante : item.fabricante, especificacoes }
+    const lido = { ...item, modelo_ficha: item.modelo, fabricante_ficha: enviada && fabricanteAusente(item.fabricante) ? modulo.fabricante : item.fabricante, especificacoes }
     const alertas = [...new Set([...motivosParaRevisar(modulo, lido, proposta, catalogo), ...alertasDaFicha('modulo', especificacoes, texto)])]
-    const id = await gravarNovo({ proposta: { ...proposta, alertas }, automatico: proposta.status === STATUS_PROPOSTA.PENDENTE && !alertas.length }, null)
+    const id = await gravarNovo({ proposta: { ...proposta, alertas }, automatico: proposta.status === STATUS_PROPOSTA.PENDENTE && !alertas.length }, execucaoId)
     feitas.push(await SafiraProposta.findById(id).select('-especificacoes_ficha -ficha').lean())
   }
   return feitas
@@ -515,6 +537,66 @@ export async function aprovarProposta(id, campos, por = null, { valores = null, 
   await proposta.save()
   await registrarDecisaoPlacar(proposta, proposta.aplicados).catch((e) => console.warn('[safira] decisão do placar não registrada:', e?.message))
   return { aplicados: proposta.aplicados, equipamento_id: String(equipamento._id) }
+}
+
+/**
+ * "A ficha traz N modelos e nenhum corresponde sem dúvida": o operador diz qual é
+ * (2026-12-21 — a tela mandava escolher e não tinha onde). A proposta passa a
+ * pendente com os dados daquele modelo; o catálogo ainda depende da aprovação.
+ */
+export async function escolherModelo(id, modelo, { deps = {} } = {}) {
+  const proposta = await SafiraProposta.findById(id)
+  if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
+  if (proposta.status !== STATUS_PROPOSTA.ESCOLHER_MODELO) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não espera escolha de modelo.')
+  const alvo = String(modelo ?? '').trim()
+  if (!alvo) throw new ErroSafira('SEM_MODELO', 'Escolha um modelo da ficha.')
+  const url = proposta.fonte?.url ?? null
+  let itens = proposta.fonte?.opcoes ?? []
+  if (!itens.length) {
+    // Proposta antiga guardava só os nomes: lê o PDF de novo.
+    if (!url) throw new ErroSafira('SEM_FICHA', 'Esta proposta não tem ficha para ler. Envie o PDF em "Cadastrar por ficha".')
+    const r = await (deps.buscarFicha ?? buscarFicha)({
+      equipamento: { tipo: proposta.tipo, fabricante: proposta.fabricante, modelo: proposta.modelo }, url, variante: alvo,
+      extrair: (buf) => (deps.extrair ?? extrairPadrao)(buf, proposta.tipo, proposta.fabricante),
+    }).catch((e) => { throw new ErroSafira('LEITURA_FALHOU', e?.message ?? 'Não consegui ler a ficha agora. Tente de novo.') })
+    itens = r?.itens ?? []
+  }
+  const item = itens.find((i) => i.modelo === alvo)
+  if (!item || !Object.keys(item.especificacoes ?? {}).length) throw new ErroSafira('SEM_MODELO', `A ficha não trouxe os dados de "${alvo}". Envie o PDF em "Cadastrar por ficha".`)
+
+  const { opcoes: _o, ...fonteBase } = proposta.fonte ?? {}
+  const fonte = { ...fonteBase, modelo_ficha: item.modelo, fabricante_ficha: item.fabricante ?? null, escolhido_pelo_operador: true }
+  const ficha = montarFichaTexto({
+    fabricante: item.fabricante || proposta.fabricante, modelo: item.modelo, especificacoes: item.especificacoes,
+    variantes: itens.map((v) => v.modelo), fonte: { origem: fonte.origem, url, lido_em: new Date().toISOString() },
+  })
+  let nova
+  if (proposta.novo) {
+    const potencia = potenciaDoItem({}, proposta.modelo)
+    const wp = Number(item.especificacoes.potencia_wp)
+    const outra = proposta.tipo === 'modulo' && potencia && Number.isFinite(wp) && Math.abs(wp - potencia) > 0.5
+    // Outra potência = outra placa: entra com o nome da ficha e não responde pelo módulo do projeto.
+    if (outra) { delete fonte.chave_projeto; delete fonte.usos }
+    nova = propostaNova({ tipo: proposta.tipo, fabricante: proposta.fabricante, modelo: outra ? item.modelo : proposta.modelo, especificacoes: item.especificacoes }, { fonte, ficha, variantes: proposta.variantes })
+    nova.alertas = [
+      ...(outra ? [`Você escolheu ${wp} W; o projeto usa ${potencia} W. Será cadastrada como outra placa`]
+        : chaveModelo(item.modelo) !== chaveModelo(proposta.modelo) ? [`a ficha chama o modelo de "${item.modelo}"; o projeto, de "${proposta.modelo}". Confira o nome antes de aprovar`] : []),
+      ...alertasDaFicha(proposta.tipo, item.especificacoes),
+    ]
+  } else {
+    const eq = await Equipamento.findById(proposta.equipamento_id).lean()
+    if (!eq) throw new ErroSafira('EQUIPAMENTO_SUMIU', 'O equipamento desta proposta não existe mais.')
+    nova = montarProposta(eq, pendenciasDoCadastro(eq).lacunas, {
+      especificacoes: item.especificacoes, origem: fonte.origem, url, modelo_ficha: item.modelo,
+      fabricante_ficha: item.fabricante ?? null, variantes: proposta.variantes, ficha,
+    })
+    nova.fonte = { ...nova.fonte, escolhido_pelo_operador: true }
+  }
+  for (const k of ['modelo', 'status', 'campos', 'confere', 'especificacoes_ficha', 'ficha', 'fonte', 'lacunas', 'mensagem', 'alertas']) {
+    if (nova[k] !== undefined) proposta[k] = nova[k]
+  }
+  await proposta.save()
+  return { status: proposta.status }
 }
 
 export async function rejeitarProposta(id, por = null) {

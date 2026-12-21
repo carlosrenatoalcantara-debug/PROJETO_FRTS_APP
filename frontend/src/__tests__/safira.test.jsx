@@ -212,6 +212,27 @@ describe('Safira — cadastrar por ficha', () => {
     expect(chamada[1].body.get('so_projetos')).toBeNull()
   })
 
+  it('ficha com vários modelos: o operador escolhe qual é e a tela recarrega', async () => {
+    montarNovo().unmount()
+    const base = global.fetch
+    const duvida = { ...NOVO, _id: 'e1', tipo: 'modulo', status: 'escolher_modelo', campos: [], alertas: [], modelo: 'ZX-555/M', variantes: ['ZX 550W', 'ZX 555W'], fonte: { origem: 'busca_web', url: 'https://x.test/f.pdf' } }
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [duvida] })
+      if (url === '/api/safira/propostas/e1/escolher') return resp({ ok: true, status: 'pendente' })
+      return base(url, op)
+    })
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    const sel = await screen.findByLabelText('Modelo na ficha')
+    const botao = screen.getByText('Usar este modelo').closest('button')
+    expect(botao.disabled).toBe(true)
+    fireEvent.change(sel, { target: { value: 'ZX 555W' } })
+    fireEvent.click(botao)
+    await waitFor(() => {
+      const c = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/e1/escolher')
+      expect(JSON.parse(c[1].body)).toEqual({ modelo: 'ZX 555W' })
+    })
+  })
+
   it('vários PDFs de módulo: um por vez, só os usados em projetos, e erro em um não para os outros', async () => {
     montarNovo()
     const base = global.fetch

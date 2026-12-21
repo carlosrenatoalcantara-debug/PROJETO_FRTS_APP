@@ -294,6 +294,8 @@ function resposta(equipamento, documento, variantes, escolhida, { buscadores = n
     url: documento.url ?? null,
     buscadores,
     variantes: variantes.map((v) => v.modelo),
+    // Todos os modelos lidos, com os dados: a tela oferece a escolha e a Safira aproveita a família.
+    itens: variantes.map((v) => ({ modelo: v.modelo, fabricante: v.fabricante ?? null, especificacoes: v.especificacoes ?? {} })),
     modelo_ficha: escolhida?.modelo ?? null,
     fabricante_ficha: escolhida?.fabricante ?? null,
     especificacoes: escolhida?.especificacoes ?? null,
