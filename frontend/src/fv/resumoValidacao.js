@@ -19,7 +19,11 @@ export function resumoDoMppt(r) {
   const c = r.calculos ?? {}
   const l = r.limites ?? {}
   const ac = r.avaliacao_corrente ?? {}
-  const temErro = (r.erros ?? []).length > 0
+  // A relação CC/CA é do inversor inteiro e tem resumo próprio.
+  const erros = (r.erros ?? []).filter((e) => !String(e?.codigo ?? '').startsWith('OVERSIZING_'))
+  const semErro = erros.length === 0 && (r.compativel === true || (r.erros ?? []).length > 0)
+  const okDe = (s) => (s === 'incompativel' ? false : s === 'ok' ? true : null)
+  const faltaDe = (x) => (x?.status === 'nao_avaliado' && x.motivo ? ` — não avaliada: ${x.motivo}` : '')
   const linhas = [
     {
       rotulo: 'Tensão no frio',
@@ -34,13 +38,22 @@ export function resumoDoMppt(r) {
         ? num(c.vmpp_string_quente) >= num(l.faixa_mppt_min) && num(c.vmpp_string_frio) <= num(l.faixa_mppt_max) : null,
     },
     {
-      rotulo: 'Corrente',
-      texto: `operação ${a1(ac.operacao?.impp_total)} de ${a1(ac.operacao?.limite_a)} · curto ${a1(ac.curto_circuito?.isc_operacao)} de ${a1(ac.curto_circuito?.limite_a)}`,
-      ok: ac.curto_circuito?.status === 'incompativel' ? false
-        : ac.curto_circuito?.status === 'ok' && ac.operacao?.status !== 'incompativel' ? true : null,
+      rotulo: 'Corrente de operação',
+      texto: `${a1(ac.operacao?.impp_total)} de ${a1(ac.operacao?.limite_a)}${faltaDe(ac.operacao)}`,
+      ok: okDe(ac.operacao?.status),
+    },
+    {
+      rotulo: 'Corrente de curto-circuito',
+      texto: `${a1(ac.curto_circuito?.isc_operacao)} de ${a1(ac.curto_circuito?.limite_a)}${faltaDe(ac.curto_circuito)}`,
+      ok: okDe(ac.curto_circuito?.status),
     },
   ]
-  return { compativel: r.compativel === true && !temErro, linhas }
+  const faltam = [ac.operacao, ac.curto_circuito].some((x) => x?.status === 'nao_avaliado')
+    || linhas.slice(0, 2).some((ln) => ln.ok === null)
+  const atencao = (r.warnings ?? []).some((w) => !String(w?.codigo ?? '').startsWith('OVERSIZING_') && w?.escopo !== 'inversor')
+  const rotulo = faltam ? '— Compatível no que foi avaliado; há item não avaliado'
+    : atencao ? '⚠ Compatível, com atenção' : '✓ Compatível'
+  return { compativel: semErro, rotulo, linhas }
 }
 
 /**

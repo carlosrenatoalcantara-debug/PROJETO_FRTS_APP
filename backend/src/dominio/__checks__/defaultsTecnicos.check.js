@@ -130,7 +130,8 @@ const SERVICO = ler('backend/src/services/compatibilidadeEletricaService.js')
  */
 const CLASSIFICADOR = ler('packages/fv-shared/engenharia/classificacaoCorrenteCC.js')
 ok(SERVICO.includes('classificarCorrenteCC({'), 'validador consome o classificador canônico')
-ok(CLASSIFICADOR.includes('correnteProjeto(vIsc, n)'), 'e o classificador aplica Isc × 1,25')
+// 2026-12-19: 1,25 × Isc é critério de condutor; o classificador do inversor não o usa.
+ok(!CLASSIFICADOR.includes('correnteProjeto('), 'e o classificador não compara 1,25 × Isc com limite do inversor')
 
 secao('10 · `lerInversor` (SSOT) não ganhou alias nem default')
 const DIC = semComentarios(ler('packages/fv-shared/equipamentos/inversores/dicionarioInversor.js'))

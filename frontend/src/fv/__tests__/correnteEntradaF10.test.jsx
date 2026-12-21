@@ -72,12 +72,14 @@ describe('F10 · corrente_max_entrada chega ao contrato', () => {
     const r = analisarCompatibilidade({
       dados_eletricos_modulo: MODULO,
       dados_eletricos_inversor: { ...INVERSOR_BASE, corrente_max_entrada: CORRENTE_MAX_ENTRADA_FIXTURE },
-      arranjo_proposto: arranjo(16, 4),   // Isc total = 14 × 4 = 56 A > 40 A
+      arranjo_proposto: arranjo(16, 4),   // 2 MPPTs × 4 × Impp 13,2 = 105,6 A > 40 A
     })
     const d = criterio(r)
     expect(d).toBeDefined()
     expect(d.valores.corrente_max_entrada).toBe(40)
-    expect(d.valores.isc_sistema).toBeGreaterThan(40)
+    expect(d.valores.impp_sistema).toBe(105.6)
+    // Limite de operação: atenção, não reprovação.
+    expect(r.warnings).toContain(d)
   })
 
   it('C · não é derivada de corrente por MPPT — nem direta nem multiplicada', () => {

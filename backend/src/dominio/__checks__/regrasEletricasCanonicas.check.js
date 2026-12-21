@@ -123,8 +123,8 @@ for (const [nome, fonte] of [['backend', SERVICE], ['wizard', WIZARD]]) {
   ok(!/correnteProjeto\([^)]*\)\s*[<>]/.test(s),
     `${nome}: não compara a corrente de projeto contra limite por conta própria`)
 }
-ok(semComentarios(CLASSIFICADOR).includes('correnteProjeto('),
-  'o classificador aplica a primitiva canônica — a cadeia fecha')
+ok(!semComentarios(CLASSIFICADOR).includes('correnteProjeto('),
+  'o classificador do inversor não usa o critério de condutor (1,25 × Isc)')
 ok(!/\*\s*1\.25/.test(semComentarios(CLASSIFICADOR)),
   'e não reescreve o fator 1,25')
 
@@ -248,11 +248,11 @@ ok(umaString.calculos.isc_total === 17.5, `Isc de projeto 17,5 A (era 14 A sem o
  */
 ok(!umaString.erros.some((e) => e.codigo === 'CORRENTE_ISC_EXCEDIDA'),
   'sem limite de curto-circuito declarado, a corrente de projeto NÃO reprova')
-ok(umaString.status === 'atencao', 'o arranjo fica em ATENÇÃO, não incompatível')
-const diag = umaString.warnings.find((w) => w.codigo === 'CORRENTE_PROJETO_ACIMA_DO_TRABALHO')
-ok(!!diag, 'e o excesso sobre a corrente de trabalho é dito como aviso')
-ok(diag.valores.norma === 'NBR 16690 §5.2', 'o diagnóstico cita a norma que o originou')
-ok(diag.valores.fator_seguranca === 1.25, 'e declara o fator aplicado')
+ok(umaString.status === 'ok_parcial', 'sem aviso falso: só itens não avaliados')
+ok(!umaString.warnings.some((w) => /1,25|PROJETO_ACIMA/.test(`${w.codigo} ${w.mensagem}`)),
+  '1,25 × Isc não vira alerta contra o limite do inversor')
+ok(umaString.grupos.condutores.referencia === 'ABNT NBR 16690:2019, Tabela 5'
+  && umaString.grupos.condutores.trechos[0].corrente_a === 21, 'o condutor tem grupo, norma e corrente próprios (1,5 × 14 A)')
 ok(umaString.avaliacao_corrente.curto_circuito.status === 'nao_avaliado',
   'o critério de curto-circuito é declarado NÃO AVALIADO, não aprovado por omissão')
 

@@ -32,6 +32,7 @@ import { analisarCompatibilidade } from './compatibilidadeEletricaService.js'
 import { lerInversor, classificarTopologiaInversor, TOPOLOGIA }
   from '../equipamentos/inversores/dicionarioInversor.js'
 import { lerModulo } from '@fortesolar/fv-shared/modulos'
+import { limitesComplementares } from '@fortesolar/fv-shared/inversores'
 
 /** Motivos que a UX pode tratar sem conhecer a regra interna. */
 export const MOTIVOS_COMPATIBILIDADE = Object.freeze({
@@ -166,8 +167,8 @@ export function avaliarCompatibilidade({ configuracao, modulo, candidatos, clima
    * Descasamento semântico medido, e resolvido sem inventar dado.
    *
    * No motor canônico, `quantidade_strings_paralelo` é o número de strings em
-   * paralelo POR MPPT — é assim que ele calcula a Isc de projeto contra
-   * `corrente_max_mppt` (NBR 16690 §5.2). Na configuração preliminar da D0,
+   * paralelo POR MPPT — é assim que ele compara Isc e Impp com os
+   * limites do MPPT. Na configuração preliminar da D0,
    * `quantidade_strings` é o TOTAL de strings do sistema.
    *
    * Converter um no outro exigiria saber quantos MPPTs o inversor tem e como as
@@ -247,6 +248,7 @@ export function avaliarCompatibilidade({ configuracao, modulo, candidatos, clima
         // deriva das duas correntes acima.
         corrente_max_entrada: num(c?.corrente_max_entrada),
         potencia_ca_kw: num(c?.potencia_kw),
+        ...limitesComplementares(c),
       },
       arranjo_proposto: arranjo,
       dados_climaticos_regiao: clima ?? undefined,
@@ -288,7 +290,7 @@ export function avaliarCompatibilidade({ configuracao, modulo, candidatos, clima
         avisos_detalhados: (r.warnings ?? []).map((w) => ({
           codigo: w.codigo, mensagem: w.mensagem, valores: w.valores ?? null,
         })),
-        // Corrente por critério: operação, curto-circuito e projeto normativa.
+        // Corrente por critério: operação, curto-circuito, entradas e strings.
         avaliacao_corrente: r.avaliacao_corrente ?? null,
         erros: [],
         // O que a avaliação preliminar NÃO cobre — declarado, não escondido.

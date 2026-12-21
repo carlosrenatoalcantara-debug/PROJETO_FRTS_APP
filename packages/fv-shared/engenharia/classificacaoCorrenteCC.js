@@ -8,7 +8,7 @@
  * cartão — e uma chamada HTTP por MPPT não é caminho.
  *
  * A saída fácil seria repetir as três comparações no React. Foi exatamente o que
- * a auditoria encontrou lá (`correnteProjeto(...) > corrente_max_mppt`, em três
+ * a auditoria encontrou lá (`Isc × 1,25 > corrente_max_mppt`, em três
  * lugares), e o resultado foi o sistema dando dois vereditos diferentes para a
  * mesma pergunta depois que o motor foi corrigido.
  *
@@ -19,11 +19,10 @@
  * ── As três grandezas, e o que cada uma decide ───────────────────────────────
  *   Impp × strings   × limite de TRABALHO   → ATENÇÃO      (limita geração)
  *   Isc  × strings   × limite de CURTO      → INCOMPATÍVEL (limite absoluto)
- *   Isc  × strings × 1,25 × limite de TRAB. → ATENÇÃO      (dimensiona condutor)
  *
- * O fator 1,25 é a corrente de projeto da NBR 16690 §5.2 — a que o CABO e a
- * proteção têm de suportar. Ele nunca decide compatibilidade: era essa confusão
- * que reprovava módulo por ultrapassar um limite que não é o dele.
+ * A corrente do CONDUTOR não é comparada com limite do inversor, nem como aviso
+ * (2026-12-19): depende do trecho e da proteção e mora em
+ * `dimensionamentoCondutorCC`.
  *
  * ── Ausência não vira aprovação ──────────────────────────────────────────────
  * Sem limite de curto declarado, o critério absoluto é `nao_avaliado` — e o
@@ -32,8 +31,6 @@
  *
  * Puro: sem I/O, sem React, sem dependência de node.
  */
-import { correnteProjeto, FATOR_ISC_NBR16690 } from './engenhariaNormativa.js'
-
 /**
  * Vocabulário de classificação. Espelha `STATUS_CRITERIO` do service, que passou
  * a reexportá-lo — um nome só para o mesmo conceito.
@@ -63,10 +60,13 @@ const _r = (v) => Math.round(v * 1000) / 1000
  * @param {number} [p.strings]      strings em paralelo neste agrupamento
  * @param {number} p.limiteTrabalho `corrente_max_por_mppt` do catálogo (A)
  * @param {number} p.limiteCurto    `corrente_isc_max` do catálogo (A)
- * @returns {{operacao, curto_circuito, projeto_normativa, status}}
+ * @param {boolean} [p.trabalhoHerdado] limite tomado de outro MPPT, não declarado para este
+ * @param {boolean} [p.curtoHerdado]    idem, curto-circuito
+ * @returns {{operacao, curto_circuito, status}}
  */
 export function classificarCorrenteCC({
   isc = null, impp = null, strings = 1, limiteTrabalho = null, limiteCurto = null,
+  trabalhoHerdado = false, curtoHerdado = false,
 } = {}) {
   const vIsc = _num(isc)
   const vImpp = _num(impp)
@@ -76,7 +76,6 @@ export function classificarCorrenteCC({
 
   const isc_operacao = vIsc === null ? null : _r(vIsc * n)
   const impp_total = vImpp === null ? null : _r(vImpp * n)
-  const isc_projeto = vIsc === null ? null : _r(correnteProjeto(vIsc, n))
 
   // ── Curto-circuito: o único critério que reprova ──────────────────────────
   const curto = isc_operacao === null || lCurto === null
@@ -111,26 +110,27 @@ export function classificarCorrenteCC({
         motivo: null,
       }
 
-  // ── Projeto normativa: informação de dimensionamento, nunca veredito ──────
-  const projeto = {
-    isc_total: isc_projeto,
-    fator: FATOR_ISC_NBR16690,
-    norma: 'NBR 16690 §5.2',
-    limite_trabalho_a: lTrab,
-    acima_do_trabalho: isc_projeto === null || lTrab === null ? null : isc_projeto > lTrab,
-    decide_compatibilidade: false,
+  // Limite herdado de outro MPPT não é o deste: não aprova nem reprova. Fica não
+  // avaliado, dizendo se passou ou não do valor de referência.
+  for (const [c, herdado, campo] of [[curto, curtoHerdado, 'curto-circuito'], [operacao, trabalhoHerdado, 'operação']]) {
+    if (herdado && c.status !== STATUS_CORRENTE.NAO_AVALIADO) {
+      const passou = c.status !== STATUS_CORRENTE.OK
+      c.status = STATUS_CORRENTE.NAO_AVALIADO
+      c.motivo = `O catálogo não declara o limite de ${campo} deste MPPT; ${c.limite_a} A é de outro MPPT do inversor`
+        + `${passou ? ' e a corrente passa dele' : ''}. Falta o valor da ficha para este MPPT.`
+    }
   }
 
   const status = curto.status === STATUS_CORRENTE.INCOMPATIVEL
     ? STATUS_CORRENTE.INCOMPATIVEL
-    : operacao.status === STATUS_CORRENTE.ATENCAO || projeto.acima_do_trabalho === true
+    : operacao.status === STATUS_CORRENTE.ATENCAO
       ? STATUS_CORRENTE.ATENCAO
       : curto.status === STATUS_CORRENTE.NAO_AVALIADO
         || operacao.status === STATUS_CORRENTE.NAO_AVALIADO
         ? STATUS_CORRENTE.NAO_AVALIADO
         : STATUS_CORRENTE.OK
 
-  return { operacao, curto_circuito: curto, projeto_normativa: projeto, status }
+  return { operacao, curto_circuito: curto, status }
 }
 
 export default { STATUS_CORRENTE, classificarCorrenteCC }

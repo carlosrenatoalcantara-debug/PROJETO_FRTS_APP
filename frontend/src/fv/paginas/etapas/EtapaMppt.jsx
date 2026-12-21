@@ -46,16 +46,13 @@ import {
  * Deste lado só existe soma de módulos digitados.
  */
 
-/** Só estes diagnósticos são por MPPT. Oversizing é do inversor inteiro. */
-const CODIGOS_POR_MPPT = new Set([
-  'VOC_EXCEDIDA_CRITICA', 'VOC_PROXIMO_LIMITE', 'MPPT_STRING_LONGA',
-  'MPPT_STRING_CURTA', 'MPPT_PROXIMO_LIMITE', 'CORRENTE_ISC_EXCEDIDA',
-  // Ajuste de corrente: os dois avisos novos também são por MPPT — a corrente
-  // de operação e a de projeto valem para a entrada, não para o inversor todo.
-  'CORRENTE_IMPP_ELEVADA', 'CORRENTE_PROJETO_ACIMA_DO_TRABALHO',
-  'CORRENTE_PROXIMA_LIMITE', 'INPUT_INVALIDO', 'CLIMA_FALLBACK_APLICADO',
-  'LIMITE_MPPT_HERDADO',
-])
+/**
+ * A relação CC/CA tem resumo próprio (`resumoDoInversor`) e fica fora das listas.
+ * Todo o resto que o motor devolve aparece, e todo erro crítico bloqueia: a lista
+ * de códigos que existia aqui deixava `SOBRETENSAO_VOC` passar sem bloquear.
+ */
+const daRelacaoCcCa = (d) => String(d?.codigo ?? '').startsWith('OVERSIZING_')
+const doInversor = (d) => d?.escopo === 'inversor'
 
 /**
  * Limites do inversor para UM MPPT: com grupos no catálogo, a corrente e o Isc
@@ -64,7 +61,8 @@ const CODIGOS_POR_MPPT = new Set([
 export function inversorDoMppt(eletricoInv, limites, i) {
   const lim = limites?.[i]
   if (!eletricoInv || !lim) return { inversor: eletricoInv, aviso: null }
-  const inversor = { ...eletricoInv, corrente_max_mppt: lim.corrente_max, corrente_isc_max_mppt: lim.isc_max }
+  const inversor = { ...eletricoInv, corrente_max_mppt: lim.corrente_max, corrente_isc_max_mppt: lim.isc_max,
+    corrente_max_herdada: !!lim.corrente_herdada, isc_max_herdada: !!lim.isc_herdada, entradas_mppt: lim.strings ?? null }
   const faltam = [lim.corrente_herdada ? `corrente máx. (usado ${lim.corrente_max} A)` : null, lim.isc_herdada ? `Isc máx. (usado ${lim.isc_max} A)` : null].filter(Boolean)
   const aviso = faltam.length ? {
     codigo: 'LIMITE_MPPT_HERDADO', severidade: 'recomendacao', nivel: 'atencao',
@@ -82,7 +80,7 @@ export function inversorDoMppt(eletricoInv, limites, i) {
  */
 function CorrenteDoCandidato({ avaliacao }) {
   if (!avaliacao) return null
-  const { operacao, curto_circuito: curto, projeto_normativa: projeto } = avaliacao
+  const { operacao, curto_circuito: curto } = avaliacao
   const linha = (rotulo, valor, limite, status, motivo) => (
     <li className={
       status === 'incompativel' ? 'text-red-700'
@@ -106,17 +104,41 @@ function CorrenteDoCandidato({ avaliacao }) {
         operacao.status, operacao.motivo)}
       {linha('Corrente de curto-circuito (Isc)', curto.isc_operacao, curto.limite_a,
         curto.status, curto.motivo)}
-      <li className="text-slate-500">
-        <span className="font-medium">Corrente de projeto (NBR 16690 §5.2):</span>{' '}
-        {projeto.isc_total} A = Isc × {projeto.fator}
-        {projeto.acima_do_trabalho
-          ? ' · acima da corrente de trabalho — dimensiona cabo e proteção, não decide compatibilidade'
-          : ''}
-      </li>
     </ul>
   )
 }
 
+/** Grupos 2 e 3: condutores e proteções. Pendência daqui nunca bloqueia nem usa cor de erro. */
+function CondutoresEProtecoes({ grupos, mppt }) {
+  if (!grupos) return null
+  const bloco = (titulo, g, extra) => {
+    if (!g) return null
+    const rotulo = g.status === 'ok' ? '✓' : g.status === 'atencao' ? '⚠ Atenção' : '— Não avaliado'
+    return (
+      <div className="rounded border border-slate-200 bg-slate-50 p-2 text-xs">
+        <p className="font-semibold text-slate-700">{titulo}</p>
+        <p className={g.status === 'atencao' ? 'text-amber-700' : 'text-slate-600'}>{rotulo}: {g.mensagem}</p>
+        {extra}
+      </div>
+    )
+  }
+  const trechos = (grupos.condutores?.trechos ?? []).filter((t) => t.corrente_a !== null)
+  const nomes = { serie: 'Cabo da string', subarranjo: 'Cabo do subarranjo', arranjo: 'Cabo do arranjo' }
+  return (
+    <div className="mt-2 grid gap-2 md:grid-cols-2" data-testid={`condutores-protecoes-mppt-${mppt}`}>
+      {bloco('Dimensionamento dos condutores', grupos.condutores, trechos.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-slate-600">
+          {trechos.map((t) => (
+            <li key={t.circuito}>{nomes[t.circuito]}: mínimo {aBr(t.corrente_a)} A = {t.formula} ({t.referencia})</li>
+          ))}
+        </ul>
+      ))}
+      {bloco('Proteção contra sobrecorrente', grupos.protecoes)}
+    </div>
+  )
+}
+
+const aBr = (v) => String(Math.round(Number(v) * 100) / 100).replace('.', ',')
 const bloqueante = (d) => d?.severidade === 'critico' || d?.nivel === 'critico'
 
 /** Topologias que o operador usa e o motor ainda não avalia — exibidas desabilitadas. */
@@ -308,9 +330,13 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
     try {
       // Uma chamada por MPPT: Voc, Vmpp e Isc são grandezas por MPPT.
       // Cada MPPT com o seu limite (grupos do catálogo); sem grupos, o do inversor.
-      const saidas = await Promise.all((topologia ?? []).map(async (m, i) => {
-        const arranjo = arranjoParaValidacao(m)
-        if (!arranjo) return null
+      // Corrente total e potência CC são do inversor inteiro: o total vai em cada chamada.
+      const porMppt = (topologia ?? []).map(arranjoParaValidacao)
+      const totalStrings = porMppt.reduce((s, a) => s + (a?.quantidade_strings_paralelo ?? 0), 0)
+      const totalDoArranjo = totalDistribuido(topologia)
+      const saidas = await Promise.all((topologia ?? []).map(async (_m, i) => {
+        if (!porMppt[i]) return null
+        const arranjo = { ...porMppt[i], total_modulos_arranjo: totalDoArranjo, total_strings_arranjo: totalStrings }
         const { inversor, aviso } = inversorDoMppt(eletricoInv, limitesMppt, i)
         const r = await validarCompatibilidadeEletrica({
           dados_eletricos_modulo: eletricoMod,
@@ -329,7 +355,9 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
   }
 
   const diagnosticos = (r) => [...(r?.erros ?? []), ...(r?.warnings ?? [])]
-    .filter((d) => CODIGOS_POR_MPPT.has(d.codigo))
+    .filter((d) => !daRelacaoCcCa(d) && !doInversor(d))
+  const diagnosticosDoInversor = (resultados ?? []).filter(Boolean).slice(0, 1)
+    .flatMap((r) => [...(r.erros ?? []), ...(r.warnings ?? [])]).filter(doInversor)
   const temBloqueio = (resultados ?? []).some((r) => diagnosticos(r).some(bloqueante))
   const validado = Array.isArray(resultados) && resultados.some(Boolean)
 
@@ -499,10 +527,11 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
           usou_fallback: primeiro?.clima_utilizado?.usou_fallback ?? null,
         },
         compatibilidade: {
-          versao_motor: 'canonico-fv-dom-025',
+          versao_motor: 'canonico-fv-2026-12-19',
           compativel: !temBloqueio,
-          diagnosticos: (resultados ?? []).flatMap((r, i) =>
-            diagnosticos(r).map((d) => ({ ...d, mppt: i + 1 }))),
+          diagnosticos: [...(resultados ?? []).flatMap((r, i) =>
+            diagnosticos(r).map((d) => ({ ...d, mppt: i + 1 }))), ...diagnosticosDoInversor],
+          grupos: (resultados ?? []).flatMap((r, i) => (r?.grupos ? [{ mppt: i + 1, ...r.grupos }] : [])),
           calculos_principais: primeiro?.calculos ?? null,
           analisado_em: new Date().toISOString(),
         },
@@ -972,7 +1001,7 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                       <div className={`mt-3 rounded border p-2 text-xs ${res.compativel && !erroMppt ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50'}`}
                         data-testid={`resumo-mppt-${i + 1}`}>
                         <p className={`font-semibold ${res.compativel && !erroMppt ? 'text-emerald-800' : 'text-red-800'}`}>
-                          {res.compativel && !erroMppt ? '✓ Compatível' : '⛔ Incompatível'}
+                          Compatibilidade com o inversor: {res.compativel && !erroMppt ? res.rotulo : '⛔ Incompatível'}
                         </p>
                         <ul className="mt-1 space-y-0.5 text-slate-700">
                           {res.linhas.map((ln) => (
@@ -984,6 +1013,8 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
                       </div>
                     )
                   })()}
+
+                  <CondutoresEProtecoes grupos={r?.grupos} mppt={i + 1} />
 
                   {diags.length > 0 && (
                     <ul className="mt-3 space-y-1">
@@ -1035,6 +1066,11 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
               </p>
             )
           })()}
+          {diagnosticosDoInversor.map((d) => (
+            <p key={d.codigo} className={`mt-1 text-sm ${bloqueante(d) ? 'text-red-700' : 'text-amber-700'}`}>
+              {bloqueante(d) ? '⛔' : '⚠'} {d.mensagem}
+            </p>
+          ))}
           {desigual && (
             <p className="mt-1 text-xs text-slate-500">
               MPPTs com quantidades diferentes: cada MPPT é validado por si (tensão e corrente).

@@ -30,7 +30,7 @@ import { lerModulo } from '@fortesolar/fv-shared/modulos'
 // BUG-QA-02: leitura canônica do envelope do inversor, com os dialetos que o
 // dicionário já declara (`vpv_max` entre eles).
 import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
-import { limitesPorMppt, listaCorrentes } from '@fortesolar/fv-shared/inversores'
+import { limitesPorMppt, listaCorrentes, situacaoRevisao } from '@fortesolar/fv-shared/inversores'
 import { arranjosCanonicos } from '../topologia/arranjosCanonicos.js'
 import { obterTopologiaProjeto } from '../topologia/obterTopologiaProjeto.js'
 import {
@@ -144,6 +144,12 @@ function _limitesCorrente(brutoInversor, inversoresCatalogo) {
   const eq = brutoInversor?.equipamento_id ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)] : null
   if (!eq) return null
   const esp = eq.especificacoes ?? {}
+  // Limites que mudam com a revisão do produto, sem a revisão no cadastro: nenhum
+  // é usado (2026-12-19) — o portão pede a revisão em vez de escolher uma.
+  if (situacaoRevisao(esp).pendente) {
+    return { equipamento_id: String(brutoInversor.equipamento_id), isc_max: null, isc_lista: [], corrente_max: null,
+      por_mppt: null, revisao_pendente: true }
+  }
   const pos = (v) => (Number.isFinite(v) && v > 0 ? v : null)
   const li = listaCorrentes(valorCampo(esp, 'corrente_isc_max'))
   const lc = listaCorrentes(valorCampo(esp, 'corrente_max_por_mppt'))

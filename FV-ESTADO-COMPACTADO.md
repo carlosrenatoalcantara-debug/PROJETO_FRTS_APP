@@ -54,9 +54,9 @@ código**, medidas na FV-DOM-023. Nenhuma foi escolhida por conveniência.
 
 | # | Questão | Decisão | Fonte |
 |---|---|---|---|
-| **Q1** | Fator de segurança na Isc | `Isc_total = Isc_stc × strings × 1,25` | **NBR 16690 §5.2**, citada em `fv-shared/engenharia/engenhariaNormativa.js` |
+| **Q1** | Fator de segurança na Isc | `Isc_total = Isc_stc × strings × 1,25` | **NBR 16690, Tabela 5** (circuito do arranjo sem proteção). Corrigido em 2026-12-19: a citação antiga a 5.2 estava errada, e o fator não vale para a série nem para limite de inversor — ver `fv-shared/engenharia/dimensionamentoCondutorCC.js` |
 | **Q2** | Coeficiente térmico de Vmpp | usar `coef_temp_voc_pct_c` **provisoriamente** | sem fonte para o `×0,75` do wizard; `coef_temp_vmpp_pct_c` fica para evolução |
-| **Q3** | Vmpp mínimo | comparado em condição **QUENTE** (`Tcel = Tmax + 1,25·(NOCT−20)`) | **NBR 16690 §5.1** |
+| **Q3** | Vmpp mínimo | comparado em condição **QUENTE** (`Tcel = Tmax + 1,25·(NOCT−20)`) | prática de projeto (a citação antiga a 5.1 estava errada: trata de choques elétricos) |
 | **Q4** | Unidade do coeficiente | catálogo guarda **`%/°C`**; conversão para fração **só na fronteira** | campo `coef_temp_voc_pct_c` + regra `COEF_TEMP_VOC_FORA_FAIXA` (faixa `[-0,5; -0,15]`) |
 | **Q5** | NOCT canônico | **44 °C** quando o módulo não declara | alinhamento com `fv-shared` |
 | **Q6** | Histórico | **congelado** — projetos existentes não são recalculados | coerente com D4 (histórico não se reescreve) |

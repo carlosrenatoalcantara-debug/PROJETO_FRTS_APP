@@ -86,6 +86,13 @@ export const CAMPOS_INVERSOR = {
   // Sem fallback: NUNCA derivado de `corrente_max_por_mppt`, nem sozinho nem
   // multiplicado por `n_mppts` — seria a classe de erro que a F8 removeu.
   corrente_max_entrada:  { grupo: 'CC',           aliases: ['corrente_max_entrada', 'corrente_max_entrada_dc_a', 'corrente_max_entrada_a'] },
+  // Limites que o fabricante declara à parte (2026-12-19). Nunca derivados dos acima:
+  // `entradas_por_mppt` é contagem de conectores, não o máximo de strings em paralelo.
+  strings_max_mppt:         { grupo: 'CC', aliases: ['strings_max_mppt', 'max_strings_por_mppt'] },
+  corrente_max_por_entrada: { grupo: 'CC', aliases: ['corrente_max_por_entrada', 'corrente_max_por_string'] },
+  corrente_isc_max_entrada: { grupo: 'CC', aliases: ['corrente_isc_max_entrada', 'isc_max_por_string'] },
+  revisao_fabricacao:       { grupo: 'CC', aliases: ['revisao_fabricacao'] },
+  limites_dependem_revisao: { grupo: 'CC', aliases: ['limites_dependem_revisao'] },
   tensao_partida:        { grupo: 'CC',           aliases: ['tensao_partida', 'tensao_partida_v', 'start_voltage_v', 'tensao_inicializacao_dc'] },
   // Micro (2026-11-25): o que o datasheet usa no lugar de um limite CC/CA. Sem `peso`.
   tensao_partida_max:    { grupo: 'CC',           aliases: ['tensao_partida_max', 'tensao_partida_max_v'] },

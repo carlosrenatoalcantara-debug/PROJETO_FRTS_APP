@@ -176,6 +176,7 @@ describe('FV-UX-026 · validação canônica', () => {
     const corpo = validar.mock.calls[0][0]
     expect(corpo.arranjo_proposto).toEqual({
       quantidade_modulos_por_string: 12, quantidade_strings_paralelo: 1, num_mppt_usados: 1,
+      strings_por_entrada: [1], total_modulos_arranjo: 24, total_strings_arranjo: 2,
     })
     expect(corpo.dados_eletricos_modulo.voc).toBe(49.9)
     expect(corpo.dados_eletricos_modulo.coef_temp_voc).toBe(-0.27)   // %/°C — Q4
@@ -206,7 +207,7 @@ describe('FV-UX-026 · validação canônica', () => {
   it('11 · erro bloqueante impede salvar', async () => {
     validar.mockResolvedValue({
       ...OK_VALIDACAO, compativel: false,
-      erros: [{ codigo: 'VOC_EXCEDIDA_CRITICA', severidade: 'critico', mensagem: 'SOBRETENSÃO' }],
+      erros: [{ codigo: 'SOBRETENSAO_VOC', severidade: 'critico', mensagem: 'SOBRETENSÃO' }],
     })
     await montarComTopologia()
     clicar('Validar arranjo')
@@ -215,6 +216,24 @@ describe('FV-UX-026 · validação canônica', () => {
     expect(document.body.textContent).toContain('Corrija os erros elétricos')
     clicar('Salvar topologia')
     expect(salvarEtapa).not.toHaveBeenCalled()
+  })
+
+  it('11a · pendência de cabo e proteção aparece e NÃO bloqueia', async () => {
+    validar.mockResolvedValue({ ...OK_VALIDACAO, grupos: {
+      condutores: { status: 'nao_avaliado', mensagem: 'Dimensionamento de cabos pendente: falta seção do cabo.',
+        trechos: [{ circuito: 'serie', corrente_a: 20.7, formula: '1,5 × Isc', referencia: 'ABNT NBR 16690:2019, Tabela 5' }] },
+      protecoes: { status: 'ok', mensagem: 'Proteção de string dispensada.' },
+    } })
+    await montarComTopologia()
+    clicar('Validar arranjo')
+    const bloco = (await screen.findAllByText(/cabos pendente/))[0]
+    expect(bloco.className).not.toMatch(/red/)
+    expect(document.body.textContent).toContain('mínimo 20,7 A = 1,5 × Isc')
+    expect(screen.getByText('Salvar topologia').disabled).toBe(false)
+    clicar('Salvar topologia')
+    await waitFor(() => expect(enviado()).toBeTruthy())
+    expect(enviado().compatibilidade.compativel).toBe(true)
+    expect(enviado().compatibilidade.grupos[0].condutores.status).toBe('nao_avaliado')
   })
 
   it('11b · aviso não-bloqueante permite salvar', async () => {

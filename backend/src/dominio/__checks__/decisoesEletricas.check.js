@@ -46,7 +46,7 @@ ok(ESTADO.includes('topologia autorada pelo projetista'),
   '`mppts[]` declarado como entrada do projetista, não saída de motor')
 
 secao('2 · Cada decisão cita a norma que a fundamenta')
-for (const norma of ['NBR 16690 §5.2', 'NBR 16690 §5.1', 'COEF_TEMP_VOC_FORA_FAIXA']) {
+for (const norma of ['NBR 16690, Tabela 5', 'COEF_TEMP_VOC_FORA_FAIXA']) {
   ok(ESTADO.includes(norma), `fonte citada: ${norma}`)
 }
 ok(ESTADO.includes('sem fonte para o `×0,75`'),

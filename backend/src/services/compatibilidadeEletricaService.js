@@ -63,6 +63,8 @@ import {
 // F1: a classificação de corrente CC é uma implementação só, no domínio — este
 // service e o wizard legado a consomem, em vez de cada um ter a sua.
 import { classificarCorrenteCC } from '@fortesolar/fv-shared/engenharia/classificacao-corrente-cc'
+// 2026-12-19: condutores e proteções são grupos próprios, fora da compatibilidade.
+import { avaliarCircuitosCC, GRUPO_DIAGNOSTICO } from '@fortesolar/fv-shared/engenharia/circuitos-cc'
 // F2: tensao e oversizing seguem o mesmo caminho da corrente — uma
 // implementacao no dominio, consumida pelo motor e pelo wizard legado.
 import { classificarTensaoCC, MARGEM_ATENCAO_TENSAO } from '@fortesolar/fv-shared/engenharia/classificacao-tensao-cc'
@@ -267,11 +269,13 @@ function validarInputsEletricos(modulo, inversor, arranjo) {
    * arranjo segue avaliado no que for possível — corrente, oversizing — e o
    * que não pôde ser verificado é dito por extenso.
    *
-   * `corrente_max_mppt` e `potencia_ca_kw` permanecem obrigatórios: sem eles
-   * não sobra critério nenhum a avaliar, e o pedido é que não faz sentido.
+   * 2026-12-19: os limites de corrente seguem a mesma regra — cadastro
+   * incompleto é "não avaliado", nunca reprovação.
    */
-  pos(inversor,'dados_eletricos_inversor', ['corrente_max_mppt', 'potencia_ca_kw'])
-  opcional(inversor, 'dados_eletricos_inversor', ['tensao_max_entrada', 'mppt_min', 'mppt_max'])
+  pos(inversor,'dados_eletricos_inversor', ['potencia_ca_kw'])
+  opcional(inversor, 'dados_eletricos_inversor', ['tensao_max_entrada', 'mppt_min', 'mppt_max',
+    'corrente_max_mppt', 'corrente_isc_max_mppt', 'corrente_max_entrada', 'corrente_max_por_entrada',
+    'corrente_isc_max_entrada', 'strings_max_mppt', 'entradas_mppt', 'potencia_max_entrada_kwp'])
   pos(arranjo, 'arranjo_proposto',         ['quantidade_modulos_por_string',
                                              'quantidade_strings_paralelo'])
   // F-01: os totais do arranjo são OPCIONAIS — ausentes ⇒ fallback homogêneo.
@@ -374,6 +378,8 @@ function validarInputsEletricos(modulo, inversor, arranjo) {
  * @property {boolean}          compativel
  * @property {Diagnostico[]}    warnings
  * @property {Diagnostico[]}    erros
+ * @property {object}           grupos          compatibilidade_inversor | condutores | protecoes
+ * @property {object[]}         nao_avaliados
  * @property {object}           limites
  * @property {object}           calculos
  * @property {object}           clima_utilizado
@@ -391,6 +397,7 @@ export function analisarCompatibilidade({
   dados_eletricos_inversor,
   arranjo_proposto,
   dados_climaticos_regiao,
+  dados_condutor = null,
 }) {
 
   // ── 1. Resolve clima (com fallback automático) ──────────────────────────────
@@ -452,7 +459,7 @@ export function analisarCompatibilidade({
      * no SSOT). É o quanto a entrada opera continuamente — NÃO é o limite de
      * curto-circuito, e a distinção é o objeto desta correção.
      */
-    corrente_max_mppt,
+    corrente_max_mppt: _corrente_max_mppt,
     /**
      * Limite de corrente de CURTO-CIRCUITO da entrada (`corrente_isc_max` no
      * SSOT). Grandeza diferente da anterior e declarada separadamente pelo
@@ -461,11 +468,29 @@ export function analisarCompatibilidade({
      * 16,9 A). Ausente ⇒ o critério de curto fica `nao_avaliado`; nunca se
      * substitui um limite pelo outro.
      */
-    corrente_isc_max_mppt,
-    corrente_max_entrada,
+    corrente_isc_max_mppt: _corrente_isc_max_mppt,
+    corrente_max_entrada: _corrente_max_entrada,
     potencia_ca_kw,
     oversizing_max_fabricante,
+    corrente_max_herdada = false,
+    isc_max_herdada = false,
   } = dados_eletricos_inversor
+
+  /**
+   * Revisão do produto: quando o fabricante declara limites por revisão e o
+   * cadastro não diz qual, NENHUM limite de corrente é usado — escolher um
+   * seria inferir. Os critérios saem como não avaliados, com o motivo.
+   */
+  const revisaoPendente = dados_eletricos_inversor.revisao_pendente === true
+  const limite = (v) => (revisaoPendente ? null : _contagem(v))
+  const corrente_max_mppt        = limite(_corrente_max_mppt)
+  const corrente_isc_max_mppt    = limite(_corrente_isc_max_mppt)
+  const corrente_max_entrada     = limite(_corrente_max_entrada)
+  const corrente_max_por_entrada = limite(dados_eletricos_inversor.corrente_max_por_entrada)
+  const corrente_isc_max_entrada = limite(dados_eletricos_inversor.corrente_isc_max_entrada)
+  const strings_max_mppt         = limite(dados_eletricos_inversor.strings_max_mppt)
+  const entradas_mppt            = _contagem(dados_eletricos_inversor.entradas_mppt)
+  const potencia_max_entrada_kwp = _contagem(dados_eletricos_inversor.potencia_max_entrada_kwp)
 
   const {
     quantidade_modulos_por_string: modulos_por_string,
@@ -504,7 +529,12 @@ export function analisarCompatibilidade({
     faixa_mppt_min:      mppt_min,
     faixa_mppt_max:      mppt_max,
     corrente_max_mppt,
-    corrente_isc_max_mppt: corrente_isc_max_mppt ?? null,
+    corrente_isc_max_mppt,
+    corrente_max_entrada,
+    corrente_max_por_entrada,
+    corrente_isc_max_entrada,
+    strings_max_mppt,
+    potencia_max_entrada_kwp,
     oversizing_max:      limiteOversizing,
   }
 
@@ -653,31 +683,13 @@ export function analisarCompatibilidade({
   // Strings em paralelo: correntes se somam
   // corrente_max_mppt é o limite por MPPT — verificamos por MPPT (strings_paralelo)
   //
-  // ── QUATRO GRANDEZAS, QUATRO PAPÉIS ─────────────────────────────────────────
+  // Cada comparação tem o seu par, e só estes:
+  //   Isc  × strings × corrente_isc_max_mppt → ERRO (limite absoluto)
+  //   Impp × strings × corrente_max_mppt     → ATENÇÃO (o inversor limita)
   //
-  // A versão anterior comparava UMA corrente contra UM limite e reprovava:
-  //
-  //     Isc × 1,25 > corrente_max_mppt  →  CORRENTE_ISC_EXCEDIDA (crítico)
-  //
-  // Duas coisas diferentes estavam do mesmo lado dessa conta. `Isc × 1,25` é a
-  // corrente de PROJETO da NBR 16690 §5.2 — a que o CONDUTOR e a proteção têm
-  // de suportar. `corrente_max_mppt` é a corrente de TRABALHO da entrada. E o
-  // limite que de fato diz se a entrada aguenta o módulo é um terceiro campo,
-  // `corrente_isc_max`, que o fabricante declara à parte — dos 19 inversores do
-  // catálogo que declaram os dois, os 19 têm valores diferentes.
-  //
-  // Resultado: módulos eram reprovados por ultrapassar um limite que não é o
-  // limite deles. A separação abaixo é a correção, e cada comparação passou a
-  // ter o par certo:
-  //
-  //   isc_operacao  = Isc × strings          × corrente_isc_max_mppt   → ERRO
-  //   impp_total    = Impp × strings         × corrente_max_mppt       → ATENÇÃO
-  //   isc_total     = Isc × strings × 1,25   × corrente_max_mppt       → ATENÇÃO
-  //
-  // O fator 1,25 NÃO foi removido: ele continua sendo a corrente de projeto que
-  // dimensiona cabo e proteção (`selecionarCabo`, `correnteProjeto`) e continua
-  // reportado em `calculos.isc_total`. O que mudou é que ele deixou de ser o
-  // critério de reprovação contra o limite errado.
+  // 1,25 × Isc NÃO entra aqui: é critério de condutor, depende do trecho e da
+  // proteção (NBR 16690, Tabela 5) e mora no grupo `condutores`. Compará-lo com
+  // limite do inversor produzia alerta falso (2026-12-19).
   //
   // F1: a classificação em si saiu daqui e virou `classificarCorrenteCC`, no
   // domínio — o wizard legado precisa do MESMO veredito por MPPT, no navegador,
@@ -686,12 +698,11 @@ export function analisarCompatibilidade({
   const corrente = classificarCorrenteCC({
     isc, impp, strings: strings_paralelo,
     limiteTrabalho: corrente_max_mppt, limiteCurto: corrente_isc_max_mppt,
+    trabalhoHerdado: corrente_max_herdada === true, curtoHerdado: isc_max_herdada === true,
   })
   const isc_operacao = corrente.curto_circuito.isc_operacao
-  const isc_total    = corrente.projeto_normativa.isc_total
+  const isc_total    = r(correnteProjeto(isc, strings_paralelo))
   const impp_total   = corrente.operacao.impp_total
-
-  const temLimiteCurto = corrente.curto_circuito.limite_a !== null
 
   // ── Limite ABSOLUTO: curto-circuito. Único critério de corrente que reprova ──
   if (corrente.curto_circuito.status === STATUS_CRITERIO.INCOMPATIVEL) {
@@ -721,58 +732,127 @@ export function analisarCompatibilidade({
                         `${strings_paralelo} string(s)) excede a corrente máxima de entrada ` +
                         `declarada pelo fabricante para a entrada (${corrente_max_mppt} A). O inversor ` +
                         `limitará a corrente e haverá perda de geração nos picos; não é ` +
-                        `impedimento elétrico. Monitore a temperatura dos condutores.`,
+                        `impedimento elétrico.`,
       explicacao_curta: 'Corrente de operação acima da corrente máxima de trabalho.',
       valores:          { impp_total, impp_modulo: impp, corrente_max_mppt,
                           excesso_a: r(impp_total - corrente_max_mppt, 3), strings_paralelo },
     })
   }
 
-  // ── Corrente de PROJETO acima do limite de trabalho: informação normativa ────
-  // Era exatamente esta comparação que reprovava. Continua sendo feita e dita,
-  // porque dimensiona condutor e proteção — mas não decide compatibilidade.
-  if (corrente.projeto_normativa.acima_do_trabalho === true) {
-    warnings.push({
-      codigo:           'CORRENTE_PROJETO_ACIMA_DO_TRABALHO',
-      severidade:       'alerta',
-      nivel:            'atencao',
-      mensagem:         `Corrente de projeto (${isc_total} A = ${isc} A × ${strings_paralelo} ` +
-                        `string(s) × ${FATOR_ISC_NBR16690}, NBR 16690 §5.2) acima da corrente ` +
-                        `máxima de trabalho da entrada (${corrente_max_mppt} A). É a corrente que ` +
-                        `o CONDUTOR e a proteção devem suportar, não um limite do inversor — ` +
-                        `dimensione cabo e proteção por ela.`,
-      explicacao_curta: 'Corrente de projeto normativa acima da corrente de trabalho.',
-      valores:          { isc_total, corrente_max_mppt, isc_modulo: isc,
-                          fator_seguranca: FATOR_ISC_NBR16690, norma: 'NBR 16690 §5.2' },
-    })
+  // ── Critérios de corrente sem dado: ditos um a um, com o que falta ──────────
+  const motivoRevisao = revisaoPendente
+    ? (dados_eletricos_inversor.revisao_motivo
+      || 'Limites dependem da revisão do inversor, que não está cadastrada. Falta: revisão ou data de fabricação.')
+    : null
+  if (revisaoPendente) {
+    corrente.operacao.motivo = motivoRevisao
+    corrente.curto_circuito.motivo = motivoRevisao
   }
-
-  // ── Sem limite de curto declarado: o critério não é avaliado, e isso é dito ──
-  if (!temLimiteCurto) {
+  if (corrente.curto_circuito.status === STATUS_CRITERIO.NAO_AVALIADO) {
     naoAvaliados.push({
       criterio:  'corrente_curto_circuito',
-      motivo:    'O catálogo não declara `corrente_isc_max` para este inversor. ' +
-                 'Sem o limite de curto-circuito, o critério não é avaliado — a ' +
-                 'corrente de trabalho NÃO é usada no lugar dele.',
+      faltando:  revisaoPendente ? 'revisao_fabricacao' : 'corrente_isc_max',
+      motivo:    corrente.curto_circuito.motivo,
       valores:   { isc_operacao, isc_modulo: isc, strings_paralelo },
     })
   }
+  if (corrente.operacao.status === STATUS_CRITERIO.NAO_AVALIADO) {
+    naoAvaliados.push({
+      criterio:  'corrente_operacao',
+      faltando:  revisaoPendente ? 'revisao_fabricacao' : 'corrente_max_por_mppt',
+      motivo:    corrente.operacao.motivo,
+      valores:   { impp_total, impp_modulo: impp, strings_paralelo },
+    })
+  }
 
-  // Corrente total de entrada (se o inversor especificou)
-  if (corrente_max_entrada != null && isFinite(corrente_max_entrada)) {
-    // F-01: total REAL de strings do arranjo — não `por MPPT × nº de MPPTs`.
-    const isc_sistema = r(isc * total_strings)
-    if (isc_sistema > corrente_max_entrada) {
+  // ── Strings em paralelo × máximo declarado ──────────────────────────────────
+  const avaliacao_strings = strings_max_mppt === null
+    ? { status: STATUS_CRITERIO.NAO_AVALIADO, strings: strings_paralelo, limite: null, entradas: entradas_mppt,
+        motivo: 'O catálogo não declara o máximo de strings em paralelo por MPPT.' }
+    : { status: strings_paralelo > strings_max_mppt ? STATUS_CRITERIO.INCOMPATIVEL : STATUS_CRITERIO.OK,
+        strings: strings_paralelo, limite: strings_max_mppt, entradas: entradas_mppt, motivo: null }
+  if (avaliacao_strings.status === STATUS_CRITERIO.INCOMPATIVEL) {
+    erros.push({
+      codigo: 'STRINGS_PARALELO_EXCEDIDAS', severidade: 'critico', nivel: 'critico',
+      mensagem: `${strings_paralelo} strings em paralelo no MPPT; o fabricante admite no máximo ${strings_max_mppt}.`,
+      explicacao_curta: 'Mais strings em paralelo do que o MPPT admite.',
+      valores: { strings_paralelo, strings_max_mppt },
+    })
+  } else if (strings_max_mppt === null && entradas_mppt !== null && strings_paralelo > entradas_mppt) {
+    // Número de conectores não é limite de paralelismo: avisa, não reprova.
+    avaliacao_strings.status = STATUS_CRITERIO.ATENCAO
+    warnings.push({
+      codigo: 'STRINGS_ACIMA_DAS_ENTRADAS', severidade: 'alerta', nivel: 'atencao',
+      mensagem: `${strings_paralelo} strings no MPPT, que tem ${entradas_mppt} entrada(s) física(s) no catálogo. ` +
+                'Confirme na ficha se o paralelismo externo é admitido.',
+      explicacao_curta: 'Mais strings do que entradas físicas no MPPT.',
+      valores: { strings_paralelo, entradas_mppt },
+    })
+  }
+
+  // ── Entrada física: só as strings que chegam ao MESMO conector se somam ─────
+  const stringsPorEntrada = Array.isArray(arranjo_proposto.strings_por_entrada)
+    ? arranjo_proposto.strings_por_entrada.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []
+  const nEntrada = stringsPorEntrada.length ? Math.max(...stringsPorEntrada) : null
+  let avaliacao_entrada_fisica = { status: STATUS_CRITERIO.NAO_AVALIADO, strings: nEntrada,
+    motivo: 'A distribuição das strings pelas entradas físicas não foi informada.' }
+  if (nEntrada !== null) {
+    const e = classificarCorrenteCC({ isc, impp, strings: nEntrada,
+      limiteTrabalho: corrente_max_por_entrada, limiteCurto: corrente_isc_max_entrada })
+    avaliacao_entrada_fisica = { status: e.status, strings: nEntrada,
+      impp_total: e.operacao.impp_total, limite_operacao_a: corrente_max_por_entrada,
+      isc_total: e.curto_circuito.isc_operacao, limite_curto_a: corrente_isc_max_entrada,
+      motivo: e.status === STATUS_CRITERIO.NAO_AVALIADO
+        ? 'O catálogo não declara limite de corrente por entrada física.' : null }
+    if (e.curto_circuito.status === STATUS_CRITERIO.INCOMPATIVEL) {
       erros.push({
-        codigo:           'CORRENTE_ENTRADA_TOTAL_EXCEDIDA',
-        severidade:       'critico',
-        nivel:            'critico',
-        mensagem:         `Isc total do sistema (${isc_sistema} A) excede ` +
-                          `a corrente máxima total de entrada (${corrente_max_entrada} A).`,
-        explicacao_curta: 'Corrente total do sistema excede o limite de entrada do inversor.',
-        valores:          { isc_sistema, corrente_max_entrada },
+        codigo: 'CORRENTE_ISC_ENTRADA_EXCEDIDA', severidade: 'critico', nivel: 'critico',
+        mensagem: `Isc de ${e.curto_circuito.isc_operacao} A (${nEntrada} string(s)) em uma entrada física que admite ` +
+                  `${corrente_isc_max_entrada} A de curto-circuito.`,
+        explicacao_curta: 'Curto-circuito acima do limite da entrada física.',
+        valores: { isc_entrada: e.curto_circuito.isc_operacao, corrente_isc_max_entrada, strings_na_entrada: nEntrada },
       })
     }
+    if (e.operacao.status === STATUS_CRITERIO.ATENCAO) {
+      warnings.push({
+        codigo: 'CORRENTE_IMPP_ENTRADA_ELEVADA', severidade: 'alerta', nivel: 'atencao',
+        mensagem: `Impp de ${e.operacao.impp_total} A (${nEntrada} string(s)) em uma entrada física de ` +
+                  `${corrente_max_por_entrada} A de operação. Redistribua as strings pelas entradas.`,
+        explicacao_curta: 'Corrente de operação acima do limite da entrada física.',
+        valores: { impp_entrada: e.operacao.impp_total, corrente_max_por_entrada, strings_na_entrada: nEntrada },
+      })
+    }
+    // Duas strings no mesmo conector sem limite declarado: é o caso em que o dado faz falta.
+    if (nEntrada > 1 && e.status === STATUS_CRITERIO.NAO_AVALIADO) {
+      naoAvaliados.push({
+        criterio: 'entrada_fisica',
+        faltando: [corrente_max_por_entrada === null ? 'corrente_max_por_entrada' : null,
+          corrente_isc_max_entrada === null ? 'corrente_isc_max_entrada' : null].filter(Boolean).join(', '),
+        motivo: `${nEntrada} strings na mesma entrada física e o catálogo não declara o limite dela.`,
+        valores: { strings_na_entrada: nEntrada, impp_total: e.operacao.impp_total, isc_total: e.curto_circuito.isc_operacao },
+      })
+    }
+  }
+
+  // ── Corrente total de entrada: limite de OPERAÇÃO × Impp total ──────────────
+  // Comparar a Isc com ele misturava as duas grandezas e reprovava arranjo bom.
+  const impp_sistema = r(impp * total_strings)
+  const avaliacao_entrada_total = corrente_max_entrada === null
+    ? { status: STATUS_CRITERIO.NAO_AVALIADO, impp_total: impp_sistema, limite_a: null,
+        motivo: motivoRevisao ?? 'O catálogo não declara a corrente máxima total de entrada.' }
+    : { status: impp_sistema > corrente_max_entrada ? STATUS_CRITERIO.ATENCAO : STATUS_CRITERIO.OK,
+        impp_total: impp_sistema, limite_a: corrente_max_entrada, motivo: null }
+  if (avaliacao_entrada_total.status === STATUS_CRITERIO.ATENCAO) {
+    warnings.push({
+      codigo:           'CORRENTE_ENTRADA_TOTAL_EXCEDIDA',
+      severidade:       'alerta',
+      nivel:            'atencao',
+      escopo:           'inversor',
+      mensagem:         `Corrente de operação total (Impp ${impp_sistema} A) acima da corrente máxima ` +
+                        `total de entrada (${corrente_max_entrada} A). O inversor limitará a corrente nos picos.`,
+      explicacao_curta: 'Corrente de operação total acima do limite de entrada do inversor.',
+      valores:          { impp_sistema, corrente_max_entrada, total_strings },
+    })
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -785,6 +865,25 @@ export function analisarCompatibilidade({
   // F-01: `total_modulos` já foi derivado uma única vez, junto do contrato do
   // arranjo. Recalculá-lo aqui era o ponto onde 14 módulos viravam 42.
   const potencia_cc_total = r((potencia_w * total_modulos) / 1000, 3)  // kWp
+
+  /**
+   * Potência CC × máximo declarado. Atenção, não reprovação: as fichas usam o
+   * mesmo rótulo para "recomendada" e "admitida" e o catálogo não distingue.
+   */
+  const avaliacao_potencia = potencia_max_entrada_kwp === null
+    ? { status: STATUS_CRITERIO.NAO_AVALIADO, potencia_cc_kwp: potencia_cc_total, limite_kwp: null,
+        motivo: 'O catálogo não declara a potência máxima de entrada CC.' }
+    : { status: potencia_cc_total > potencia_max_entrada_kwp ? STATUS_CRITERIO.ATENCAO : STATUS_CRITERIO.OK,
+        potencia_cc_kwp: potencia_cc_total, limite_kwp: potencia_max_entrada_kwp, motivo: null }
+  if (avaliacao_potencia.status === STATUS_CRITERIO.ATENCAO) {
+    warnings.push({
+      codigo: 'POTENCIA_CC_ACIMA_DA_FICHA', severidade: 'alerta', nivel: 'atencao', escopo: 'inversor',
+      mensagem: `Potência CC ${potencia_cc_total} kWp acima da máxima de entrada da ficha (${potencia_max_entrada_kwp} kWp). ` +
+                'Confirme se o limite do fabricante é absoluto ou recomendado.',
+      explicacao_curta: 'Potência CC acima da máxima da ficha.',
+      valores: { potencia_cc_kwp: potencia_cc_total, potencia_max_entrada_kwp },
+    })
+  }
 
   // F2: a regra mora em `classificarOversizing`, no domínio, e distingue o teto
   // de SEGURANÇA do sistema (1,50×) do limite do FABRICANTE (`oversizing_max`).
@@ -865,7 +964,8 @@ export function analisarCompatibilidade({
 
     // Verificação 3 — Correntes. Três números distintos, nomeados:
     //   `isc_operacao` Isc × strings          — comparado ao limite de CURTO
-    //   `isc_total`    Isc × strings × 1,25   — corrente de PROJETO (condutor)
+    //   `isc_total`    Isc × strings × 1,25   — cabo do arranjo sem proteção (Tabela 5);
+    //                  não se compara com limite do inversor
     //   `impp_total`   Impp × strings         — corrente de OPERAÇÃO
     isc_operacao,
     isc_total,
@@ -892,28 +992,24 @@ export function analisarCompatibilidade({
    * A UX não precisa reconstruir nada nem interpretar códigos.
    */
   const avaliacao_corrente = {
-    operacao: corrente_max_mppt == null || !isFinite(corrente_max_mppt)
-      ? { status: STATUS_CRITERIO.NAO_AVALIADO, impp_total, limite_a: null,
-          motivo: 'O catálogo não declara a corrente máxima de trabalho da entrada.' }
-      : { status: impp_total > corrente_max_mppt ? STATUS_CRITERIO.ATENCAO : STATUS_CRITERIO.OK,
-          impp_total, limite_a: corrente_max_mppt,
-          margem_a: r(corrente_max_mppt - impp_total, 3), motivo: null },
-    curto_circuito: !temLimiteCurto
-      ? { status: STATUS_CRITERIO.NAO_AVALIADO, isc_operacao, limite_a: null,
-          motivo: 'O catálogo não declara `corrente_isc_max` para este inversor.' }
-      : { status: isc_operacao > corrente_isc_max_mppt
-            ? STATUS_CRITERIO.INCOMPATIVEL : STATUS_CRITERIO.OK,
-          isc_operacao, limite_a: corrente_isc_max_mppt,
-          margem_a: r(corrente_isc_max_mppt - isc_operacao, 3), motivo: null },
-    projeto_normativa: {
-      isc_total, fator: FATOR_ISC_NBR16690, norma: 'NBR 16690 §5.2',
-      limite_trabalho_a: corrente_max_mppt ?? null,
-      acima_do_trabalho: corrente_max_mppt != null && isFinite(corrente_max_mppt)
-        ? isc_total > corrente_max_mppt : null,
-      // Explicitamente NÃO é critério de compatibilidade.
-      decide_compatibilidade: false,
-    },
+    operacao:        corrente.operacao,
+    curto_circuito:  corrente.curto_circuito,
+    entrada_total:   avaliacao_entrada_total,
+    entrada_fisica:  avaliacao_entrada_fisica,
+    strings_paralelo: avaliacao_strings,
   }
+
+  // ── Grupos 2 e 3: condutores e proteções. Fora de `erros`/`warnings` ────────
+  const { condutores, protecoes } = avaliarCircuitosCC({
+    isc, strings: strings_paralelo,
+    iscInicial: dados_eletricos_modulo.isc_inicial ?? null,
+    ganhoBifacialPct: dados_eletricos_modulo.ganho_bifacial_pct ?? null,
+    fusivelSerieMax: dados_eletricos_modulo.fusivel_serie_max ?? null,
+    protecaoInstaladaA: dados_condutor?.protecao_string_a ?? null,
+    stringsPorEntrada: stringsPorEntrada.length ? stringsPorEntrada : null,
+    condutor: dados_condutor ?? null,
+  })
+  for (const d of [...erros, ...warnings]) d.grupo = GRUPO_DIAGNOSTICO.INVERSOR
 
   /**
    * `status` é aditivo: `compativel` continua sendo `erros.length === 0`, e
@@ -932,6 +1028,17 @@ export function analisarCompatibilidade({
   return {
     compativel: erros.length === 0,
     status,
+    // Três diagnósticos independentes. `compativel` e `status` falam só do primeiro.
+    grupos: {
+      [GRUPO_DIAGNOSTICO.INVERSOR]: {
+        status,
+        tensao: { voc_max: tensao.voc, mppt_min: tensao.mppt_min, mppt_max: tensao.mppt_max },
+        corrente: avaliacao_corrente,
+        potencia_cc: avaliacao_potencia,
+      },
+      [GRUPO_DIAGNOSTICO.CONDUTORES]: condutores,
+      [GRUPO_DIAGNOSTICO.PROTECOES]: protecoes,
+    },
     avaliacao_corrente,
     nao_avaliados: naoAvaliados,
     warnings,

@@ -16,10 +16,12 @@ describe('resumoDoMppt — arranjo certo agora DIZ que está certo', () => {
   it('compatível, com tensão, faixa e corrente legíveis', () => {
     const r = resumoDoMppt(RESPOSTA)
     expect(r.compativel).toBe(true)
-    expect(r.linhas.map((l) => l.ok)).toEqual([true, true, true])
+    expect(r.linhas.map((l) => l.ok)).toEqual([true, true, true, true])
     expect(r.linhas[0].texto).toBe('Voc da string 316 V — máximo do inversor 600 V')
     expect(r.linhas[1].texto).toMatch(/227 V \(calor\) a 262 V \(frio\) — faixa 80 V a 560 V/)
-    expect(r.linhas[2].texto).toBe('operação 13,5 A de 20,0 A · curto 14,3 A de 28,0 A')
+    expect(r.linhas[2].texto).toBe('13,5 A de 20,0 A')
+    expect(r.linhas[3].texto).toBe('14,3 A de 28,0 A')
+    expect(r.rotulo).toBe('✓ Compatível')
   })
   it('Voc acima do máximo vira ⛔', () => {
     const r = resumoDoMppt({ ...RESPOSTA, compativel: false, erros: [{ codigo: 'X' }], calculos: { ...RESPOSTA.calculos, voc_string_max: 632 } })

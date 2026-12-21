@@ -30,7 +30,7 @@
  */
 import { tecnologiaInversor } from '@fortesolar/fv-shared/engenharia/regras-plausibilidade'
 import { lerModulo, potenciaDoModulo } from '@fortesolar/fv-shared/modulos'
-import { lerInversor, limitesPorMppt } from '@fortesolar/fv-shared/inversores'
+import { lerInversor, limitesPorMppt, limitesComplementares } from '@fortesolar/fv-shared/inversores'
 // Sprint E3 — cadastro contraditório não alimenta cálculo.
 import { detectarConflitos, valorConfiavel } from '@fortesolar/fv-shared/inversores/conflitos'
 
@@ -272,6 +272,8 @@ export function eletricoDoModulo(equipamento) {
     voc: c.voc, vmpp: c.vmpp, isc: c.isc, impp: c.impp,
     potencia_w: c.potencia_w,
     coef_temp_voc: c.coef_temp_voc, temp_noct: c.temp_noct,
+    // Só proteção e condutor usam; ausência é pendência de lá, não lacuna daqui.
+    fusivel_serie_max: num(equipamento?.especificacoes?.fusivel_serie_max),
   }
 }
 
@@ -302,6 +304,7 @@ export function eletricoDoInversor(equipamento) {
     // o contrato, que foi exatamente o defeito descrito acima.
     corrente_max_entrada: num(c.corrente_max_entrada),
     potencia_ca_kw: num(c.potencia_kw),
+    ...limitesComplementares(c),
   }
 }
 
@@ -411,7 +414,7 @@ export function envelopeDoMicro(equipamento) {
 export function lacunasEletricas(eletricoMod, eletricoInv) {
   const faltando = []
   for (const [k, v] of Object.entries(eletricoMod ?? {})) {
-    if (v === null && k !== 'temp_noct') faltando.push(`modulo.${k}`)
+    if (v === null && k !== 'temp_noct' && k !== 'fusivel_serie_max') faltando.push(`modulo.${k}`)
   }
   for (const [k, v] of Object.entries(eletricoInv ?? {})) {
     /**
@@ -427,7 +430,10 @@ export function lacunasEletricas(eletricoMod, eletricoInv) {
      * bloquearia o catálogo INTEIRO, que é o oposto do objetivo de ligar o
      * caminho do campo.
      */
-    const SEM_LACUNA = ['corrente_isc_max_mppt', 'corrente_max_entrada']
+    // 2026-12-19: limite de corrente ausente é "não avaliado", nunca bloqueio.
+    const SEM_LACUNA = ['corrente_isc_max_mppt', 'corrente_max_entrada', 'corrente_max_mppt',
+      'strings_max_mppt', 'corrente_max_por_entrada', 'corrente_isc_max_entrada',
+      'potencia_max_entrada_kwp', 'revisao_motivo']
     if (v === null && !SEM_LACUNA.includes(k)) faltando.push(`inversor.${k}`)
   }
   return faltando

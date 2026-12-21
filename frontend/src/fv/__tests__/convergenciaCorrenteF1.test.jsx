@@ -60,18 +60,15 @@ describe('classificação de corrente — casos A a D', () => {
     expect(c.status).toBe(STATUS_CORRENTE.OK)
     expect(c.operacao.status).toBe(STATUS_CORRENTE.OK)
     expect(c.curto_circuito.status).toBe(STATUS_CORRENTE.OK)
-    expect(c.projeto_normativa.acima_do_trabalho).toBe(false)
+    expect(c.projeto_normativa).toBeUndefined()
   })
 
-  it('B · corrente de projeto acima do trabalho, Isc dentro do curto → atencao', () => {
+  it('B · 1,25 × Isc acima do trabalho não gera atenção (Kehua: 13,8 A × 16/28 A)', () => {
     // Isc 13,83 × 1,25 = 17,29 A > 16 A de trabalho · Isc 13,83 A < 28 A de curto.
     const inv = { ...BASE, corrente_max_mppt: 16, corrente_isc_max_mppt: 28 }
     const c = peloClassificador(inv)
-    expect(c.projeto_normativa.acima_do_trabalho).toBe(true)
     expect(c.curto_circuito.status).toBe(STATUS_CORRENTE.OK)
-    expect(c.status).toBe(STATUS_CORRENTE.ATENCAO)
-    // Nunca incompatível por este motivo.
-    expect(c.status).not.toBe(STATUS_CORRENTE.INCOMPATIVEL)
+    expect(c.status).toBe(STATUS_CORRENTE.OK)
   })
 
   it('C · Isc acima do limite de curto → incompativel, com CORRENTE_ISC_EXCEDIDA', () => {
@@ -123,8 +120,6 @@ describe('convergência entre motor e classificador', () => {
       // O motor expõe a mesma avaliação, campo a campo.
       expect(r.avaliacao_corrente.operacao.status).toBe(c.operacao.status)
       expect(r.avaliacao_corrente.curto_circuito.status).toBe(c.curto_circuito.status)
-      expect(r.avaliacao_corrente.projeto_normativa.acima_do_trabalho)
-        .toBe(c.projeto_normativa.acima_do_trabalho)
 
       // E o erro só existe quando o critério absoluto reprova.
       const reprovouPorCorrente = r.erros.some((e) => e.codigo === 'CORRENTE_ISC_EXCEDIDA')

@@ -33,6 +33,7 @@ import {
   calcularIscMax, calcularCorrenteAC, coefParaFracao,
   caboSolarCC, temperaturaCelula, NOCT_PADRAO_C,
 } from './engenhariaNormativa.js'
+import { correnteMinimaCondutorCC, temperaturaCaboJuntoModulo, CIRCUITO_CC } from './dimensionamentoCondutorCC.js'
 import { protecaoCoordenada, circuitoDaJuncao, correnteMicroProjeto } from './correnteMicro.js'
 
 /**
@@ -399,7 +400,7 @@ export function avaliarComposicaoMicro({ modelos = [], totalModulos = null, pote
  * ── O que é REUSADO, não reescrito ───────────────────────────────────────────
  * Toda a física vem das primitivas canônicas da FV-DOM-025:
  * `calcularTemperaturas`, `calcularVocMaxString`, `calcularVmppMinString`,
- * `calcularIscMax`, `calcularCorrenteAC`, `selecionarCabo`, `selecionarDPS`.
+ * `calcularIscMax`, `calcularCorrenteAC`, `caboSolarCC`, `selecionarDPS`.
  * A única diferença é o número de módulos em SÉRIE: numa string são vários; numa
  * entrada de micro são `modulos_por_entrada` — quase sempre 1.
  *
@@ -523,19 +524,17 @@ export function montarModeloMicro({ painel = null, micros = [], dadosConsumo = {
     ? calcularCorrenteAC(potenciaCA, fasesAC, tensaoAC) : null)
   const geral = protecao.geral ?? (iac === null ? null : { corrente_a: iac, ...protecaoCoordenada(iac, { condutores: fasesAC === 3 ? 3 : 2 }) })
 
-  // Cabo CC módulo → micro: a MESMA regra do cabo CC da string — cabo solar
-  // (NBR 16612), Ib = 1,25 × Isc UMA vez (já em `isc_entrada`), corrigido pela
-  // temperatura atrás do módulo, mín. 4 mm². Auditoria 2026-12-20: antes ia para
-  // a tabela de cabo PVC com o 1,25 aplicado de novo (Isc 18,5 A saía 6 mm²).
+  // Cabo CC módulo → micro: uma série sem proteção por entrada (NBR 16690,
+  // Tabela 5), pela mesma regra do cabo CC da string. Sem Isc do módulo, null.
   const iscsEntrada = modelos.map((m) => m.isc_entrada).filter((v) => v !== null)
   const iscEntradaMax = iscsEntrada.length ? Math.max(...iscsEntrada) : null
-  const tempCaboDC = Number.isFinite(Number(tmax)) ? +temperaturaCelula(tmax, noct ?? NOCT_PADRAO_C).toFixed(1) : null
-  const caboDC = iscEntradaMax === null || tempCaboDC === null ? null : caboSolarCC(iscEntradaMax, tempCaboDC)
+  const condutorDC = correnteMinimaCondutorCC({ circuito: CIRCUITO_CC.SERIE, isc, stringsParalelo: 1, protegido: false })
+  const caboDC = condutorDC.corrente_a === null ? null
+    : caboSolarCC(condutorDC.corrente_a, temperaturaCaboJuntoModulo(tmax, Number.isFinite(Number(tmax)) ? temperaturaCelula(tmax, noct ?? NOCT_PADRAO_C) : null))
   const vocsEntrada = modelos.map((m) => m.voc_entrada_frio).filter((v) => v !== null)
   const vocEntradaMax = vocsEntrada.length ? Math.max(...vocsEntrada) : null
   const cabos = {
-    ...(caboDC ? { dc: { secao: caboDC.secao, disj: null, imax: caboDC.imax,
-      iz_corrigida: caboDC.iz_corrigida, fator: caboDC.fator, temperatura_c: caboDC.temperatura_c, ib_a: iscEntradaMax } } : {}),
+    ...(caboDC ? { dc: { ...caboDC, disj: null, corrente_minima_a: condutorDC.corrente_a, ib_a: condutorDC.corrente_a, condutor: condutorDC } } : {}),
     ...(geral?.disjuntor_a == null ? {} : { ca: { secao: String(geral.cabo_mm2), disj: geral.disjuntor_a, imax: null } }),
   }
 

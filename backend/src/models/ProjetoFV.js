@@ -338,6 +338,9 @@ const engenhariaEletricaV3Schema = new mongoose.Schema({
     // Mixed porque a estrutura interna varia por tipo de diagnóstico
     diagnosticos:   { type: mongoose.Schema.Types.Mixed, default: null },
 
+    // 2026-12-19: três diagnósticos por MPPT (inversor, condutores, proteções).
+    grupos:         { type: mongoose.Schema.Types.Mixed, default: null },
+
     // Objeto com margem_tensao_percentual, margem_mppt_max_percentual, etc.
     margens:        { type: mongoose.Schema.Types.Mixed, default: null },
 

@@ -69,6 +69,10 @@ async function carregarReferencia() {
   //  (5 kW mono, 22,7 A, saía com 20 A).
   //  2026-12-06 · trifásico pela coluna de 3 condutores carregados (B1): 20 kW
   //  tri, 40 A, passa de 6 mm² (Iz 36 A) para 10 mm².
+  //  2026-12-15 · Tmín de projeto do RN: 18 °C (decisão do RT, #10).
+  const rn = /(RN:\s*\{\s*tmin:\s*)14\b/
+  if (!rn.test(norm)) throw new Error('referência mudou: Tmín do RN não encontrada')
+  norm = norm.replace(rn, (_, a) => `${a}18`)
   if (!norm.includes(linhaAC)) throw new Error('referência mudou: linha do cabo AC não encontrada')
   norm = `import { protecaoCoordenada as __protecaoCoordenada } from '${pathToFileURL(path.join(RAIZ_PKG, 'correnteMicro.js')).href}'
 `
@@ -278,7 +282,7 @@ async function main() {
   // ainda acusam a mudança de RESULTADO, não só de texto.
   // 49,5 V × 18 módulos × [1 + (−0,0029)(−8 − 25)] = 891 × 1,0957 = 976,3 V
   ok(refNorm.calcularVocMaxString(49.5, 18, -0.0029, -8) === 976.3, 'Voc_max a −8 °C (RS)')
-  ok(refNorm.calcularIscMax(13.9) === 17.38, 'Isc × 1.25 (NBR 16690 §5.2)')
+  ok(refNorm.calcularIscMax(13.9) === 17.38, 'Isc × 1.25 (NBR 16690, Tabela 5)')
   ok(refNorm.calcularCorrenteAC(8, 3, 380) === 12.8, 'corrente AC trifásica')
   ok(refNorm.calcularCorrenteAC(5, 1, 220) === 23.9, 'corrente AC monofásica')
   ok(refNorm.selecionarCabo(17.38, { tipo: 'cc' }).secao === '4', 'cabo DC mínimo 4 mm²')

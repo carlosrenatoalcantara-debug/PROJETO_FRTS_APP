@@ -18,7 +18,8 @@
 import { lerInversor, paraDimensionamento } from '../equipamentos/inversores/index.js'
 import { lerModulo } from '../equipamentos/modulos/index.js'
 import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
-import { caboSolarCC, fusivelDeString, FATOR_ISC_NBR16690, calcularTemperaturas, coefParaFracao } from '@fortesolar/fv-shared/engenharia/normativa'
+import { caboSolarCC, fusivelDeString, calcularTemperaturas, coefParaFracao } from '@fortesolar/fv-shared/engenharia/normativa'
+import { correnteMinimaCondutorCC, CIRCUITO_CC } from '@fortesolar/fv-shared/engenharia/condutor-cc'
 import { protecaoCoordenada } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 
 // ─── Constantes elétricas e de segurança ─────────────────────────────────────
@@ -428,21 +429,24 @@ export function sugerirAcessorios({
   const voc_string = configuracao.voc_string_corrigido || configuracao.voc_string || 0
 
   // 2026-12-06 — mesmas regras do motor canônico (NBR 16690 / 16612):
-  //  · cabo solar pela corrente de projeto 1,25·Isc (fator UMA vez), com a
-  //    temperatura de referência de 70 °C (cabo atrás do módulo);
+  //  · cabo da string pela corrente mínima da NBR 16690, Tabela 5 (depende da
+  //    proteção), a 80 °C: ambiente de 40 °C + 40 °C junto ao módulo;
   //  · não há disjuntor CC: a proteção é a integrada ao inversor;
   //  · fusível gPV só com 3+ strings em paralelo no MPPT (fusivelDeString).
   // Antes, cabo e "fusível" saíam da regra do disjuntor CA (×1,25 sobre a
   // tabela já com margem) — o fator entrava duas vezes.
   const strings_por_mppt = Math.max(1, Number(configuracao.strings_por_mppt) || 1)
-  const cabo_cc = isc_string > 0
-    ? caboSolarCC(isc_string * FATOR_ISC_NBR16690 * strings_por_mppt, 70) : null
-  const cabo_cc_mm2 = cabo_cc ? Number(cabo_cc.secao) : null
   const disjuntor_cc_a = null
   const fusivel = isc_string > 0
     ? fusivelDeString({ isc: isc_string, stringsParalelo: strings_por_mppt, fusivelSerieMax: configuracao.fusivel_serie_max ?? null })
     : null
   const fusivel_cc_a = fusivel?.exigido ? fusivel.corrente_a : null
+  const condutor_cc = isc_string > 0 ? correnteMinimaCondutorCC({
+    circuito: CIRCUITO_CC.SERIE, isc: isc_string, stringsParalelo: strings_por_mppt,
+    protegido: fusivel.exigido, correnteProtecaoA: fusivel.corrente_a,
+  }) : null
+  const cabo_cc = condutor_cc?.corrente_a ? caboSolarCC(condutor_cc.corrente_a, 80) : null
+  const cabo_cc_mm2 = cabo_cc ? Number(cabo_cc.secao) : null
 
   // ─── CA (lado da rede) ───
   // Corrente máxima DA FICHA. Sem ela, nada é estimado: avisa com o link.

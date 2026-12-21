@@ -9,8 +9,8 @@ import { eletricoDoInversor, eletricoDoModulo, lacunasEletricas } from '../catal
 /**
  * Ajuste de compatibilidade de corrente — correção do falso bloqueio.
  *
- * O defeito: o motor comparava `Isc × 1,25` (corrente de PROJETO, NBR 16690
- * §5.2) contra `corrente_max_mppt` (corrente de TRABALHO) e REPROVAVA. São
+ * O defeito: o motor comparava `Isc × 1,25` (corrente de PROJETO, critério
+ * de condutor) contra `corrente_max_mppt` (corrente de TRABALHO) e REPROVAVA. São
  * grandezas diferentes, e o limite que de fato reprova é um terceiro campo,
  * `corrente_isc_max`, declarado à parte pelo fabricante.
  *
@@ -122,19 +122,18 @@ describe('classificação de corrente', () => {
 // ── §11.6–11.8 — os casos reais ─────────────────────────────────────────────
 
 describe('casos reais do catálogo', () => {
-  it('6/7. Ronma 585 W + Deye real: ATENÇÃO, não INCOMPATÍVEL', () => {
+  it('6/7. Ronma 585 W + Deye real: sem alerta falso de corrente', () => {
     const r = analisar(DEYE_REAL)
     // Antes: Isc × 1,25 = 17,29 A > 13 A → CORRENTE_ISC_EXCEDIDA (crítico).
     expect(r.calculos.isc_total).toBe(17.288)
     expect(r.erros.map((e) => e.codigo)).not.toContain('CORRENTE_ISC_EXCEDIDA')
     expect(r.compativel).toBe(true)
-    expect(r.status).toBe(STATUS_CRITERIO.ATENCAO)
+    expect(r.status).toBe(STATUS_CRITERIO.OK_PARCIAL)   // curto não declarado
     // Impp 13 A contra limite 13 A: não excede (igual não é maior).
     expect(r.avaliacao_corrente.operacao.status).toBe(STATUS_CRITERIO.OK)
-    // A corrente de projeto continua reportada e continua sem decidir.
-    expect(r.avaliacao_corrente.projeto_normativa.acima_do_trabalho).toBe(true)
-    expect(r.avaliacao_corrente.projeto_normativa.decide_compatibilidade).toBe(false)
-    expect(r.warnings.map((w) => w.codigo)).toContain('CORRENTE_PROJETO_ACIMA_DO_TRABALHO')
+    // 2026-12-19: 1,25 × Isc não é comparado com limite do inversor, nem como aviso.
+    expect(r.avaliacao_corrente.projeto_normativa).toBeUndefined()
+    expect(r.warnings).toEqual([])
   })
 
   it('6b. Ronma 620 W (Impp 14,99 A) no mesmo Deye: ATENÇÃO de operação', () => {
@@ -153,12 +152,11 @@ describe('casos reais do catálogo', () => {
   })
 
   it('9. ausência de dados não vira OK por omissão', () => {
-    // Sem a corrente de trabalho, a validação de entrada recusa antes de
-    // qualquer veredito — o que NÃO acontece é sair `ok`.
+    // Sem a corrente de trabalho o critério fica não avaliado, com o campo que falta.
     const r = analisar({ ...DEYE_REAL, corrente_max_mppt: null })
-    expect(r.compativel).toBe(false)
-    expect(r.erros[0].codigo).toBe('INPUT_INVALIDO')
-    expect(r.status).not.toBe(STATUS_CRITERIO.OK)
+    expect(r.erros).toEqual([])
+    expect(r.status).toBe(STATUS_CRITERIO.OK_PARCIAL)
+    expect(r.nao_avaliados.map((x) => x.faltando)).toContain('corrente_max_por_mppt')
   })
 })
 

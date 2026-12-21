@@ -116,16 +116,21 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
       criterio: limCurto !== null ? `≤ ${br(limCurto, 1)} A (Isc máx. de entrada do MPPT, ficha do inversor)` : 'Isc máx. de entrada do MPPT não cadastrada',
       conforme: limCurto !== null && iscArranjo !== null ? iscArranjo <= limCurto : null,
     }))
-    const limTrab = limitesCorrente?.por_mppt?.[idxMppt]?.corrente_max ?? limitesCorrente?.corrente_max ?? null
-    linhas.push(linha(`${rot}: corrente de projeto`, {
-      formula: `Ib = ${br(FATOR_ISC_NBR16690)} × Isc × strings`,
+    linhas.push(linha(`${rot}: corrente do arranjo (referência)`, {
+      formula: `${br(FATOR_ISC_NBR16690)} × Isc × strings  (NBR 16690, Tabela 5 — circuito do arranjo sem proteção)`,
       calculo: `${br(FATOR_ISC_NBR16690)} × ${br(md.isc)} × ${mp.numStrings}`,
       valor: br(mp.iscTotalMPPT, 2), unidade: 'A',
-      nota: `Por string: ${br(mp.iscMaxStr, 2)} A`
-        + (limTrab !== null && num(mp.iscTotalMPPT) > limTrab
-          ? ` · acima da corrente máx. de trabalho do MPPT (${br(limTrab, 1)} A): o inversor limita a corrente (perda nos picos); cabo e proteção são dimensionados por Ib.`
-          : ''),
+      nota: 'Não é limite do inversor nem dimensiona o cabo da string.',
     }))
+    // Modelo congelado antes de 2026-12-19 não traz `condutor`: sem a linha.
+    if (mp.condutor) {
+      linhas.push(linha(`${rot}: corrente mínima do cabo da string`, {
+        formula: mp.condutor.formula, calculo: mp.condutor.calculo,
+        valor: mp.condutor.corrente_a === null ? 'pendente' : br(mp.condutor.corrente_a, 2), unidade: mp.condutor.corrente_a === null ? null : 'A',
+        criterio: mp.condutor.referencia,
+        nota: mp.condutor.faltando?.length ? `Falta: ${mp.condutor.faltando.join(', ')}.` : null,
+      }))
+    }
     if (mp.fusivel) {
       linhas.push(linha(`${rot}: proteção de sobrecorrente`, {
         valor: mp.fusivel.exigido ? `fusível gPV ${br(mp.fusivel.corrente_a, 0)} A` : (mp.fusivel.exigido === false ? 'dispensada' : '—'),
@@ -135,16 +140,18 @@ function secaoString(m, { limite = null, janela = null, protecaoCC = 'integrada'
   }
 
   const dc = m.cabos?.dc ?? {}
-  // Corrente que dimensiona o cabo: 1,25 × Isc de UMA string, o fusível dela, ou a
-  // reversa das outras sem fusível (3+ em paralelo) — a mesma do motor (`ibCabo`).
-  const ibCabo = Math.max(0, ...(m.mppts ?? []).map((x) => num(x.ibCabo)
+  // Corrente mínima do cabo: a do modelo (Tabela 5). Modelo congelado antes de
+  // 2026-12-19 não a traz — mantém-se o critério com que ele foi calculado.
+  const ibCabo = num(dc.corrente_minima_a) ?? Math.max(0, ...(m.mppts ?? []).map((x) => num(x.ibCabo)
     ?? Math.max(num(x.iscMaxStr) ?? 0, (x.fusivel?.exigido && num(x.fusivel.corrente_a)) || 0)))
   if (num(dc.iz_corrigida) !== null) {
     linhas.push(linha('Cabo solar CC', {
-      formula: 'Iz × fator de temperatura ≥ Ib  (cabo atrás do módulo, à temperatura de célula)',
+      formula: 'Iz × fator de temperatura ≥ Ib  (cabo junto ao módulo: temperatura de célula, no mínimo Tmáx + 40 °C)',
       calculo: `${br(dc.imax, 0)} A × ${br(dc.fator)} (${br(dc.temperatura_c, 1)} °C) = ${br(dc.iz_corrigida, 1)} A`,
       valor: br(dc.secao), unidade: 'mm²', criterio: `≥ Ib ${br(ibCabo, 2)} A e mínimo 4 mm²`,
-      conforme: dc.iz_corrigida >= ibCabo && Number(dc.secao) >= 4,
+      // Pendência de proteção: a seção é provisória, não aprova nem reprova.
+      conforme: dc.pendencias?.length ? null : dc.iz_corrigida >= ibCabo && Number(dc.secao) >= 4,
+      nota: dc.pendencias?.length ? 'Dimensionamento de cabos pendente: proteção de string a definir; seção provisória.' : null,
     }))
   } else if (dc.secao) {
     linhas.push(linha('Cabo CC', { valor: br(dc.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(dc.secao) >= 4 }))
@@ -249,22 +256,29 @@ function secaoMicroCC(m, limitesMicro = []) {
       ...criterioJanela(mm.vmpp_entrada_quente, { min: lim.tensao_mppt_min_v, max: lim.tensao_mppt_max_v }, 'micro'),
     }))
     linhas.push(linha(`${rot}: corrente da entrada`, {
-      formula: `Ib = ${br(FATOR_ISC_NBR16690)} × Isc`,
-      calculo: `${br(FATOR_ISC_NBR16690)} × ${br(md.isc)}`,
-      valor: br(mm.isc_entrada, 2), unidade: 'A',
+      formula: 'Isc do módulo (módulos em série não somam corrente)',
+      valor: br(md.isc, 2), unidade: 'A',
       nota: lim.corrente_max_entrada_a ? `Corrente máx. de entrada do micro (ficha): ${br(lim.corrente_max_entrada_a)} A` : null,
     }))
   }
-  const dcm = m.cabos?.dc
-  if (dcm?.secao && num(dcm.iz_corrigida) !== null && num(dcm.ib_a) !== null) {
-    linhas.push(linha('Cabo solar CC módulo → micro', {
-      formula: 'Iz × fator de temperatura ≥ Ib  (cabo atrás do módulo, à temperatura de célula)',
-      calculo: `${br(dcm.imax, 0)} A × ${br(dcm.fator)} (${br(dcm.temperatura_c, 1)} °C) = ${br(dcm.iz_corrigida, 1)} A`,
-      valor: br(dcm.secao), unidade: 'mm²', criterio: `≥ Ib ${br(dcm.ib_a, 2)} A e mínimo 4 mm²`,
-      conforme: dcm.iz_corrigida >= dcm.ib_a && Number(dcm.secao) >= 4,
-    }))
-  } else if (dcm?.secao) {
-    linhas.push(linha('Cabo CC módulo → micro', { valor: br(dcm.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(dcm.secao) >= 4 }))
+  if (m.cabos?.dc?.secao) {
+    const cond = m.cabos.dc.condutor
+    const iz = num(m.cabos.dc.iz_corrigida)
+    if (cond && iz !== null) {
+      linhas.push(linha('Cabo CC módulo → micro', {
+        formula: `Iz × fator de temperatura ≥ ${cond.formula}`,
+        calculo: `${br(m.cabos.dc.imax, 0)} A × ${br(m.cabos.dc.fator)} (${br(m.cabos.dc.temperatura_c, 1)} °C) = ${br(iz, 1)} A`,
+        valor: br(m.cabos.dc.secao), unidade: 'mm²', criterio: `≥ ${br(cond.corrente_a, 2)} A (${cond.referencia}) e mínimo 4 mm²`,
+        conforme: iz >= cond.corrente_a && Number(m.cabos.dc.secao) >= 4,
+      }))
+    } else if (iz !== null && num(m.cabos.dc.ib_a) !== null) {
+      // Modelo congelado entre 2026-12-19 e esta versão: Ib = 1,25 × Isc.
+      linhas.push(linha('Cabo solar CC módulo → micro', {
+        calculo: `${br(m.cabos.dc.imax, 0)} A × ${br(m.cabos.dc.fator)} (${br(m.cabos.dc.temperatura_c, 1)} °C) = ${br(iz, 1)} A`,
+        valor: br(m.cabos.dc.secao), unidade: 'mm²', criterio: `≥ Ib ${br(m.cabos.dc.ib_a, 2)} A e mínimo 4 mm²`,
+        conforme: iz >= m.cabos.dc.ib_a && Number(m.cabos.dc.secao) >= 4,
+      }))
+    } else linhas.push(linha('Cabo CC módulo → micro', { valor: br(m.cabos.dc.secao), unidade: 'mm²', criterio: 'Mínimo 4 mm²', conforme: Number(m.cabos.dc.secao) >= 4 }))
   }
   linhas.push(linha('DPS CC', { valor: 'não aplicável', nota: 'Entrada de um módulo (~50 V); a proteção fica no lado CA.' }))
   return linhas

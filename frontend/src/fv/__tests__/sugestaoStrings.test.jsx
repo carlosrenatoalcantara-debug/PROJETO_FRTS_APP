@@ -66,7 +66,7 @@ describe('sugestaoStrings', () => {
   it('5c · ✓ só com tensão E corrente avaliadas e compatíveis', () => {
     expect(semRessalvas(sugerir(inv([2, 2], 2, { corrente_max_por_mppt: 60, corrente_isc_max: 80 }), 60))).toBe(true)
     // Corrente em atenção não é ✓.
-    expect(semRessalvas(sugerir(inv([2, 2], 2), 60))).toBe(false)
+    expect(semRessalvas(sugerir(inv([2, 2], 2, { corrente_max_por_mppt: 30 }), 60))).toBe(false)
     // Sem limite de curto no catálogo: há sugestão, mas com ressalva.
     const semIsc = sugerir(inv([2, 2], 2, { corrente_isc_max: undefined, corrente_max_por_mppt: undefined }), 60)
     expect(semIsc.status).toBe(STATUS_SUGESTAO.PRELIMINAR)

@@ -69,6 +69,8 @@ export function criarAliases(path, dirname) {
     '@fortesolar/fv-shared/engenharia/classificacao-tensao-cc': path.resolve(dirname, '../packages/fv-shared/engenharia/classificacaoTensaoCC.js'),
     '@fortesolar/fv-shared/engenharia/classificacao-oversizing': path.resolve(dirname, '../packages/fv-shared/engenharia/classificacaoOversizing.js'),
     '@fortesolar/fv-shared/engenharia/classificacao-corrente-cc': path.resolve(dirname, '../packages/fv-shared/engenharia/classificacaoCorrenteCC.js'),
+    '@fortesolar/fv-shared/engenharia/condutor-cc':           path.resolve(dirname, '../packages/fv-shared/engenharia/dimensionamentoCondutorCC.js'),
+    '@fortesolar/fv-shared/engenharia/circuitos-cc':          path.resolve(dirname, '../packages/fv-shared/engenharia/avaliacaoCircuitosCC.js'),
     '@fortesolar/fv-shared/engenharia/corrente-micro':        path.resolve(dirname, '../packages/fv-shared/engenharia/correnteMicro.js'),
     '@fortesolar/fv-shared/engenharia/rede-ca':               path.resolve(dirname, '../packages/fv-shared/engenharia/redeCA.js'),
     '@fortesolar/fv-shared/engenharia/entrada-micro':         path.resolve(dirname, '../packages/fv-shared/engenharia/entradaMicro.js'),

@@ -10,7 +10,6 @@ import {
   avaliarCorrenteMicro, correnteDaEntrada, correnteDoMicro, correnteDoRamal, VEREDITO,
 } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 import { lerInversor } from '@fortesolar/fv-shared/inversores/dicionario'
-import { FATOR_ISC_NBR16690 } from '@fortesolar/fv-shared/engenharia/normativa'
 import {
   configDaComposicao, correnteDoBloco, daConfigPersistida, obsolescenciaDaComposicao,
   paraArranjoComMicros, paraConfigPersistida, planoDaComposicao, procedenciaDaCapacidade,
@@ -169,8 +168,7 @@ describe('corrente', () => {
     expect(r.veredito).toBe(VEREDITO.OK)
     expect(r.operacao.status).toBe(VEREDITO.OK)
     expect(r.curto_circuito.status).toBe(VEREDITO.OK)
-    expect(r.projeto_normativa.corrente_a).toBe(+(9 * FATOR_ISC_NBR16690).toFixed(2))
-    expect(r.projeto_normativa.decide_compatibilidade).toBe(false)
+    expect(r.condutor.corrente_a).toBe(13.5)   // 1,5 × Isc: série sem proteção
   })
 
   it('7b. Impp acima do limite de trabalho é ATENÇÃO, não impedimento', () => {
@@ -181,8 +179,7 @@ describe('corrente', () => {
     expect(r.operacao.status).toBe(VEREDITO.ATENCAO)
     expect(r.curto_circuito.status).toBe(VEREDITO.OK)
     expect(r.operacao.motivo).toMatch(/não é impedimento elétrico/i)
-    // A corrente de projeto passa de 13 A e continua não reprovando.
-    expect(r.projeto_normativa.acima_do_trabalho).toBe(true)
+    expect(r.projeto_normativa).toBeUndefined()
   })
 
   it('7c. Isc acima do limite de curto é EXCEDIDA — o único impedimento', () => {
@@ -234,7 +231,7 @@ describe('corrente', () => {
   it('o motor de corrente reusa a primitiva normativa, não reimplementa 1,25', () => {
     const src = fonte('../../../../packages/fv-shared/engenharia/correnteMicro.js')
     expect(src).toMatch(/from '\.\/engenhariaNormativa\.js'/)
-    expect(src).toMatch(/correnteProjeto/)
+    expect(src).toMatch(/correnteMinimaCondutorCC/)
     // Nenhum fator normativo escrito à mão deste lado.
     expect(src).not.toMatch(/[^_A-Za-z]1\.25[^0-9]/)
   })

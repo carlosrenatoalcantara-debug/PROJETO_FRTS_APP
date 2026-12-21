@@ -160,6 +160,7 @@ export async function calcularFV(req, res) {
  *   dados_eletricos_modulo    — parâmetros elétricos do módulo FV
  *   dados_eletricos_inversor  — parâmetros elétricos do inversor
  *   arranjo_proposto          — quantidade módulos/string e strings paralelo
+ *   dados_condutor            — cabo e proteção escolhidos (opcional; sem eles, pendente)
  *   dados_climaticos_regiao   — Tmin/Tmax históricos (opcional — fallback automático)
  *
  * Erros de validação → 400
@@ -172,6 +173,7 @@ export async function analisarCompatibilidadeEletrica(req, res) {
       dados_eletricos_inversor,
       arranjo_proposto,
       dados_climaticos_regiao,
+      dados_condutor,
     } = req.body
 
     // Validação mínima de presença dos objetos obrigatórios
@@ -191,6 +193,7 @@ export async function analisarCompatibilidadeEletrica(req, res) {
       dados_eletricos_inversor,
       arranjo_proposto,
       dados_climaticos_regiao: dados_climaticos_regiao ?? null,
+      dados_condutor: dados_condutor && typeof dados_condutor === 'object' ? dados_condutor : null,
     })
 
     // Sempre 200 — mesmo quando compativel=false (é resultado, não erro HTTP)

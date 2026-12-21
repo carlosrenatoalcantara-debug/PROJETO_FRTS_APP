@@ -154,7 +154,7 @@ export function consultarIrradiancia({ latitude, longitude, fonte = null, uf = n
  * Validação elétrica canônica — FV-UX-026.
  *
  * `POST /api/engenharia/compatibilidade-eletrica` é o adapter do contrato
- * consolidado na FV-DOM-025: Isc × 1,25 (NBR 16690 §5.2), Voc a Tmin, Vmpp na
+ * consolidado na FV-DOM-025: correntes contra os limites do inversor, Voc a Tmin, Vmpp na
  * condição quente, coeficiente em %/°C convertido na fronteira, NOCT 44.
  *
  * Stateless — não persiste. Voc, Vmpp e Isc são grandezas POR MPPT, então a

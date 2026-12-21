@@ -12,6 +12,7 @@
 import mongoose from 'mongoose'
 import { Equipamento } from '../models/Equipamento.js'
 import { planoUnificacao, reapontarIds } from '../dominio/safira/integridade.js'
+import { revisoesDistintas } from '@fortesolar/fv-shared/inversores'
 import { relacaoEntre } from '../dominio/equipamento/identidade.js'
 import { ErroSafira } from './safiraService.js'
 
@@ -72,6 +73,11 @@ export async function unificar({ manterId, removerId, simular = true, por = null
   if (manter.tipo !== remover.tipo) throw new ErroSafira('TIPOS_DIFERENTES', 'Os dois cadastros são de tipos diferentes.')
   if (!relacaoEntre(manter.toObject(), remover)) {
     throw new ErroSafira('NAO_SAO_O_MESMO', 'Esses dois cadastros não parecem o mesmo equipamento (fabricante ou modelo diferentes).')
+  }
+
+  // Mesmo nome, revisões com limites diferentes: são dois produtos para o projeto.
+  if (revisoesDistintas(manter.especificacoes, remover.especificacoes)) {
+    throw new ErroSafira('REVISOES_DISTINTAS', 'Os dois cadastros são revisões diferentes do mesmo modelo, com limites próprios. Não podem ser unificados.')
   }
 
   const plano = planoUnificacao(manter.toObject(), remover)

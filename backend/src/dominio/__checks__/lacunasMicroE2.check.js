@@ -27,7 +27,6 @@ import {
   correnteDaEntrada, correnteDoMicro, correnteDoRamal, avaliarCorrenteMicro, VEREDITO,
 } from '@fortesolar/fv-shared/engenharia/corrente-micro'
 import { lerInversor, CAMPOS_INVERSOR } from '@fortesolar/fv-shared/inversores/dicionario'
-import { FATOR_ISC_NBR16690 } from '@fortesolar/fv-shared/engenharia/normativa'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 let falhas = 0
@@ -67,7 +66,7 @@ secao('1. Capacidade só com dado real')
 secao('2. Corrente')
 {
   const src = readFileSync(path.join(RAIZ, '../packages/fv-shared/engenharia/correnteMicro.js'), 'utf8')
-  ok(/from '\.\/engenhariaNormativa\.js'/.test(src) && /correnteProjeto/.test(src),
+  ok(/from '\.\/engenhariaNormativa\.js'/.test(src) && /correnteMinimaCondutorCC/.test(src),
     'reusa a primitiva normativa em vez de reimplementar a fórmula')
   ok(!/[^_A-Za-z]1\.25[^0-9]/.test(src), 'o fator 1,25 não é reescrito aqui')
 
@@ -77,8 +76,8 @@ secao('2. Corrente')
   // de CURTO. O fator normativo continua calculado e continua conferido aqui.
   const boa = correnteDaEntrada({ iscModulo: 9, imppModulo: 8.5, limiteEntrada: 13, limiteCurto: 16.9 })
   ok(boa.veredito === VEREDITO.OK &&
-     boa.projeto_normativa.corrente_a === +(9 * FATOR_ISC_NBR16690).toFixed(2),
-  'dentro dos dois limites: `ok`, com o valor normativo reportado')
+     boa.condutor.corrente_a === 13.5 && boa.projeto_normativa === undefined,
+  'dentro dos dois limites: `ok`, com a corrente mínima do cabo à parte (1,5 × Isc)')
   ok(correnteDaEntrada({ iscModulo: 18.35, imppModulo: 17, limiteEntrada: 13, limiteCurto: 16.9 })
     .veredito === VEREDITO.EXCEDIDA,
   'Isc acima do limite de CURTO: `excedida`')

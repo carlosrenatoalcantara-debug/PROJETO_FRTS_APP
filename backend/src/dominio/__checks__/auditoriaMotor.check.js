@@ -3,7 +3,7 @@
  *
  * 1. Rede CA: inversor × 60 Hz e tensão da ligação (COSERN 220/380 V).
  * 2. Portão Isc por MPPT no unifilar (limite excedido; limite ausente = recusa).
- * 3. Cabo solar CC: micro sem fator duplo (4 mm²); reversa (n−1)·1,25·Isc
+ * 3. Cabo solar CC: micro sem fator duplo (4 mm²); Inp + 1,5·Isc·(n−1), Inp = 0 (Tabela 5)
  *    sem fusível de string (IEC 62548 Tab. 4).
  * 4. Normalizador da IA: "50/60 Hz" vira 60.
  *
@@ -65,17 +65,17 @@ secao('3 · Cabo solar CC')
 const base = { inversor: { potenciaKW: 10, nMppts: 1 }, dadosConsumo: { tipoLigacao: 'trifasico' }, uf: 'RN',
   painel: { voc: 50, vmpp: 42, isc: 14, potenciaW: 600, coef_temp_voc: -0.0027 } }
 const m1 = montarModeloEletrico({ ...base, arranjoMPPTs: [{ numStrings: 1, modulosPorString: 10 }] })
-ok(m1.mppts[0].ibCabo === 17.5, `1 string: Ib = 1,25 × 14 = ${m1.mppts[0].ibCabo} A`)
+ok(m1.mppts[0].ibCabo === 21, `1 string: 1,5 × 14 = ${m1.mppts[0].ibCabo} A (NBR 16690, Tabela 5)`)
 ok(Number(m1.cabos.dc.secao) === 4, `1 string Isc 14 A: cabo ${m1.cabos.dc.secao} mm²`)
 // 3 strings, fusível dispensado pelo série máx. alto → reversa (n−1)·1,25·Isc
 const m3 = montarModeloEletrico({ ...base, painel: { ...base.painel, fusivel_serie_max: 40 },
   arranjoMPPTs: [{ numStrings: 3, modulosPorString: 10 }] })
 const f3 = m3.mppts[0].fusivel
 ok(f3?.exigido === false, `3 strings Isc 14, série máx. 40 A: fusível dispensado (reversa ${f3?.corrente_reversa_a} A)`)
-ok(m3.mppts[0].ibCabo === 35, `sem fusível: cabo leva a reversa 2 × 17,5 = ${m3.mppts[0].ibCabo} A`)
-ok(m3.cabos.dc.iz_corrigida >= 35, `cabo ${m3.cabos.dc.secao} mm²: Iz corrigida ${m3.cabos.dc.iz_corrigida} A ≥ 35 A`)
+ok(m3.mppts[0].ibCabo === 42, `sem fusível: 1,5 × 14 × 2 = ${m3.mppts[0].ibCabo} A`)
+ok(m3.cabos.dc.iz_corrigida >= 42, `cabo ${m3.cabos.dc.secao} mm²: Iz corrigida ${m3.cabos.dc.iz_corrigida} A ≥ 42 A`)
 const m4 = montarModeloEletrico({ ...base, painel: { ...base.painel, isc: 18.5, fusivel_serie_max: 60 }, arranjoMPPTs: [{ numStrings: 3, modulosPorString: 10 }] })
-ok(Math.abs(m4.mppts[0].ibCabo - 46.25) < 0.02 && m4.cabos.dc.iz_corrigida >= 46.25, `Isc 18,5 × 3 sem fusível: Ib 46,25 A → ${m4.cabos.dc.secao} mm² (Iz ${m4.cabos.dc.iz_corrigida} A)`)
+ok(Math.abs(m4.mppts[0].ibCabo - 55.5) < 0.02 && m4.cabos.dc.iz_corrigida >= 55.5, `Isc 18,5 × 3 sem fusível: 55,5 A → ${m4.cabos.dc.secao} mm² (Iz ${m4.cabos.dc.iz_corrigida} A)`)
 ok(Number.isFinite(Number(m3.cabos.dc.secao)), 'seção numérica')
 
 const micro = montarModeloMicro({

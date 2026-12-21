@@ -192,7 +192,6 @@ function validarArranjo({ mppts, modulosPorString, totalModulos = 0, ehMicro = f
      *
      *   Isc  > limite de CURTO     → bloqueio (limite absoluto)
      *   Impp > limite de TRABALHO  → aviso (limita geração, não impede)
-     *   Isc × 1,25 acima do trab.  → aviso (dimensiona condutor)
      *   sem limite de curto         → lacuna declarada, nunca aprovação muda
      */
     const corrente = classificarCorrenteCC({
@@ -214,13 +213,6 @@ function validarArranjo({ mppts, modulosPorString, totalModulos = 0, ehMicro = f
         `MPPT ${idx}: corrente de operação (Impp ${corrente.operacao.impp_total} A) acima da corrente ` +
         `máxima de trabalho da entrada (${corrente.operacao.limite_a} A). Haverá limitação nos picos; ` +
         `não é impedimento elétrico.`
-      )
-    }
-    if (corrente.projeto_normativa.acima_do_trabalho === true) {
-      avisos.push(
-        `MPPT ${idx}: corrente de projeto (${corrente.projeto_normativa.isc_total} A, ` +
-        `NBR 16690 §5.2) acima da corrente de trabalho (${corrente.projeto_normativa.limite_trabalho_a} A). ` +
-        `Dimensione cabo e proteção por ela — não é limite do inversor.`
       )
     }
     if (corrente.curto_circuito.status === STATUS_CORRENTE.NAO_AVALIADO) {

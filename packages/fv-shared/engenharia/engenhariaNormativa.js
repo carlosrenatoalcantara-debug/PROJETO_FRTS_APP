@@ -20,6 +20,7 @@
 import { DADOS_ELETRICOS_PAINEIS } from './catalogoEletrico.js'
 // Ciclo seguro: os dois módulos só se usam DENTRO de funções (nada no topo).
 import { protecaoCoordenada } from './correnteMicro.js'
+import { correnteMinimaCondutorCC, temperaturaCaboJuntoModulo, CIRCUITO_CC } from './dimensionamentoCondutorCC.js'
 
 // ─── TEMPERATURAS DE PROJETO POR UF ──────────────────────────────────────────
 // Tmin: temperatura ambiente mínima de projeto (°C)
@@ -136,7 +137,11 @@ export const TEMP_STC_C = 25
  */
 export const NOCT_PADRAO_C = 44
 
-/** Fator de segurança da corrente — Q1, NBR 16690 §5.2. */
+/**
+ * Fator 1,25 do circuito do ARRANJO/SUBARRANJO sem proteção (NBR 16690, Tabela 5).
+ * Não vale para a série (1,5 × Isc ou In) nem é limite de inversor: o critério
+ * por trecho está em `dimensionamentoCondutorCC`.
+ */
 export const FATOR_ISC_NBR16690 = 1.25
 
 /** Irradiâncias de referência do modelo NOCT (IEC 61215 §11.6). */
@@ -187,10 +192,10 @@ export function temperaturaCelula(tAmbC, noctC = NOCT_PADRAO_C) {
 }
 
 /**
- * Corrente de projeto — Q1, NBR 16690 §5.2: `Isc × strings × 1,25`.
+ * Corrente do circuito do arranjo sem proteção (NBR 16690, Tabela 5): `Isc × strings × 1,25`.
  *
- * Módulos em série não somam corrente; strings em paralelo somam. O fator 1,25
- * é normativo e vale por MPPT.
+ * Módulos em série não somam corrente; strings em paralelo somam. Cada
+ * MPPT independente é um arranjo.
  *
  * @param {number} isc       Isc do módulo em STC (A)
  * @param {number} [strings] strings em paralelo no MPPT
@@ -204,7 +209,7 @@ export function correnteProjeto(isc, strings = 1) {
 // ─── CÁLCULOS DE TENSÃO E CORRENTE (NBR 16690) ───────────────────────────────
 
 /**
- * Voc máximo da string na temperatura mínima (NBR 16690 §5.1)
+ * Voc máximo da string na temperatura mínima (NBR 16690, tensão máxima do arranjo)
  *
  * Voc_max = n × Voc_stc × [1 + coef_abs × (Tmin − 25)]
  * coef_abs é a fração absoluta por Kelvin (ex: −0.0028 = −0.28 %/°C)
@@ -226,7 +231,7 @@ export function calcularVocMaxString(voc, nModulos, coefAbs, tmin) {
 }
 
 /**
- * Vmpp mínimo da string na temperatura máxima de célula (NBR 16690 §5.1)
+ * Vmpp mínimo da string na temperatura máxima de célula
  *
  * Temperatura de célula na condição STC (G = 1000 W/m²):
  *   Tcell = Tamb + (NOCT − 20) / 0.8 × 1.0 = Tamb + 1.25 × (NOCT − 20)
@@ -251,8 +256,8 @@ export function calcularVmppMinString(vmpp, nModulos, coefAbs, tmax, noct = NOCT
 }
 
 /**
- * Corrente de curto-circuito máxima da string (NBR 16690 §5.2)
- * Isc_max = Isc_stc × 1.25 (fator de segurança normativo)
+ * Isc × 1,25 de uma string (corrente do arranjo de 1 string, NBR 16690 Tabela 5).
+ * Não é o critério do cabo da série nem limite do inversor.
  *
  * @param {number} isc - Isc do módulo em STC (A)
  * @returns {number}
@@ -350,8 +355,8 @@ export function condutoresCarregados(fases) {
  * Seleciona a seção mínima de cabo pelo critério de aquecimento (NBR 5410 Tab. 36).
  *
  * Para circuito DC fotovoltaico (tipo 'cc'):
- *   - Fator de projeto normativo: 1.25 (NBR 16690 §6.1)
- *   - Seção mínima: 4 mm² (NBR 16690 §6.1.1)
+ *   - Fator 1,25 (tabela legada de cabo PVC; o cabo solar usa `caboSolarCC`)
+ *   - Seção mínima: 4 mm² (prática do RT)
  *
  * @param {number} corrente - corrente de projeto (A)
  * @param {{ tipo?: 'cc'|'ca' }} opts
@@ -363,7 +368,7 @@ export function selecionarCabo(corrente, { tipo = 'ca' } = {}) {
 
   for (const row of TABELA_CABO_NBR5410) {
     if (row.imax >= correnteProjeto) {
-      // Mínimo 4 mm² para cabo DC FV (NBR 16690 §6.1.1)
+      // Mínimo 4 mm² para cabo DC FV (prática do RT)
       if (tipo === 'cc' && parseFloat(row.secao) < 4) {
         return TABELA_CABO_NBR5410.find(r => parseFloat(r.secao) >= 4) || row
       }
@@ -398,9 +403,8 @@ export const SECAO_MINIMA_CC_MM2 = 4
 /**
  * Cabo solar CC pelo critério de aquecimento:
  *   Iz × fator(temperatura do cabo) ≥ corrente de projeto
- * A corrente de projeto JÁ vem com o fator 1,25 (NBR 16690) — aqui não se
- * multiplica de novo. Temperatura do cabo = temperatura de operação do módulo
- * na máxima de projeto (o cabo corre atrás do módulo); a faixa da tabela é
+ * A corrente mínima do circuito JÁ vem pronta (`correnteMinimaCondutorCC`) — aqui
+ * não se multiplica de novo. Temperatura do cabo: `temperaturaCaboJuntoModulo`; a faixa da tabela é
  * arredondada para cima (conservador). Mínimo de 4 mm².
  *
  * @returns {{ secao:string, imax:number, iz_corrigida:number, fator:number, temperatura_c:number }|null}
@@ -419,7 +423,7 @@ export function caboSolarCC(correnteProjetoA, temperaturaCaboC) {
   return null
 }
 
-// ─── FUSÍVEL DE STRING (NBR 16690 §5.3) ──────────────────────────────────────
+// ─── FUSÍVEL DE STRING (NBR 16690, proteção contra sobrecorrente) ──────────────────────────────────────
 
 /** Correntes nominais de fusível gPV comerciais (A). */
 export const FUSIVEIS_GPV_A = Object.freeze([10, 12, 15, 16, 20, 25, 30, 32, 35, 40])
@@ -602,6 +606,13 @@ export function montarModeloEletrico({
     const iscMaxS = calcularIscMax(isc)
     const iscTotM = +(iscMaxS * m.numStrings).toFixed(1)
     const fusivel = fusivelDeString({ isc, stringsParalelo: m.numStrings, fusivelSerieMax })
+    // Corrente mínima do cabo da série: depende da proteção e das strings em
+    // paralelo no MPPT (Tabela 5) — 1,25 × Isc não serve para este trecho.
+    const condutor = correnteMinimaCondutorCC({
+      circuito: CIRCUITO_CC.SERIE, isc, stringsParalelo: m.numStrings,
+      iscInicial: painel?.isc_inicial ?? null, ganhoBifacialPct: painel?.ganho_bifacial_pct ?? null,
+      protegido: fusivel.exigido, correnteProtecaoA: fusivel.corrente_a,
+    })
     return {
       mppt:         idx + 1,
       numStrings:   m.numStrings,
@@ -612,12 +623,8 @@ export function montarModeloEletrico({
       iscTotalMPPT: iscTotM,
       dps:          selecionarDPS(vocMax),
       fusivel,
-      // Corrente que o CABO de cada string tem de suportar (NBR 16690 / IEC 62548
-      // Tab. 4): 1,25 × Isc; com fusível, a corrente dele; SEM fusível e 3+
-      // strings em paralelo, a reversa das outras, (n − 1) × 1,25 × Isc.
-      ibCabo:       +Math.max(iscMaxS,
-        (fusivel.exigido && fusivel.corrente_a) || 0,
-        fusivel.exigido === false && m.numStrings >= 3 ? (m.numStrings - 1) * iscMaxS : 0).toFixed(2),
+      condutor,
+      ibCabo:       condutor.corrente_a,
     }
   })
 
@@ -628,18 +635,19 @@ export function montarModeloEletrico({
   const iscTotalDC      = +mpptCalc.reduce((s, m) => s + m.iscTotalMPPT, 0).toFixed(1)
 
   // ── Cabos e proteções ───────────────────────────────────────────────────────
-  // Cabo solar CC (item 7): corrente de projeto 1,25 × Isc UMA vez — ou o
-  // fusível da string, ou a reversa sem fusível (ver `ibCabo`) —, corrigida pela
-  // temperatura do cabo atrás do módulo (temperatura de operação na máxima de projeto).
-  const ibCaboDC  = Math.max(0, ...mpptCalc.map((m) => m.ibCabo))
-  const tempCabo  = +temperaturaCelula(tmax, noct).toFixed(1)
-  const solar     = caboSolarCC(ibCaboDC, tempCabo)
-  // Fora da tabela do cabo solar (corrente ou temperatura extremas): tabela de
-  // cabo PVC com a corrente de projeto como está (sem novo 1,25), mín. 4 mm².
-  const caboDC    = solar ?? (() => {
-    const { disj: _d, ...c } = selecionarCabo(ibCaboDC, { tipo: 'ca' })
-    return Number(c.secao) >= SECAO_MINIMA_CC_MM2 ? c : { ...c, secao: String(SECAO_MINIMA_CC_MM2) }
-  })()
+  const iscStrMax = calcularIscMax(isc)
+  // Cabo solar CC: a maior corrente mínima entre as séries (Tabela 5, conforme a
+  // proteção), corrigida pela temperatura do cabo junto ao módulo: a da célula,
+  // e nunca menos que Tamb máx + 40 °C.
+  // Fusível exigido sem valor padrão possível: o cabo fica PENDENTE até rever o
+  // arranjo; a seção desenhada é a provisória, pelo piso de qualquer proteção de
+  // string (In ≥ 1,5 × Isc) — o que a correção do arranjo vai exigir.
+  const pisoProtegido = correnteMinimaCondutorCC({ circuito: CIRCUITO_CC.SERIE, isc, stringsParalelo: 1, protegido: false }).corrente_a ?? 0
+  const correnteCabo = Math.max(0, ...mpptCalc.map((m) => m.condutor.corrente_a ?? pisoProtegido))
+  const caboPendente = mpptCalc.filter((m) => m.condutor.corrente_a === null).map((m) => ({ mppt: m.mppt, faltando: m.condutor.faltando }))
+  const tempCabo  = temperaturaCaboJuntoModulo(tmax, temperaturaCelula(tmax, noct))
+  const solar     = caboSolarCC(correnteCabo, tempCabo)
+  const caboDC    = solar ?? (() => { const { disj: _d, ...c } = selecionarCabo(iscStrMax, { tipo: 'cc' }); return c })()
   // Item 8: corrente CA = a máxima de saída da FICHA do inversor. A fórmula
   // P ÷ (V × 0,95) só sobrevive fora do modo estrito (telas legadas).
   const iac       = correnteAcFicha ?? calcularCorrenteAC(invPotKW, fasesAC, tensaoAC)
@@ -672,7 +680,7 @@ export function montarModeloEletrico({
     inversor: { potencia: invPotKW, nMppts: invNMPPT, tipo: invTipo, fasesAC },
     mppts:    mpptCalc,
     resumo:   { numPaineis: numPaineisTotal, numStrings: numStringsTotal, vocMaxGlobal, iscTotalDC },
-    cabos:    { dc: caboDC, ac: caboAC, aterramento: '6' },
+    cabos:    { dc: { ...caboDC, corrente_minima_a: correnteCabo || null, pendencias: caboPendente }, ac: caboAC, aterramento: '6' },
     protecoes:{
       djACamp: caboAC.disj, dps: dpsGlobal,
       // Fusível por string do MPPT que mais exige (o maior nº de strings em paralelo).

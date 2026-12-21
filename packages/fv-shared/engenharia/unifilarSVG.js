@@ -18,7 +18,7 @@
  * Novidades Sprint 2.5:
  *   - Topologia multi-MPPT real (um grupo de strings por MPPT)
  *   - Temperaturas Voc/Vmpp baseadas na UF do projeto
- *   - Cabo DC mínimo 4 mm² (NBR 16690 §6.1.1)
+ *   - Cabo DC mínimo 4 mm² (prática do RT)
  *   - Fórmula bifásico corrigida: I = P / (V × fp)
  *   - String box / DJ-DC opcionais: apenas quando numStrings > 1 no MPPT
  *   - Referências normativas corretas (NBR 16690, não NBR 16274)
@@ -500,7 +500,11 @@ export const gerarUnifilarSVG = (projeto, ativos = []) => {
   <text x="590" y="${yTab+142}" font-size="8.5" fill="${COR.cinza}">${protecoes.fusivelString
         ? `Fusível gPV ${protecoes.fusivelString.corrente_a ?? '—'}A por string (≥ ${resumo.vocMaxGlobal}V CC), nos dois polos`
         : 'Fusível de string dispensado (NBR 16690)'}</text>` : ''}`}
-  <text x="590" y="${yTab+128}" font-size="8.5" fill="${COR.cinza}">Corrente por string: ${mpptCalc[0]?.iscMaxStr || '—'}A (Isc × 1.25)</text>
+  <text x="590" y="${yTab+128}" font-size="8.5" fill="${COR.cinza}">${protecaoCC && cabos.dc.corrente_minima_a
+      ? (cabos.dc.pendencias?.length
+        ? 'Dimensionamento do cabo CC pendente: rever proteção de string'
+        : `Cabo da string: mín. ${cabos.dc.corrente_minima_a}A (NBR 16690, Tab. 5)`)
+      : `Corrente por string: ${mpptCalc[0]?.iscMaxStr || '—'}A (Isc × 1.25)`}</text>
 
   <!-- Col 4: Proteção AC -->
   <text x="870" y="${yTab+43}" font-size="9.5" font-weight="bold" fill="${COR.texto}">PROTEÇÃO AC (NBR 5410)</text>

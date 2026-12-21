@@ -6,7 +6,7 @@
  * "sem inventar fórmula, reutilizando o motor canônico se ele existir".
  *
  * Ele existe. Toda a física vem de `engenhariaNormativa`:
- *   `correnteProjeto` = Isc × strings × 1,25 (NBR 16690 §5.2, FATOR_ISC_NBR16690)
+ *   `correnteMinimaCondutorCC` = corrente mínima do cabo (NBR 16690, Tabela 5)
  * Nada aqui recalcula isso. Este módulo é o CONECTOR entre aquela primitiva e a
  * topologia `microinversor → entradas → módulos`, mais o veredito contra os
  * limites que o catálogo declara.
@@ -17,7 +17,7 @@
  * isso são dois módulos e dois resultados — nunca um veredito só.
  *
  * ── Três níveis, três procedências ──────────────────────────────────────────
- *   ENTRADA CC  Isc de projeto do módulo   × limite `corrente_max_por_mppt`
+ *   ENTRADA CC  Impp × `corrente_max_por_mppt`; Isc × `corrente_isc_max`
  *   MICRO CA    `corrente_ac_saida`        (declarado, não calculado)
  *   RAMAL CA    micros × corrente do micro × limite: NENHUM no SSOT
  *
@@ -28,7 +28,8 @@
  *
  * Puro: sem I/O, sem React, sem dependência de node.
  */
-import { correnteProjeto, FATOR_ISC_NBR16690, caboB1 } from './engenhariaNormativa.js'
+import { caboB1 } from './engenhariaNormativa.js'
+import { correnteMinimaCondutorCC, CIRCUITO_CC } from './dimensionamentoCondutorCC.js'
 
 /** Vereditos possíveis. `nao_avaliado` é resultado legítimo, não erro. */
 export const VEREDITO = Object.freeze({
@@ -73,9 +74,9 @@ export function correnteDaEntrada({
   const limiteIsc = _num(limiteCurto)
   const lacunas = []
 
-  // Corrente de PROJETO (NBR 16690 §5.2) — a que o condutor tem de suportar.
-  // Informativa aqui: não é limite do equipamento e não reprova nada.
-  const projeto = isc === null ? null : +correnteProjeto(isc, 1).toFixed(2)
+  // Condutor módulo → micro: uma série sem proteção (NBR 16690, Tabela 5).
+  // Informação de dimensionamento: nunca comparada com limite do equipamento.
+  const condutor = correnteMinimaCondutorCC({ circuito: CIRCUITO_CC.SERIE, isc, stringsParalelo: 1, protegido: false })
 
   // ── Curto-circuito: o único critério ABSOLUTO da entrada ──────────────────
   let curto
@@ -137,13 +138,7 @@ export function correnteDaEntrada({
     veredito,
     operacao,
     curto_circuito: curto,
-    projeto_normativa: {
-      corrente_a: projeto, fator: FATOR_ISC_NBR16690, norma: 'NBR 16690 §5.2',
-      limite_trabalho_a: limiteTrabalho,
-      acima_do_trabalho: projeto === null || limiteTrabalho === null
-        ? null : projeto > limiteTrabalho,
-      decide_compatibilidade: false,
-    },
+    condutor,
     lacunas: [...new Set(lacunas)],
     motivo: curto.motivo ?? operacao.motivo ?? null,
   }

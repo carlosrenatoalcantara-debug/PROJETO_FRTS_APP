@@ -10,6 +10,7 @@ import { CAMPOS_INVERSOR, PESO_IDENTIFICACAO, CAMPOS_COM_PESO, valorCampo, lerIn
 
 export { CAMPOS_INVERSOR, PESO_IDENTIFICACAO, CAMPOS_COM_PESO, valorCampo, lerInversor, TOPOLOGIA, derivarTopologia, classificarTopologiaInversor, ehMicroinversor, normalizarEntradasPorMppt }
 export * from './gruposMppt.js'
+export * from './revisaoLimites.js'
 
 function _num(v) {
   if (v === null || v === undefined || v === '') return null

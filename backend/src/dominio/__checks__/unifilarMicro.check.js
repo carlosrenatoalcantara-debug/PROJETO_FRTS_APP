@@ -73,7 +73,7 @@ secao('1 · `montarModeloMicro` — entradas, não MPPT')
   ok(m.modelos[0].vmpp_entrada_quente < PAINEL.vmpp && m.modelos[0].vmpp_entrada_quente > PAINEL.vmpp * 0.8,
     `Vmpp a quente abaixo do STC e acima de 80%: ${m.modelos[0].vmpp_entrada_quente} V`)
   ok(Math.abs(m.modelos[0].isc_entrada - PAINEL.isc * 1.25) < 0.01,
-    `Isc = Isc_stc × 1,25 (NBR 16690 §5.2): ${m.modelos[0].isc_entrada} A`)
+    `Isc = Isc_stc × 1,25: ${m.modelos[0].isc_entrada} A`)
   // O coeficiente já em fração dá o MESMO resultado — a conversão é idempotente.
   const emFracao = montarModeloMicro({
     painel: { ...PAINEL, coef_temp_voc: -0.0025 }, micros: MICROS,
@@ -217,6 +217,8 @@ secao('4 · Projetos string intactos')
     /^<text x="\$\{x\}" y="\$\{y-H\/2\+48\}".*DPS Tipo II<\/text>/,
     /^const H = 44 \+ numStr \* 11$/,
     /^(: )?svgCombiner\(xDCBus, yCentro, numStr, mppt\.vocMax, mppt\.iscTotalMPPT, cor\)$/,
+    // 2026-12-19 — corrente mínima do cabo da string no lugar de Isc × 1,25 (só fora do legado).
+    /corrente_minima_a|iscMaxStr|pendencias|Dimensionamento do cabo CC pendente/,
     /^<text x="590" y="\$\{yTab\+114\}".*<\/text>(`|\$\{)$/,
   ]
   const fora = mudadas.filter((l) => !PERMITIDO.some((re) => re.test(l)))

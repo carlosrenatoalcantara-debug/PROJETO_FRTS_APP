@@ -187,10 +187,13 @@ export function avaliarIscContraInversor({ mppts, isc, limites, inversor = null,
   if (semLimite.length) {
     return {
       codigo: MOTIVOS_UNIFILAR.ISC_MAX_NAO_DECLARADO,
-      motivo: `A ficha do inversor${inversor ? ` ${inversor}` : ''} no catálogo não tem a corrente máxima de curto-circuito `
+      motivo: limites.revisao_pendente
+        ? `O inversor${inversor ? ` ${inversor}` : ''} tem limites de corrente diferentes por revisão e o cadastro não diz `
+          + 'qual é a deste equipamento. Informe a revisão ou data de fabricação no inversor e gere de novo.'
+        : `A ficha do inversor${inversor ? ` ${inversor}` : ''} no catálogo não tem a corrente máxima de curto-circuito `
         + `por MPPT (Isc máx.). Sem ela não dá para garantir que a entrada suporta os módulos. `
         + 'Cadastre o valor da ficha do fabricante no inversor (ou use o botão Safira) e gere de novo.',
-      detalhe: { mppts_sem_limite: semLimite, campo: 'corrente_isc_max', inversor: inversor ?? null,
+      detalhe: { mppts_sem_limite: semLimite, campo: limites.revisao_pendente ? 'revisao_fabricacao' : 'corrente_isc_max', inversor: inversor ?? null,
         link_edicao: link, ...(arranjo ? { arranjo_id: arranjo } : {}) },
     }
   }

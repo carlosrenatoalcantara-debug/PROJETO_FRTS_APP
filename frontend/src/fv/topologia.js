@@ -157,6 +157,9 @@ export function arranjoParaValidacao(mppt) {
     quantidade_modulos_por_string: Math.max(...strings),
     quantidade_strings_paralelo: strings.length,
     num_mppt_usados: 1,
+    // Só strings do mesmo conector se somam na entrada física.
+    strings_por_entrada: (mppt?.entradas ?? [])
+      .map((e) => stringsComModulos({ entradas: [e] }).length).filter((n) => n > 0),
   }
 }
 

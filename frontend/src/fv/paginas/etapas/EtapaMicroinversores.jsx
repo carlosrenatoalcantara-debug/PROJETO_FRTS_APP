@@ -539,16 +539,11 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
                     </dd>
                   </div>
                   <div>
-                    <dt className="inline text-slate-500">Corrente de projeto (NBR 16690 §5.2): </dt>
+                    <dt className="inline text-slate-500">Corrente mínima do cabo (NBR 16690, Tabela 5): </dt>
                     <dd className="inline text-slate-500">
-                      {corrente.entrada.projeto_normativa.corrente_a === null
-                        ? 'não calculada'
-                        : `${aBr(corrente.entrada.projeto_normativa.corrente_a)} A = Isc × ` +
-                          `${corrente.entrada.projeto_normativa.fator}`}
-                      {corrente.entrada.projeto_normativa.acima_do_trabalho
-                        ? ' · acima da corrente de trabalho — dimensiona cabo e proteção, '
-                          + 'não decide compatibilidade'
-                        : ''}
+                      {corrente.entrada.condutor.corrente_a === null
+                        ? `pendente — falta ${corrente.entrada.condutor.faltando.join(', ')}`
+                        : `${aBr(corrente.entrada.condutor.corrente_a)} A = ${corrente.entrada.condutor.formula}`}
                     </dd>
                   </div>
                   {/* Com divisão entre fases, saída e ramais aparecem só no quadro Fases. */}
