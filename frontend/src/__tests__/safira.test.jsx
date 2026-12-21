@@ -209,6 +209,28 @@ describe('Safira — cadastrar por ficha', () => {
     const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/ficha')
     expect(chamada[1].body instanceof FormData).toBe(true)
     expect(chamada[1].body.get('tipo')).toBe('inversor')
+    expect(chamada[1].body.get('so_projetos')).toBeNull()
+  })
+
+  it('vários PDFs de módulo: um por vez, só os usados em projetos, e erro em um não para os outros', async () => {
+    montarNovo()
+    const base = global.fetch
+    let n = 0
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url !== '/api/safira/ficha') return base(url, op)
+      n += 1
+      if (n === 1) return resp({ ok: false, erro: 'Não identifiquei nenhum modelo.' }, 422)
+      return resp({ ok: true, propostas: n === 2 ? [{ novo: true, modelo: 'A-575', status: 'aprovada' }, { novo: true, modelo: 'A-570', status: 'pendente' }] : [] }, 201)
+    })
+    fireEvent.change(await screen.findByLabelText('Tipo'), { target: { value: 'modulo' } })
+    fireEvent.click(screen.getByLabelText(/Só os modelos usados em projetos/))
+    fireEvent.change(screen.getByLabelText('PDF da ficha'), { target: { files: ['a', 'b', 'c'].map((x) => new File(['%PDF'], `${x}.pdf`, { type: 'application/pdf' })) } })
+    fireEvent.click(screen.getByText('Ler ficha'))
+    expect(await screen.findByText('3 arquivo(s) lido(s).')).toBeTruthy()
+    expect(screen.getByText('a.pdf: Não identifiquei nenhum modelo.')).toBeTruthy()
+    expect(screen.getByText('b.pdf: 1 cadastrado(s), 1 para você decidir (A-575, A-570)')).toBeTruthy()
+    expect(screen.getByText('c.pdf: nenhum modelo que falte nos projetos')).toBeTruthy()
+    expect(global.fetch.mock.calls.filter(([u]) => u === '/api/safira/ficha').every(([, o]) => o.body.get('so_projetos') === 'true')).toBe(true)
   })
 })
 

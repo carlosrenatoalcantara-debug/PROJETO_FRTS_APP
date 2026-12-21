@@ -212,22 +212,37 @@ function Proposta({ p: original, aoDecidir }) {
  * PDF e monta propostas (cadastro novo ou completar o existente) para aprovar.
  */
 export function EnviarFicha({ aoTerminar }) {
-  const [arquivo, setArquivo] = useState(null)
+  const [arquivos, setArquivos] = useState([])
+  const [soProjetos, setSoProjetos] = useState(false)
+  const [feitos, setFeitos] = useState([])
   const [tipo, setTipo] = useState('inversor')
   const [lendo, setLendo] = useState(false)
   const [msg, setMsg] = useState(null)
   async function ler() {
-    setLendo(true); setMsg(null)
-    try {
-      const fd = new FormData(); fd.append('tipo', tipo); fd.append('pdf', arquivo)
-      const res = await fetch('/api/safira/ficha', { method: 'POST', body: fd })
-      const j = await res.json().catch(() => null)
-      if (!res.ok || j?.ok === false) throw new Error(j?.erro || `Erro ${res.status}`)
-      const n = j.propostas?.length ?? 0
-      const novos = (j.propostas ?? []).filter((p) => p.novo).length
-      setMsg(`${n} modelo(s) lido(s): ${novos} novo(s) no catálogo, ${n - novos} já cadastrado(s). Revise abaixo e aprove.`)
-      aoTerminar?.()
-    } catch (e) { setMsg(e.message) } finally { setLendo(false) }
+    setLendo(true); setMsg(null); setFeitos([])
+    const so = tipo === 'modulo' && soProjetos
+    // Um por vez: a leitura usa cota por minuto. Falha em um arquivo não para os outros.
+    for (const [i, arquivo] of arquivos.entries()) {
+      if (arquivos.length > 1) setMsg(`Lendo ${i + 1} de ${arquivos.length}: ${arquivo.name}`)
+      let texto
+      try {
+        const fd = new FormData(); fd.append('tipo', tipo); if (so) fd.append('so_projetos', 'true'); fd.append('pdf', arquivo)
+        const res = await fetch('/api/safira/ficha', { method: 'POST', body: fd })
+        const j = await res.json().catch(() => null)
+        if (!res.ok || j?.ok === false) throw new Error(j?.erro || `Erro ${res.status}`)
+        const ps = j.propostas ?? []
+        const novos = ps.filter((p) => p.novo).length
+        const prontos = ps.filter((p) => p.status === 'aprovada').length
+        texto = !so ? `${ps.length} modelo(s) lido(s): ${novos} novo(s) no catálogo, ${ps.length - novos} já cadastrado(s). Revise abaixo e aprove.`
+          : ps.length ? `${prontos} cadastrado(s), ${ps.length - prontos} para você decidir (${ps.map((p) => p.modelo).join(', ')})`
+            : 'nenhum modelo que falte nos projetos'
+      } catch (e) { texto = e.message }
+      if (arquivos.length === 1) setMsg(texto)
+      else setFeitos((f) => [...f, `${arquivo.name}: ${texto}`])
+    }
+    if (arquivos.length > 1) setMsg(`${arquivos.length} arquivo(s) lido(s).`)
+    setLendo(false)
+    aoTerminar?.()
   }
   return (
     <Card>
@@ -242,12 +257,19 @@ export function EnviarFicha({ aoTerminar }) {
             <option value="inversor">Inversor / microinversor</option>
             <option value="modulo">Módulo</option>
           </select>
-          <input aria-label="PDF da ficha" type="file" accept="application/pdf,.pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
-          <Button tamanho="sm" icone={Upload} carregando={lendo} disabled={!arquivo || lendo} onClick={ler}>
+          <input aria-label="PDF da ficha" type="file" multiple accept="application/pdf,.pdf" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
+          {tipo === 'modulo' && (
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={soProjetos} onChange={(e) => setSoProjetos(e.target.checked)} />
+              Só os modelos usados em projetos que faltam no catálogo (cadastra direto quando os números conferem)
+            </label>
+          )}
+          <Button tamanho="sm" icone={Upload} carregando={lendo} disabled={!arquivos.length || lendo} onClick={ler}>
             {lendo ? 'Lendo a ficha (até 1 min)…' : 'Ler ficha'}
           </Button>
         </div>
         {msg && <p className="text-sm text-slate-700" role="status">{msg}</p>}
+        {feitos.length > 0 && <ul className="text-xs text-slate-600" aria-label="Resultado por arquivo">{feitos.map((f) => <li key={f}>{f}</li>)}</ul>}
       </CardBody>
     </Card>
   )
@@ -340,7 +362,7 @@ export default function Safira() {
   const recentes = useMemo(() => {
     const vistos = new Set()
     // Cadastro novo ainda sem equipamento: cada proposta é a sua própria chave.
-    return propostas.filter((p) => { const k = p.equipamento_id ?? p.fonte?.chave_projeto ?? p._id; return vistos.has(k) ? false : vistos.add(k) })
+    return propostas.filter((p) => { const k = p.fonte?.chave_projeto ?? p.equipamento_id ?? p._id; return vistos.has(k) ? false : vistos.add(k) })
   }, [propostas])
   const abertas = recentes.filter((p) => ABERTOS.has(p.status))
   const historico = recentes.filter((p) => !ABERTOS.has(p.status))

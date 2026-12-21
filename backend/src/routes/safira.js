@@ -66,14 +66,15 @@ router.post('/propostas/:id/rejeitar', async (req, res) => {
 
 /**
  * Ficha enviada pelo operador (multipart: pdf, tipo). Lê pelo pipeline do
- * cadastro e devolve as propostas (uma por modelo do PDF). Não grava no catálogo.
+ * cadastro e devolve as propostas (uma por modelo do PDF). Não grava no catálogo,
+ * salvo `so_projetos=true`: módulo usado em projeto e comprovado pela ficha nasce na hora.
  */
 router.post('/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) => {
   try {
     if (req.file && req.file.mimetype !== 'application/pdf' && !/\.pdf$/i.test(req.file.originalname ?? '')) {
       return res.status(400).json({ ok: false, codigo: 'NAO_PDF', erro: 'Envie a ficha em PDF.' })
     }
-    const r = await propostasPorFicha({ buffer: req.file?.buffer, arquivo: req.file?.originalname ?? null, tipo: req.body?.tipo || 'inversor' })
+    const r = await propostasPorFicha({ buffer: req.file?.buffer, arquivo: req.file?.originalname ?? null, tipo: req.body?.tipo || 'inversor', soProjetos: req.body?.so_projetos === 'true' })
     res.status(201).json({ ok: true, ...r })
   } catch (err) { falha(res, err) }
 })

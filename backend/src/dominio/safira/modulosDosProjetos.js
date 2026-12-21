@@ -54,7 +54,10 @@ function fabricanteDoItem(item, modelo) {
 
 const mesmaMarca = (a, b) => {
   const x = chaveFabricante(a); const y = chaveFabricante(b)
-  return !!x && !!y && (x.startsWith(y) || y.startsWith(x))
+  if (!x || !y) return false
+  // "Ningbo Osda Solar Co., Ltd" traz a marca no meio da razão social.
+  const temPalavra = (texto, marca) => marca.length >= 3 && String(texto).toLowerCase().split(/[^a-z0-9]+/).includes(marca)
+  return x.startsWith(y) || y.startsWith(x) || temPalavra(a, y) || temPalavra(b, x)
 }
 
 /** Grafia da marca que o catálogo já usa; sem ela, a do projeto. */
@@ -108,6 +111,18 @@ export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora
   })
 }
 
+/** Nome sem a potência: "TSM-DE19 545" = "TSM-545DE19" (a potência é conferida à parte). */
+const nomeSemPotencia = (nome, potencia) => { const k = chaveDoModulo(nome); return potencia ? k.replace(String(potencia), '') : k }
+
+/** Módulo de projeto que este modelo da ficha atende (mesmo nome e potência); null = nenhum. */
+export function moduloDaFicha(item, faltando = []) {
+  const wp = num(item?.especificacoes?.potencia_wp)
+  if (!chaveDoModulo(item?.modelo)) return null
+  return faltando.find((m) => (m.potencia_wp === null || wp === null || Math.abs(wp - m.potencia_wp) <= 0.5)
+    && String(item.modelo).split(/\s+\/\s+/).some((n) => nomeSemPotencia(n, m.potencia_wp) === nomeSemPotencia(m.modelo, m.potencia_wp)
+      && (wp !== null || chaveDoModulo(n) === chaveDoModulo(m.modelo)))) ?? null
+}
+
 /**
  * O cadastro pode nascer sem o operador? Só quando a ficha é do MESMO modelo e
  * os números se provam entre si. Qualquer dúvida devolve o motivo e a proposta
@@ -117,9 +132,9 @@ export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora
 export function motivosParaRevisar(modulo, resultado, proposta, catalogo = []) {
   const e = resultado?.especificacoes ?? {}
   const m = []
-  // "TSM-DE19 545" = "TSM-545DE19": a potência muda de lugar no nome (e é conferida abaixo).
-  const semPot = (x) => { const k = chaveDoModulo(x); return modulo.potencia_wp ? k.replace(String(modulo.potencia_wp), '') : k }
-  if (semPot(resultado?.modelo_ficha) !== semPot(modulo.modelo)) m.push(`a ficha chama o modelo de "${resultado?.modelo_ficha ?? '—'}"`)
+  // "JKM460M-60HL4 / JKM460M-60HL4-V": a ficha lista as duas versões na mesma coluna.
+  const nomes = String(resultado?.modelo_ficha ?? '').split(/\s+\/\s+/)
+  if (!nomes.some((n) => nomeSemPotencia(n, modulo.potencia_wp) === nomeSemPotencia(modulo.modelo, modulo.potencia_wp))) m.push(`a ficha chama o modelo de "${resultado?.modelo_ficha ?? '—'}"`)
   if (!mesmaMarca(resultado?.fabricante_ficha, modulo.fabricante)) m.push(`o fabricante da ficha é "${resultado?.fabricante_ficha ?? 'não informado'}"`)
   const v = Object.fromEntries(['potencia_wp', 'voc', 'isc', 'vmp', 'imp', 'coef_temp_voc'].map((k) => [k, num(e[k])]))
   const faltam = Object.keys(v).filter((k) => v[k] === null || (k !== 'coef_temp_voc' && v[k] <= 0))

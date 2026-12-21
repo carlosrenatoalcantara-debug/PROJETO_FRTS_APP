@@ -9,11 +9,11 @@
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
+import { moduloDaFicha, modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
 import { SafiraProposta, SafiraExecucao, STATUS_PROPOSTA } from '../../models/Safira.js'
 import { Equipamento } from '../../models/Equipamento.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
-import { iniciarRodada, listarPropostas, POR_AUTOMATICO } from '../../services/safiraService.js'
+import { iniciarRodada, listarPropostas, propostasPorFicha, POR_AUTOMATICO } from '../../services/safiraService.js'
 import { ErroFicha } from '../../services/fichaFabricanteService.js'
 
 let falhas = 0
@@ -53,6 +53,8 @@ const motivos = (x, e, m = mod) => motivosParaRevisar(m, res(x, e), { tipo: 'mod
 ok(motivos().length === 0, 'mesma placa e números coerentes: pode')
 ok(motivos({ modelo_ficha: 'ODA575-36V-MHD' }).length === 1, 'outra versão do modelo: revisar')
 ok(motivos({ fabricante_ficha: 'Jinko Solar' }).length === 1 && motivos({ fabricante_ficha: null }).length === 1, 'outro fabricante ou nenhum: revisar')
+ok(motivos({ fabricante_ficha: 'Ningbo Osda Solar Co., Ltd' }).length === 0, 'marca dentro da razão social: mesma marca')
+ok(motivos({ modelo_ficha: 'ODA575-36V / ODA575-36V-MH' }).length === 0, 'ficha que lista as duas versões na mesma coluna')
 ok(motivos({}, { imp: 12 }).length > 0, 'Vmp × Imp não fecha com a potência: revisar')
 ok(motivos({}, { coef_temp_voc: null }).length === 1, 'sem coeficiente do Voc: revisar')
 ok(motivos({}, { potencia_wp: 580, imp: 13.58 }).length === 1, 'potência diferente da do projeto: revisar')
@@ -102,6 +104,19 @@ try {
   const antigas = Array.from({ length: 12 }, (_, i) => ({ tipo: 'modulo', modelo: `H${i}`, status: 'sem_ficha', criada_em: new Date(Date.now() + 1000 + i) }))
   await SafiraProposta.insertMany(antigas)
   ok((await listarPropostas({ limite: 5 })).some((p) => p.modelo === 'HMF144T10-570HL'), 'histórico longo não esconde o que espera decisão')
+
+  // ── ficha de família enviada: só o que os projetos usam ────────────────────
+  await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({})
+  const familia = [560, 570, 575, 580].map((wp) => ({ tipo: 'modulo', fabricante: null, modelo: `ODA${wp}-36V-MH`, especificacoes: { ...esp, potencia_wp: wp, imp: wp / 42.7 } }))
+  const enviar = (itens) => propostasPorFicha({ buffer: Buffer.from('%PDF'), arquivo: 'oda.pdf', tipo: 'modulo', soProjetos: true, deps: { extrair: async () => ({ r: { itens }, texto: '' }) } })
+  const f1 = await enviar(familia)
+  const cad = await Equipamento.find().lean()
+  ok(f1.propostas.length === 1 && f1.propostas[0].status === 'aprovada' && cad.length === 1 && cad[0].modelo === 'ODA575-36V-MH', 'família de 4: cadastra só a placa que os projetos usam')
+  ok(cad[0].fonte_dados.voc.arquivo === 'oda.pdf' && cad[0].ficha_fabricante?.especificacoes?.voc === 51.3 && cad[0].ficha_fabricante.fonte.sha256?.length === 64, 'guarda o nome do arquivo e a ficha lida')
+  ok((await enviar(familia)).propostas.length === 0, 'mesma ficha de novo: nada a fazer')
+  const ruim = [{ tipo: 'modulo', fabricante: 'Helius', modelo: 'HMF144T10-570HL', especificacoes: { ...esp, potencia_wp: 570, imp: 11 } }]
+  ok((await enviar(ruim)).propostas[0].status === 'pendente' && (await enviar(ruim)).propostas.length === 0 && await Equipamento.countDocuments() === 1, 'leitura incoerente fica na fila, uma vez só')
+  ok(moduloDaFicha({ modelo: 'ODA580-36V-MH', especificacoes: { potencia_wp: 580 } }, [mod]) === null, 'outra potência da família não casa')
 
   // Busca fora do ar: para na primeira falha.
   await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({})

@@ -6,6 +6,7 @@
  * lê o PDF pelo pipeline do catálogo e grava uma PROPOSTA por equipamento.
  * O catálogo só muda em `aprovarProposta`, campo a campo, com a fonte anotada.
  */
+import { createHash } from 'node:crypto'
 import { Equipamento } from '../models/Equipamento.js'
 import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from '../models/Safira.js'
 import {
@@ -17,11 +18,11 @@ import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteC
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
-import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar } from '../dominio/safira/modulosDosProjetos.js'
+import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
-import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
+import { validarFichaTexto, sucederFicha, montarFichaTexto } from '../dominio/equipamento/fichaTexto.js'
 import { ORIGEM_DOCUMENTO } from '../dominio/equipamento/fichaFabricante.js'
 
 const TRAVA_HORAS = 2
@@ -58,12 +59,12 @@ export const POR_AUTOMATICO = 'Safira (automático)'
  * Módulos usados em projeto e ausentes do catálogo (2026-12-21), já sem os que
  * esperam. O vínculo com o projeto fica em `fonte.chave_projeto` da proposta.
  */
-async function modulosDosProjetos(equipamentos) {
+async function modulosDosProjetos(equipamentos, { todos = false } = {}) {
   const { ProjetoFV } = await import('../models/ProjetoFV.js')
   const projetos = await ProjetoFV.find({ excluido: { $ne: true } })
     .select('equipamentos.paineis arranjos.paineis').lean()
   const { faltando } = modulosForaDoCatalogo(projetos, equipamentos)
-  if (!faltando.length) return []
+  if (!faltando.length || todos) return faltando
   const ultimas = await SafiraProposta.aggregate([
     { $match: { 'fonte.chave_projeto': { $type: 'string' } } },
     { $sort: { criada_em: -1 } },
@@ -108,7 +109,7 @@ async function pesquisarNovo(modulo, { buscar, extrair }) {
 /** Grava a proposta do módulo novo e, se provada, cria o cadastro na hora. */
 async function gravarNovo({ proposta, automatico }, execucaoId) {
   const doc = await SafiraProposta.create({ ...proposta, execucao_id: execucaoId })
-  if (!automatico) return
+  if (!automatico) return doc._id
   try {
     await aprovarProposta(doc._id, doc.campos.map((c) => c.key), POR_AUTOMATICO)
     proposta.status = STATUS_PROPOSTA.APROVADA
@@ -116,6 +117,7 @@ async function gravarNovo({ proposta, automatico }, execucaoId) {
     // Não cadastrou (ex.: alguém criou o mesmo modelo agora): fica na fila com o motivo.
     await SafiraProposta.updateOne({ _id: doc._id }, { $push: { alertas: `Não cadastrei sozinha: ${e?.message ?? e}` } })
   }
+  return doc._id
 }
 
 /** Catálogo (sem os PDFs em base64) + última proposta de cada equipamento. */
@@ -333,9 +335,11 @@ export async function ultimaRodada() {
  * Ficha enviada pelo operador (o leitor comum não cadastrou, ou para conferir).
  * Lê pelo MESMO pipeline do cadastro e gera uma proposta por modelo do PDF:
  * modelo já no catálogo → proposta de completar/corrigir; fora → cadastro novo.
+ * `soProjetos` (módulos, 2026-12-21): de uma ficha de família, só os modelos usados
+ * em projeto e fora do catálogo; o que a ficha comprova é cadastrado na hora.
  * @returns {Promise<{propostas: object[]}>}
  */
-export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'inversor', deps = {} }) {
+export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'inversor', soProjetos = false, deps = {} }) {
   if (!['modulo', 'inversor'].includes(tipo)) throw new ErroSafira('TIPO_INVALIDO', 'Tipo deve ser módulo ou inversor.')
   if (!buffer?.length) throw new ErroSafira('SEM_ARQUIVO', 'Envie o PDF da ficha.')
   const ler = deps.extrair ?? (async (buf, t) => {
@@ -348,6 +352,7 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
   if (!itens.length) throw new ErroSafira('EXTRACAO_VAZIA', 'A Safira não identificou nenhum modelo nesta ficha. Confira se é a ficha técnica (datasheet) do equipamento.')
 
   const existentes = await Equipamento.find({ tipo }).select('tipo fabricante modelo').lean()
+  if (soProjetos && tipo === 'modulo') return { propostas: await fichaDosProjetos({ itens, existentes, arquivo, buffer, texto }) }
   const feitas = []
   for (const bruto of itens) {
     const item = { ...bruto, tipo }
@@ -372,6 +377,43 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
     feitas.push(leve)
   }
   return { propostas: feitas }
+}
+
+/** Modelos da ficha enviada que os projetos usam e o catálogo não tem. */
+async function fichaDosProjetos({ itens, existentes, arquivo, buffer, texto }) {
+  const faltando = await modulosDosProjetos(existentes, { todos: true })
+  const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
+  const sha256 = createHash('sha256').update(buffer).digest('hex')
+  const feitas = []
+  for (const item of itens) {
+    const i = faltando.indexOf(moduloDaFicha(item, faltando))
+    if (i < 0) continue
+    const [modulo] = faltando.splice(i, 1)
+    // Mesma placa em dois PDFs da pasta: a primeira leitura já está na fila.
+    const naFila = await SafiraProposta.exists({ 'fonte.chave_projeto': modulo.chave, 'fonte.origem': 'ficha_enviada', status: STATUS_PROPOSTA.PENDENTE })
+    if (naFila) continue
+    const especificacoes = item.especificacoes || {}
+    const ficha = montarFichaTexto({
+      fabricante: item.fabricante || modulo.fabricante, modelo: item.modelo, especificacoes, variantes: itens.map((v) => v.modelo),
+      fonte: { origem: ORIGEM_DOCUMENTO.ENVIADO, url: null, sha256, tamanho_bytes: buffer.length, lido_em: new Date().toISOString() },
+    })
+    const proposta = propostaNova({
+      tipo: 'modulo', fabricante: modulo.fabricante, especificacoes,
+      modelo: chaveModelo(item.modelo) === chaveModelo(modulo.modelo) ? String(item.modelo).trim() : modulo.modelo,
+    }, {
+      ficha, variantes: itens.map((v) => v.modelo),
+      fonte: {
+        origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo, fabricante_ficha: item.fabricante ?? null,
+        chave_projeto: modulo.chave, usos: modulo.usos,
+      },
+    })
+    // PDF escolhido pelo operador: sem o nome do fabricante no texto, vale o código do modelo.
+    const lido = { ...item, modelo_ficha: item.modelo, fabricante_ficha: fabricanteAusente(item.fabricante) ? modulo.fabricante : item.fabricante, especificacoes }
+    const alertas = [...new Set([...motivosParaRevisar(modulo, lido, proposta, catalogo), ...alertasDaFicha('modulo', especificacoes, texto)])]
+    const id = await gravarNovo({ proposta: { ...proposta, alertas }, automatico: proposta.status === STATUS_PROPOSTA.PENDENTE && !alertas.length }, null)
+    feitas.push(await SafiraProposta.findById(id).select('-especificacoes_ficha -ficha').lean())
+  }
+  return feitas
 }
 
 /** Valores corrigidos na revisão entram por cima do que a ficha disse (só chaves da proposta). */
