@@ -310,13 +310,22 @@ export function montarModeloOtimizador({
     strings,
     resumo: { numPaineis, numStrings: strings.length, numOtimizadores: numOt, tensaoString, correnteString },
     cabos: { dc: { ...caboDC, corrente_minima_a: correnteCabo, pendencias: pendente ? [{ faltando: ['fusível de string padrão'] }] : [] }, ac: caboAC, aterramento: '6' },
-    protecoes: { djACamp: caboAC.disj, dps, fusivelString: piorFusivel ? { ...piorFusivel } : null },
+    protecoes: { djACamp: caboAC.disj, dps, fusivelString: piorFusivel ? { ...piorFusivel } : null,
+      // Um por unidade do inversor (na ordem de `unidades`): a lista de material conta por eles.
+      fusiveis: fusiveis.map((f) => ({ exigido: f.exigido, corrente_a: f.corrente_a ?? null, strings: f.strings })) },
     fasesLabel,
     disjLabel: fasesAC === 1 ? '1P' : fasesAC === 2 ? '2P' : '3P',
     iac,
     corrente_ac_origem: 'ficha',
     verificacoes,
-    avisos: pos(painel.temp_noct) ? [] : [{ equipamento: 'modulo', equipamento_id: painel.equipamento_id ?? null, campo: 'temp_noct',
-      mensagem: `NOCT do módulo não cadastrado — usado ${NOCT_PADRAO_C} °C de referência.` }],
+    avisos: [
+      ...(pos(painel.temp_noct) ? [] : [{ equipamento: 'modulo', equipamento_id: painel.equipamento_id ?? null, campo: 'temp_noct',
+        mensagem: `NOCT do módulo não cadastrado — usado ${NOCT_PADRAO_C} °C de referência.` }]),
+      // A composição conta ⌈placas ÷ ligação⌉; cada string ímpar na 2/1 pede um otimizador a mais.
+      ...(pos(otimizador.quantidade_orcada) !== null && pos(otimizador.quantidade_orcada) !== numOt
+        ? [{ equipamento: 'otimizador', equipamento_id: otimizador.equipamento_id ?? null, campo: 'quantidade',
+          mensagem: `O orçamento tem ${otimizador.quantidade_orcada} otimizador(es); as strings pedem ${numOt}. Confira a quantidade no orçamento.` }]
+        : []),
+    ],
   }
 }
