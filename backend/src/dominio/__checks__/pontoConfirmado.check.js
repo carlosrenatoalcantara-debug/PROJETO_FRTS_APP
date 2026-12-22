@@ -47,6 +47,7 @@ const ch = (env, cfg) => chavesGoogleMaps({ empresa_id: 'e1', env, dasConfigurac
 ok((await ch({ GOOGLE_MAPS_STATIC_KEY: 'A' }, 'B')).join() === 'A,B', 'servidor primeiro, Configurações depois')
 ok((await ch({}, 'B')).join() === 'B' && (await ch({ GOOGLE_MAPS_API_KEY: 'B' }, 'B')).join() === 'B', 'só Configurações; sem repetir')
 ok((await chavesGoogleMaps({ env: {} })).length === 0, 'sem empresa: não lê chave de ninguém')
+ok((await ch({ GOOGLEMAP_API_KEY: 'R' }, null)).join() === 'R', 'nome usado no Railway (GOOGLEMAP_API_KEY) também vale')
 // Caminho real das Configurações: decifra a chave de quem é da empresa.
 const { default: User } = await import('../../models/User.js')
 const { ApiKey } = await import('../../models/ApiKey.js')

@@ -5,7 +5,8 @@
  * Configurações › Integrações por alguém da MESMA empresa (guardada cifrada).
  * Nunca registra nem devolve chave para fora do backend.
  */
-const VARIAVEIS = ['GOOGLE_MAPS_STATIC_KEY', 'GOOGLE_MAPS_API_KEY', 'VITE_GOOGLE_MAPS_API_KEY']
+// GOOGLEMAP_API_KEY: o nome que já existe no Railway (sem isso a foto saía 'sem_chave').
+const VARIAVEIS = ['GOOGLE_MAPS_STATIC_KEY', 'GOOGLE_MAPS_API_KEY', 'GOOGLEMAP_API_KEY', 'VITE_GOOGLE_MAPS_API_KEY']
 
 async function chaveDasConfiguracoes(empresa_id) {
   if (!empresa_id) return null
