@@ -42,6 +42,7 @@ const AtivoQR = lazy(() => import('./pages/AtivoQR'))
 const CampoPublico = lazy(() => import('./pages/CampoPublico'))
 const CotacaoPublica = lazy(() => import('./pages/CotacaoPublica'))
 const Unifilar = lazy(() => import('./pages/Unifilar'))
+const NaoEncontrada = lazy(() => import('./pages/NaoEncontrada'))
 import { rotasFv } from './fv/rotas'
 
 /**
@@ -105,6 +106,9 @@ export default function App() {
         {/* FV-UX-010 — nova UX FV (fluxo canônico). Convive com as rotas
             clássicas acima, que permanecem inalteradas. */}
         {rotasFv}
+
+        {/* Endereço inexistente: página "não encontrada" dentro do layout. */}
+        <Route path="*" element={P(NaoEncontrada)} />
       </Route>
     </Routes>
   )
