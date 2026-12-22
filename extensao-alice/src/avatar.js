@@ -1,6 +1,6 @@
 /**
  * Alice IA — caricatura (SVG) usada no painel do portal e no botão do Forte Solar.
- * Rosto afilado, olhos verdes marcados, cabelo preto preso com franja de lado, batom vermelho, brinco dourado.
+ * Rosto afilado, olhos verdes marcados, cabelo preto comprido (abaixo do ombro) com franja de lado, batom vermelho, brinco dourado.
  */
 (function (raiz) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Alice IA">
@@ -10,12 +10,15 @@
     <radialGradient id="af-pele" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#fde7d6"/><stop offset="1" stop-color="#f3c9ab"/></radialGradient>
   </defs>
   <circle cx="60" cy="60" r="58" fill="url(#af-fundo)"/>
-  <!-- coque e volume do cabelo atrás -->
-  <ellipse cx="60" cy="42" rx="36" ry="36" fill="url(#af-cabelo)"/>
-  <circle cx="60" cy="12" r="11" fill="url(#af-cabelo)"/>
-  <!-- pescoço e ombros -->
-  <path d="M52 92 q8 5 16 0 v12 h-16z" fill="#f3c9ab"/>
+  <!-- cabelo comprido, solto, abaixo do ombro (atrás) -->
+  <path d="M25 54 q0 -42 35 -42 q35 0 35 42 l4 64 h-78z" fill="url(#af-cabelo)"/>
+  <!-- ombros -->
   <path d="M20 120 q6 -22 40 -22 q34 0 40 22z" fill="#b91c1c"/>
+  <!-- mechas caindo pela frente dos ombros -->
+  <path d="M27 50 q-7 38 1 70 h17 q-9 -28 -4 -62z" fill="url(#af-cabelo)"/>
+  <path d="M93 50 q7 38 -1 70 h-17 q9 -28 4 -62z" fill="url(#af-cabelo)"/>
+  <!-- pescoço -->
+  <path d="M52 92 q8 5 16 0 v12 h-16z" fill="#f3c9ab"/>
   <!-- rosto afilado: oval alongado, queixo fino -->
   <path d="M35 52 q0 -28 25 -28 q25 0 25 28 q0 17 -8 29 q-8 13 -17 15 q-9 -2 -17 -15 q-8 -12 -8 -29z" fill="url(#af-pele)"/>
   <!-- franja varrida para o lado -->
