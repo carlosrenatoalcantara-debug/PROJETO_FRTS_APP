@@ -116,6 +116,35 @@ os dados definitivos (não com equipamento substituído). O passo 5 (Anexos) nã
 3. Reler tudo após qualquer "Voltar e alterar".
 4. Nunca aceitar a atestação sem confirmação humana.
 
+## Validação da Alice no portal real (22/12/2026; formulário novo, sem Validar Dados, nenhum protocolo criado)
+
+Motor injetado na página com a folha de um projeto real (motivo 2, micro). A UC foi achada e o titular
+bateu; 32 campos preenchidos. Abrir "Nova Solicitação" **não** cria protocolo; sair da página sem validar
+também não.
+
+**Estrutura confirmada**
+- Linhas de equipamento: prefixo `j_idtNNN:<linha>:` — o NÚMERO da linha é estável (`:0:`, `:1:`…); cada linha
+  tem **Adicionar** (nova linha, só no formulário), **Remover** e **Manual** (fabricante/modelo digitados, para
+  equipamento fora da lista).
+- Linhas de inversor/micro só existem com as caixas **Possui Inversor** (`haveraInversor`) e **Possui Micro
+  Inversor** (`haveraMicroInversor`) marcadas. Também há **Instalada em lâmina d'água** (`flagLaminaDagua`).
+- Micro: **fase** é `A`, `B` ou `C` (não "Monofásica"). A folha ainda não diz a fase: o operador escolhe.
+- Fabricante repetido pode ter o **mesmo value** (DEYE ×2): escolher pelo índice da opção, não pelo value.
+- Calculados pelo portal (travados): potência unitária, quantidade e potência totais de módulos/inversores/micros.
+- Máscaras: CPF `000.000.000-00`, celular e telefone `(DD) 9 dígitos` (digitar só dígitos funcionou).
+- Tarifa branca vem **travada** e desmarcada em BT.
+- Coordenadas: listas de inteiros (graus −60…60, minutos e segundos 0…60); com UC existente vêm travadas.
+- E-mail do solicitante (`emailSol`): editável e vazio no formulário novo; travado depois da 1ª validação.
+- Lista de Compensação: botão próprio; linhas por **Manual/Adicionar** ou **Upload do arquivo**.
+- Grupo A tem ainda: `demandaGeracao`, transformador `potenciaTrafo` (75 / 112,5 / 225 / Outro),
+  `instalacao` (posto/cabine/subestação), `ligacao` (16 tipos) e `impedancia`. Declarações opcionais 1–3.
+- Abrir um protocolo pela lista (olho) volta sempre ao Passo 1. Status intermediários existem
+  (`formularioBasico`, `validarDados`, `revisao`, `download`, `upload` — "Pendente de envio"); o Passo 5
+  só se vê num pedido real.
+
+**Catálogo:** o módulo de 620 W do caso não tinha fabricante na lista; o micro Deye de 2,25 kW não estava em
+nenhuma das duas entradas DEYE (só modelos de 500 W a 1,8 kW). Os dois vão pelo **Manual**.
+
 ## Identificação da Unidade Consumidora
 | Campo do portal | Obrig. | Origem no sistema |
 |---|---|---|
