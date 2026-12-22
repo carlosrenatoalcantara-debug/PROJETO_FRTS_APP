@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { faltaLocal } from '../../localDoProjeto'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import {
   aceitarOpcao, listarOpcoes, enviarProposta, obterEnvioDaProposta, garantirGrupoDaOpcao,
@@ -90,7 +91,8 @@ function Canais({ prefixo, ocupado, aoEscolher, testid }) {
 /** O PDF saiu sem a foto aérea: por quê e o que fazer (null quando saiu com foto ou não se sabe). */
 export function textoSemFoto(situacao) {
   return ({
-    sem_ponto: 'PDF sem foto aérea: o local não foi confirmado. Em Comercial › Necessidade, clique em "Visualizar mapa", ponha o marcador no telhado e clique em "É aqui".',
+    sem_ponto: 'PDF sem foto aérea: o local não foi marcado. Na página Projeto › Cadastro, ponha o marcador no telhado e clique em "É aqui (local exato)".',
+    aproximado: 'PDF sem foto aérea: o local foi marcado como aproximado (cidade). Para a foto, marque o local exato na página Projeto › Cadastro.',
     sem_chave: 'PDF sem foto aérea: falta a chave do Google Maps do servidor (Configurações › Integrações).',
     recusada: 'PDF sem foto aérea: o Google recusou a chave do mapa (a chave do servidor precisa da Maps Static API liberada).',
     sem_resposta: 'PDF sem foto aérea: o Google não respondeu a tempo. Gere o PDF de novo.',
@@ -303,6 +305,12 @@ export default function EtapaProposta() {
 
   return (
     <section className="mx-auto max-w-5xl p-6">
+      {faltaLocal(projeto) && (
+        <p role="status" className="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="falta-local">
+          Marque o local da instalação no mapa antes de gerar ou enviar a proposta.{' '}
+          <Link to={`/fv/projetos/${id}/projeto`} className="font-medium underline">Ir ao Cadastro</Link>
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Proposta</h2>

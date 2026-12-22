@@ -1,9 +1,16 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MotivoSolicitacao from '../../componentes/MotivoSolicitacao'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { resolverTensaoRede, ROTULO_ORIGEM_TENSAO } from '../../../utils/tensaoRede'
 import { lerDadosDaConta, MIMETYPES_CONTA } from '../../../services/contasClienteApi'
+import LocalInstalacao from '../../componentes/LocalInstalacao'
+import { areaMinima, localExigido, pontoConfirmado, distanciaM, TOLERANCIA_M, M2_POR_KWP } from '../../localDoProjeto'
+import { resolverCoordenadas } from '../../coordenadasDoProjeto'
+import { geocodificarEndereco } from '../../../services/geocodingApi'
+import { consultarIrradiancia } from '../../api/agregadosFvApi'
+import { eficienciaPadraoConfigurada } from '../../../services/fvPadroesApi'
+import { resolverEficienciaPadrao } from '../../../utils/eficienciaPadrao'
 
 /**
  * EtapaProjeto — identificação + DADOS TÉCNICOS do projeto — FV-UX-018.
@@ -23,6 +30,12 @@ import { lerDadosDaConta, MIMETYPES_CONTA } from '../../../services/contasClient
  *   `localizacao` → localizacao.estado (a UF)        — SUBSTITUI o subdocumento
  *
  * Nenhum campo novo, nenhum agregado novo, nenhuma rota nova.
+ *
+ * 2026-12-22 — o mapa do local saiu da Necessidade e fica aberto aqui, ao lado
+ * dos campos (inspiração: SolarEdge). Marcar o local é obrigatório para gerar
+ * a proposta nos projetos novos (localDoProjeto.js). Ao lado, a área mínima
+ * estimada (5 m²/kWp). Endereço trocado é localizado de novo ao salvar; a
+ * confirmação só cai se o ponto novo ficar a mais de 300 m.
  *
  * 2026-12-22 — "Ler conta de energia deste projeto", ao lado da UC: a mesma
  * leitura de Clientes (`/api/fatura/extrair`) gravada pelo `POST /:id/conta` no
@@ -119,6 +132,85 @@ function paraEnvio(campo, valor) {
   return Number.isFinite(n) ? n : null
 }
 
+const CAMPOS_ENDERECO = ['endereco_completo', 'cep', 'cidade', 'estado']
+const semCoordenadas = (o) => (o ? { ...o, latitude: null, longitude: null } : o)
+
+/**
+ * Coordenadas para o endereço novo. Ponto confirmado a até 300 m do endereço
+ * novo continua valendo (correção de digitação) — as coordenadas ficam nele.
+ * Mais longe, vão as do endereço novo e o servidor derruba a confirmação.
+ * Sem achar o endereço, nada muda (o operador confere no mapa).
+ */
+export async function coordenadasDoEnderecoNovo(projeto, dadosLoc, geocodificar = geocodificarEndereco) {
+  const c = await resolverCoordenadas(
+    { ...projeto, localizacao: semCoordenadas(dadosLoc), fatura_extracao: semCoordenadas(projeto?.fatura_extracao) },
+    geocodificar)
+  if (!c) return null
+  const p = pontoConfirmado(projeto?.localizacao)
+  if (p) {
+    const d = distanciaM(p.latitude, p.longitude, c.latitude, c.longitude)
+    if (d !== null && d <= TOLERANCIA_M) return null
+  }
+  return {
+    latitude: c.latitude, longitude: c.longitude, geocoding_origem: c.origem,
+    geocoding_confianca: c.confianca ?? null, geocodificado_em: new Date().toISOString(),
+  }
+}
+
+/** Área mínima estimada (5 m²/kWp), ao lado do mapa. Só mostra; não grava. */
+function AreaMinima({ projeto, lat, lon }) {
+  const [hspConsultado, setHspConsultado] = useState(null)
+  const [eficiencia, setEficiencia] = useState(null)   // { valor, origem }
+  const hspGravado = Number(projeto?.localizacao?.irradiancia_kwh_kwp_dia) || null
+  const uf = projeto?.local_resolvido?.estado ?? projeto?.localizacao?.estado ?? null
+
+  useEffect(() => {
+    let vivo = true
+    eficienciaPadraoConfigurada().then((cfg) => { if (vivo) setEficiencia(resolverEficienciaPadrao(cfg)) })
+      .catch(() => { if (vivo) setEficiencia(resolverEficienciaPadrao(null)) })
+    return () => { vivo = false }
+  }, [])
+  useEffect(() => {
+    if (hspGravado || lat === null || lon === null) return undefined
+    let vivo = true
+    consultarIrradiancia({ latitude: lat, longitude: lon, fonte: 'inpe', uf })
+      .then((r) => {
+        const v = Number(r?.hsp_dia)
+        if (vivo && ['inpe-labren', 'nasa-power'].includes(r?.fonte) && v > 0) setHspConsultado({ valor: v, fonte: r.fonte })
+      })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [hspGravado, lat, lon, uf])
+
+  const hsp = hspGravado ?? hspConsultado?.valor ?? null
+  const r = areaMinima({
+    potenciaKwp: projeto?.dimensionamento?.potencia_kwp,
+    consumo: projeto?.fatura_extracao?.consumo_mensal_kwh,
+    hsp, eficiencia: eficiencia?.valor,
+  })
+  return (
+    <div className="rounded border border-slate-300 bg-white px-3 py-2 text-xs" data-testid="area-minima">
+      <h4 className="text-sm font-semibold text-slate-900">Área mínima estimada</h4>
+      {r.falta ? (
+        <p className="mt-1 text-slate-500">Falta {r.falta.join(', ')} para estimar.</p>
+      ) : (
+        <>
+          <p className="mt-1">
+            <span className="text-lg font-semibold text-slate-900">≈ {r.area_m2} m²</span>
+            <span className="text-slate-600"> para ≈ {r.kwp} kWp</span>
+          </p>
+          <p className="mt-0.5 text-slate-500">
+            {r.origem === 'necessidade'
+              ? `Potência calculada na Necessidade × ${M2_POR_KWP} m²/kWp.`
+              : `Estimativa: consumo ÷ (HSP ${hsp} × 30 × eficiência ${eficiencia.valor}${eficiencia.origem === 'configurado' ? '' : ', padrão do sistema'}) × ${M2_POR_KWP} m²/kWp.`}
+            {' '}Só módulos, sem corredores: confira no local.
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function EtapaProjeto() {
   const { projeto, carregando, erro, acoes } = useProjeto()
 
@@ -132,6 +224,36 @@ export default function EtapaProjeto() {
   const [lendoConta, setLendoConta] = useState(false)
   const [conta, setConta] = useState(null)        // { dados, nome, conflitos } aguardando decisão
   const [msgConta, setMsgConta] = useState(null)  // { tipo: 'ok'|'erro', texto, avisos? }
+
+  // Sem coordenadas, o projeto ainda sabe onde fica (conta, endereço, cidade):
+  // localiza uma vez e grava — o mapa abre ali.
+  const [localizando, setLocalizando] = useState(false)
+  const [semLocal, setSemLocal] = useState(false)
+  const latDe = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+  const lat = latDe(projeto?.localizacao?.latitude)
+  const lon = latDe(projeto?.localizacao?.longitude)
+  const latGravada = lat !== null && lon !== null
+  useEffect(() => {
+    if (!projeto || latGravada || localizando || semLocal) return undefined
+    let vivo = true
+    setLocalizando(true)
+    resolverCoordenadas(projeto, geocodificarEndereco)
+      .then(async (c) => {
+        if (!vivo) return
+        if (!c) { setSemLocal(true); return }
+        await acoes.salvarEtapa('localizacao', {
+          ...(projeto.localizacao ?? {}),
+          latitude: c.latitude, longitude: c.longitude,
+          geocoding_origem: c.origemGravar !== undefined ? c.origemGravar : c.origem,
+          geocoding_confianca: c.confianca ?? null,
+          geocodificado_em: new Date().toISOString(),
+        })
+      })
+      .catch(() => vivo && setSemLocal(true))
+      .finally(() => vivo && setLocalizando(false))
+    return () => { vivo = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projeto?._id, latGravada, semLocal])
 
   // O operador mexeu na tensão (inclusive apagou)? Então a derivação não volta.
   const [tensaoTocada, setTensaoTocada] = useState(false)
@@ -179,6 +301,12 @@ export default function EtapaProjeto() {
         // do que ele devolveu, não sobre um objeto montado do zero.
         const dadosLoc = { ...(projeto?.localizacao ?? {}) }
         for (const c of locAlterados) dadosLoc[c.chave] = paraEnvio(c, valores[c.chave])
+        // Endereço trocado: localiza de novo (falha na busca não impede salvar).
+        if (locAlterados.some((c) => CAMPOS_ENDERECO.includes(c.chave))) {
+          const novas = await coordenadasDoEnderecoNovo(projeto, dadosLoc).catch(() => null)
+          if (novas) Object.assign(dadosLoc, novas)
+          setSemLocal(false)
+        }
         await acoes.salvarEtapa('localizacao', dadosLoc)
       }
 
@@ -268,7 +396,7 @@ export default function EtapaProjeto() {
   const distribuidoraRaiz = projeto.distribuidora ?? null
 
   return (
-    <section className="mx-auto max-w-4xl p-6">
+    <section className="mx-auto max-w-6xl p-6">
       {/* Dados PESSOAIS do cliente (nome, CPF/CNPJ, contato). O endereço de
           cadastro não aparece: o endereço e a UC que valem são os da
           instalação, no projeto abaixo — evita confusão (2026-12-08). */}
@@ -315,7 +443,8 @@ export default function EtapaProjeto() {
           UC e endereço são os da instalação deste projeto (podem diferir do cadastro do cliente).
         </p>
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+        <div className="grid content-start gap-3 sm:grid-cols-2">
           {CAMPOS.map((campo) => (
             <label key={campo.chave} className={`text-sm ${campo.largo ? 'sm:col-span-2' : ''}`}>
               <span className="text-slate-600">{campo.rotulo}</span>
@@ -380,6 +509,21 @@ export default function EtapaProjeto() {
               )}
             </label>
           ))}
+        </div>
+
+        {/* 2026-12-22: o local no mapa, aberto ao lado dos dados (SolarEdge). */}
+        <div className="space-y-3">
+          <LocalInstalacao
+            key={projeto._id}
+            projetoId={projeto._id}
+            localizacao={projeto.localizacao} latitude={lat} longitude={lon}
+            origem={projeto.localizacao?.geocoding_origem ?? null}
+            endereco={projeto.localizacao?.endereco_completo ?? projeto.fatura_extracao?.endereco ?? null}
+            obrigatorio={localExigido(projeto)}
+            salvar={(dados) => acoes.salvarEtapa('localizacao', dados)} />
+          {!latGravada && localizando && <p className="text-xs text-slate-500">Localizando o endereço…</p>}
+          <AreaMinima projeto={projeto} lat={lat} lon={lon} />
+        </div>
         </div>
 
         {conta && (

@@ -5,6 +5,8 @@
  * Só traduz o que o servidor respondeu (opções do grupo + envio); não decide.
  */
 
+import { faltaLocal } from './localDoProjeto'
+
 export const ROTULO_CANAL = {
   whatsapp: 'WhatsApp', email: 'E-mail', link: 'Link copiado', impresso: 'Impresso', pessoalmente: 'Em mãos',
 }
@@ -70,7 +72,9 @@ export function linhaPrincipal({ projeto = null, opcoes = [], envio = null, acei
   const [orc, env, vis, ace] = passosDaSituacao({ opcoes, envio, aceita })
   const cliente = projeto?.clienteId?.nome ?? (typeof projeto?.clienteId === 'string' ? 'cliente vinculado' : null)
   return [
-    { chave: 'cadastro', rotulo: 'Cadastro', feito: !!projeto?.clienteId, detalhe: cliente ?? 'sem cliente' },
+    // 2026-12-22: projeto novo só tem o cadastro feito com o local marcado no mapa.
+    { chave: 'cadastro', rotulo: 'Cadastro', feito: !!projeto?.clienteId && !faltaLocal(projeto),
+      detalhe: !projeto?.clienteId ? 'sem cliente' : faltaLocal(projeto) ? 'falta o local no mapa' : cliente },
     { chave: 'orcamento', rotulo: 'Orçamento', feito: orc.feito, detalhe: orc.detalhe },
     {
       chave: 'enviada', rotulo: 'Enviada', feito: env.feito,

@@ -20,6 +20,10 @@ ok(r.homologacao?.folha?.dados?.cpf === '000' && r.homologacao.folha.dados.uc_co
 ok(!('motivo' in r.homologacao.folha.dados), 'motivo da solicitação não é herdado')
 ok(!r.homologacao.status && !r.homologacao.numero_protocolo, 'status/protocolo da concessionária não são herdados')
 ok(semEstadoDeVenda({ nome: 'y' }).homologacao === undefined, 'sem folha → sem homologação')
+// 2026-12-22: o local é o mesmo — a ampliação leva o ponto confirmado (exato ou aproximado).
+const ponto = { latitude: -5.8, longitude: -35.2, zoom: 13, precisao: 'aproximado', confirmado_em: new Date(), confirmado_por: 'op' }
+const comLocal = semEstadoDeVenda({ ...orig, localizacao: { cidade: 'Natal', latitude: -5.8, longitude: -35.2, ponto_confirmado: ponto } })
+ok(comLocal.localizacao?.ponto_confirmado === ponto, 'ampliação herda o ponto confirmado, com a precisão')
 
 const corpo = corpoSemSobrescreverFolha({ nome: 'n', homologacao: { status: 'enviado', folha: { dados: {} } } })
 ok(corpo.nome === 'n' && corpo['homologacao.status'] === 'enviado', 'PUT do projeto grava homologação campo a campo')

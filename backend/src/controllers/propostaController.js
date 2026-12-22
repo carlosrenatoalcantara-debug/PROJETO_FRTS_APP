@@ -26,7 +26,7 @@ import { aplicarEscopo, tenantDoReq } from '../dominio/tenancy/index.js'
 import { OrcamentoService } from '../services/OrcamentoService.js'
 import { calcularFinanceiroDoProjeto } from '../dominio/financeiro/index.js'
 import { completarConsumo } from '../dominio/proposta/consumoDaProposta.js'
-import { pontoDaFoto } from '../dominio/projeto/pontoConfirmado.js'
+import { pontoDaFoto, pontoValido, pendenciaDoLocal } from '../dominio/projeto/pontoConfirmado.js'
 import { fotoDoLocal } from '../services/fotoDoLocalService.js'
 import { chavesGoogleMaps } from '../services/chaveGoogleMapsService.js'
 
@@ -170,7 +170,9 @@ export async function pdfDoGrupo({ projetos, base, tenant }) {
   const ponto = [base, ...projetos].map((x) => pontoDaFoto(x.localizacao)).find(Boolean) ?? null
   const foto = await fotoDoLocal(ponto, { chaves: ponto ? await chavesGoogleMaps({ empresa_id: tenant }) : [] })
   const buffer = await gerarPropostaGrupoPdf(documento, { fotoLocal: foto.imagem })
-  return { buffer, documento, foto: foto.situacao }
+  // Local marcado só como aproximado (cidade): a foto fica de fora de propósito.
+  const aproximado = !ponto && [base, ...projetos].some((x) => pontoValido(x.localizacao)?.precisao === 'aproximado')
+  return { buffer, documento, foto: aproximado ? 'aproximado' : foto.situacao }
 }
 
 /** "a,b" | ["a","b"] → ids válidos, ou null quando não pedido. */
@@ -210,6 +212,10 @@ export async function gerarPropostaDeGrupo(req, res) {
       if (!projetos.length) return res.status(404).json({ erro: 'Opção não pertence a esta proposta.' })
     }
 
+    // 2026-12-22: sem o local marcado no mapa não há proposta (projetos novos).
+    const pendencia = pendenciaDoLocal({ base, projetos })
+    if (pendencia) return res.status(409).json(pendencia)
+
     const { buffer, documento, foto } = await pdfDoGrupo({ projetos, base, tenant: tenantDoReq(req) })
     const sufixo = pedidas && projetos.length === 1 ? `opcao_${projetos[0].opcao_numero ?? 1}` : 'grupo'
     res.setHeader('Content-Type', 'application/pdf')
@@ -221,5 +227,35 @@ export async function gerarPropostaDeGrupo(req, res) {
   } catch (err) {
     console.error('Erro ao gerar proposta de grupo:', err)
     res.status(err.status || 500).json({ erro: err.message })
+  }
+}
+
+/**
+ * GET /api/projetos-fv/:projetoId/proposta/foto-local — 2026-12-22.
+ *
+ * Imagem fixa do local confirmado, para a página Projeto não carregar o mapa
+ * interativo a cada abertura. Mesma Static Maps da foto do PDF, buscada na
+ * hora e não guardada; o navegador guarda por um dia (o link muda quando o
+ * ponto muda). Vale também o ponto aproximado: aqui é tela interna.
+ */
+export async function fotoDoLocalDoProjeto(req, res) {
+  try {
+    const id = req.params.projetoId
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID de projeto inválido' })
+    const projeto = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'proposta.foto' }))
+      .select('localizacao').lean()
+    if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
+    const p = pontoValido(projeto.localizacao)
+    if (!p) return res.status(404).json({ erro: 'Local ainda não confirmado no mapa.', codigo: 'SEM_PONTO' })
+    const zoom = Math.min(21, Math.max(10, Math.round(Number(p.zoom) || 19)))
+    const foto = await fotoDoLocal({ latitude: p.latitude, longitude: p.longitude, zoom },
+      { chaves: await chavesGoogleMaps({ empresa_id: tenantDoReq(req) }) })
+    if (!foto.imagem) return res.status(502).json({ erro: 'Imagem do mapa indisponível.', codigo: foto.situacao })
+    res.setHeader('Content-Type', 'image/jpeg')
+    res.setHeader('Cache-Control', 'private, max-age=86400')
+    res.send(foto.imagem)
+  } catch (err) {
+    console.error('Erro ao buscar a foto do local:', err)
+    res.status(500).json({ erro: err.message })
   }
 }

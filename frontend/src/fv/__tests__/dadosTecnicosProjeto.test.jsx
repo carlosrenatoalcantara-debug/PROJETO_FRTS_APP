@@ -46,6 +46,9 @@ const PROJETO = {
 
 let projetoAtual = PROJETO
 vi.mock('../componentes/MotivoSolicitacao', () => ({ default: () => null }))
+vi.mock('../../services/geocodingApi', () => ({ geocodificarEndereco: vi.fn(async () => null) }))
+vi.mock('../../services/fvPadroesApi', () => ({ eficienciaPadraoConfigurada: vi.fn(async () => null) }))
+vi.mock('../componentes/LocalInstalacao', () => ({ default: () => null }))
 vi.mock('../providers/ProjetoProvider', () => ({
   useProjeto: () => ({
     projetoId: 'p1',

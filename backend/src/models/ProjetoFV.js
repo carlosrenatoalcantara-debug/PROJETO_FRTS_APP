@@ -73,6 +73,8 @@ const localizacaoV3Schema = new mongoose.Schema({
       latitude:       { type: Number, required: true },
       longitude:      { type: Number, required: true },
       zoom:           { type: Number, default: 19 },
+      // 2026-12-22: 'aproximado' = ponto na cidade (atende a regra, sem foto aérea).
+      precisao:       { type: String, enum: ['exato', 'aproximado'], default: 'exato' },
       confirmado_em:  { type: Date,   default: null },
       confirmado_por: { type: String, default: null },
     }, { _id: false }),

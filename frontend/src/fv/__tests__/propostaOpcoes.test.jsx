@@ -328,7 +328,7 @@ describe('PDF da proposta', () => {
     await montar()
     fireEvent.click(screen.getByTestId('pdf-proposta-grupo'))
     const aviso = await screen.findByTestId('aviso-foto-aerea')
-    expect(aviso.textContent).toMatch(/Visualizar mapa/)
+    expect(aviso.textContent).toMatch(/É aqui \(local exato\)/)
     expect(aviso.textContent).toMatch(/É aqui/)
   })
 

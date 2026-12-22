@@ -14,7 +14,8 @@ import {
 } from '../../necessidade'
 import { lerPreliminar } from '../../topologiaPreliminar'
 import GraficoHspMensal from '../../componentes/GraficoHspMensal'
-import LocalInstalacao from '../../componentes/LocalInstalacao'
+import { Link, useInRouterContext } from 'react-router-dom'
+import { pontoConfirmado, localExigido } from '../../localDoProjeto'
 
 /**
  * EtapaDimensionamento — potência, geração e nº de módulos — FV-UX-020.
@@ -107,6 +108,26 @@ export const FONTES_HSP = [
 /** Origem declarada pelo servidor → valor gravado em `fonte_irradiancia`. */
 export const FONTE_GRAVADA = { 'inpe-labren': 'inpe_labren', 'nasa-power': 'nasa_power', manual: 'manual' }
 const MEDIDA = new Set(['inpe-labren', 'nasa-power'])
+
+/** Situação do local no mapa, com o caminho para marcá-lo (página Projeto). */
+function StatusDoLocal({ projeto }) {
+  const p = pontoConfirmado(projeto?.localizacao)
+  const [cor, texto] = p?.precisao === 'exato' ? ['text-emerald-700', 'Local exato confirmado no mapa.']
+    : p ? ['text-sky-700', 'Local aproximado (cidade): a proposta sai sem foto aérea.']
+      : localExigido(projeto) ? ['text-amber-700', 'Local não marcado no mapa: obrigatório para gerar a proposta.']
+        : ['text-slate-500', 'Local não marcado no mapa: a proposta sai sem foto aérea.']
+  const noRouter = useInRouterContext()
+  const destino = `/fv/projetos/${projeto?._id}/projeto`
+  const rotulo = p ? 'Ver no Cadastro' : 'Marcar no Cadastro'
+  return (
+    <p className={`mt-2 text-xs ${cor}`} data-testid="status-local-necessidade">
+      {texto}{' '}
+      {noRouter ? (
+        <Link to={destino} className="underline">{rotulo}</Link>
+      ) : <a href={destino} className="underline">{rotulo}</a>}
+    </p>
+  )
+}
 
 export default function EtapaDimensionamento() {
   const { projeto, carregando, erro, acoes } = useProjeto()
@@ -580,10 +601,8 @@ export default function EtapaDimensionamento() {
               {' '}({lat.toFixed(4)}, {lon.toFixed(4)}).
             </p>
           )}
-          <LocalInstalacao
-            localizacao={projeto.localizacao} latitude={lat} longitude={lon} origem={origemCoordenadas}
-            endereco={projeto.localizacao?.endereco_completo ?? projeto.fatura_extracao?.endereco ?? null}
-            salvar={(dados) => acoes.salvarEtapa('localizacao', dados)} />
+          {/* 2026-12-22: o mapa foi para a página Projeto; aqui só a situação. */}
+          <StatusDoLocal projeto={projeto} />
           {!consultando && !erroHsp && (hspFonte?.mensal || hspFonte?.base?.mensal) && (
             <GraficoHspMensal
               mensal={hspFonte.mensal ?? hspFonte.base.mensal}

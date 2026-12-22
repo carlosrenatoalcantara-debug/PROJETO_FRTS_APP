@@ -1,4 +1,4 @@
-import { carimbarPonto } from '../dominio/projeto/pontoConfirmado.js'
+import { carimbarPonto, pendenciaDoLocal } from '../dominio/projeto/pontoConfirmado.js'
 import { anonimizarAcessos } from '../services/retencaoDados.js'
 import { vetoExcluirOpcao } from '../dominio/opcoes/excluirOpcao.js'
 import { ProjetoFV, FREEZE_STATUS, FREEZE_STATUS_TRAVADOS, ehFreezeStatusValido } from '../models/ProjetoFV.js'
@@ -2873,6 +2873,9 @@ export const enviarPropostaFV = async (req, res) => {
       aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' }))
       .populate('clienteId', 'nome email')
     if (!projeto) return res.status(404).json({ mensagem: 'Projeto não encontrado' })
+    // 2026-12-22: sem o local marcado no mapa não há envio (projetos novos).
+    const pendencia = pendenciaDoLocal({ base: projeto })
+    if (pendencia) return res.status(409).json(pendencia)
 
     const resultado = await EnvioPropostaService.enviarProposta({
       projeto,

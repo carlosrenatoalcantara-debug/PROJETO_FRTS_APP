@@ -1,5 +1,5 @@
 /** pontoConfirmado.check.js — foto só com o local confirmado. Dados FICTÍCIOS. */
-import { pontoDaFoto, carimbarPonto } from '../projeto/pontoConfirmado.js'
+import { pontoDaFoto, carimbarPonto, pontoValido, distanciaM, localExigido, pendenciaDoLocal, LOCAL_OBRIGATORIO_DESDE } from '../projeto/pontoConfirmado.js'
 import { localizacaoDoGrupo } from '../necessidade/index.js'
 import { fotoDoLocal } from '../../services/fotoDoLocalService.js'
 import { chavesGoogleMaps } from '../../services/chaveGoogleMapsService.js'
@@ -18,17 +18,38 @@ const c = carimbarPonto({ antes: loc, depois: { ...loc, ponto_confirmado: { ...p
 ok(c.confirmado_por === 'op@exemplo' && c.confirmado_em === agora, 'quem e quando vêm do servidor')
 const gravado = { ...loc, ponto_confirmado: c }
 ok(pontoDaFoto(gravado)?.zoom === 20, 'confirmado: tem foto')
-ok(pontoDaFoto({ ...gravado, latitude: -6 }) === null, 'coordenada mudou: sem foto')
+ok(pontoDaFoto({ ...gravado, latitude: -6 }) === null, 'coordenada mudou longe: sem foto')
+ok(pontoDaFoto({ ...gravado, latitude: -5.001 })?.latitude === -5, 'coordenada a ~110 m: confirmação vale (foto no ponto confirmado)')
+ok(Math.abs(distanciaM(-5, -35, -5.0027, -35) - 300) < 5, 'distância: 0,0027° de latitude ≈ 300 m')
+ok(pontoValido({ ...gravado, latitude: -5.0025 }) !== null && pontoValido({ ...gravado, latitude: -5.003 }) === null, 'tolerância de 300 m')
 ok(pontoDaFoto({ ...gravado, ponto_confirmado: { ...c, zoom: 3 } }).zoom === 16, 'zoom limitado')
 ok(carimbarPonto({ antes: gravado, depois: { ...gravado, irradiancia_kwh_kwp_dia: 5 }, por: 'outro' }) === c, 'salvar outra coisa mantém o carimbo')
-ok(carimbarPonto({ antes: gravado, depois: { ...gravado, endereco_completo: 'Rua B, 2' } }) === null, 'endereço trocado derruba a confirmação')
+ok(carimbarPonto({ antes: gravado, depois: { ...gravado, endereco_completo: 'Rua A, 10' } }) === c, 'corrigir o endereço sem mover o ponto mantém a confirmação')
+ok(carimbarPonto({ antes: gravado, depois: { ...gravado, endereco_completo: 'Rua A, 10', latitude: -5.002 } }) === c, 'endereço novo a ~220 m: mantém')
+ok(carimbarPonto({ antes: gravado, depois: { ...gravado, endereco_completo: 'Rua B, 2', latitude: -5.01 } }) === null, 'endereço novo a ~1 km: derruba')
 ok(carimbarPonto({ antes: { ...gravado, endereco_completo: null }, depois: { ...gravado } }) === c, 'preencher endereço vazio não derruba')
+ok(c.precisao === 'exato', 'sem precisão informada: exato')
+const aprox = carimbarPonto({ antes: loc, depois: { ...loc, ponto_confirmado: { ...p, zoom: 13, precisao: 'aproximado' } }, por: 'op', agora })
+ok(aprox.precisao === 'aproximado' && pontoValido({ ...loc, ponto_confirmado: aprox }) !== null, 'aproximado atende a regra')
+ok(pontoDaFoto({ ...loc, ponto_confirmado: aprox }) === null, 'aproximado não põe foto no PDF')
+ok(carimbarPonto({ antes: { ...loc, ponto_confirmado: aprox }, depois: { ...loc, ponto_confirmado: { ...p, zoom: 13, precisao: 'exato' } }, agora: new Date('2026-12-21') }).precisao === 'exato',
+  'aproximado → exato no mesmo ponto é nova confirmação')
+ok(pontoValido({ ...loc, ponto_confirmado: { ...c, precisao: undefined } }).precisao === 'exato', 'ponto gravado antes de 22/12 vale como exato')
+// Obrigatoriedade (opção A): só projetos criados a partir do corte.
+const antigo = { createdAt: new Date(LOCAL_OBRIGATORIO_DESDE.getTime() - 1), localizacao: loc }
+const novo = { createdAt: LOCAL_OBRIGATORIO_DESDE, localizacao: loc }
+ok(!localExigido(antigo) && localExigido(novo) && !localExigido({}), 'corte por data de criação')
+ok(pendenciaDoLocal({ base: antigo }) === null, 'projeto antigo sem ponto: não bloqueia')
+ok(pendenciaDoLocal({ base: novo })?.codigo === 'LOCAL_NAO_CONFIRMADO', 'projeto novo sem ponto: bloqueia')
+ok(pendenciaDoLocal({ base: { ...novo, localizacao: { ...loc, ponto_confirmado: aprox } } }) === null, 'projeto novo com ponto aproximado: libera')
+ok(pendenciaDoLocal({ base: novo, projetos: [{ localizacao: gravado }] }) === null, 'basta uma opção do grupo com o local')
 ok(carimbarPonto({ antes: gravado, depois: { ...gravado, ponto_confirmado: null } }) === null, 'tirar a foto')
 ok(localizacaoDoGrupo(gravado).ponto_confirmado === c && localizacaoDoGrupo({ ...loc, ponto_confirmado: null }).ponto_confirmado === null,
   'vale para as outras opções, inclusive ao tirar')
 const doc = new ProjetoFV({ nome: 'x', localizacao: gravado })
 ok(doc.toObject().localizacao.ponto_confirmado.zoom === 20, 'o modelo guarda o ponto')
 ok(new ProjetoFV({ nome: 'x', localizacao: loc }).toObject().localizacao.ponto_confirmado === null, 'projeto antigo: null')
+ok(new ProjetoFV({ nome: 'x', localizacao: { ...loc, ponto_confirmado: aprox } }).toObject().localizacao.ponto_confirmado.precisao === 'aproximado', 'o modelo guarda a precisão')
 
 // Serviço da foto, sem rede.
 const aviso = console.warn; const avisos = []; console.warn = (...a) => avisos.push(a.join(' '))
