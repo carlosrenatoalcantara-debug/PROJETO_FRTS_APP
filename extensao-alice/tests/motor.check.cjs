@@ -13,6 +13,14 @@ const html = `<form id="solicitacao">
 <input id="solicitacao:codUC"><input id="solicitacao:cadNacional">
 <input id="solicitacao:titular" readonly>
 <select id="solicitacao:modalidadeUC"><option value="">Nada Selecionado</option><option value="L">Compensação Local</option><option value="R">Autoconsumo remoto</option></select>
+<table id="solicitacao:tipoGeracao"><tr><td>
+<input type="radio" id="solicitacao:tipoGeracao:0" name="g"><label for="solicitacao:tipoGeracao:0">Empregando máquina síncrona sem conversor</label>
+<input type="radio" id="solicitacao:tipoGeracao:1" name="g"><label for="solicitacao:tipoGeracao:1">Empregando conversor eletrônico/inversor</label>
+<input type="radio" id="solicitacao:tipoGeracao:2" name="g"><label for="solicitacao:tipoGeracao:2">Outro</label></td></tr></table>
+<input type="radio" id="solicitacao:tipoDeFonte:0" name="d"><label for="solicitacao:tipoDeFonte:0">Despachável</label>
+<input type="radio" id="solicitacao:tipoDeFonte:1" name="d"><label for="solicitacao:tipoDeFonte:1">Não Despachável</label>
+<input type="checkbox" id="solicitacao:tarifaBranca"><label for="solicitacao:tarifaBranca">Possui Tarifa Branca</label>
+<input type="checkbox" id="solicitacao:possuiCargaPertubadora" checked>
 <input type="radio" id="solicitacao:tipoFonte:0" name="f"><label for="solicitacao:tipoFonte:0">Hidráulica</label>
 <input type="radio" id="solicitacao:tipoFonte:1" name="f"><label for="solicitacao:tipoFonte:1">Solar</label>
 <select id="solicitacao:j_idt258:0:fabricanteModuloInversor"><option value="">Nada Selecionado</option><option value="K">KEHUA TECH</option><option value="X">OUTRA</option></select>
@@ -42,7 +50,13 @@ const folha = { blocos: [
     c('documento', 'Doc', '11144477735', 'conferir', { portal_id: 'cadNacional' }) ] },
   { chave: 'titular', campos: [ c('titular', 'Titular', 'FULANO', 'portal', { portal_id: 'titular' }) ] },
   { chave: 'unidade', campos: [ c('modalidade', 'Modalidade', 'Compensação Local', 'conferir', { portal_id: 'modalidadeUC' }) ] },
-  { chave: 'geracao', campos: [ c('fonte', 'Fonte', 'Solar', 'conferir', { portal_id: 'tipoFonte' }) ] },
+  { chave: 'geracao', campos: [
+    c('tipo_geracao', 'Tipo de geração', 'Conversor eletrônico/inversor', 'conferir', { portal_id: 'tipoGeracao' }),
+    c('tipo_fonte', 'Tipo de fonte', 'Não despachável', 'conferir', { portal_id: 'tipoDeFonte' }),
+    c('fonte', 'Fonte', 'Solar', 'conferir', { portal_id: 'tipoFonte' }) ] },
+  { chave: 'opcoes', campos: [
+    c('tarifa_branca', 'Tarifa branca', 'Sim', 'conferir', { portal_id: 'tarifaBranca' }),
+    c('carga_perturbadora', 'Carga perturbadora', 'Não', 'conferir', { portal_id: 'possuiCargaPertubadora' }) ] },
   { chave: 'equipamentos', campos: [
     c('inversor_1', 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', partes: [
       { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Kehua Tech' },
@@ -67,12 +81,22 @@ rel.then((r) => {
   ok(t('titular') === '' && t('cargaInstalada') === '', 'campos travados/do portal intocados')
   ok(t('modalidadeUC') === 'Compensação Local', 'select de modalidade por texto')
   ok(doc.getElementById('solicitacao:tipoFonte:1').checked === true, 'rádio escolhido pelo texto do label (Solar)')
+  ok(doc.getElementById('solicitacao:tipoGeracao:1').checked === true, 'rádio: "Conversor eletrônico/inversor" casa com o rótulo real "Empregando conversor eletrônico/inversor"')
+  ok(doc.getElementById('solicitacao:tipoDeFonte:1').checked === true && !doc.getElementById('solicitacao:tipoDeFonte:0').checked,
+    'rádio: "Não despachável" não marca "Despachável" (exato antes de "contém")')
+  ok(doc.getElementById('solicitacao:tarifaBranca').checked === true && doc.getElementById('solicitacao:tarifaBranca').value !== 'Sim',
+    'caixa de marcar: "Sim" marca (não escreve "Sim" no valor)')
+  ok(doc.getElementById('solicitacao:possuiCargaPertubadora').checked === false, 'caixa de marcar: "Não" desmarca a que vinha marcada')
   ok(t('fabricanteModuloInversor') === 'KEHUA TECH', 'fabricante casa sem diferença de maiúsculas ("Kehua Tech")')
   ok(t('modeloModuloInversor') === 'SPI40K-B X2', 'modelo: esperou a lista por ajax, reencontrou o elemento trocado e escolheu')
   ok(t('Inversor_quantidade') === '1' && t('emailSol') === 'cliente@teste.invalid', 'quantidade e e-mail do solicitante (1ª tentativa = cliente)')
   ok(r.falhas.length === 0 && r.feitos.length === cl.preencher.length, 'relatório: tudo feito, sem falhas')
   ok(validarClicado === 0, 'NUNCA clicou em Validar Dados')
   ok(motor.verificar(doc, folha).length === 0, 'verificação (ler de volta): sem divergência')
+  doc.getElementById('solicitacao:tarifaBranca').checked = false
+  const dvc = motor.verificar(doc, folha)
+  ok(dvc.length === 1 && dvc[0].chave === 'tarifa_branca' && dvc[0].lido === 'Não', 'verificação detecta caixa desmarcada pelo portal')
+  doc.getElementById('solicitacao:tarifaBranca').checked = true
   // Portal corrompe depois de "Voltar e alterar": a verificação pega.
   const m = [...doc.querySelectorAll('select')].find((x) => x.id.endsWith('modeloModuloInversor'))
   m.value = 'm1'

@@ -89,16 +89,37 @@
       ?? ops.find((o) => o.value && norm(o.value) === alvo) ?? null
   }
 
-  /** Grupo de rádio do PrimeFaces (`id:0`, `id:1`…): escolhe pelo texto do <label>. */
+  /**
+   * Grupo de rádio do PrimeFaces (`id:0`, `id:1`…): escolhe pelo texto do <label>.
+   * Texto exato primeiro; senão, o único rótulo que CONTÉM o texto da folha
+   * (portal: "Empregando conversor eletrônico/inversor" × folha: "Conversor eletrônico/inversor").
+   */
   function marcarRadio(doc, id, texto) {
     const alvo = norm(texto)
+    const ops = []
     for (let i = 0; i < 12; i++) {
       const r = doc.getElementById(`solicitacao:${id}:${i}`)
       if (!r) break
-      const lab = doc.querySelector(`label[for="${r.id}"]`)?.textContent ?? r.value
-      if (norm(lab) === alvo) { r.click(); dispara(r, ['change']); return true }
+      ops.push({ r, lab: norm(doc.querySelector(`label[for="${r.id}"]`)?.textContent ?? r.value) })
     }
-    return false
+    const contem = ops.filter((o) => alvo && o.lab.includes(alvo))
+    const op = ops.find((o) => o.lab === alvo) ?? (contem.length === 1 ? contem[0] : null)
+    if (!op) return false
+    if (!op.r.checked) { op.r.click(); dispara(op.r, ['change']) }
+    return true
+  }
+
+  /** "Sim"/"Não" (ou booleano) da folha → marcado? null = não sei (não mexe). */
+  function simNao(valor) {
+    if (valor === true || valor === false) return valor
+    const n = norm(valor)
+    return n === 'sim' || n === 'true' ? true : n === 'nao' || n === 'false' ? false : null
+  }
+  /** Caixa de marcar: clica só se o estado for diferente (clique dispara o ajax do JSF). */
+  function marcarCaixa(el, quer) {
+    if (quer === null) return 'sem_opcao'
+    if (el.checked !== quer) { el.click(); dispara(el, ['change']) }
+    return 'ok'
   }
 
   async function preencherUm(doc, item, { esperar }) {
@@ -107,6 +128,11 @@
     const el = achar(doc, id)
     if (!el) return 'ausente'
     if (el.readOnly || el.disabled) return 'travado'
+    if (el.type === 'checkbox') {
+      const r = marcarCaixa(el, simNao(valor))
+      if (r === 'ok') await esperar()
+      return r
+    }
     if (el.tagName === 'SELECT') {
       const op = opcaoPorTexto(el, valor)
       if (!op) return 'sem_opcao'
@@ -161,6 +187,11 @@
     for (const i of lista) {
       const el = achar(doc, i.id)
       if (!el) continue
+      if (el.type === 'checkbox') {
+        const quer = simNao(i.valor)
+        if (quer !== null && el.checked !== quer) divergencias.push({ chave: i.chave, esperado: i.valor, lido: el.checked ? 'Sim' : 'Não' })
+        continue
+      }
       const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
       if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
       if (norm(atual) !== norm(i.valor) && !(/^\d+\./.test(String(i.valor)) && norm(atual).startsWith(norm(i.valor).slice(0, 2)))) {
