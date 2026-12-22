@@ -494,6 +494,9 @@ export default function Safira() {
           {estado.rodando
             ? `Pesquisando: ${r.processados ?? 0} de ${r.alvos ?? '?'} equipamento(s). Cada um leva de 1 a 3 minutos.`
             : `Última pesquisa: ${dataHora(r.terminada_em ?? r.iniciada_em)} (${r.gatilho === 'agendada' ? 'automática' : 'manual'}) — ${r.processados ?? 0} equipamento(s).${r.erro ? ` Erro: ${r.erro}` : ''}`}
+          {!estado.rodando && /cota|crédito|429/i.test(String(r.erro ?? '')) && (
+            <span className="block text-amber-800">A busca automática na web está parada por falta de cota/crédito das IAs (conta Google/Anthropic). Enquanto isso, envie o PDF da ficha em "Cadastrar por ficha".</span>
+          )}
         </div>
       )}
       {erro && <p className="text-sm text-red-700">{erro}</p>}
@@ -505,8 +508,10 @@ export default function Safira() {
       {abertas.map((p) => <Proposta key={`${p._id}-${p.status}`} p={p} aoDecidir={carregar} />)}
 
       {novosNoCatalogo.length > 0 && (
-        <section aria-label="Cadastrados nos últimos 7 dias" className="space-y-1">
-          <h2 className="font-semibold text-slate-800">Cadastrados nos últimos 7 dias ({novosNoCatalogo.length})</h2>
+        // Já está no catálogo: nada a decidir aqui. Fica recolhido, só como consulta;
+        // os avisos da hora da aprovação não voltam (foram vistos ao aprovar).
+        <details aria-label="Cadastrados nos últimos 7 dias" className="space-y-1">
+          <summary className="cursor-pointer font-semibold text-slate-800">Cadastrados nos últimos 7 dias ({novosNoCatalogo.length}) <span className="text-xs font-normal text-slate-500">— já estão no catálogo, nada a decidir</span></summary>
           <p className="text-xs text-slate-500">Para conferir, ajustar ou apagar, abra o cadastro.</p>
           <ul className="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-sm">
             {novosNoCatalogo.map((p) => (
@@ -514,13 +519,12 @@ export default function Safira() {
                 <span>
                   <span className="font-medium text-slate-900">{p.fabricante} {p.modelo}</span>
                   <span className="text-xs text-slate-500"> · {p.decidida_por?.startsWith('Safira') ? 'pela Safira' : `aprovado por ${p.decidida_por ?? '—'}`} · {dataHora(p.decidida_em)}</span>
-                  {p.alertas?.length > 0 && <span className="block text-xs text-amber-800">{p.alertas.join(' · ')}</span>}
                 </span>
                 <Link to={linkEdicao(p)} className="text-primary-700 hover:underline">Abrir o cadastro</Link>
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setVerHistorico((v) => !v)}>

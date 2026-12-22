@@ -87,6 +87,16 @@ function Canais({ prefixo, ocupado, aoEscolher, testid }) {
   )
 }
 
+/** O PDF saiu sem a foto aérea: por quê e o que fazer (null quando saiu com foto ou não se sabe). */
+export function textoSemFoto(situacao) {
+  return ({
+    sem_ponto: 'PDF sem foto aérea: o local não foi confirmado. Em Comercial › Necessidade, clique em "Visualizar mapa", ponha o marcador no telhado e clique em "É aqui".',
+    sem_chave: 'PDF sem foto aérea: falta a chave do Google Maps do servidor (Configurações › Integrações).',
+    recusada: 'PDF sem foto aérea: o Google recusou a chave do mapa (a chave do servidor precisa da Maps Static API liberada).',
+    sem_resposta: 'PDF sem foto aérea: o Google não respondeu a tempo. Gere o PDF de novo.',
+  })[situacao] ?? null
+}
+
 export default function EtapaProposta() {
   const { id } = useParams()
   const navegar = useNavigate()
@@ -131,6 +141,7 @@ export default function EtapaProposta() {
   useEffect(() => { recarregarGrupo() }, [recarregarGrupo])
 
   const falha = (e) => setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
+  const [avisoFoto, setAvisoFoto] = useState(null)
 
   /**
    * Abre o PDF numa aba. O documento vem PRONTO do backend — a tela não monta
@@ -144,6 +155,7 @@ export default function EtapaProposta() {
     let url = null
     try {
       const blob = await baixarPdfDoGrupo(id, opcaoId ? [opcaoId] : null)
+      setAvisoFoto(textoSemFoto(blob?.fotoLocal))
       url = URL.createObjectURL(blob)
       const janela = window.open(url, '_blank', 'noopener')
       if (!janela) {
@@ -491,6 +503,7 @@ export default function EtapaProposta() {
         </div>
       )}
 
+      {avisoFoto && <p data-testid="aviso-foto-aerea" className="mt-3 text-xs text-amber-800">{avisoFoto}</p>}
       {erroAcao && <p role="alert" className="mt-3 text-xs text-red-600">{erroAcao}</p>}
     </section>
   )

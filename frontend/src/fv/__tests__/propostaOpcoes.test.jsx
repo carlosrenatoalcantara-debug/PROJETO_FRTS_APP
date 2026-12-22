@@ -322,6 +322,25 @@ describe('PDF da proposta', () => {
     expect(enviarProposta).not.toHaveBeenCalled()
   })
 
+  it('16b · PDF sem foto aérea por falta do "É aqui": a tela diz o que fazer', async () => {
+    const blob = new Blob(['%PDF'], { type: 'application/pdf' }); blob.fotoLocal = 'sem_ponto'
+    baixarPdfDoGrupo.mockResolvedValueOnce(blob)
+    await montar()
+    fireEvent.click(screen.getByTestId('pdf-proposta-grupo'))
+    const aviso = await screen.findByTestId('aviso-foto-aerea')
+    expect(aviso.textContent).toMatch(/Visualizar mapa/)
+    expect(aviso.textContent).toMatch(/É aqui/)
+  })
+
+  it('16c · PDF com foto: nenhum aviso', async () => {
+    const blob = new Blob(['%PDF'], { type: 'application/pdf' }); blob.fotoLocal = 'ok'
+    baixarPdfDoGrupo.mockResolvedValueOnce(blob)
+    await montar()
+    fireEvent.click(screen.getByTestId('pdf-proposta-grupo'))
+    await waitFor(() => expect(window.open).toHaveBeenCalled())
+    expect(screen.queryByTestId('aviso-foto-aerea')).toBeNull()
+  })
+
   it('17 · PDF desta opção: o MESMO documento, só com ela', async () => {
     await montar()
     fireEvent.click(screen.getAllByText('PDF desta opção')[1])

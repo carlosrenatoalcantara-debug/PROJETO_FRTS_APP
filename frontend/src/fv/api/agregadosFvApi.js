@@ -675,7 +675,10 @@ export async function baixarPdfDoGrupo(projetoId, opcoes = null) {
     erro.codigo = corpo?.codigo ?? null
     throw erro
   }
-  return r.blob()
+  const blob = await r.blob()
+  // Por que a foto aérea saiu, ou não (ok|sem_ponto|sem_chave|recusada|sem_resposta).
+  blob.fotoLocal = r.headers?.get?.('X-Proposta-Foto') ?? null
+  return blob
 }
 
 /** Gera o PDF para exibição, com as lacunas declaradas pelo servidor. */
