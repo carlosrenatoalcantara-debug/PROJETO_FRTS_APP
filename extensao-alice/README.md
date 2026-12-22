@@ -15,8 +15,15 @@ cliente que já existe com a conta contrato no nome é reusada; arquivo existent
 
 **Equipamentos (Fase 2, 22/12/2026):** lança todas as linhas — novo, existente mantido e existente desinstalado
 (este com quantidade 0) — criando cada linha pelo botão *Adicionar* da linha anterior. Conexão e proteções vão
-para cada linha. Fica com o operador: existente "a confirmar", fase A/B/C do micro e o botão *Manual* para
-equipamento fora da lista do portal.
+para cada linha. Fica com o operador: existente "a confirmar", fase do micro em UC mono/bifásica e o botão
+*Manual* para equipamento fora da lista do portal.
+
+**Regras do portal real (22/12/2026):** em UC trifásica, o micro monofásico vai em uma linha por fase (A, B, C)
+com a mesma quantidade — o portal exige potência igual por fase; 5 micros viram 2/2/2 e o painel avisa. A
+Alice troca o *Tipo de conexão* antes de escolher a fase (só assim a lista carrega). Demanda máxima = soma das
+potências dos inversores e micros; declaração ABNT sempre marcada. E-mail do solicitante recusado: no próximo
+*Preencher* troca para a alternativa da folha (conta da empresa); esgotou, pede o operador. Depois do
+*Validar* (que recarrega e zera as fases), basta clicar *Preencher* de novo.
 
 **O que NUNCA faz:** clicar em *Validar Dados* (cria pedido real na concessionária), avançar de passo, aceitar a
 atestação, guardar senha ou resolver captcha. Esses passos são do operador.

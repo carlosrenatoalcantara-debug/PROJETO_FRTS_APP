@@ -34,14 +34,18 @@
     msg('Preenchendo… não mexa na página.')
     const r = await M.preencher(document, d.folha, { aoProgredir: (i, s) => msg(`${i.chave}: ${s}`) })
     const div = M.verificar(document, d.folha)
-    msg('Pronto. Confira e clique você mesmo em Validar Dados.')
+    msg('Pronto. Confira e clique você mesmo em Validar Dados. Se o portal recusar ou zerar as fases, clique Preencher de novo.')
     // Fora da lista: contorna o botão "Manual" da linha (a Alice não clica; quem decide é o operador).
     for (const m of r.manual ?? []) {
       const b = m.botao && document.getElementById(m.botao)
       if (b) { b.style.outline = '3px solid #dc2626'; b.style.outlineOffset = '2px' }
     }
     const NOME = { modulo: 'Módulo', inversor: 'Inversor', micro: 'Micro' }
-    rel.innerHTML = lista('Faltou preencher (digite)', r.digitar.map(esc))
+    const email = r.email ? [r.email.tentando
+      ? `O portal recusou ${esc(r.email.recusado || '(vazio)')}; coloquei ${esc(r.email.tentando)}. Clique Validar Dados de novo.`
+      : `O portal recusou ${esc(r.email.recusado || '(vazio)')} e acabaram as alternativas: chame o operador.`] : []
+    rel.innerHTML = lista('Atenção', [...(r.avisos ?? []).map(esc), ...email])
+      + lista('Faltou preencher (digite)', r.digitar.map(esc))
       + lista('Fora da lista do portal: clique "Manual" (contornado em vermelho) e clique Preencher de novo; a Alice digita',
         (r.manual ?? []).map((m) => `${NOME[m.tipo] ?? esc(m.tipo)}, linha ${m.linha + 1}: ${esc(m.fabricante ?? '—')} · ${esc(m.modelo ?? '—')}${m.potencia ? ` · ${esc(m.potencia)} kW` : ''}`))
       + lista('Não consegui', r.falhas.filter((f) => !/fora_da_lista/.test(f.motivo)).map((f) => `${esc(f.chave)} (${esc(f.motivo)}): ${esc(f.valor)}`))

@@ -55,6 +55,82 @@
     return out
   }
 
+  /** "2,25" / "13.5" → número; vazio ou texto → null. */
+  const numBr = (s) => {
+    const t = String(s ?? '').trim()
+    const n = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
+    return /^-?\d+(?:\.\d+)?$/.test(n) ? Number(n) : null
+  }
+  const brNum = (n, casas = 3) => String(Math.round(n * 10 ** casas) / 10 ** casas).replace('.', ',')
+  const FASES = ['A', 'B', 'C']
+  /** Recusa do portal ao e-mail do solicitante (texto visto no portal real, 22/12/2026). */
+  const RECUSA_EMAIL = /e-?mail do usu[aá]rio logado deve corresponder/i
+  // regra: campo que a folha não traz; se o portal não mostra (outro motivo), não é falha.
+  const novoItem = (chave, id, valor) => ({ chave, campo: chave, id, valor, acao: undefined, escopo: null, alternativas: [], situacao: null, regra: true })
+
+  /**
+   * Regras do portal real (22/12/2026), que a folha não traz:
+   *  • UC trifásica com micro monofásico: uma linha por fase (A, B, C). O portal EXIGE a mesma potência
+   *    em cada fase; quantidade que não divide por 3 sobe para o múltiplo seguinte (5 → 2/2/2) e avisa;
+   *  • demanda máxima = soma da potência dos inversores e micros que ficam (regra do usuário);
+   *  • declaração ABNT (preenchimentoObrigatorio1) sempre marcada.
+   * Puro: devolve os itens ajustados e os avisos para o operador.
+   */
+  function ajustarParaPortal(itens) {
+    const avisos = []
+    const tri = /trif/i.test(String(itens.find((i) => i.campo === 'tipo_conexao')?.valor ?? ''))
+    const parte = (campo, re) => itens.find((i) => i.campo === campo && re.test(i.id))
+    const dividir = new Map()   // campo → { por, declarados, origem }
+    if (tri) {
+      for (const f of itens.filter((i) => i.id === 'MicroInversor_fase' && i.escopo === 'linha' && !i.situacao && /monof/i.test(String(i.valor ?? '')))) {
+        const q = numBr(parte(f.campo, /^MicroInversor_quantidade$/)?.valor)
+        if (!(q > 0)) continue
+        const por = Math.ceil(q / 3)
+        dividir.set(f.campo, { por, declarados: por * 3, origem: q, kw: numBr(parte(f.campo, /^potKwpModuloMicroInversor$/)?.valor) })
+        if (por * 3 !== q) avisos.push(`${f.campo}: ${q} micro(s) no projeto, ${por * 3} declarados (${por} por fase). O portal exige a mesma potência em cada fase; se a Cosern recusar, ajuste com o operador.`)
+      }
+    }
+    const ultimo = new Map()
+    itens.forEach((i, k) => { if (dividir.has(i.campo)) ultimo.set(i.campo, k) })
+    const out = []
+    itens.forEach((i, k) => {
+      if (!dividir.has(i.campo)) { out.push(i); return }
+      if (ultimo.get(i.campo) !== k) return
+      const { por } = dividir.get(i.campo)
+      const doCampo = itens.filter((x) => x.campo === i.campo)
+      for (const F of FASES) {
+        for (const x of doCampo) {
+          const valor = x.id === 'MicroInversor_fase' ? F : x.id === 'MicroInversor_quantidade' ? String(por) : x.valor
+          out.push({ ...x, campo: `${x.campo}/${F}`, chave: x.chave.replace(x.campo, `${x.campo}/${F}`), valor })
+        }
+      }
+    })
+    // Totais do micro (conferência): passam a contar os declarados.
+    const extraQ = [...dividir.values()].reduce((t, d) => t + d.declarados - d.origem, 0)
+    const extraKw = [...dividir.values()].reduce((t, d) => t + (d.declarados - d.origem) * (d.kw ?? 0), 0)
+    if (extraQ) {
+      for (const i of out) {
+        if (i.id === 'qtdeMicroInversor' && numBr(i.valor) !== null) i.valor = String(numBr(i.valor) + extraQ)
+        if (i.id === 'potenciaMicroInversor' && numBr(i.valor) !== null) i.valor = brNum(numBr(i.valor) + extraKw)
+      }
+    }
+    // Demanda máxima: inversores e micros que ficam (o desinstalado não soma).
+    const linhasConv = [...new Set(out.filter((i) => i.escopo === 'linha' && /Inversor_quantidade$/.test(i.id) && i.situacao !== 'desinstalado' && i.situacao !== 'a_confirmar').map((i) => i.campo))]
+    if (linhasConv.length) {
+      let soma = 0; let falta = false
+      for (const campo of linhasConv) {
+        const q = numBr(out.find((i) => i.campo === campo && /Inversor_quantidade$/.test(i.id))?.valor)
+        const kw = numBr(out.find((i) => i.campo === campo && /^potKwpModulo(Micro)?Inversor$/.test(i.id))?.valor)
+        if (q === null || kw === null) falta = true; else soma += q * kw
+      }
+      out.push(novoItem('demanda_maxima', 'demandaMaxima', falta ? null : brNum(soma)))
+    }
+    if (out.some((i) => i.escopo === 'linha' && tipoLinha(i.id))) out.push(novoItem('declaracao_abnt', 'preenchimentoObrigatorio1', 'Sim'))
+    return { itens: out, avisos }
+  }
+  /** Folha → itens prontos para o portal (com as regras acima). */
+  const planejar = (folha) => ajustarParaPortal(itensDaFolha(folha))
+
   /** O que é para digitar (sem valor e que o portal não traz) e o que o portal traz sozinho. */
   /** Tipo da linha de equipamento pelo id do portal (cada tipo tem a sua tabela de linhas). */
   const tipoLinha = (id) => (/MicroInversor/.test(id) ? 'micro' : /Inversor/.test(id) ? 'inversor' : /ModuloSolar|qtdGer/.test(id) ? 'modulo' : null)
@@ -330,8 +406,9 @@
    * Para na primeira falha estrutural de fabricante/modelo? Não: registra e segue; o operador vê o relatório.
    */
   async function preencher(doc, folha, { esperar = (ms = 1200) => new Promise((r) => setTimeout(r, ms)), aoProgredir = () => {} } = {}) {
-    const { preencher: lista, digitar, portal, linhasExtras, calculados, faseOperador, totaisComExistente } = classificar(itensDaFolha(folha))
-    const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave),
+    const plano = planejar(folha)
+    const { preencher: lista, digitar, portal, linhasExtras, calculados, faseOperador, totaisComExistente } = classificar(plano.itens)
+    const relatorio = { avisos: plano.avisos, email: null, feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave),
       calculados: calculados.map((i) => i.chave),
       linhasExtras: linhasExtras.map((x) => `${x.campo}: ${x.partes.join(' · ')}`),
       faseOperador: faseOperador.map((i) => `${i.campo} (linha ${i.linha + 1})`),
@@ -342,8 +419,20 @@
     const linhaFalhou = new Set()
     const foraDaLista = new Set()
     const potFeita = new Set()
-    for (const item of lista) {
+    const conexaoFeita = new Set()
+    // 2.5: o operador clicou Validar e o portal recusou o e-mail do solicitante.
+    const emailRecusado = RECUSA_EMAIL.test(doc.body?.textContent ?? '')
+    for (let item of lista) {
       const t = item.tipo ?? null
+      if (conexaoFeita.has(item)) continue
+      if (item.id === 'emailSol' && emailRecusado) {
+        const atual = achar(doc, 'emailSol')?.value ?? ''
+        const candidatos = [item.valor, ...(item.alternativas ?? [])].filter(Boolean)
+        const prox = candidatos[candidatos.findIndex((c) => norm(c) === norm(atual)) + 1]
+        relatorio.email = { recusado: atual, tentando: prox ?? null }
+        if (!prox) { relatorio.falhas.push({ chave: item.chave, motivo: 'email_recusado_chamar_operador', valor: atual }); continue }
+        item = { ...item, valor: prox }
+      }
       if (caixaDoTipo[t] && !abertas.has(t)) {
         abertas.add(t)
         const cx = achar(doc, caixaDoTipo[t])
@@ -358,6 +447,20 @@
           linhaFalhou.add(k); relatorio.falhas.push({ chave: item.chave, motivo: 'linha_nao_criada', valor: item.valor }); continue
         }
       }
+      // Fase do micro: a lista A/B/C só carrega depois que o "Tipo de conexão" da linha muda (portal
+      // real, 22/12; o Validar recarrega e zera). Escolhe a conexão antes, forçando a troca.
+      if (item.id === 'MicroInversor_fase') {
+        const f = achar(doc, item.id, item.linha)
+        const con = lista.find((x) => x.id === 'MicroInversor_tipoConexao' && x.linha === item.linha)
+        if (con && !(f?.options?.length > 1 && opcaoPorTexto(f, item.valor))) {
+          const c = achar(doc, con.id, con.linha)
+          if (c && !c.disabled) { c.value = ''; dispara(c, ['change']); await esperar() }
+          const rc = await preencherUm(doc, con, { esperar })
+          conexaoFeita.add(con)
+          if (rc === 'ok') relatorio.feitos.push(con.chave); else relatorio.falhas.push({ chave: con.chave, motivo: rc, valor: con.valor })
+          await esperarOpcoes(doc, item.id, { esperar, linha: item.linha })
+        }
+      }
       const ehFab = /fabricante/.test(item.id)
       const manual = campoManual(doc, item.id, item.linha)
       const modeloItem = ehFab ? lista.find((x) => x.campo === item.campo && x.id === item.id.replace('fabricante', 'modelo')) : null
@@ -366,6 +469,7 @@
       if (ehFab && r === 'sem_opcao') r = 'fabricante_fora_da_lista'
       if (/modelo/.test(item.id) && r === 'sem_opcao') r = 'modelo_fora_da_lista'
       if (r === 'ok') relatorio.feitos.push(item.chave)
+      else if (r === 'ausente' && item.regra) continue
       else relatorio.falhas.push({ chave: item.chave, motivo: r, valor: item.valor })
       if (/fora_da_lista/.test(r)) foraDaLista.add(`${t}|${item.linha}|${item.campo}`)
       aoProgredir(item, r)
@@ -398,7 +502,7 @@
 
   /** Lê de volta e compara com a folha (o portal às vezes devolve valor diferente do digitado). */
   function verificar(doc, folha) {
-    const { preencher: digitados, calculados } = classificar(itensDaFolha(folha))
+    const { preencher: digitados, calculados } = classificar(planejar(folha).itens)
     const divergencias = []
     for (const i of [...digitados, ...calculados]) {
       const el = campoManual(doc, i.id, i.linha) ?? achar(doc, i.id, i.linha)
@@ -414,6 +518,8 @@
       const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
       if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
       if (mesmoValor(atual, i.valor)) continue
+      // E-mail trocado pela alternativa (2.5) não é divergência.
+      if (i.id === 'emailSol' && (i.alternativas ?? []).some((a) => norm(a) === norm(atual))) continue
       if (norm(atual) !== norm(i.valor) && !(/^\d+\./.test(String(i.valor)) && norm(atual).startsWith(norm(i.valor).slice(0, 2)))) {
         divergencias.push({ chave: i.chave, esperado: i.valor, lido: atual })
       }
@@ -421,7 +527,7 @@
     return divergencias
   }
 
-  const api = { itensDaFolha, classificar, preencher, verificar, achar, norm, existentes }
+  const api = { itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else raiz.AliceMotor = api
 })(typeof globalThis !== 'undefined' ? globalThis : this)

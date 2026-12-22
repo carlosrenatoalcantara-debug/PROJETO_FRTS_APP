@@ -67,6 +67,79 @@ const folha = { blocos: [
   { chave: 'solicitante', campos: [ c('solicitante_email', 'E-mail', 'cliente@teste.invalid', 'conferir', { portal_id: 'emailSol', alternativas: ['conta@teste.invalid'] }) ] },
 ] }
 
+/** Regras do portal real (22/12): micro em UC trifásica por fase, potência igual; demanda; ABNT. */
+async function testeFases() {
+  const micro = (q, fase = 'Monofásica') => c('micro_1', 'Micro', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+    { rotulo: 'fabricante', portal_id: 'fabricanteModuloMicroInversor', valor: 'Deye' },
+    { rotulo: 'modelo', portal_id: 'modeloModuloMicroInversor', valor: 'SUN-M225' },
+    { rotulo: 'potência unitária (kW)', portal_id: 'potKwpModuloMicroInversor', valor: '2,25' },
+    { rotulo: 'fase', portal_id: 'MicroInversor_fase', valor: fase },
+    { rotulo: 'quantidade', portal_id: 'MicroInversor_quantidade', valor: String(q) }] })
+  const folhaF = (conexao, q, fase) => ({ blocos: [
+    { chave: 'equipamentos', campos: [micro(q, fase),
+      c('micro_qtd', 'Qtd', String(q), 'conferir', { portal_id: 'qtdeMicroInversor' }),
+      c('micro_kw_total', 'Total', String(q * 2.25).replace('.', ','), 'conferir', { portal_id: 'potenciaMicroInversor' }),
+      c('inversor_conexao', 'Conexão', 'Monofásica', 'conferir', { portal_escopo: 'linha', portal_id: 'tipoConexao', portal_id_micro: 'MicroInversor_tipoConexao' })] },
+    { chave: 'uc', campos: [c('tipo_conexao', 'Tipo de conexão', conexao, 'conferir', { portal_id: 'qtdeFases' })] }] })
+  const p = motor.planejar(folhaF('Trifásica', 5))
+  const k = motor.classificar(p.itens)
+  const linhas = [0, 1, 2].map((n) => ['MicroInversor_fase', 'MicroInversor_quantidade'].map((id) => k.preencher.find((i) => i.id === id && i.linha === n)?.valor).join(' '))
+  ok(linhas.join() === 'A 2,B 2,C 2' && k.faseOperador.length === 0, 'UC trifásica, 5 micros: uma linha por fase, 2/2/2 (potência igual por fase)')
+  ok(k.preencher.filter((i) => i.id === 'MicroInversor_tipoConexao').length === 3, 'conexão Monofásica em cada uma das 3 linhas')
+  ok(p.avisos.length === 1 && /5 micro\(s\) no projeto, 6 declarados/.test(p.avisos[0]), '5 → 6 declarados: avisa o operador')
+  const tot = (id) => k.calculados.find((i) => i.id === id)?.valor
+  ok(tot('qtdeMicroInversor') === '6' && tot('potenciaMicroInversor') === '13,5', 'totais conferidos pelos declarados (6 · 13,5 kW)')
+  ok(k.preencher.find((i) => i.id === 'demandaMaxima')?.valor === '13,5', 'demanda máxima = soma das potências declaradas')
+  ok(k.preencher.find((i) => i.id === 'preenchimentoObrigatorio1')?.valor === 'Sim', 'declaração ABNT sempre marcada')
+  const p6 = motor.planejar(folhaF('Trifásica', 6))
+  ok(p6.avisos.length === 0 && motor.classificar(p6.itens).preencher.find((i) => i.id === 'demandaMaxima').valor === '13,5', '6 micros: 2/2/2 sem aviso')
+  const pm = motor.classificar(motor.planejar(folhaF('Monofásica', 5)).itens)
+  ok(pm.preencher.filter((i) => i.id === 'MicroInversor_quantidade').length === 1 && pm.faseOperador.length === 1, 'UC monofásica: não divide; fase fica com o operador')
+  const pd = motor.planejar({ blocos: [{ chave: 'e', campos: [c('inversor_1', 'Inv', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+    { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Kehua' }, { rotulo: 'quantidade', portal_id: 'Inversor_quantidade', valor: '1' }] })] }] })
+  ok(motor.classificar(pd.itens).digitar.some((i) => i.id === 'demandaMaxima'), 'inversor sem potência: demanda fica para o operador digitar')
+}
+
+/** A lista de fase só carrega depois que o Tipo de conexão da linha muda (portal real). */
+async function testeConexaoAntesDaFase() {
+  const d = new JSDOM(`<body><form id="solicitacao"><input type="checkbox" id="solicitacao:haveraMicroInversor" checked>
+<select id="solicitacao:j_idt300:0:fabricanteModuloMicroInversor"><option value="">Nada Selecionado</option><option value="h">DEYE</option></select>
+<select id="solicitacao:j_idt300:0:MicroInversor_fase"><option value="">Nada Selecionado</option></select>
+<select id="solicitacao:j_idt300:0:MicroInversor_tipoConexao"><option value="">Nada Selecionado</option><option value="1">Monofásica</option><option value="3">Trifásica</option></select>
+</form></body>`).window.document
+  const ordem = []
+  d.getElementById('solicitacao:j_idt300:0:MicroInversor_tipoConexao').addEventListener('change', (e) => {
+    ordem.push(`conexao:${e.target.value}`)
+    if (e.target.value) setTimeout(() => { d.getElementById('solicitacao:j_idt300:0:MicroInversor_fase').innerHTML = '<option value="">Nada Selecionado</option><option value="x1">A</option><option value="x2">B</option>' }, 15)
+  })
+  d.getElementById('solicitacao:j_idt300:0:MicroInversor_fase').addEventListener('change', () => ordem.push('fase'))
+  const ff = { blocos: [{ chave: 'equipamentos', campos: [
+    c('micro_1', 'Micro', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloMicroInversor', valor: 'Deye' }, { rotulo: 'fase', portal_id: 'MicroInversor_fase', valor: 'B' }] }),
+    c('inversor_conexao', 'Conexão', 'Monofásica', 'conferir', { portal_escopo: 'linha', portal_id: 'tipoConexao', portal_id_micro: 'MicroInversor_tipoConexao' })] }] }
+  const r = await motor.preencher(d, ff, { esperar: (ms = 20) => new Promise((res) => setTimeout(res, Math.min(ms, 20))) })
+  const sel = (s) => { const e = d.querySelector(`[id$="${s}"]`); return e.options[e.selectedIndex]?.text }
+  ok(ordem.join() === 'conexao:,conexao:1,fase' && sel('MicroInversor_fase') === 'B' && sel('MicroInversor_tipoConexao') === 'Monofásica',
+    'troca o Tipo de conexão antes da fase e escolhe a fase depois que a lista carrega')
+  ok(r.falhas.length === 0 && r.feitos.filter((x) => /inversor_conexao/.test(x)).length === 1, 'conexão feita uma vez só, sem falha')
+}
+
+/** 2.5: o portal recusou o e-mail → tenta a alternativa; esgotou → chama o operador. */
+async function testeEmail() {
+  const montar = (valor) => new JSDOM(`<body><div class="ui-messages-error">O e-mail do usuário logado deve corresponder ao e-mail do titular.</div>
+<form id="solicitacao"><input id="solicitacao:emailSol" value="${valor}"></form></body>`).window.document
+  const fe = { blocos: [{ chave: 'solicitante', campos: [c('solicitante_email', 'E-mail', 'cliente@teste.invalid', 'conferir', { portal_id: 'emailSol', alternativas: ['conta@teste.invalid'] })] }] }
+  const d1 = montar('cliente@teste.invalid')
+  const r1 = await motor.preencher(d1, fe, { esperar: () => Promise.resolve() })
+  ok(d1.getElementById('solicitacao:emailSol').value === 'conta@teste.invalid' && r1.email?.tentando === 'conta@teste.invalid', 'recusado: troca para a alternativa')
+  ok(motor.verificar(d1, fe).length === 0, 'e-mail trocado pela alternativa não é divergência')
+  const r2 = await motor.preencher(montar('conta@teste.invalid'), fe, { esperar: () => Promise.resolve() })
+  ok(r2.email?.tentando === null && r2.falhas.some((f) => f.motivo === 'email_recusado_chamar_operador'), 'alternativas esgotadas: chama o operador')
+  const d3 = new JSDOM('<body><form id="solicitacao"><input id="solicitacao:emailSol"></form></body>').window.document
+  await motor.preencher(d3, fe, { esperar: () => Promise.resolve() })
+  ok(d3.getElementById('solicitacao:emailSol').value === 'cliente@teste.invalid', 'sem recusa: e-mail do cliente primeiro')
+}
+
 /** Micro: linha só aparece com "Possui Micro Inversor" marcado; conexão e proteções têm ids MicroInversor_… */
 async function testeMicro() {
   const dm = new JSDOM(`<body><form id="solicitacao">
@@ -325,7 +398,7 @@ rel.then((r) => {
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   return testeMicro()
-}).then(testeReal).then(testeLinhas).then(testeManual).then(() => {
+}).then(testeReal).then(testeLinhas).then(testeManual).then(testeFases).then(testeConexaoAntesDaFase).then(testeEmail).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })
