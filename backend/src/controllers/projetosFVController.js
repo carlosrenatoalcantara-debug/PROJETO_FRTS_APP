@@ -10,6 +10,7 @@ import {
 import { Equipamento } from '../models/Equipamento.js'
 import { Cliente } from '../models/Cliente.js'
 import { enderecoDoNovoProjeto, enderecosDoCliente, enderecoJaUsado } from '../dominio/projeto/enderecoDoNovoProjeto.js'
+import { contaNoProjeto, ErroContaProjeto } from '../dominio/projeto/contaNoProjeto.js'
 import { Tecnico } from '../models/Tecnico.js'
 import mongoose from 'mongoose'
 import { tokenPublicoAleatorio } from '../utils/tokenPublico.js'
@@ -1103,6 +1104,76 @@ export const salvarEtapaProjetoFV = async (req, res) => {
     })
   } catch (err) {
     console.error('❌ Erro ao salvar etapa FV:', err)
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
+  }
+}
+
+/**
+ * POST /api/projetos-fv/:id/conta — conta de energia DESTE projeto (2026-12-22).
+ *
+ * Body: { dados, arquivo_nome?, conflitos?: 'perguntar'|'manter'|'substituir' }
+ *   `dados` = corpo devolvido por POST /api/fatura/extrair (a mesma leitura de Clientes).
+ *
+ * Grava em `fatura_extracao` e `localizacao` do projeto — nunca no cliente.
+ * Campo já preenchido com outro valor é conflito: com 'perguntar' (padrão)
+ * responde 409 com a lista e não grava nada.
+ */
+export const anexarContaProjetoFV = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ erro: 'ID inválido' })
+    const { dados, arquivo_nome = null, conflitos = 'perguntar' } = req.body ?? {}
+
+    const atual = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV.conta' }))
+      .select('fatura_extracao localizacao proposta_grupo_id').lean()
+    if (!atual) return res.status(404).json({ erro: 'Projeto não encontrado' })
+
+    const r = contaNoProjeto({ projeto: atual, conta: dados, conflitos, arquivoNome: arquivo_nome })
+    if (!r.gravar) {
+      return res.status(409).json({
+        erro: 'A conta traz valores diferentes dos que o projeto já tem. Confirme antes de substituir.',
+        codigo: 'CONTA_CONFLITO', conflitos: r.conflitos,
+      })
+    }
+
+    const $set = { ...r.$set }
+    const mexeLocal = r.aplicados.some((c) => c.startsWith('localizacao.'))
+    if (mexeLocal && !atual.localizacao) {
+      // `localizacao` nasce null: $set em 'localizacao.x' falharia sobre null.
+      await ProjetoFV.updateOne(aplicarEscopo({ _id: id, localizacao: null }, req, { contexto: 'projetoFV.conta' }), { $set: { localizacao: {} } })
+    }
+    if ($set['localizacao.endereco_completo'] !== undefined) $set.endereco_completo = $set['localizacao.endereco_completo']
+
+    const projeto = await ProjetoFV.findOneAndUpdate(
+      aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV.conta' }),
+      { $set }, { new: true, runValidators: true },
+    )
+    if (!projeto) return res.status(404).json({ erro: 'Projeto não encontrado' })
+
+    // Endereço é do grupo de opções: replica nas irmãs editáveis (mesma regra da etapa).
+    let grupo = null
+    if (mexeLocal) {
+      try {
+        grupo = await NecessidadeDoGrupoService.propagarEtapa({ projeto, etapa: 'localizacao', dados: projeto.localizacao?.toObject?.() ?? projeto.localizacao, req })
+      } catch (e) {
+        console.error('⚠️ conta: endereço não replicado no grupo:', e.message)
+        grupo = { erro: 'Não foi possível replicar nas outras opções.' }
+      }
+    }
+
+    // Endereço mudou com ponto já no mapa: as coordenadas ficam, mas o operador é avisado.
+    const temPonto = atual.localizacao?.latitude != null && atual.localizacao?.longitude != null
+    const avisos = temPonto && r.aplicados.includes('localizacao.endereco_completo') && atual.localizacao?.endereco_completo
+      ? ['O endereço mudou e o ponto no mapa continua o anterior. Confira a localização.'] : []
+
+    res.json({
+      sucesso: true, aplicados: r.aplicados, mantidos: r.conflitos, avisos,
+      ...(grupo ? { grupo } : {}),
+      fatura_extracao: projeto.fatura_extracao, localizacao: projeto.localizacao,
+    })
+  } catch (err) {
+    if (err instanceof ErroContaProjeto) return res.status(err.status).json({ erro: err.message, codigo: err.codigo })
+    console.error('❌ Erro ao anexar conta ao projeto FV:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
   }
 }

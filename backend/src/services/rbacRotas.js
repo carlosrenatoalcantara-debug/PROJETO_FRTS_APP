@@ -91,6 +91,9 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
     case 'baseline': case 'gate': case 'fases': case 'totais':
       // Leituras de situação: qualquer área do projeto as usa.
       return { chaves: VISTA_DO_PROJETO, modo: 'qualquer', acao }
+    case 'conta':
+      // 2026-12-22 — conta de energia do projeto: grava UC/fatura (cadastro do projeto).
+      return um('fv.cadastro', acao)
     case 'etapa': {
       const chave = BLOCO_DA_ETAPA_FV[body?.etapa] ?? 'fv.cadastro'
       return um(chave, acao)

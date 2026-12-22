@@ -39,6 +39,7 @@ import {
   obterEnvioDaProposta,
   registrarCanalDaProposta,    // 2026-12-01 — canal do envio (WhatsApp, e-mail, impresso…)
   registrarParecerFV,         // FV-DOM-042 — Parecer de Acesso
+  anexarContaProjetoFV,       // 2026-12-22 — conta de energia do projeto
   obterParecerFV,
   listarInstaladoresCampo, listarEnviosCampo,
   listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, pdfAsBuilt, reabrirListaObra,
@@ -97,6 +98,8 @@ router.post('/finalizar-com-fatura', finalizarComFatura)
 
 // ── S2.7: Persistência incremental por etapa (Wizard v2) ────────────────────
 router.put('/:id/etapa',           salvarEtapaProjetoFV)
+// 2026-12-22 — conta de energia DESTE projeto (mesma leitura de Clientes).
+router.post('/:id/conta',          anexarContaProjetoFV)
 
 // ── S3.5: Governança técnica (snapshots, revisões, divergência) ─────────────
 // FV-DOM-032 — opções concorrentes da MESMA proposta comercial.
