@@ -32,8 +32,15 @@
     const r = await M.preencher(document, d.folha, { aoProgredir: (i, s) => msg(`${i.chave}: ${s}`) })
     const div = M.verificar(document, d.folha)
     msg('Pronto. Confira e clique você mesmo em Validar Dados.')
+    // Fora da lista: contorna o botão "Manual" da linha (a Alice não clica; quem decide é o operador).
+    for (const m of r.manual ?? []) {
+      const b = m.botao && document.getElementById(m.botao)
+      if (b) { b.style.outline = '3px solid #dc2626'; b.style.outlineOffset = '2px' }
+    }
+    const NOME = { modulo: 'Módulo', inversor: 'Inversor', micro: 'Micro' }
     rel.innerHTML = lista('Faltou preencher (digite)', r.digitar.map(esc))
-      + lista('Fora da lista do portal: use o botão "Manual" da linha (decisão sua)', r.falhas.filter((f) => /fora_da_lista/.test(f.motivo)).map((f) => `${esc(f.chave)}: ${esc(f.valor)}`))
+      + lista('Fora da lista do portal: clique "Manual" (contornado em vermelho) e clique Preencher de novo; a Alice digita',
+        (r.manual ?? []).map((m) => `${NOME[m.tipo] ?? esc(m.tipo)}, linha ${m.linha + 1}: ${esc(m.fabricante ?? '—')} · ${esc(m.modelo ?? '—')}${m.potencia ? ` · ${esc(m.potencia)} kW` : ''}`))
       + lista('Não consegui', r.falhas.filter((f) => !/fora_da_lista/.test(f.motivo)).map((f) => `${esc(f.chave)} (${esc(f.motivo)}): ${esc(f.valor)}`))
       + lista('O portal mostra diferente do esperado', div.map((x) => `${esc(x.chave)}: esperado ${esc(x.esperado)}, portal ${esc(x.lido)}`))
       + lista('Existente "a confirmar": confirme no Projeto ou lance à mão', (r.linhasExtras ?? []).map(esc))

@@ -140,16 +140,43 @@
   }
 
   const FABRICANTE_DO_TIPO = { modulo: 'fabricanteModuloSolar', inversor: 'fabricanteModuloInversor', micro: 'fabricanteModuloMicroInversor' }
+
+  /**
+   * Modo "Manual" da linha: o OPERADOR clica (a Alice nunca); os selects viram texto e a potência passa a
+   * ser digitada. Ids lidos no portal real em 22/12 (módulo e micro). Inversor string não foi visto em
+   * Manual: tenta os dois padrões.
+   */
+  const MANUAL = {
+    fabricanteModuloSolar: ['fabricanteModuloSolarManual'], modeloModuloSolar: ['modeloModuloSolarManual'], potKwpModuloSolar: ['potKwpModuloSolarManual'],
+    fabricanteModuloMicroInversor: ['MicroInversor_fabricante'], modeloModuloMicroInversor: ['MicroInversor_modelo'], potKwpModuloMicroInversor: ['potMicroInversorManual'],
+    fabricanteModuloInversor: ['fabricanteModuloInversorManual', 'Inversor_fabricante'], modeloModuloInversor: ['modeloModuloInversorManual', 'Inversor_modelo'],
+    potKwpModuloInversor: ['potKwpModuloInversorManual', 'potInversorManual'],
+  }
+  function campoManual(doc, id, linha) {
+    if (typeof linha !== 'number') return null
+    for (const m of MANUAL[id] ?? []) { const el = achar(doc, m, linha); if (el) return el }
+    return null
+  }
+  /** Botão "Manual" da linha (só para o painel apontar; a Alice não clica). */
+  function botaoManual(doc, tipo, linha) {
+    const ref = achar(doc, FABRICANTE_DO_TIPO[tipo], linha) ?? campoManual(doc, FABRICANTE_DO_TIPO[tipo], linha)
+    if (!ref) return null
+    const marca = `:${linha}:`
+    const prefixo = ref.id.slice(0, ref.id.lastIndexOf(marca) + marca.length)
+    return [...doc.querySelectorAll('a,button')].find((b) => b.id.startsWith(prefixo) && /inserir\w*Manualmente$/.test(b.id)) ?? null
+  }
   /**
    * Garante a linha `linha` do tipo: se não existe, clica o "Adicionar" da linha anterior (só cria a linha
    * no formulário; não envia nada) e espera aparecer. Nunca clica outro botão.
    */
   async function garantirLinha(doc, tipo, linha, { esperar }) {
     const fab = FABRICANTE_DO_TIPO[tipo]
-    if (!fab || achar(doc, fab, linha)) return true
+    // A linha existe com o select OU com o campo de texto do Manual.
+    const existe = (n) => achar(doc, fab, n) ?? campoManual(doc, fab, n)
+    if (!fab || existe(linha)) return true
     if (linha < 1) return false
     if (!(await garantirLinha(doc, tipo, linha - 1, { esperar }))) return false
-    const ant = achar(doc, fab, linha - 1)
+    const ant = existe(linha - 1)
     if (!ant) return false
     const marca = `:${linha - 1}:`
     const prefixo = ant.id.slice(0, ant.id.lastIndexOf(marca) + marca.length)
@@ -160,7 +187,7 @@
     btn.click()
     for (let t = 0; t < 20; t++) {
       await esperar(400)
-      if (achar(doc, fab, linha)) return true
+      if (existe(linha)) return true
     }
     return false
   }
@@ -246,6 +273,12 @@
     await esperar()
     return 'ok'
   }
+  async function digitarTexto(el, valor, { esperar }) {
+    if (el.readOnly || el.disabled) return mesmoValor(el.value, valor) || norm(el.value) === norm(valor) ? 'ok' : 'travado'
+    el.focus?.(); el.value = String(valor ?? ''); dispara(el, ['input', 'change', 'blur'])
+    await esperar()
+    return 'ok'
+  }
   function marcarRadioSeGrupo(doc, id, valor) {
     if (!doc.getElementById(`solicitacao:${id}:0`)) return false
     return marcarRadio(doc, id, valor)
@@ -307,6 +340,7 @@
     const caixaDoTipo = { inversor: 'haveraInversor', micro: 'haveraMicroInversor' }
     const abertas = new Set()
     const linhaFalhou = new Set()
+    const foraDaLista = new Set()
     for (const item of lista) {
       const t = item.tipo ?? null
       if (caixaDoTipo[t] && !abertas.has(t)) {
@@ -324,14 +358,31 @@
         }
       }
       const ehFab = /fabricante/.test(item.id)
+      const manual = campoManual(doc, item.id, item.linha)
       const modeloItem = ehFab ? lista.find((x) => x.campo === item.campo && x.id === item.id.replace('fabricante', 'modelo')) : null
-      let r = ehFab ? await escolherFabricante(doc, item, modeloItem, { esperar }) : await preencherUm(doc, item, { esperar })
+      let r = manual ? await digitarTexto(manual, item.valor, { esperar })
+        : ehFab ? await escolherFabricante(doc, item, modeloItem, { esperar }) : await preencherUm(doc, item, { esperar })
       if (ehFab && r === 'sem_opcao') r = 'fabricante_fora_da_lista'
       if (/modelo/.test(item.id) && r === 'sem_opcao') r = 'modelo_fora_da_lista'
       if (r === 'ok') relatorio.feitos.push(item.chave)
       else relatorio.falhas.push({ chave: item.chave, motivo: r, valor: item.valor })
+      if (/fora_da_lista/.test(r)) foraDaLista.add(`${t}|${item.linha}|${item.campo}`)
       aoProgredir(item, r)
     }
+    // Linha já em Manual (o operador clicou): a potência unitária deixa de ser calculada e é digitada.
+    for (const c of calculados) {
+      const man = /^potKwp/.test(c.id) ? campoManual(doc, c.id, c.linha) : null
+      if (!man) continue
+      const r = await digitarTexto(man, c.valor, { esperar })
+      if (r === 'ok') relatorio.feitos.push(c.chave); else relatorio.falhas.push({ chave: c.chave, motivo: r, valor: c.valor })
+    }
+    // Fora da lista: o que o operador digita depois de clicar "Manual" na linha (ou roda a Alice de novo).
+    relatorio.manual = [...foraDaLista].map((k) => {
+      const [tipo, l, campo] = k.split('|'); const linha = Number(l)
+      const val = (re) => [...lista, ...calculados].find((x) => x.campo === campo && x.linha === linha && re.test(x.id))?.valor ?? null
+      return { tipo, linha, campo, botao: botaoManual(doc, tipo, linha)?.id ?? null,
+        fabricante: val(/^fabricante/), modelo: val(/^modelo/), potencia: val(/^potKwp/) }
+    })
     return relatorio
   }
 
@@ -340,8 +391,11 @@
     const { preencher: digitados, calculados } = classificar(itensDaFolha(folha))
     const divergencias = []
     for (const i of [...digitados, ...calculados]) {
-      const el = achar(doc, i.id, i.linha)
+      const el = campoManual(doc, i.id, i.linha) ?? achar(doc, i.id, i.linha)
       if (!el) continue
+      // Fora da lista (já no relatório como "use o Manual"): não repete como divergência.
+      if (el.tagName === 'SELECT' && i.linha !== undefined && i.valor && !opcaoPorTexto(el, i.valor)) continue
+      if (/^potKwp/.test(i.id) && el.value === '') continue
       if (el.type === 'checkbox') {
         const quer = simNao(i.valor)
         if (quer !== null && el.checked !== quer) divergencias.push({ chave: i.chave, esperado: i.valor, lido: el.checked ? 'Sim' : 'Não' })

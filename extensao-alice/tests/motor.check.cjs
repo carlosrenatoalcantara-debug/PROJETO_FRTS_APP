@@ -214,6 +214,49 @@ async function testeLinhas() {
   ok(r2.falhas.some((f) => f.motivo === 'linha_nao_criada'), 'linha que não dá para criar: "linha_nao_criada"')
 }
 
+/**
+ * 2.3: fabricante/modelo fora da lista. Ids do modo Manual lidos no portal real (22/12):
+ * módulo `fabricanteModuloSolarManual`…, micro `MicroInversor_fabricante`, `MicroInversor_modelo`, `potMicroInversorManual`.
+ */
+async function testeManual() {
+  const dm = new JSDOM(`<body><form id="solicitacao"><div id="pg">
+<select id="solicitacao:j_idt210:0:fabricanteModuloSolar"><option value="">Nada Selecionado</option><option value="1">MARCA A</option></select>
+<select id="solicitacao:j_idt210:0:modeloModuloSolar"><option value="">Nada Selecionado</option></select>
+<input id="solicitacao:j_idt210:0:potKwpModuloSolar" readonly><input id="solicitacao:j_idt210:0:qtdGer">
+<a id="solicitacao:j_idt210:0:inserirGerardorSolarManualmente" href="#">Manual</a><a id="solicitacao:j_idt210:0:addGerador" href="#">Adicionar</a></div>
+<input id="solicitacao:qtdeModulo" readonly><a id="solicitacao:cmlNext" href="#">Validar Dados</a></form></body>`)
+  const d = dm.window.document
+  let manualClicado = 0, validar = 0
+  d.getElementById('solicitacao:j_idt210:0:inserirGerardorSolarManualmente').addEventListener('click', (e) => {
+    e.preventDefault(); manualClicado++
+    d.getElementById('pg').innerHTML = `<input id="solicitacao:j_idt210:0:fabricanteModuloSolarManual"><input id="solicitacao:j_idt210:0:modeloModuloSolarManual">
+<input id="solicitacao:j_idt210:0:potKwpModuloSolarManual"><input id="solicitacao:j_idt210:0:qtdGer">
+<a id="solicitacao:j_idt210:0:inserirGerardorSolarCadastrado" href="#">Desfazer</a><a id="solicitacao:j_idt210:0:addGerador" href="#">Adicionar</a>`
+  })
+  d.getElementById('solicitacao:cmlNext').addEventListener('click', () => { validar++ })
+  const fl = { blocos: [{ chave: 'equipamentos', campos: [
+    c('modulo_1', 'Módulo', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloSolar', valor: 'Marca Fictícia' },
+      { rotulo: 'modelo', portal_id: 'modeloModuloSolar', valor: 'MF-600' },
+      { rotulo: 'potência unitária (kWp)', portal_id: 'potKwpModuloSolar', valor: '0,6' },
+      { rotulo: 'quantidade', portal_id: 'qtdGer', valor: '10' }] })] }] }
+  const esperar = () => Promise.resolve()
+  const r1 = await motor.preencher(d, fl, { esperar })
+  ok(r1.manual.length === 1 && r1.manual[0].botao === 'solicitacao:j_idt210:0:inserirGerardorSolarManualmente'
+    && r1.manual[0].modelo === 'MF-600' && r1.manual[0].potencia === '0,6', 'fora da lista: aponta o "Manual" da linha com fabricante, modelo e potência')
+  ok(manualClicado === 0, 'a Alice não clica "Manual"')
+  ok(motor.verificar(d, fl).length === 0, 'fora da lista não vira divergência repetida')
+  // O operador clica "Manual" e manda preencher de novo.
+  d.getElementById('solicitacao:j_idt210:0:inserirGerardorSolarManualmente').click()
+  const r2 = await motor.preencher(d, fl, { esperar })
+  const v = (s) => d.getElementById(`solicitacao:j_idt210:0:${s}`).value
+  ok(v('fabricanteModuloSolarManual') === 'Marca Fictícia' && v('modeloModuloSolarManual') === 'MF-600' && v('potKwpModuloSolarManual') === '0,6' && v('qtdGer') === '10',
+    'com a linha em Manual, digita fabricante, modelo, potência e quantidade')
+  ok(r2.manual.length === 0 && r2.falhas.length === 0 && !d.getElementById('solicitacao:j_idt210:1:qtdGer'), 'em Manual: sem falha e sem linha nova criada')
+  ok(motor.verificar(d, fl).length === 0, 'releitura lê os campos do Manual')
+  ok(validar === 0 && manualClicado === 1, 'só o operador clicou Manual; Validar nunca')
+}
+
 const itens = motor.itensDaFolha(folha)
 ok(itens.some((i) => i.chave === 'inversor_1.modelo' && i.id === 'modeloModuloInversor' && i.escopo === 'linha'), 'itens: partes da linha de equipamento viram itens com o id do portal')
 const cl = motor.classificar(itens)
@@ -278,7 +321,7 @@ rel.then((r) => {
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   return testeMicro()
-}).then(testeReal).then(testeLinhas).then(() => {
+}).then(testeReal).then(testeLinhas).then(testeManual).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })
