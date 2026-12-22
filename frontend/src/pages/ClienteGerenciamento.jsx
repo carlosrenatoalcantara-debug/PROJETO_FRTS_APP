@@ -6,7 +6,8 @@ import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 import Input from '../components/ui/Input'
 import FormNovoProjeto from '../fv/componentes/FormNovoProjeto'
-import { ampliarProjeto } from '../services/projetosFvLifecycleApi'
+import { ampliarProjeto, excluirProjeto } from '../services/projetosFvLifecycleApi'
+import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
 import { listarContas, lerDadosDaConta, anexarConta, excluirConta, baixarConta, baixarDadosConta, TIPOS_CONTA, MIMETYPES_CONTA } from '../services/contasClienteApi'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway. Não usar VITE_API_URL */
@@ -408,6 +409,21 @@ export default function ClienteGerenciamento() {
                               } catch (err) { setErroAmpliar(`Não foi possível ampliar: ${err.message}`) } finally { setAmpliando(null) }
                             }}>
                             {ampliando === p._id ? 'Criando…' : 'Ampliar'}
+                          </button>
+                          {/* Lixeira: soft delete (restaura em Projetos FV › lixeira). */}
+                          <button type="button" aria-label={`Mover ${p.nome} para a lixeira`} title="Mover para a lixeira"
+                            className="ml-2 inline-flex items-center rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700 align-middle"
+                            onClick={async (e) => {
+                              e.stopPropagation(); setErroAmpliar(null)
+                              const ok = await confirmarNaPagina(`"${p.nome}" vai para a lixeira. Dá para restaurar depois em Projetos FV.`,
+                                { titulo: 'Mover projeto para a lixeira', botao: 'Mover para a lixeira', perigo: true })
+                              if (!ok) return
+                              try {
+                                await excluirProjeto(p._id)
+                                setProjetosFV((l) => l.filter((x) => x._id !== p._id))
+                              } catch (err) { setErroAmpliar(`Não foi possível apagar: ${err.message}`) }
+                            }}>
+                            <Trash2 size={16} />
                           </button>
                         </td>
                       </tr>

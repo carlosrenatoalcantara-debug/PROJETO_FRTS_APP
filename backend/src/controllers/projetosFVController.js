@@ -667,7 +667,8 @@ export const listarProjetosFVPorCliente = async (req, res) => {
 
     let projetosDocliente
     if (mongoose.connection.readyState === 1) {
-      projetosDocliente = await ProjetoFV.find(aplicarEscopo({ clienteId }, req, { contexto: 'projetoFV.porCliente' })).sort({ createdAt: -1 })
+      // Projeto na lixeira (soft delete) não aparece na ficha do cliente.
+      projetosDocliente = await ProjetoFV.find(aplicarEscopo({ clienteId, excluido: { $ne: true } }, req, { contexto: 'projetoFV.porCliente' })).sort({ createdAt: -1 })
     } else {
       // Memory storage fallback
       projetosDocliente = memoryStore.findProjetoFVByCliente(clienteId).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
