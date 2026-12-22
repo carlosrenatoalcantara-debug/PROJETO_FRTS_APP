@@ -1,12 +1,12 @@
 /**
  * Alice IA — caricatura (SVG) usada no painel do portal e no botão do Forte Solar.
- * Rosto afilado, olhos verdes marcados, cabelo castanho preso com franja de lado, batom vermelho, brinco dourado.
+ * Rosto afilado, olhos verdes marcados, cabelo preto preso com franja de lado, batom vermelho, brinco dourado.
  */
 (function (raiz) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Alice IA">
   <defs>
     <radialGradient id="af-fundo" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></radialGradient>
-    <linearGradient id="af-cabelo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4226"/><stop offset="1" stop-color="#3f2414"/></linearGradient>
+    <linearGradient id="af-cabelo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b30"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
     <radialGradient id="af-pele" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#fde7d6"/><stop offset="1" stop-color="#f3c9ab"/></radialGradient>
   </defs>
   <circle cx="60" cy="60" r="58" fill="url(#af-fundo)"/>
@@ -20,10 +20,10 @@
   <path d="M35 52 q0 -28 25 -28 q25 0 25 28 q0 17 -8 29 q-8 13 -17 15 q-9 -2 -17 -15 q-8 -12 -8 -29z" fill="url(#af-pele)"/>
   <!-- franja varrida para o lado -->
   <path d="M33 54 q2 -32 29 -30 q22 2 26 24 q-12 -12 -32 -9 q-14 3 -23 15z" fill="url(#af-cabelo)"/>
-  <path d="M40 34 q14 -10 34 -6" stroke="#8b5a36" stroke-width="2" fill="none" opacity=".7"/>
+  <path d="M40 34 q14 -10 34 -6" stroke="#4a4a55" stroke-width="2" fill="none" opacity=".8"/>
   <!-- sobrancelhas -->
-  <path d="M38 50 q8 -5 16 -1" stroke="#3f2414" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-  <path d="M66 49 q8 -4 16 1" stroke="#3f2414" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M38 50 q8 -5 16 -1" stroke="#121214" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M66 49 q8 -4 16 1" stroke="#121214" stroke-width="2.6" fill="none" stroke-linecap="round"/>
   <!-- olhos grandes com sombra esfumada -->
   <ellipse cx="46" cy="59" rx="9" ry="6" fill="#8b6b7b" opacity=".35"/>
   <ellipse cx="74" cy="59" rx="9" ry="6" fill="#8b6b7b" opacity=".35"/>
