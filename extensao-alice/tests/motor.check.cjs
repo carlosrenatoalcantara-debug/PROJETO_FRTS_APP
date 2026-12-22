@@ -248,7 +248,11 @@ async function testeManual() {
   ok(motor.verificar(d, fl).length === 0, 'fora da lista não vira divergência repetida')
   // O operador clica "Manual" e manda preencher de novo.
   d.getElementById('solicitacao:j_idt210:0:inserirGerardorSolarManualmente').click()
+  const ordem = []
+  d.getElementById('pg').addEventListener('change', (e) => ordem.push(e.target.id.split(':').pop()))
   const r2 = await motor.preencher(d, fl, { esperar })
+  ok(ordem.indexOf('potKwpModuloSolarManual') === ordem.indexOf('modeloModuloSolarManual') + 1,
+    'em Manual, a potência vem logo depois do modelo (no portal a fase do micro só carrega depois dela)')
   const v = (s) => d.getElementById(`solicitacao:j_idt210:0:${s}`).value
   ok(v('fabricanteModuloSolarManual') === 'Marca Fictícia' && v('modeloModuloSolarManual') === 'MF-600' && v('potKwpModuloSolarManual') === '0,6' && v('qtdGer') === '10',
     'com a linha em Manual, digita fabricante, modelo, potência e quantidade')

@@ -341,6 +341,7 @@
     const abertas = new Set()
     const linhaFalhou = new Set()
     const foraDaLista = new Set()
+    const potFeita = new Set()
     for (const item of lista) {
       const t = item.tipo ?? null
       if (caixaDoTipo[t] && !abertas.has(t)) {
@@ -368,10 +369,19 @@
       else relatorio.falhas.push({ chave: item.chave, motivo: r, valor: item.valor })
       if (/fora_da_lista/.test(r)) foraDaLista.add(`${t}|${item.linha}|${item.campo}`)
       aoProgredir(item, r)
+      // Linha em Manual (o operador clicou): a potência unitária passa a ser digitada, logo depois do
+      // modelo — no portal real (22/12) a lista de fase do micro só carrega depois dela.
+      if (manual && /^modelo/.test(item.id)) {
+        const pot = calculados.find((c) => c.campo === item.campo && c.linha === item.linha && /^potKwp/.test(c.id))
+        const man = pot && campoManual(doc, pot.id, pot.linha)
+        if (man) {
+          const rp = await digitarTexto(man, pot.valor, { esperar }); potFeita.add(pot)
+          if (rp === 'ok') relatorio.feitos.push(pot.chave); else relatorio.falhas.push({ chave: pot.chave, motivo: rp, valor: pot.valor })
+        }
+      }
     }
-    // Linha já em Manual (o operador clicou): a potência unitária deixa de ser calculada e é digitada.
     for (const c of calculados) {
-      const man = /^potKwp/.test(c.id) ? campoManual(doc, c.id, c.linha) : null
+      const man = /^potKwp/.test(c.id) && !potFeita.has(c) ? campoManual(doc, c.id, c.linha) : null
       if (!man) continue
       const r = await digitarTexto(man, c.valor, { esperar })
       if (r === 'ok') relatorio.feitos.push(c.chave); else relatorio.falhas.push({ chave: c.chave, motivo: r, valor: c.valor })
