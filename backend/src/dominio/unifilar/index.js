@@ -57,6 +57,7 @@ const CAMPO_FICHA = {
   corrente_isc_max: 'Isc máx. de entrada', corrente_max_saida: 'corrente máx. de saída', modulos_max: 'módulos por otimizador',
 }
 
+const ROTULO_TOPOLOGIA = { micro: 'microinversor', string: 'string', otimizador: 'otimizador' }
 const NOME_EQUIPAMENTO = { modulo: 'módulo', inversor: 'inversor', otimizador: 'otimizador' }
 /** Tela de edição de cada equipamento; o otimizador se edita no catálogo geral. */
 const linkEdicao = (f) => (!f.equipamento_id ? null
@@ -351,16 +352,16 @@ function impedimentoDaComposicao(composicao) {
   if (composicao.motivo === MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO) {
     return {
       codigo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO,
-      motivo: 'Este projeto usa inversor com otimizadores. O sistema ainda não calcula nem '
-        + 'desenha essa topologia, e desenhá-la como string comum descreveria um sistema '
-        + 'diferente do projeto. Faça as strings e o unifilar no SolarEdge Designer.',
+      motivo: 'Este projeto usa inversor com otimizadores, mas não tem a composição por arranjo '
+        + '(projeto antigo). Abra a etapa Equipamentos, escolha o otimizador e salve: o unifilar '
+        + 'passa a ser calculado pela regra de string da ficha.',
       detalhe: null,
     }
   }
   return {
     codigo: MOTIVO_COMPOSICAO.TOPOLOGIA_MISTA_NAO_SUPORTADA,
-    motivo: 'O projeto tem arranjos de microinversor e de string no mesmo sistema. '
-      + 'O diagrama não representa as duas topologias no mesmo documento, e escolher '
+    motivo: `O projeto mistura topologias (${[...new Set(composicao.arranjos.map((a) => ROTULO_TOPOLOGIA[a.topologia] ?? a.topologia))].join(', ')}) no mesmo sistema. `
+      + 'O diagrama não representa topologias diferentes no mesmo documento, e escolher '
       + 'uma delas descreveria um sistema diferente do projeto.',
     detalhe: {
       topologias_por_arranjo: composicao.arranjos.map((a) => ({ arranjo_id: a.id, topologia: a.topologia })),

@@ -853,13 +853,15 @@ export default function EtapaMppt({ naComposicao = false } = {}) {
 
   // Otimizador (2026-12-21): o editor de strings aplicaria a regra errada — a
   // tensão da string é fixada pelo inversor, não pela soma dos Voc dos módulos.
+  // 2026-12-22: a Engenharia monta as strings sozinha pela regra da ficha.
   if (soOrcamento(preliminar.tipo)) {
     return (
       <section className={naComposicao ? 'py-4' : 'mx-auto max-w-5xl p-6'}>
         <h2 className="text-lg font-semibold text-slate-900">Projeto elétrico com otimizador</h2>
-        <p role="status" className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Ainda não disponível no sistema. O orçamento pode seguir; as strings e o
-          unifilar desta opção devem ser feitos no SolarEdge Designer.
+        <p role="status" className="mt-2 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          Não há strings para montar aqui: com otimizador, a tensão da string é fixada pelo
+          inversor. A Engenharia divide os módulos em strings pela regra da ficha do
+          fabricante (mínimo, máximo e potência por string) e mostra o resultado no unifilar.
         </p>
       </section>
     )

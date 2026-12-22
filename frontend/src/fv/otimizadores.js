@@ -2,7 +2,7 @@
  * otimizadores.js — otimizador de potência na composição (2026-12-21).
  *
  * Só ORÇAMENTO: diz quantos otimizadores a opção leva e se a PLACA cabe no
- * otimizador escolhido. Não monta strings — isso ainda é do SolarEdge Designer.
+ * otimizador escolhido. Não monta strings — isso é da Engenharia (fv-shared/engenharia/otimizadores).
  *
  * Ligação 1/1 = uma placa por otimizador; 2/1 = duas placas em série na mesma
  * entrada (a potência e a tensão dobram, a corrente não). Em série, o limite de
