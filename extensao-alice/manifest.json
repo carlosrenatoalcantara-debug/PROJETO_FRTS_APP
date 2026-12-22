@@ -11,7 +11,7 @@
   "background": { "service_worker": "src/background.js" },
   "content_scripts": [
     {
-      "matches": ["https://projeto-frts-app.vercel.app/fv/projetos/*"],
+      "matches": ["https://projeto-frts-app.vercel.app/*"],
       "js": ["src/avatar.js", "src/content-forte.js"],
       "run_at": "document_idle"
     },
