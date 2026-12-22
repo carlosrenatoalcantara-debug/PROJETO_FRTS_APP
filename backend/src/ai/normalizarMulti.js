@@ -26,6 +26,20 @@ export function frequenciaParaRede(frequencia, faixa) {
   if (r.status === 'ok') return 60
   return frequencia
 }
+/**
+ * Faixa de frequência lida no lugar da faixa de tensão (Kehua SPI-B X2, SolaX
+ * X3-ULT: "45~55Hz/55~65Hz" em `faixa_tensao_rede`). Texto com "Hz", ou só com
+ * números entre 40 e 70, é frequência: vai para `faixa_frequencia_hz` e sai da
+ * tensão. Exportada p/ check.
+ */
+export function separarFaixasDaRede(faixaTensao, faixaFrequencia) {
+  const t = faixaTensao === null || faixaTensao === undefined ? '' : String(faixaTensao).trim()
+  const nums = (t.match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.replace(',', '.')))
+  const ehFrequencia = t !== '' && (/hz/i.test(t) || (nums.length > 0 && nums.every((n) => n >= 40 && n <= 70)))
+  if (!ehFrequencia) return { faixaTensao, faixaFrequencia }
+  const vazia = faixaFrequencia === null || faixaFrequencia === undefined || faixaFrequencia === ''
+  return { faixaTensao: null, faixaFrequencia: vazia ? t : faixaFrequencia }
+}
 import { derivarTopologia, normalizarEntradasPorMppt, gruposDeMpptsDetalhe } from '../equipamentos/inversores/index.js'
 
 /**
@@ -46,12 +60,13 @@ export function mapearEspecificacoes(v = {}) {
   set('potencia_maxima_kw',    v.potencia_maxima_kw)
   set('potencia_aparente_kva', v.potencia_aparente_kva)
   set('tensao_ac',             v.tensao_ac_nominal ?? v.tensao_ac ?? v.tensao_ac_nominal_v)
-  set('faixa_tensao_rede',     v.faixa_tensao_rede)
+  const faixas = separarFaixasDaRede(v.faixa_tensao_rede, v.faixa_frequencia_hz)
+  set('faixa_tensao_rede',     faixas.faixaTensao)
   set('fases',                 v.fases ?? v.faseAC ?? v.fases_ac)
   set('tipo_conexao_rede',     v.tipo_conexao_rede)
   // 2026-12-20: ficha "50/60 Hz" lida como 50 — a rede brasileira é 60 Hz.
-  set('frequencia_hz',         frequenciaParaRede(v.frequencia_hz, v.faixa_frequencia_hz))
-  set('faixa_frequencia_hz',   v.faixa_frequencia_hz)
+  set('frequencia_hz',         frequenciaParaRede(v.frequencia_hz, faixas.faixaFrequencia))
+  set('faixa_frequencia_hz',   faixas.faixaFrequencia)
   set('corrente_ac_saida',     v.corrente_ac_saida ?? v.correnteACSaida ?? v.corrente_ac_saida_a)
   set('fator_potencia',        v.fator_potencia)
   set('thdi',                  v.thdi ?? v.thdi_pct)

@@ -16,7 +16,7 @@ import { lacunasDoEquipamento } from '@fortesolar/fv-shared/equipamentos/compara
 import {
   avaliarIscContraInversor, avaliarRedeDoInversor, avisosLimiteHerdado, limiteCurtoDoMppt, MOTIVOS_UNIFILAR,
 } from '../unifilar/integridade.js'
-import { frequenciaParaRede } from '../../ai/normalizarMulti.js'
+import { frequenciaParaRede, separarFaixasDaRede, mapearEspecificacoes } from '../../ai/normalizarMulti.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
@@ -110,6 +110,13 @@ ok(frequenciaParaRede(50, '45~55 / 55~65') === 60, '50 com faixa 55–65 → 60'
 ok(frequenciaParaRede(50) === 50, 'só 50 → mantém 50 (alerta no projeto)')
 ok(frequenciaParaRede(60) === 60, '60 → 60')
 ok(frequenciaParaRede(null) === null, 'null → null')
+const kx = mapearEspecificacoes({ frequencia_hz: 50, faixa_tensao_rede: '45~55Hz/55~65Hz' })
+ok(kx.faixa_tensao_rede === undefined && kx.faixa_frequencia_hz === '45~55Hz/55~65Hz' && kx.frequencia_hz === 60, 'Kehua: faixa em Hz no campo de tensão vai para frequência, e 60 Hz')
+const sx = mapearEspecificacoes({ frequencia_hz: 50, faixa_tensao_rede: '50 ± 5 Hz / 60 ± 5 Hz' })
+ok(sx.faixa_tensao_rede === undefined && sx.faixa_frequencia_hz === '50 ± 5 Hz / 60 ± 5 Hz', 'SolaX: "50 ± 5 Hz / 60 ± 5 Hz" sai da tensão')
+ok(separarFaixasDaRede('176-242', null).faixaTensao === '176-242', 'faixa de tensão real fica')
+ok(separarFaixasDaRede('55~65', '45~55/55~65 Hz').faixaFrequencia === '45~55/55~65 Hz', 'faixa de frequência já lida não é trocada')
+ok(separarFaixasDaRede(null, null).faixaTensao === null, 'vazio fica vazio')
 
 console.log(falhas === 0 ? '\nOK — auditoria do motor.' : `\n${falhas} falha(s).`)
 process.exit(falhas === 0 ? 0 : 1)
