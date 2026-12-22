@@ -58,8 +58,14 @@
   /** Tipo da linha de equipamento pelo id do portal (cada tipo tem a sua tabela de linhas). */
   const tipoLinha = (id) => (/MicroInversor/.test(id) ? 'micro' : /Inversor/.test(id) ? 'inversor' : /ModuloSolar|qtdGer/.test(id) ? 'modulo' : null)
 
+  /**
+   * Campos que o portal CALCULA depois do modelo (travados no portal real, 22/12/2026): potência
+   * unitária, quantidade e potência totais. Não se digita: só se confere na releitura.
+   */
+  const CALCULADO = /^(potKwpModulo(Solar|Inversor|MicroInversor)|qtdeModulo|potenciaModulo|qtdeInversor|potenciaInversor|qtdeMicroInversor|potenciaMicroInversor)$/
+
   function classificar(itens) {
-    const digitar = []; const portal = []; const preencher = []; const linhasExtras = []
+    const digitar = []; const portal = []; const preencher = []; const linhasExtras = []; const calculados = []
     // O id da linha tem prefixo dinâmico (j_idtNNN:0:): só a 1ª linha de cada tipo é alcançável com segurança.
     // Preenche a 1ª linha NOVA; as demais (outras novas e as do existente) o operador adiciona no portal.
     const primeira = {}
@@ -75,10 +81,11 @@
         continue
       }
       if (i.acao === 'portal') portal.push(i)
+      else if (CALCULADO.test(i.id)) calculados.push(i)
       else if (i.valor === null || i.valor === '') digitar.push(i)
       else preencher.push(i)
     }
-    return { preencher, digitar, portal, linhasExtras }
+    return { preencher, digitar, portal, linhasExtras, calculados }
   }
 
   const todos = (doc) => [...doc.querySelectorAll('input,select,textarea')]
@@ -117,6 +124,18 @@
     return true
   }
 
+  /**
+   * O portal aplica máscara (CPF "716.869.414-63", celular "(84) 994047722") e escreve número com
+   * ponto ou vírgula. Mesmo valor = mesmos dígitos (folha só com dígitos) ou mesmo número.
+   */
+  function mesmoValor(lido, esperado) {
+    const e = String(esperado ?? '').trim(); const l = String(lido ?? '').trim()
+    if (!e || !l) return false
+    if (/^\d+$/.test(e)) return l.replace(/\D/g, '') === e
+    const num = (s) => (/^-?\d+(?:[.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : NaN)
+    return !Number.isNaN(num(e)) && num(e) === num(l)
+  }
+
   /** "Sim"/"Não" (ou booleano) da folha → marcado? null = não sei (não mexe). */
   function simNao(valor) {
     if (valor === true || valor === false) return valor
@@ -135,7 +154,12 @@
     if (marcarRadioSeGrupo(doc, id, valor)) { await esperar(); return 'ok' }
     const el = achar(doc, id)
     if (!el) return 'ausente'
-    if (el.readOnly || el.disabled) return 'travado'
+    if (el.readOnly || el.disabled) {
+      // Travado mas já no estado pedido (ex.: tarifa branca desmarcada e travada em BT) não é falha.
+      if (el.type === 'checkbox') return simNao(valor) === el.checked ? 'ok' : 'travado'
+      const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
+      return mesmoValor(atual, valor) || norm(atual) === norm(valor) ? 'ok' : 'travado'
+    }
     if (el.type === 'checkbox') {
       const r = marcarCaixa(el, simNao(valor))
       if (r === 'ok') await esperar()
@@ -167,12 +191,43 @@
   }
 
   /**
+   * O portal repete fabricantes com o mesmo nome e listas de modelos diferentes (Kehua ×4, Deye ×2).
+   * Percorre cada entrada com o nome da folha (pelo ÍNDICE: às vezes o value é igual) até a lista de
+   * modelos ter o modelo da folha. Nenhuma tem: fica na 1ª e o modelo sai como "fora da lista".
+   */
+  async function escolherFabricante(doc, item, modeloItem, { esperar }) {
+    const el0 = achar(doc, item.id)
+    if (!el0) return 'ausente'
+    if (el0.disabled) return 'travado'
+    const alvo = opcaoPorTexto(el0, item.valor)
+    if (!alvo) return 'sem_opcao'
+    const nome = norm(alvo.text)
+    const indices = [...el0.options].map((o, i) => (norm(o.text) === nome ? i : -1)).filter((i) => i >= 0)
+    const idModelo = item.id.replace('fabricante', 'modelo')
+    for (const idx of indices) {
+      const el = achar(doc, item.id)
+      el.selectedIndex = idx; dispara(el, ['change'])
+      await esperar()
+      await esperarOpcoes(doc, idModelo, { esperar })
+      const m = achar(doc, idModelo)
+      if (!modeloItem || (m && opcaoPorTexto(m, modeloItem.valor))) return 'ok'
+    }
+    if (indices.length > 1) {
+      const el = achar(doc, item.id)
+      el.selectedIndex = indices[0]; dispara(el, ['change'])
+      await esperar(); await esperarOpcoes(doc, idModelo, { esperar })
+    }
+    return 'ok'
+  }
+
+  /**
    * Preenche. `esperar(ms)` é injetado (teste: instantâneo; portal: setTimeout).
    * Para na primeira falha estrutural de fabricante/modelo? Não: registra e segue; o operador vê o relatório.
    */
   async function preencher(doc, folha, { esperar = (ms = 1200) => new Promise((r) => setTimeout(r, ms)), aoProgredir = () => {} } = {}) {
-    const { preencher: lista, digitar, portal, linhasExtras } = classificar(itensDaFolha(folha))
+    const { preencher: lista, digitar, portal, linhasExtras, calculados } = classificar(itensDaFolha(folha))
     const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave),
+      calculados: calculados.map((i) => i.chave),
       linhasExtras: linhasExtras.map((x) => `${x.campo}: ${x.partes.join(' · ')}`) }
     // As linhas de inversor/micro só aparecem com "Possui Inversor"/"Possui Micro Inversor" marcado.
     const caixaDoTipo = { inversor: 'haveraInversor', micro: 'haveraMicroInversor' }
@@ -185,14 +240,13 @@
         if (!cx || cx.disabled) relatorio.falhas.push({ chave: caixaDoTipo[t], motivo: cx ? 'travado' : 'ausente', valor: 'Sim' })
         else if (!cx.checked) { marcarCaixa(cx, true); await esperar(); relatorio.feitos.push(caixaDoTipo[t]) }
       }
-      const r = await preencherUm(doc, item, { esperar })
+      const ehFab = /fabricante/.test(item.id)
+      const modeloItem = ehFab ? lista.find((x) => x.campo === item.campo && x.id === item.id.replace('fabricante', 'modelo')) : null
+      let r = ehFab ? await escolherFabricante(doc, item, modeloItem, { esperar }) : await preencherUm(doc, item, { esperar })
+      if (ehFab && r === 'sem_opcao') r = 'fabricante_fora_da_lista'
+      if (/modelo/.test(item.id) && r === 'sem_opcao') r = 'modelo_fora_da_lista'
       if (r === 'ok') relatorio.feitos.push(item.chave)
       else relatorio.falhas.push({ chave: item.chave, motivo: r, valor: item.valor })
-      // Fabricante muda a lista de modelos: esperar o ajax antes do próximo.
-      if (/fabricante/.test(item.id) && r === 'ok') {
-        const modelo = item.id.replace('fabricante', 'modelo')
-        await esperarOpcoes(doc, modelo, { esperar })
-      }
       aoProgredir(item, r)
     }
     return relatorio
@@ -200,9 +254,9 @@
 
   /** Lê de volta e compara com a folha (o portal às vezes devolve valor diferente do digitado). */
   function verificar(doc, folha) {
-    const { preencher: lista } = classificar(itensDaFolha(folha))
+    const { preencher: digitados, calculados } = classificar(itensDaFolha(folha))
     const divergencias = []
-    for (const i of lista) {
+    for (const i of [...digitados, ...calculados]) {
       const el = achar(doc, i.id)
       if (!el) continue
       if (el.type === 'checkbox') {
@@ -212,6 +266,7 @@
       }
       const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
       if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
+      if (mesmoValor(atual, i.valor)) continue
       if (norm(atual) !== norm(i.valor) && !(/^\d+\./.test(String(i.valor)) && norm(atual).startsWith(norm(i.valor).slice(0, 2)))) {
         divergencias.push({ chave: i.chave, esperado: i.valor, lido: atual })
       }

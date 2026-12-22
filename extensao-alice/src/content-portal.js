@@ -33,10 +33,11 @@
     const div = M.verificar(document, d.folha)
     msg('Pronto. Confira e clique você mesmo em Validar Dados.')
     rel.innerHTML = lista('Faltou preencher (digite)', r.digitar.map(esc))
-      + lista('Não consegui', r.falhas.map((f) => `${esc(f.chave)} (${esc(f.motivo)}): ${esc(f.valor)}`))
+      + lista('Fora da lista do portal: use o botão "Manual" da linha (decisão sua)', r.falhas.filter((f) => /fora_da_lista/.test(f.motivo)).map((f) => `${esc(f.chave)}: ${esc(f.valor)}`))
+      + lista('Não consegui', r.falhas.filter((f) => !/fora_da_lista/.test(f.motivo)).map((f) => `${esc(f.chave)} (${esc(f.motivo)}): ${esc(f.valor)}`))
       + lista('O portal mostra diferente do esperado', div.map((x) => `${esc(x.chave)}: esperado ${esc(x.esperado)}, portal ${esc(x.lido)}`))
       + lista('Linhas para adicionar no portal (botão de nova linha)', (r.linhasExtras ?? []).map(esc))
       + lista('Sistema existente', M.existentes(d.folha).map((x) => `<b style="color:${x.situacao === 'desinstalado' ? '#b91c1c' : x.situacao === 'mantido' ? '#047857' : '#b45309'}">${esc(x.rotulo)}</b> ${esc(x.descricao)}`))
-      + `<p style="margin:6px 0 0;color:#6b7280">${r.feitos.length} campos preenchidos. O portal traz sozinho: ${r.portal.length} campos.</p>`
+      + `<p style="margin:6px 0 0;color:#6b7280">${r.feitos.length} campos preenchidos. O portal traz sozinho: ${r.portal.length} campos; calcula ${(r.calculados ?? []).length} (conferidos acima).</p>`
   }
 })()

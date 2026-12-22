@@ -98,6 +98,57 @@ async function testeMicro() {
     'string + micro: a mesma proteção vai para os dois tipos')
 }
 
+/** Achados do portal real (22/12/2026): máscara, campos calculados, caixa travada, fabricante repetido. */
+async function testeReal() {
+  const dr = new JSDOM(`<body><form id="solicitacao">
+<input id="solicitacao:cadNacional"><input id="solicitacao:celular">
+<input type="checkbox" id="solicitacao:tarifaBranca" disabled>
+<input type="checkbox" id="solicitacao:haveraMicroInversor" checked>
+<select id="solicitacao:j_idt300:0:fabricanteModuloMicroInversor"><option value="">Nada Selecionado</option><option value="D">DEYE</option><option value="X">OUTRA</option><option value="D">DEYE</option></select>
+<select id="solicitacao:j_idt300:0:modeloModuloMicroInversor"><option value="">Nada Selecionado</option></select>
+<input id="solicitacao:j_idt300:0:potKwpModuloMicroInversor" readonly>
+<input id="solicitacao:qtdeMicroInversor" readonly></form></body>`)
+  const d = dr.window.document
+  // Duas entradas "DEYE" com o mesmo value: só a 2ª (pelo índice) tem o modelo.
+  d.getElementById('solicitacao:j_idt300:0:fabricanteModuloMicroInversor').addEventListener('change', (e) => {
+    const idx = e.target.selectedIndex
+    setTimeout(() => {
+      const m = d.getElementById('solicitacao:j_idt300:0:modeloModuloMicroInversor')
+      m.innerHTML = '<option value="">Nada Selecionado</option>' + (idx === 3 ? '<option value="a">SUN-M225G4-EU-Q0</option>' : '<option value="b">SUN600G3-US-220</option>')
+      m.addEventListener('change', () => { d.getElementById('solicitacao:j_idt300:0:potKwpModuloMicroInversor').value = '2.25'; d.getElementById('solicitacao:qtdeMicroInversor').value = '5' })
+    }, 10)
+  })
+  const fr = { blocos: [{ chave: 'x', campos: [
+    c('documento', 'Doc', '11144477735', 'conferir', { portal_id: 'cadNacional' }),
+    c('celular', 'Cel', '84999990000', 'conferir', { portal_id: 'celular' }),
+    c('tarifa_branca', 'TB', 'Não', 'conferir', { portal_id: 'tarifaBranca' }),
+    c('micro_1', 'Micro', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloMicroInversor', valor: 'Deye' },
+      { rotulo: 'modelo', portal_id: 'modeloModuloMicroInversor', valor: 'SUN-M225G4-EU-Q0' },
+      { rotulo: 'potência unitária (kW)', portal_id: 'potKwpModuloMicroInversor', valor: '2,25' } ] }),
+    c('micro_qtd', 'Qtd', '5', 'conferir', { portal_id: 'qtdeMicroInversor' }) ] }] }
+  const k = motor.classificar(motor.itensDaFolha(fr))
+  ok(k.calculados.map((i) => i.id).join() === 'potKwpModuloMicroInversor,qtdeMicroInversor', 'potência unitária e totais vão para "calculados" (não se digita)')
+  const rr = await motor.preencher(d, fr, { esperar: (ms = 30) => new Promise((r) => setTimeout(r, Math.min(ms, 30))) })
+  const fab = d.getElementById('solicitacao:j_idt300:0:fabricanteModuloMicroInversor')
+  ok(fab.selectedIndex === 3 && d.getElementById('solicitacao:j_idt300:0:modeloModuloMicroInversor').selectedOptions[0].text === 'SUN-M225G4-EU-Q0',
+    'fabricante repetido (mesmo value): percorre pelo índice até a lista ter o modelo')
+  ok(rr.falhas.length === 0, 'tarifa branca travada e já desmarcada não é falha; calculados não são falha')
+  // Portal mascara o que foi digitado.
+  d.getElementById('solicitacao:cadNacional').value = '111.444.777-35'
+  d.getElementById('solicitacao:celular').value = '(84) 999990000'
+  ok(motor.verificar(d, fr).length === 0, 'releitura: máscara de CPF/celular e "2.25" × "2,25" não são divergência')
+  d.getElementById('solicitacao:qtdeMicroInversor').value = '4'
+  ok(motor.verificar(d, fr).some((x) => x.chave === 'micro_qtd' && x.lido === '4'), 'releitura confere o que o portal calculou (quantidade diferente aparece)')
+  // Modelo que nenhuma entrada tem: fora da lista (operador decide o Manual).
+  const fora = JSON.parse(JSON.stringify(fr)); fora.blocos[0].campos[3].partes[1].valor = 'NAO-EXISTE-1'
+  const rf = await motor.preencher(d, fora, { esperar: (ms = 30) => new Promise((r) => setTimeout(r, Math.min(ms, 30))) })
+  ok(rf.falhas.some((f) => f.chave === 'micro_1.modelo' && f.motivo === 'modelo_fora_da_lista'), 'modelo em nenhuma entrada: "modelo_fora_da_lista"')
+  const fora2 = JSON.parse(JSON.stringify(fr)); fora2.blocos[0].campos[3].partes[0].valor = 'Ronma Solar'
+  const rf2 = await motor.preencher(d, fora2, { esperar: () => Promise.resolve() })
+  ok(rf2.falhas.some((f) => f.chave === 'micro_1.fabricante' && f.motivo === 'fabricante_fora_da_lista'), 'fabricante ausente: "fabricante_fora_da_lista"')
+}
+
 const itens = motor.itensDaFolha(folha)
 ok(itens.some((i) => i.chave === 'inversor_1.modelo' && i.id === 'modeloModuloInversor' && i.escopo === 'linha'), 'itens: partes da linha de equipamento viram itens com o id do portal')
 const cl = motor.classificar(itens)
@@ -157,7 +208,7 @@ rel.then((r) => {
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   return testeMicro()
-}).then(() => {
+}).then(testeReal).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })
