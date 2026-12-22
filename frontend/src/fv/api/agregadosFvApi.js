@@ -33,6 +33,7 @@ async function enviar(url, init, contexto) {
     erro.codigo = corpo?.codigo ?? null
     erro.erros = corpo?.erros ?? null
     erro.pendencias = corpo?.pendencias ?? null
+    erro.conflitos = corpo?.conflitos ?? null
     throw erro
   }
   return corpo
@@ -64,6 +65,18 @@ export function listarProjetos() {
 export function salvarEtapaProjeto(projetoId, etapa, dados) {
   return enviar(`${base(projetoId)}/etapa`,
     { method: 'PUT', body: json({ etapa, dados }) }, `salvarEtapa:${etapa}`)
+}
+
+/**
+ * Conta de energia DESTE projeto (2026-12-22) — `POST /api/projetos-fv/:id/conta`.
+ *
+ * `dados` é o corpo de `/api/fatura/extrair` (a mesma leitura de Clientes).
+ * `conflitos`: 'perguntar' (padrão: 409 CONTA_CONFLITO com `erro.conflitos`,
+ * nada gravado), 'manter' (só o vazio) ou 'substituir' (confirmado).
+ */
+export function anexarContaProjeto(projetoId, { dados, arquivo_nome = null, conflitos = 'perguntar' }) {
+  return enviar(`${base(projetoId)}/conta`,
+    { method: 'POST', body: json({ dados, arquivo_nome, conflitos }) }, 'anexarConta')
 }
 
 /**

@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MotivoSolicitacao from '../../componentes/MotivoSolicitacao'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import { resolverTensaoRede, ROTULO_ORIGEM_TENSAO } from '../../../utils/tensaoRede'
+import { lerDadosDaConta, MIMETYPES_CONTA } from '../../../services/contasClienteApi'
 
 /**
  * EtapaProjeto — identificação + DADOS TÉCNICOS do projeto — FV-UX-018.
@@ -22,6 +23,11 @@ import { resolverTensaoRede, ROTULO_ORIGEM_TENSAO } from '../../../utils/tensaoR
  *   `localizacao` → localizacao.estado (a UF)        — SUBSTITUI o subdocumento
  *
  * Nenhum campo novo, nenhum agregado novo, nenhuma rota nova.
+ *
+ * 2026-12-22 — "Ler conta de energia deste projeto", ao lado da UC: a mesma
+ * leitura de Clientes (`/api/fatura/extrair`) gravada pelo `POST /:id/conta` no
+ * próprio projeto. Valor já gravado e diferente nunca é trocado sem o operador
+ * escolher (409 CONTA_CONFLITO → Substituir / Manter / Cancelar).
  *
  * ── Substituição vs. merge ───────────────────────────────────────────────────
  * O handler de `fatura` grava por dot-notation, campo a campo. O de
@@ -121,6 +127,11 @@ export default function EtapaProjeto() {
   const [salvando, setSalvando] = useState(false)
   const [erroSalvar, setErroSalvar] = useState(null)
   const [salvo, setSalvo] = useState(false)
+  // Conta de energia DESTE projeto (2026-12-22): mesma leitura de Clientes.
+  const arquivoConta = useRef(null)
+  const [lendoConta, setLendoConta] = useState(false)
+  const [conta, setConta] = useState(null)        // { dados, nome, conflitos } aguardando decisão
+  const [msgConta, setMsgConta] = useState(null)  // { tipo: 'ok'|'erro', texto, avisos? }
 
   // O operador mexeu na tensão (inclusive apagou)? Então a derivação não volta.
   const [tensaoTocada, setTensaoTocada] = useState(false)
@@ -177,6 +188,57 @@ export default function EtapaProjeto() {
       setErroSalvar(e.codigo ? `${e.message} (${e.codigo})` : e.message)
     } finally {
       setSalvando(false)
+    }
+  }
+
+  async function gravarConta(dados, nome, conflitos) {
+    const r = await acoes.anexarConta({ dados, arquivo_nome: nome, conflitos })
+    setConta(null)
+    setRascunho(null)
+    const n = r?.aplicados?.length ?? 0
+    const mantidos = r?.mantidos?.length ?? 0
+    setMsgConta({
+      tipo: 'ok',
+      texto: n === 0 ? 'Conta lida: nada novo para preencher.'
+        : `Conta lida: ${n} campo(s) preenchido(s) neste projeto.${mantidos ? ` ${mantidos} mantido(s) como estavam.` : ''}`,
+      avisos: r?.avisos ?? [],
+    })
+  }
+
+  async function lerConta(arquivo) {
+    if (!arquivo) return
+    setMsgConta(null); setConta(null)
+    if (!MIMETYPES_CONTA.includes(arquivo.type)) {
+      setMsgConta({ tipo: 'erro', texto: 'Envie a conta em PDF ou imagem (JPG, PNG, WEBP).' })
+      return
+    }
+    setLendoConta(true)
+    try {
+      const lida = await lerDadosDaConta(arquivo)
+      const dados = lida?.dados ?? lida ?? {}
+      try {
+        await gravarConta(dados, arquivo.name, 'perguntar')
+      } catch (e) {
+        if (e.codigo !== 'CONTA_CONFLITO') throw e
+        // Valores diferentes dos já gravados: nada foi gravado, o operador decide.
+        setConta({ dados, nome: arquivo.name, conflitos: e.conflitos ?? [] })
+      }
+    } catch (e) {
+      setMsgConta({ tipo: 'erro', texto: `Não foi possível ler a conta: ${e.codigo ? `${e.message} (${e.codigo})` : e.message}` })
+    } finally {
+      setLendoConta(false)
+    }
+  }
+
+  async function decidirConta(modo) {
+    if (!conta) return
+    setLendoConta(true)
+    try {
+      await gravarConta(conta.dados, conta.nome, modo)
+    } catch (e) {
+      setMsgConta({ tipo: 'erro', texto: e.codigo ? `${e.message} (${e.codigo})` : e.message })
+    } finally {
+      setLendoConta(false)
     }
   }
 
@@ -242,6 +304,11 @@ export default function EtapaProjeto() {
           ))}
         </dl>
       <form onSubmit={salvar} className="border-t border-slate-200 p-4">
+        <input
+          ref={arquivoConta} type="file" accept={MIMETYPES_CONTA.join(',')} className="hidden"
+          aria-label="Conta de energia deste projeto" data-testid="arquivo-conta"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; lerConta(f) }}
+        />
         <h3 className="text-sm font-semibold text-slate-900">Local da instalação e dados técnicos</h3>
         <p className="mt-1 text-xs text-slate-500">
           Campo em branco significa não informado — nenhum valor é assumido.
@@ -272,6 +339,21 @@ export default function EtapaProjeto() {
                   className="mt-1 w-full rounded border border-slate-300 px-2 py-1"
                 />
               )}
+              {campo.chave === 'numero_cliente' && (
+                <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    disabled={lendoConta || alterados.length > 0 || Boolean(conta)}
+                    onClick={(e) => { e.preventDefault(); arquivoConta.current?.click() }}
+                    className="rounded border border-orange-300 px-2 py-0.5 font-medium text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
+                  >
+                    {lendoConta ? 'Lendo a conta…' : 'Ler conta de energia deste projeto'}
+                  </button>
+                  {alterados.length > 0 && !lendoConta && (
+                    <span className="text-slate-500">Salve ou descarte as alterações antes de ler a conta.</span>
+                  )}
+                </span>
+              )}
               {campo.ajuda && (
                 <span className="mt-1 block text-xs text-slate-500">{campo.ajuda}</span>
               )}
@@ -299,6 +381,42 @@ export default function EtapaProjeto() {
             </label>
           ))}
         </div>
+
+        {conta && (
+          <div role="alertdialog" aria-label="Conta diverge do projeto" className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs">
+            <p className="font-medium text-amber-900">
+              A conta traz valores diferentes dos que este projeto já tem. Nada foi gravado ainda.
+            </p>
+            <ul className="mt-2 space-y-1">
+              {conta.conflitos.map((c) => (
+                <li key={c.campo} className="text-slate-800">
+                  <strong>{c.rotulo}</strong>: no projeto “{Array.isArray(c.atual) ? `${c.atual.length} meses` : String(c.atual)}”
+                  {' → '}na conta “{Array.isArray(c.lido) ? `${c.lido.length} meses` : String(c.lido)}”
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={lendoConta} onClick={() => decidirConta('substituir')}
+                className="rounded bg-amber-700 px-2 py-1 font-medium text-white hover:bg-amber-800 disabled:bg-slate-400">
+                Substituir pelos da conta
+              </button>
+              <button type="button" disabled={lendoConta} onClick={() => decidirConta('manter')}
+                className="rounded border border-slate-300 bg-white px-2 py-1 text-slate-700 hover:bg-slate-50">
+                Manter os do projeto (preencher só o vazio)
+              </button>
+              <button type="button" disabled={lendoConta} onClick={() => setConta(null)}
+                className="rounded px-2 py-1 text-slate-600 underline">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+        {msgConta && (
+          <div role={msgConta.tipo === 'erro' ? 'alert' : 'status'} className={`mt-3 text-xs ${msgConta.tipo === 'erro' ? 'text-red-600' : 'text-emerald-700'}`}>
+            {msgConta.texto}
+            {(msgConta.avisos ?? []).map((a) => <span key={a} className="block text-amber-700">{a}</span>)}
+          </div>
+        )}
 
         {distribuidoraRaiz && (
           <p className="mt-3 text-xs text-amber-700">

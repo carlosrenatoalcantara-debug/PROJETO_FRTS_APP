@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
-import { buscarProjeto, salvarEtapaProjeto } from '../api/agregadosFvApi'
+import { buscarProjeto, salvarEtapaProjeto, anexarContaProjeto } from '../api/agregadosFvApi'
 
 /**
  * ProjetoProvider — raiz da nova UX FV — FV-UX-010.
@@ -58,14 +58,22 @@ export function ProjetoProvider({ projetoId, children }) {
     return resposta
   }, [projetoId, recarregar])
 
+  /** Conta de energia do projeto: grava e relê (mesma regra de `salvarEtapa`). */
+  const anexarConta = useCallback(async (corpo) => {
+    if (!projetoId) throw new Error('anexarConta: projeto ausente')
+    const resposta = await anexarContaProjeto(projetoId, corpo)
+    await recarregar()
+    return resposta
+  }, [projetoId, recarregar])
+
   const valor = useMemo(() => ({
     projetoId,
     projeto,
     carregando,
     erro,
     recarregar,
-    acoes: { salvarEtapa },
-  }), [projetoId, projeto, carregando, erro, recarregar, salvarEtapa])
+    acoes: { salvarEtapa, anexarConta },
+  }), [projetoId, projeto, carregando, erro, recarregar, salvarEtapa, anexarConta])
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }
