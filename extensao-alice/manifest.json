@@ -12,12 +12,12 @@
   "content_scripts": [
     {
       "matches": ["https://projeto-frts-app.vercel.app/fv/projetos/*"],
-      "js": ["src/content-forte.js"],
+      "js": ["src/avatar.js", "src/content-forte.js"],
       "run_at": "document_idle"
     },
     {
       "matches": ["https://gdneoenergiacosern.neoenergia.com/*"],
-      "js": ["src/motor.js", "src/pasta.js", "src/content-portal.js"],
+      "js": ["src/avatar.js", "src/motor.js", "src/pasta.js", "src/content-portal.js"],
       "run_at": "document_idle"
     }
   ]

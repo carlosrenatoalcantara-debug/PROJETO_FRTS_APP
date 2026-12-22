@@ -10,7 +10,8 @@
   p.id = 'alice-painel'
   p.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;width:300px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;font:12px system-ui;color:#1f2937;box-shadow:0 4px 16px rgba(0,0,0,.18)'
   const BTN = 'padding:6px 10px;border:0;border-radius:6px;background:#0f172a;color:#fff;cursor:pointer;margin:0 4px 4px 0'
-  p.innerHTML = `<b>Alice</b><div id="alice-msg" style="margin:6px 0"></div><button id="alice-ir" style="${BTN}">Preencher Passo 1</button>`
+  const foto = globalThis.AliceAvatar?.img(36) ?? ''
+  p.innerHTML = `<div style="display:flex;align-items:center;gap:8px">${foto}<b style="font-size:14px">Alice IA</b></div><div id="alice-msg" style="margin:6px 0"></div><button id="alice-ir" style="${BTN}">Preencher Passo 1</button>`
     + `<button id="alice-salvar" style="${BTN};background:#047857">Salvar documentos na pasta</button><div id="alice-rel"></div>`
   document.body.appendChild(p)
   const msg = (t) => { p.querySelector('#alice-msg').textContent = t }
