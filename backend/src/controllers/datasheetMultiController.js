@@ -15,6 +15,7 @@ import { compactarPdf, pdfComoImagem } from '../ai/compactarPdf.js'
 import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import { estadoDaLeitura, mensagemDoEstado, ESTADO_LEITURA } from '../dominio/leitura/estadoLeitura.js'
 import { dicasParaLeitura } from '../services/leitorAprendizado.js'
+import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 /**
  * PDF → variantes extraídas, pelo pipeline único (texto do PDF → OCR local se
@@ -104,6 +105,12 @@ export async function extrairDatasheetMulti(req, res) {
     console.log('[extrair-multi] breakers=%s', JSON.stringify(health.map(h => ({ p: h.provider, status: h.status, breaker: h.estadoBreaker, ultimoErro: h.ultimoErro }))))
     console.log('[extrair-multi] specs0_keys=%s qualidade0=%s', JSON.stringify(Object.keys(specs0)), JSON.stringify(r.itens?.[0]?.qualidade?.score ?? null))
     console.log('═════════════════════════════════════════════')
+
+    // PDF lido com dado elétrico vai para a fila do OneDrive (casado depois pelo modelo).
+    if (r.ok && (r.itens ?? []).some((i) => temDadoEletrico(i?.especificacoes))) {
+      await guardarPdfEnviado({ buffer: req.file.buffer, nome: req.file.originalname ?? null, tipo: tipoEsperado,
+        fabricante: r.itens[0]?.fabricante ?? null, modelos: r.itens.map((i) => i?.modelo) })
+    }
 
     res.json({
       ok: r.ok,

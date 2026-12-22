@@ -142,6 +142,10 @@ const EquipamentoSchema = new mongoose.Schema(
     // Ficha do fabricante em TEXTO (ficha_fabricante/v1): leitura do datasheet
     // com fonte, data e versões. O PDF não é guardado. Fonte primária do AE.
     ficha_fabricante: { type: mongoose.Schema.Types.Mixed, default: null },
+    // PDF original da ficha, guardado no OneDrive (2026-12-22): { caminho (a partir
+    // da pasta OneDrive), sha256, tamanho_bytes, origem: 'enviado'|'link', url, salvo_em }.
+    // Quem grava é o programa diário deste escritório (salvar-fichas.mjs), não o servidor.
+    ficha_pdf: { type: mongoose.Schema.Types.Mixed, default: null },
     // Flag de uso seguro em projeto (orçamento) — calculada por regras de campos
     utilizavel_em_projeto: { type: Boolean, default: true },
     bloqueio_engenharia:   { type: [String], default: [] },

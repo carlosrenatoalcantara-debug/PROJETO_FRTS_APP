@@ -12,6 +12,7 @@ import {
 } from '../services/safiraService.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 import { unificar, listarOrfaos, religar } from '../services/safiraUnificar.js'
+import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 const router = Router()
 const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409 }
@@ -83,6 +84,9 @@ router.post('/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) =
       return res.status(400).json({ ok: false, codigo: 'NAO_PDF', erro: 'Envie a ficha em PDF.' })
     }
     const r = await propostasPorFicha({ buffer: req.file?.buffer, arquivo: req.file?.originalname ?? null, tipo: req.body?.tipo || 'inversor', soProjetos: req.body?.so_projetos === 'true' })
+    // O PDF original vai para a fila do OneDrive (o servidor não o guarda no cadastro).
+    await guardarPdfEnviado({ buffer: req.file?.buffer, nome: req.file?.originalname ?? null, tipo: req.body?.tipo || 'inversor',
+      modelos: (r.propostas ?? []).flatMap((p) => [p.modelo, p.fonte?.modelo_ficha, ...(p.variantes ?? [])]) })
     res.status(201).json({ ok: true, ...r })
   } catch (err) { falha(res, err) }
 })

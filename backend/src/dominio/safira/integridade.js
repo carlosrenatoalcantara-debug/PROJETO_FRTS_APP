@@ -71,8 +71,8 @@ function mesmo(a, b) {
 }
 
 /** Campos fora de `especificacoes` que também passam para o que fica, se lhe faltarem. */
-const CAMPOS_RAIZ = ['datasheet_url', 'garantia_produto', 'garantia_performance', 'ficha_fabricante', 'datasheet_original']
-const vazioRaiz = (k, v) => (k === 'datasheet_original' ? !v?.hash : k.startsWith('garantia_') ? !(Number(v?.value) > 0)
+const CAMPOS_RAIZ = ['datasheet_url', 'garantia_produto', 'garantia_performance', 'ficha_fabricante', 'datasheet_original', 'ficha_pdf']
+const vazioRaiz = (k, v) => (k === 'datasheet_original' ? !v?.hash : k === 'ficha_pdf' ? !v?.caminho : k.startsWith('garantia_') ? !(Number(v?.value) > 0)
   : k === 'ficha_fabricante' ? !v?.formato : !presente(v))
 
 /**

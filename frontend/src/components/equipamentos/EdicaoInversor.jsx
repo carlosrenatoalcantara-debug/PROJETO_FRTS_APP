@@ -4,6 +4,7 @@ import Card from '../ui/Card'
 import Button from '../ui/Button'
 import CamposAgrupados from './CamposAgrupados'
 import PainelFichaFabricante from './PainelFichaFabricante'
+import PdfNoOneDrive from './PdfNoOneDrive'
 import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos, errosDeCampos, STATUS } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { ehMicroinversor } from '@fortesolar/fv-shared/inversores/dicionario'
@@ -96,6 +97,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
               }} />
           )}
           {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
+          <PdfNoOneDrive fichaPdf={inversor?.ficha_pdf} />
           {inversor?.ficha_fabricante?.formato && (
             <p className="text-xs text-slate-500">
               Ficha do fabricante guardada{inversor.ficha_fabricante.fonte?.data_documento ? ` (${inversor.ficha_fabricante.fonte.data_documento})` : ''}:{' '}

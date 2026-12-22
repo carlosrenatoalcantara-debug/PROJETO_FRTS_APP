@@ -5,6 +5,7 @@ import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
 import BuscaWebFicha from './BuscaWebFicha'
 import PainelFichaFabricante from './PainelFichaFabricante'
+import PdfNoOneDrive from './PdfNoOneDrive'
 import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { cadastrosDaLeitura, motivoDaFalha } from '../../utils/leituraFicha'
@@ -433,6 +434,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
                   setAvisoFicha(`${r.aplicados} campo(s) da ficha aplicados${meta.ficha ? ' e a ficha em texto será guardada' : ''}. Confira e clique em Salvar.`)
                 }} />
               {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
+              <PdfNoOneDrive fichaPdf={modulo?.ficha_pdf} />
             </div>
           )}
 
