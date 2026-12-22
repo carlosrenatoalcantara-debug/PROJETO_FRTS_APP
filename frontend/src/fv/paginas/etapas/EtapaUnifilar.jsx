@@ -45,6 +45,13 @@ const ESPECIFICACOES_MICRO = ESPECIFICACOES
       ? [['voc_max_v', 'Voc máx. (por entrada)', 'V'], ['isc_entrada_max_a', 'Icc por entrada', 'A']]
       : [e])
 
+/** Com otimizador (2026-12-22): sem MPPT a declarar; a tensão da string é a do inversor. */
+const ESPECIFICACOES_OTIMIZADOR = ESPECIFICACOES.map((e) => ({
+  num_mppts: ['num_otimizadores', 'Otimizadores', ''],
+  voc_max_v: ['tensao_string_v', 'Tensão da string', 'V'],
+  isc_total_a: ['corrente_string_a', 'Corrente da string', 'A'],
+}[e[0]] ?? e))
+
 /**
  * Distância CA (m) inversor/junção → quadro (2026-12-15). Grava no projeto e o
  * servidor recalcula a queda CA (e, se passar de 3 %, o cabo). Vazio apaga.
@@ -111,6 +118,7 @@ export default function EtapaUnifilar() {
   // FV-DOM-031C: o servidor DECLARA a topologia em `especificacoes.topologia`.
   // A tela não a deduz — só a lê para escolher o texto certo.
   const topologiaMicro = especificacoes?.topologia === 'micro'
+  const topologiaOtimizador = especificacoes?.topologia === 'otimizador'
   const { liberadaPara, motivoDe } = useContrato()
   const liberada = liberadaPara('engenharia')
   const motivo = motivoDe('engenharia')
@@ -209,7 +217,7 @@ export default function EtapaUnifilar() {
                 cai em valores padrão; o de microinversores não assume nada e
                 deixa o campo em branco. Dizer "usou valores padrão" num projeto
                 micro seria descrever um comportamento que não aconteceu. */}
-            {topologiaMicro
+            {topologiaMicro || topologiaOtimizador
               ? 'O motor deixou estes campos em branco — nenhum valor foi assumido. Preencha-os antes de usar o diagrama para homologação.'
               : 'O motor usou valores padrão para desenhar. Os itens abaixo NÃO descrevem este projeto — preencha-os antes de usar o diagrama para homologação.'}
           </p>
@@ -232,7 +240,7 @@ export default function EtapaUnifilar() {
       {/* ── Especificações (números do servidor, sem recálculo) ─────────────── */}
       {!mostrandoSnapshot && especificacoes && (
         <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 sm:grid-cols-4">
-          {(topologiaMicro ? ESPECIFICACOES_MICRO : ESPECIFICACOES).map(([chave, rotulo, unidade]) => (
+          {(topologiaMicro ? ESPECIFICACOES_MICRO : topologiaOtimizador ? ESPECIFICACOES_OTIMIZADOR : ESPECIFICACOES).map(([chave, rotulo, unidade]) => (
             <div key={chave} className="bg-white p-3">
               <p className="text-xs text-slate-500">{rotulo}</p>
               <p className="text-sm font-semibold text-slate-900">

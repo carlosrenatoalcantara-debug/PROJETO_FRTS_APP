@@ -126,6 +126,23 @@ describe('FV-UX-016 · Unifilar na nova UX — sem defaults silenciosos', () => 
     }
   })
 
+  it('com otimizador: otimizadores, tensão e corrente da string no lugar de MPPT e Voc', async () => {
+    gerarUnifilarMock.mockResolvedValue({
+      ...RESPOSTA_PROJETO_REAL,
+      especificacoes: {
+        ...RESPOSTA_PROJETO_REAL.especificacoes, topologia: 'otimizador',
+        num_mppts: undefined, voc_max_v: undefined, isc_total_a: undefined,
+        num_otimizadores: 28, tensao_string_v: 750, corrente_string_a: 22.5,
+      },
+    })
+    montar()
+    await screen.findByText('14.3 kWp')
+    expect(screen.getByText('Otimizadores')).toBeTruthy()
+    expect(screen.getByText('750 V')).toBeTruthy()
+    expect(screen.getByText('22.5 A')).toBeTruthy()
+    expect(screen.queryByText('MPPTs')).toBeNull()
+  })
+
   it('mostra as lacunas declaradas pelo servidor em vez de escondê-las', async () => {
     gerarUnifilarMock.mockResolvedValue({
       ...RESPOSTA_PROJETO_REAL,
