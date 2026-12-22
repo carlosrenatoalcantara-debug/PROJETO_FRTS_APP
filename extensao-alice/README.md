@@ -6,6 +6,13 @@ Preenche o **Passo 1** do formulário de acesso (GD) no portal da concessionári
 **Preencher Passo 1** digita o que a folha tem, deixa o que o portal traz sozinho (endereço, classe, carga,
 coordenadas…), e mostra o que faltou, o que não conseguiu e o que o portal mostra diferente.
 
+**Documentos do Passo 4 (22/12/2026):** no Passo 4 (Download), o botão *Salvar documentos na pasta* baixa os
+PDFs do portal e grava em `<pasta escolhida>\<ano do protocolo>\<TITULAR> - <conta contrato>\Cosern\Cosern - <protocolo>\`,
+com o nome que a Cosern dá (`mem_`, `form_`, `DUB_`, `DadosGeradoraSolarFotovoltaica_`). Na primeira vez o
+operador escolhe a pasta `OneDrive › Forte Solar › 3 - Projetos`; depois o navegador só pede "Permitir". Pasta de
+cliente que já existe com a conta contrato no nome é reusada; arquivo existente nunca é sobrescrito. Só Chrome/Edge
+(o navegador embutido do app Claude não tem gravação em pasta).
+
 **Equipamentos (Fase 2, 22/12/2026):** lança todas as linhas — novo, existente mantido e existente desinstalado
 (este com quantidade 0) — criando cada linha pelo botão *Adicionar* da linha anterior. Conexão e proteções vão
 para cada linha. Fica com o operador: existente "a confirmar", fase A/B/C do micro e o botão *Manual* para

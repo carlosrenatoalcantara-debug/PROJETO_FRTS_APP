@@ -17,7 +17,7 @@
     },
     {
       "matches": ["https://gdneoenergiacosern.neoenergia.com/*"],
-      "js": ["src/motor.js", "src/content-portal.js"],
+      "js": ["src/motor.js", "src/pasta.js", "src/content-portal.js"],
       "run_at": "document_idle"
     }
   ]
