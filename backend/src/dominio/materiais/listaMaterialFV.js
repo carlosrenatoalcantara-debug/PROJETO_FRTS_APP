@@ -134,6 +134,52 @@ function itensString(m, { rotulo, nInversores = 1, protecaoCC = 'integrada', obr
   return out
 }
 
+// ─── Otimizador (2026-12-22) ────────────────────────────────────────────────
+
+/**
+ * Material elétrico do arranjo com otimizador. Módulo, inversor e otimizador
+ * são do kit (como módulo e inversor no string) — não entram aqui. O modelo já
+ * conta todos os inversores (`unidades`, `strings`), então nada se multiplica.
+ */
+function itensOtimizador(m, { rotulo, protecaoCC = 'integrada', obra }) {
+  const out = []
+  const origem = rotulo
+  const fases = m.sistema?.fasesAC
+  const nInv = num(m.inversor?.quantidade) ?? 1
+  const nModulos = num(m.resumo?.numPaineis)
+  const nStrings = num(m.resumo?.numStrings)
+  // Cabo solar: 2 m por módulo POR COR, como no string (o otimizador fica junto ao módulo).
+  const porCor = nModulos ? nModulos * PADRAO_OBRA.metros_cc_por_modulo : null
+  out.push(cabo({ bitola: m.cabos?.dc?.secao, isolamento: ISOLAMENTO.SOLAR, grupo: 'CC', origem, condutores: nModulos ? 2 : null,
+    metros: porCor,
+    nota: nModulos
+      ? `${PADRAO_OBRA.metros_cc_por_modulo} m por módulo por cor × ${nModulos} módulo(s) (${nStrings} string(s)): ${br(porCor)} m vermelho (+) e ${br(porCor)} m preto (−).`
+      : 'Metragem: ida e volta de cada string até o inversor.' }))
+  const comFusivel = (m.protecoes?.fusiveis ?? []).filter((f) => f.exigido && num(f.corrente_a) !== null)
+  for (const [corrente, strings] of comFusivel.reduce((mp, f) => mp.set(f.corrente_a, (mp.get(f.corrente_a) ?? 0) + f.strings), new Map())) {
+    out.push(protecao(`Fusível gPV ${corrente} A 1000 V CC`, { grupo: 'CC', origem, quantidade: 2 * strings, nota: 'Nos dois polos de cada string.' }))
+  }
+  if (protecaoCC === 'string_box') {
+    out.push({ grupo: 'CC', origem, kit: false, nota: 'Escolhida no unifilar (proteção CC fora do inversor).', descricao: 'String box',
+      categoria: 'quadros_barramentos', unidade: 'un', quantidade: null, especificacoes: [{ chave: 'tipo', valor: 'String box', unidade: null }] })
+    const dps = m.protecoes?.dps
+    if (dps?.modelo) out.push(protecao(`DPS CC ${dps.modelo.replace(/^DPS DC\s*/i, '')} ${dps.nivel}`.trim(), { grupo: 'CC', origem, nota: `Uc ≥ ${dps.ucMin} V` }))
+  }
+  out.push(disjuntor(m.protecoes?.djACamp, fases, { grupo: 'CA', origem, quantidade: nInv, nota: 'Saída CA de cada inversor.' }))
+  const dCA = distanciaCA(m)
+  out.push(cabo({ bitola: m.cabos?.ac?.secao, isolamento: ISOLAMENTO.CA, grupo: 'CA', origem, metros: dCA,
+    condutores: condutoresCA(fases) * nInv, nota: notaCabo(condutoresCA(fases) * nInv, `inversor até o quadro: ${coresCA(fases)}`, dCA) }))
+  if (m.cabos?.aterramento) {
+    out.push(cabo({ bitola: m.cabos.aterramento, isolamento: ISOLAMENTO.CA, grupo: 'Aterramento', origem, cor: 'verde/amarelo', metros: dCA,
+      condutores: nInv, nota: notaCabo(nInv, 'terra', dCA) }))
+  }
+  const maiorString = Math.max(0, ...(m.strings ?? []).map((s) => num(s.modulos) ?? 0))
+  const metrosCC = maiorString ? maiorString * PADRAO_OBRA.metros_cc_por_modulo : null
+  obra.percursos.push(...Array(nInv).fill(percurso(m.cabos?.dc?.secao, metrosCC)), ...Array(nInv).fill(percurso(m.cabos?.ac?.secao, dCA)))
+  obra.fases = Math.max(obra.fases, Number(fases) || 1)
+  return out
+}
+
 // ─── Micro ──────────────────────────────────────────────────────────────────
 
 function itensMicroCC(m, { rotulo }) {
@@ -245,7 +291,7 @@ function consolidar(itens) {
 export function montarListaMaterialFV({ projeto = null, unifilar = null } = {}) {
   if (unifilar?.impedimento) return { itens: [], impedimento: unifilar.impedimento }
   const modelos = Array.isArray(unifilar?.modelos) ? unifilar.modelos
-    : unifilar?.modelo ? [{ arranjo_id: unifilar.arranjo_id ?? null, rotulo: null, topologia: unifilar.modelo.topologia === 'micro' ? 'micro' : 'string', modelo: unifilar.modelo }]
+    : unifilar?.modelo ? [{ arranjo_id: unifilar.arranjo_id ?? null, rotulo: null, topologia: ['micro', 'otimizador'].includes(unifilar.modelo.topologia) ? unifilar.modelo.topologia : 'string', modelo: unifilar.modelo }]
       : []
   if (!modelos.length) return { itens: [], impedimento: { codigo: 'SEM_MODELO', motivo: 'O projeto ainda não tem modelo elétrico.' } }
 
@@ -263,6 +309,8 @@ export function montarListaMaterialFV({ projeto = null, unifilar = null } = {}) 
       itens.push(...itensMicroCC(x.modelo, { rotulo }))
       // Com diagrama integrado: os ramais NOVOS deste arranjo; o geral vem do integrado.
       itens.push(...itensMicroCA(x.modelo, { rotulo, geral: !integrado, obra }))
+    } else if (x.topologia === 'otimizador') {
+      itens.push(...itensOtimizador(x.modelo, { rotulo, protecaoCC, obra }))
     } else {
       const nInv = (arr?.inversores ?? []).reduce((s, i) => s + (num(i?.quantidade) ?? 0), 0) || 1
       itens.push(...itensString(x.modelo, { rotulo, nInversores: nInv, protecaoCC, obra }))

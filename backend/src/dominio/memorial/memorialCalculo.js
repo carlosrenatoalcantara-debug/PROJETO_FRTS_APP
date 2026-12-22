@@ -228,6 +228,26 @@ function secaoStringCA(m) {
   return linhas
 }
 
+// ─── Otimizadores (2026-12-22) ──────────────────────────────────────────────
+
+/**
+ * Lado CC com otimizador: as conferências vêm prontas do motor
+ * (`montarModeloOtimizador().verificacoes`) — o memorial lê o MESMO cálculo
+ * que o diagrama desenha, não refaz. Acrescenta as strings e a fonte da regra.
+ */
+function secaoOtimizadorCC(m) {
+  const linhas = (m.verificacoes ?? []).map((v) => linha(v.rotulo, v))
+  for (const s of m.strings ?? []) {
+    const onde = (m.inversor?.unidades ?? 1) > 1 ? `inversor ${s.inversor} · unidade ${s.unidade} · ` : (m.inversor?.quantidade ?? 1) > 1 ? `inversor ${s.inversor} · ` : ''
+    linhas.push(linha(`String ${onde}${s.string}`, {
+      valor: `${s.modulos} módulos · ${s.otimizadores} otimizadores · ${br(s.potencia_w, 0)} W`,
+    }))
+  }
+  const fontes = (m.regra?.fontes ?? []).filter(Boolean)
+  if (fontes.length) linhas.push(linha('Fonte da regra de string', { valor: fontes.map((f) => [f.documento, f.data].filter(Boolean).join(', ')).join(' · ') }))
+  return linhas
+}
+
 // ─── Microinversores ────────────────────────────────────────────────────────
 
 function secaoMicroCC(m, limitesMicro = []) {
@@ -339,7 +359,7 @@ function modelosDoUnifilar(unifilar) {
   if (!unifilar?.modelo) return []
   return [{
     arranjo_id: unifilar.arranjo_id ?? null, rotulo: null,
-    topologia: unifilar.modelo.topologia === 'micro' ? 'micro' : 'string',
+    topologia: ['micro', 'otimizador'].includes(unifilar.modelo.topologia) ? unifilar.modelo.topologia : 'string',
     modelo: unifilar.modelo,
     limite_tensao_entrada: unifilar.limite_tensao_entrada ?? null,
     janela_mppt: unifilar.janela_mppt ?? null,
@@ -384,8 +404,9 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
   const temp = m0?.temperatura ?? null
   const fases = esp.fases ?? m0?.sistema?.fasesAC ?? null
   const tensao = esp.tensao_ac_v ?? m0?.sistema?.tensaoAC ?? null
-  const temString = modelos.some((x) => x.topologia !== 'micro')
+  const temString = modelos.some((x) => x.topologia === 'string')
   const temMicro = modelos.some((x) => x.topologia === 'micro')
+  const temOtimizador = modelos.some((x) => x.topologia === 'otimizador')
 
   const identificacao = {
     cliente: txt(projeto?.clienteId?.nome) ?? txt(projeto?.cliente_nome) ?? null,
@@ -395,7 +416,10 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
     // A cidade da fatura às vezes já traz o estado ("Parnamirim - Rio Grande do Norte").
     local: (() => { const c = txt(loc.cidade) ?? txt(fe.cidade); return c && /\s-\s/.test(c) ? c : [c, uf].filter(Boolean).join(' / ') || null })(),
     tipo: projeto?.tipo_projeto === 'ampliacao' ? 'Ampliação' : 'Sistema novo',
-    topologia: temMicro && !temString ? 'Microinversores' : temString && !temMicro ? 'Inversor string' : (modelos.length ? 'Mista' : null),
+    topologia: (() => {
+      const t = [temMicro && 'Microinversores', temString && 'Inversor string', temOtimizador && 'Inversor com otimizadores'].filter(Boolean)
+      return t.length === 1 ? t[0] : t.length ? 'Mista' : null
+    })(),
     potencia_cc_kwp: esp.potencia_cc_kwp ?? null,
     potencia_ca_kw: esp.potencia_ca_kw ?? null,
     responsavel_tecnico: rt?.nome ? { nome: rt.nome, registro: registroDoRT(rt) || null, documento: doc.sigla } : null,
@@ -408,7 +432,8 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
     linha('Margem de proteção CA', { valor: `${br((MARGEM_PROTECAO - 1) * 100, 0)} %`, nota: 'Disjuntor não trabalha no limite da corrente (regra do RT)' }),
     linha('Normas', { valor: [
       'ABNT NBR 16690 (instalações FV)', 'ABNT NBR 5410 (instalações de baixa tensão)',
-      temString ? 'ABNT NBR 16612 (cabo solar)' : null, temString ? 'ABNT NBR 5419 / 16800 (DPS)' : null,
+      temString || temOtimizador ? 'ABNT NBR 16612 (cabo solar)' : null, temString || temOtimizador ? 'ABNT NBR 5419 / 16800 (DPS)' : null,
+      temOtimizador ? 'Fichas SolarEdge BR (regra de string)' : null,
       'IEC 61215 (modelo NOCT)',
     ].filter(Boolean).join(' · ') }),
   ]
@@ -433,6 +458,9 @@ export function montarMemorialCalculo({ projeto = null, unifilar = null, rt = nu
       secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC`, subtitulo, linhas: secaoMicroCC(x.modelo, x.limites_micro ?? []) })
       // Com diagrama integrado, a proteção CA é a do quadro único (seção própria).
       if (!integrado) secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoMicroCA(x.modelo) })
+    } else if (x.topologia === 'otimizador') {
+      secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC (otimizadores)`, subtitulo, linhas: secaoOtimizadorCC(x.modelo) })
+      secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoStringCA(x.modelo) })
     } else {
       secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-cc`, titulo: `${titulo} — lado CC`, subtitulo, linhas: secaoString(x.modelo, { limite: x.limite_tensao_entrada, janela: x.janela_mppt, protecaoCC, limitesCorrente: x.limites_corrente ?? null, redeCA: x.rede_ca ?? null }) })
       secoes.push({ id: `${x.arranjo_id ?? 'sistema'}-ca`, titulo: `${titulo} — lado CA`, subtitulo, linhas: secaoStringCA(x.modelo) })
