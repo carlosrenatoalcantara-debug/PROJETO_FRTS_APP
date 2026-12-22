@@ -336,8 +336,8 @@ function Duplicatas() {
         projetos e apaga o repetido — você vê o resumo antes de confirmar.
       </p>
       {aviso && <p className="text-sm text-slate-700" role="status">{aviso}</p>}
-      <PainelRepetidos tipo="modulo" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('modulo')} />
-      <PainelRepetidos tipo="inversor" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('inversor')} />
+      <PainelRepetidos tipo="modulo" titulo="módulos" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('modulo')} />
+      <PainelRepetidos tipo="inversor" titulo="inversores" versaoLista={versao} aoUnificar={unificar} aoEditar={editar('inversor')} />
     </div>
   )
 }
@@ -382,8 +382,19 @@ export default function Safira() {
   const recentes = useMemo(() => {
     const vistos = new Set()
     // Cadastro novo ainda sem equipamento: cada proposta é a sua própria chave.
-    return propostas.filter((p) => { const k = p.fonte?.chave_projeto ?? p.equipamento_id ?? p._id; return vistos.has(k) ? false : vistos.add(k) })
+    // O mesmo modelo também é uma chave só: um cartão antigo (ex.: Osda sem dados,
+    // de antes da correção do leitor) some quando há um mais novo do mesmo modelo.
+    const doModelo = (p) => `${p.tipo}:${String(p.modelo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')}`
+    return propostas.filter((p) => {
+      const chaves = [p.fonte?.chave_projeto ?? p.equipamento_id ?? p._id, p.modelo ? doModelo(p) : null].filter(Boolean)
+      if (chaves.some((k) => vistos.has(k))) return false
+      chaves.forEach((k) => vistos.add(k))
+      return true
+    })
   }, [propostas])
+  // Cadastrados nos últimos 7 dias (pela Safira ou por você): conferir, ajustar ou apagar no cadastro.
+  const novosNoCatalogo = recentes.filter((p) => p.status === 'aprovada' && p.novo && p.equipamento_id
+    && p.decidida_em && Date.now() - new Date(p.decidida_em).getTime() < 7 * 86400000)
   const abertas = recentes.filter((p) => ABERTOS.has(p.status))
   const historico = recentes.filter((p) => !ABERTOS.has(p.status))
   const r = estado?.rodada
@@ -429,6 +440,25 @@ export default function Safira() {
       <h2 className="font-semibold text-slate-800">Para você decidir ({abertas.length})</h2>
       {abertas.length === 0 && <p className="text-sm text-slate-500">Nenhuma proposta aguardando.</p>}
       {abertas.map((p) => <Proposta key={`${p._id}-${p.status}`} p={p} aoDecidir={carregar} />)}
+
+      {novosNoCatalogo.length > 0 && (
+        <section aria-label="Cadastrados nos últimos 7 dias" className="space-y-1">
+          <h2 className="font-semibold text-slate-800">Cadastrados nos últimos 7 dias ({novosNoCatalogo.length})</h2>
+          <p className="text-xs text-slate-500">Para conferir, ajustar ou apagar, abra o cadastro.</p>
+          <ul className="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-sm">
+            {novosNoCatalogo.map((p) => (
+              <li key={p._id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+                <span>
+                  <span className="font-medium text-slate-900">{p.fabricante} {p.modelo}</span>
+                  <span className="text-xs text-slate-500"> · {p.decidida_por?.startsWith('Safira') ? 'pela Safira' : `aprovado por ${p.decidida_por ?? '—'}`} · {dataHora(p.decidida_em)}</span>
+                  {p.alertas?.length > 0 && <span className="block text-xs text-amber-800">{p.alertas.join(' · ')}</span>}
+                </span>
+                <Link to={linkEdicao(p)} className="text-primary-700 hover:underline">Abrir o cadastro</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setVerHistorico((v) => !v)}>
         {verHistorico ? 'Esconder' : 'Ver'} o histórico ({historico.length})

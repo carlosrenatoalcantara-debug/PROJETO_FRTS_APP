@@ -233,6 +233,23 @@ describe('Safira — cadastrar por ficha', () => {
     })
   })
 
+  it('cartão velho do mesmo modelo some; o cadastrado na semana aparece com o link do cadastro', async () => {
+    montarNovo().unmount()
+    const base = global.fetch
+    const agora = new Date().toISOString()
+    const novo = { ...NOVO, _id: 'n1', tipo: 'modulo', status: 'aprovada', novo: true, equipamento_id: 'eq9', fabricante: 'Osda', modelo: 'ODA575-36V-MH', decidida_por: 'Safira (automático)', decidida_em: agora, alertas: [], fonte: { origem: 'ficha_enviada', chave_projeto: 'ODA57536VMH' } }
+    const velho = { ...NOVO, _id: 'v1', tipo: 'modulo', status: 'escolher_modelo', novo: true, equipamento_id: null, fabricante: 'Ningbo Osda Solar Co., Ltd', modelo: 'ODA575-36V-MH', campos: [], alertas: [], fonte: { origem: 'ficha_enviada' } }
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [novo, velho] })
+      return base(url, op)
+    })
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    const lista = await screen.findByLabelText('Cadastrados nos últimos 7 dias')
+    expect(lista.textContent).toContain('Osda ODA575-36V-MH')
+    expect(lista.querySelector('a').getAttribute('href')).toBe('/equipamentos/modulos?editar=eq9')
+    expect(screen.getByText(/Para você decidir \(0\)/)).toBeTruthy()
+  })
+
   it('vários PDFs de módulo: um por vez, só os usados em projetos, e erro em um não para os outros', async () => {
     montarNovo()
     const base = global.fetch

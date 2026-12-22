@@ -15,7 +15,7 @@ const SUGESTAO = {
  * (que recusa equipamento em uso). Quem fica deve receber a ficha do
  * fabricante (Editar → Buscar na ficha).
  */
-export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar, aoUnificar, versaoLista = 0 }) {
+export default function PainelRepetidos({ tipo = 'inversor', titulo = null, aoRemover, aoEditar, aoUnificar, versaoLista = 0 }) {
   const [estado, setEstado] = useState('ocioso') // ocioso | lendo | pronto
   const [grupos, setGrupos] = useState([])
   const [erro, setErro] = useState(null)
@@ -43,7 +43,7 @@ export default function PainelRepetidos({ tipo = 'inversor', aoRemover, aoEditar
         <section aria-label="Repetidos no catálogo" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-800">Repetidos no catálogo (AE)</h2>
+              <h2 className="text-sm font-semibold text-slate-800">Repetidos no catálogo (AE){titulo ? ` — ${titulo}` : ''}</h2>
               <p className="text-xs text-slate-500">Mesmo modelo com grafia diferente, fabricante ausente ou erro de digitação. Nada é apagado sozinho.</p>
             </div>
             <Button variante="secundario" onClick={verificar} disabled={estado === 'lendo'}>
