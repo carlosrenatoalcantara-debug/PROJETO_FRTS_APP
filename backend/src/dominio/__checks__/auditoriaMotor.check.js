@@ -9,7 +9,7 @@
  *
  *   node backend/src/dominio/__checks__/auditoriaMotor.check.js
  */
-import { avaliarRedeCA, avaliarFrequencia, STATUS_REDE } from '@fortesolar/fv-shared/engenharia/rede-ca'
+import { avaliarRedeCA, avaliarFrequencia, foraDoSistemaDaRede, STATUS_REDE } from '@fortesolar/fv-shared/engenharia/rede-ca'
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
 import { montarModeloMicro } from '@fortesolar/fv-shared/engenharia/microinversores'
 import { lacunasDoEquipamento } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
@@ -35,6 +35,15 @@ ok(avaliarRedeCA({ frequencia_hz: 60, tensao_ac: '380', fases: 3 }, { tensaoRede
 ok(avaliarRedeCA({ frequencia_hz: 60, tensao_ac: '220', fases: 3 }, { tensaoRede: 380 }).status === INCOMPATIVEL, 'trifásico 220 em rede 380 → incompatível')
 ok(avaliarRedeCA({ frequencia_hz: 60, tensao_ac: '220', fases: 1 }, { tensaoRede: 380 }).status === OK, 'monofásico 220 (F-N) em rede 380 → ok')
 ok(avaliarRedeCA({ frequencia_hz: 60, tensao_ac: '230', fases: 1 }, { tensaoRede: 220 }).status === OK, '230 V ±6 % de 220 → ok')
+ok(avaliarRedeCA({ frequencia_hz: 60, tensao_ac: '127', fases: 1 }, { tensaoRede: 380 }).status === INCOMPATIVEL, 'monofásico 127 em rede 220/380 → incompatível')
+ok(foraDoSistemaDaRede({ tensao_ac: '220', fases: 3 }, '220/380') !== null, 'região 220/380: some o tri 220')
+ok(foraDoSistemaDaRede({ tensao_ac: '127', fases: 1 }, '220/380') !== null, 'região 220/380: some o mono 127')
+ok(foraDoSistemaDaRede({ tensao_ac: '220/380', fases: 3 }, '220/380') === null, 'tri 220/380: fica')
+ok(foraDoSistemaDaRede({ tensao_ac: '230', fases: 3, faixa_tensao_rede: '310-480' }, '220/380') === null, 'tri com faixa que cobre 380: fica')
+ok(foraDoSistemaDaRede({ tensao_ac: '400', fases: 3 }, '220/380') === null, 'tri 400 (±6 %): fica')
+ok(foraDoSistemaDaRede({ tensao_ac: '220', fases: 1 }, '220/380') === null, 'mono 220: fica')
+ok(foraDoSistemaDaRede({ fases: 3 }, '220/380') === null && foraDoSistemaDaRede({ tensao_ac: '220', fases: 3 }, null) === null, 'sem tensão ou sem região: não esconde')
+ok(foraDoSistemaDaRede({ tensao_ac: '380', fases: 3 }, '127/220') !== null, 'região 127/220: some o tri 380')
 
 const rInc = avaliarRedeDoInversor({ especificacoes: { frequencia_hz: 50, faixa_frequencia_hz: '45-55', tensao_ac: '380', fases: 3 }, tensaoRede: 380, inversor: 'X' })
 ok(rInc.impedimento?.codigo === MOTIVOS_UNIFILAR.REDE_CA_INCOMPATIVEL, 'portão: ficha só 50 Hz (faixa) bloqueia o unifilar')

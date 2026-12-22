@@ -95,6 +95,23 @@ describe('FV-UX-019 · o que independe da forma da tela', () => {
       Promise.resolve({ equipamentos: tipo === 'modulo' ? MODULOS : INVERSORES }))
   })
 
+  it('rede 220/380 da COSERN: tri de 220 V e mono de 127 V nem aparecem no seletor', async () => {
+    projetoAtual = { ...PROJETO, distribuidora: 'COSERN' }
+    listarCatalogo.mockImplementation((tipo) => Promise.resolve({ equipamentos: tipo === 'modulo' ? MODULOS : [
+      { _id: 'a1', tipo: 'inversor', fabricante: 'Aux', modelo: 'TRI-220', especificacoes: { potencia_kw: 10, fases: 3, tensao_ac: '220', tensao_max_entrada: 600, n_mppts: 2 } },
+      { _id: 'a2', tipo: 'inversor', fabricante: 'Aux', modelo: 'MONO-127', especificacoes: { potencia_kw: 5, fases: 1, tensao_ac: '127', tensao_max_entrada: 600, n_mppts: 2 } },
+      { _id: 'a3', tipo: 'inversor', fabricante: 'Aux', modelo: 'MONO-220', especificacoes: { potencia_kw: 8, fases: 1, tensao_ac: '220', tensao_max_entrada: 600, n_mppts: 2 } },
+    ] }))
+    await montar()
+    fireEvent.click(document.querySelector('input[name="tipo-topologia"][value="string"]'))
+    escolher('Marca do inversor', 'Aux')
+    const opcoes = [...screen.getByLabelText('Inversor').options].map((o) => o.textContent).join('|')
+    expect(opcoes).toContain('MONO-220')
+    expect(opcoes).not.toContain('TRI-220')
+    expect(opcoes).not.toContain('MONO-127')
+    expect(screen.getByTestId('inversores-fora-da-rede').textContent).toMatch(/2 inversor.*220\/380/)
+  })
+
   it('1 · consome o catálogo canônico, por tipo', async () => {
     render(<EtapaEquipamentos />)
     await waitFor(() => expect(listarCatalogo).toHaveBeenCalledWith('modulo'))

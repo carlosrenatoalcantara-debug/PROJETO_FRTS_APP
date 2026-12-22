@@ -87,8 +87,38 @@ export function avaliarTensao(esp = {}, { tensaoRede = null, fasesInversor = nul
     return { status: STATUS_REDE.INCOMPATIVEL, alvo_v: alvo, declarado,
       motivo: `Inversor trifásico de ${declarado} (sistema 127/220 V) numa rede de 380 V entre fases: não pode ser ligado assim.` }
   }
+  if (fases < 3 && alvo === 220 && lista.length && Math.max(...lista) <= 140 && (tetoFaixa === null || tetoFaixa < 0.9 * 220)) {
+    return { status: STATUS_REDE.INCOMPATIVEL, alvo_v: alvo, declarado,
+      motivo: `Inversor de ${declarado} (rede 127 V) numa ligação de 220 V: não pode ser ligado assim.` }
+  }
   return { status: STATUS_REDE.ATENCAO, alvo_v: alvo, declarado,
     motivo: `A ligação pede ${alvo} V e o cadastro do inversor declara ${declarado}. Confirme na ficha antes de seguir.` }
+}
+
+/**
+ * O inversor serve ao SISTEMA de tensão da região, qualquer que seja a ligação
+ * do cliente? Na rede 220/380 (COSERN/RN) não existe ligação para trifásico de
+ * 220 V entre fases (sistema 127/220) nem para monofásico de 127 V; na rede
+ * 127/220, não existe para trifásico de 380 V. Só o caso INEQUÍVOCO: tensão sem
+ * cadastro, ou que cobre o sistema por faixa ou ±6 %, não exclui.
+ *
+ * @param {object} esp      especificações (tensao_ac, faixa_tensao_rede, fases)
+ * @param {'220/380'|'127/220'|null} sistema
+ * @returns {string|null}   o motivo, ou null quando o inversor pode aparecer
+ */
+export function foraDoSistemaDaRede(esp = {}, sistema = null) {
+  const fases = Number(esp?.fases)
+  const lista = numeros(esp?.tensao_ac ?? esp?.tensao_ac_nominal ?? esp?.tensao_saida).filter((x) => x >= 100 && x <= 1000)
+  const faixas = faixasDoTexto(esp?.faixa_tensao_rede).filter(([a, b]) => a >= 80 && b <= 1200)
+  if (!(fases > 0) || !lista.length) return null
+  const cobre = (v) => lista.some((x) => Math.abs(x - v) / v <= 0.06) || faixas.some(([a, b]) => v >= a && v <= b)
+  const declarado = `${lista.join('/')} V`
+  if (sistema === '220/380') {
+    if (fases === 3 && !cobre(380) && Math.max(...lista) <= 240) return `trifásico de ${declarado} (sistema 127/220); a rede da região é 220/380 V`
+    if (fases < 3 && !cobre(220) && Math.max(...lista) <= 140) return `${declarado} (rede 127 V); a rede da região é 220/380 V`
+  }
+  if (sistema === '127/220' && fases === 3 && !cobre(220) && Math.min(...lista) >= 342) return `trifásico de ${declarado}; a rede da região é 127/220 V`
+  return null
 }
 
 /** As duas conferências e o pior veredito. */
@@ -100,4 +130,4 @@ export function avaliarRedeCA(esp = {}, { tensaoRede = null, fasesInversor = nul
   return { status, frequencia, tensao, frequencia_rede_hz: frequenciaRede, tensao_rede_v: Number(tensaoRede) > 0 ? Number(tensaoRede) : null }
 }
 
-export default { avaliarRedeCA, avaliarFrequencia, avaliarTensao, faixasDoTexto, FREQUENCIA_REDE_BR_HZ, STATUS_REDE }
+export default { foraDoSistemaDaRede, avaliarRedeCA, avaliarFrequencia, avaliarTensao, faixasDoTexto, FREQUENCIA_REDE_BR_HZ, STATUS_REDE }

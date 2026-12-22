@@ -59,6 +59,19 @@ export function resolverTensaoRede(d = {}) {
   return { valor: null, origem: null }
 }
 
+/**
+ * Sistema de tensão da REGIÃO (não da ligação do cliente): '220/380' na
+ * COSERN/RN ou quando a tensão resolvida é trifásico 380; '127/220' quando é
+ * trifásico 220 ou 127 V. Sem nada disso, null — e nada é escondido.
+ */
+export function sistemaDaRede(d = {}) {
+  if (ehRN(d)) return '220/380'
+  const { valor } = resolverTensaoRede(d)
+  if (valor === '127' || (valor === '220' && ehTrifasico(d.tipoLigacao))) return '127/220'
+  if (valor === '380') return '220/380'
+  return null
+}
+
 export const ROTULO_ORIGEM_TENSAO = {
   informada: 'informada',
   texto_ligacao: 'lida do tipo de ligação',

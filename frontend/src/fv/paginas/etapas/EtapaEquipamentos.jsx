@@ -1,7 +1,7 @@
 import AlertaCompacto from '../../../components/ui/AlertaCompacto'
 import { useEffect, useMemo, useState } from 'react'
-import { avaliarRedeCA } from '@fortesolar/fv-shared/engenharia/rede-ca'
-import { resolverTensaoRede } from '../../../utils/tensaoRede'
+import { avaliarRedeCA, foraDoSistemaDaRede } from '@fortesolar/fv-shared/engenharia/rede-ca'
+import { resolverTensaoRede, sistemaDaRede } from '../../../utils/tensaoRede'
 import IconeEstrutura from '../../componentes/IconeEstrutura'
 import SinalDetalhe from '../../componentes/SinalDetalhe'
 import { useProjeto } from '../../providers/ProjetoProvider'
@@ -345,7 +345,13 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
   const marcasModulo = marcasDe(modulos)
   const modelosModulo = modelosDaMarca(modulos, novoModulo.marca)
   // O seletor de inversor só oferece a tecnologia do tipo escolhido.
-  const inversoresDoTipo = tipo === null ? [] : (inversores ?? []).filter((e) => tipoDoInversor(e) === tipo)
+  // Inversor que não liga na rede da região (tri 220 V ou mono 127 V na COSERN) nem aparece.
+  const feRede = projeto?.fatura_extracao ?? {}
+  const sistemaRegiao = sistemaDaRede({ tensao: feRede.tensao_v ?? feRede.tensao, tipoLigacao: feRede.tipo_ligacao,
+    concessionaria: feRede.concessionaria ?? projeto?.distribuidora, uf: projeto?.localizacao?.estado ?? projeto?.localizacao?.uf ?? projeto?.estado })
+  const doTipo = tipo === null ? [] : (inversores ?? []).filter((e) => tipoDoInversor(e) === tipo)
+  const foraDaRede = doTipo.map((e) => [e, foraDoSistemaDaRede(e.especificacoes ?? {}, sistemaRegiao)]).filter(([, m]) => m)
+  const inversoresDoTipo = doTipo.filter((e) => !foraDaRede.some(([x]) => x === e))
   const marcasInversor = marcasDe(inversoresDoTipo)
   const modelosInversor = modelosDaMarca(inversoresDoTipo, novoInversor.marca)
 
@@ -548,6 +554,13 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
         >
           Adicionar inversor
         </button>
+        {foraDaRede.length > 0 && (
+          <p data-testid="inversores-fora-da-rede" className="basis-full text-xs text-slate-500"
+            title={foraDaRede.map(([e, m]) => `${e.fabricante} ${e.modelo}: ${m}`).join('\n')}>
+            {foraDaRede.length} inversor(es) fora da lista: não ligam na rede {sistemaRegiao} V da região
+            ({foraDaRede.map(([e]) => e.modelo).join(', ')}).
+          </p>
+        )}
         {avaliacaoCandidato && (
           <p aria-label="Avaliação do inversor escolhido" className={`basis-full text-xs ${corAvaliacao(avaliacaoCandidato)}`}>
             {iconeAvaliacao(avaliacaoCandidato)}{textoAvaliacao(avaliacaoCandidato)}
