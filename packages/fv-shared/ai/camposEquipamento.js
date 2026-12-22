@@ -60,7 +60,9 @@ const ESQUEMA = {
     { key: 'tensao_mppt_max', grupo: 'cc',       label: 'Tensão MPPT máx. (V)',  tipo: 'number', min: 0, info: 'Limite superior da faixa de rastreamento MPPT.' },
     { key: 'tensao_ac', grupo: 'ca',             label: 'Tensão AC (V)',         tipo: 'text', info: 'Tensão nominal de saída CA / conexão à rede.' },
     { key: 'corrente_ac_saida', grupo: 'ca',     label: 'Corrente AC saída (A)', tipo: 'number', min: 0, info: 'Corrente máxima de saída em corrente alternada.' },
-    { key: 'corrente_max_por_mppt', grupo: 'cc', label: 'Corrente máx./MPPT (A)', tipo: 'text', info: 'Corrente máxima de entrada suportada por cada MPPT.' },
+    // Número (2026-12-22): o unifilar e a homologação leem com Number(). MPPTs com
+    // correntes diferentes vão em "MPPTs (grupos)".
+    { key: 'corrente_max_por_mppt', grupo: 'cc', label: 'Corrente máx./MPPT (A)', tipo: 'number', min: 0, info: 'Corrente máxima de entrada suportada por cada MPPT. Correntes diferentes por MPPT: use "MPPTs (grupos)".' },
     { key: 'corrente_isc_max', grupo: 'cc',      label: 'Corrente ISC máx. (A)', tipo: 'number', min: 0, info: 'Corrente de curto-circuito máxima admitida por MPPT.' },
     { key: 'eficiencia_maxima', grupo: 'ca',     label: 'Eficiência máx. (%)',   tipo: 'number', min: 0, max: 100, info: 'Maior eficiência de conversão CC→CA.' },
     { key: 'peso_kg', grupo: 'mec',               label: 'Peso (kg)',             tipo: 'number', min: 0, info: 'Massa do equipamento.' },
@@ -71,7 +73,8 @@ const ESQUEMA = {
     // Complementares: editáveis, mas fora do percentual de completude da importação.
     { key: 'fases', grupo: 'ca', complementar: true, label: 'Fases', tipo: 'number', inteiro: true, min: 1, max: 3, info: '1 = monofásico, 2 = bifásico, 3 = trifásico.' },
     { key: 'faixa_tensao_rede', grupo: 'ca', complementar: true, label: 'Faixa de tensão da rede (V)', tipo: 'text', info: 'Faixa em que o equipamento opera. Ex.: 190~250. Um modelo que atende várias tensões é UM cadastro.' },
-    { key: 'frequencia_hz', grupo: 'ca', complementar: true, label: 'Frequência (Hz)', tipo: 'number', min: 0, info: 'Frequência nominal da rede.' },
+    // Texto de propósito: "50/60" é informação (a caixa numérica o exibia vazio).
+    { key: 'frequencia_hz', grupo: 'ca', complementar: true, label: 'Frequência (Hz)', tipo: 'text', info: 'Frequência nominal da rede. Ex.: 60 ou 50/60.' },
     { key: 'fator_potencia', grupo: 'ca', complementar: true, label: 'Fator de potência', tipo: 'text', info: 'Fator de potência e faixa de ajuste.' },
     { key: 'thdi', grupo: 'ca', complementar: true, label: 'THDi', tipo: 'text', info: 'Distorção harmônica total de corrente. Ex.: < 3%.' },
     { key: 'max_por_cabo_tronco', grupo: 'ca', complementar: true, soMicro: true, label: 'Máx. de micros por arranjo (ramal CA)', tipo: 'number', inteiro: true, min: 1, max: 50,
@@ -202,6 +205,17 @@ export function errosDeCampos(campos) {
   }
   return erros
 }
+
+/**
+ * Campos que só aceitam número, de um tipo de equipamento (com os nomes
+ * antigos em `aliases`). Tipo sem esquema → lista vazia (nunca cai no inversor).
+ */
+export function camposNumericos(tipo) {
+  return (ESQUEMA[tipo] || []).filter((c) => c.tipo === 'number')
+}
+
+/** Tipos que têm esquema de campos. */
+export const TIPOS_COM_ESQUEMA = Object.freeze(Object.keys(ESQUEMA))
 
 /** Lista de campos editáveis para um tipo (default: inversor). */
 export function obterCamposEditaveis(tipo) {

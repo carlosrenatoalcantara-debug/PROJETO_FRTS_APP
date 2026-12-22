@@ -3,6 +3,7 @@ import { mesclarFonteDados } from '../dominio/equipamento/fichaFabricante.js'
 import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
 import { resolverFabricante, acharExistente, completarSemSobrescrever } from '../dominio/equipamento/loteCatalogo.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
+import { numerosInvalidos, mensagemNumerosInvalidos } from '../dominio/catalogo/numerosEspecificacoes.js'
 import { CarregadorEV } from '../models/CarregadorEV.js'
 import { PDFParse } from 'pdf-parse'
 import multer from 'multer'
@@ -30,6 +31,16 @@ export function resolverOrigem(body = {}, fallback = 'manual') {
   const o = body.origem || {}
   const tipo = ORIGENS_VALIDAS.includes(o.tipo) ? o.tipo : fallback
   return { tipo, fonte: o.fonte || body.datasheet_url || null, em: new Date() }
+}
+
+// Campo numérico com texto que não é número: a rota do operador recusa e diz
+// qual campo (2026-12-22). Os caminhos automáticos descartam no model.
+function respostaNumerosInvalidos(res, invalidos) {
+  return res.status(400).json({
+    erro: mensagemNumerosInvalidos(invalidos),
+    codigo: 'NUMERO_INVALIDO',
+    campos: invalidos.map((i) => i.campo),
+  })
 }
 
 // Wrapper function to make PDFParse easier to use
@@ -183,6 +194,9 @@ export const criarEquipamento = async (req, res) => {
         codigo: 'CAMPOS_OBRIGATORIOS',
       })
     }
+
+    const invalidos = numerosInvalidos(tipo, especificacoes)
+    if (invalidos.length) return respostaNumerosInvalidos(res, invalidos)
 
     // P0-01: guard de "lixo" ALINHADO com o frontend (ModalNovoInversor).
     // Antes: backend rejeitava se fabricante OU modelo fosse lixo (||) enquanto o
@@ -362,6 +376,9 @@ export const atualizarEquipamento = async (req, res) => {
     if (!equipamento) {
       return res.status(404).json({ erro: 'Equipamento não encontrado' })
     }
+
+    const invalidos = numerosInvalidos(equipamento.tipo, especificacoes)
+    if (invalidos.length) return respostaNumerosInvalidos(res, invalidos)
 
     if (fabricante !== undefined) equipamento.fabricante = fabricante
     if (modelo !== undefined) equipamento.modelo = modelo

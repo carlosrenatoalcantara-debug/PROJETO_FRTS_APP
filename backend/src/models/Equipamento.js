@@ -1,7 +1,27 @@
 import mongoose from 'mongoose'
 import { processarEquipamento, aplicarResultadoNoDoc } from '../services/catalogoQualidade.js'
-import { normalizarNumerosEspecificacoes, normalizarNumerosNoUpdate } from '../dominio/catalogo/numerosEspecificacoes.js'
+import {
+  normalizarNumerosEspecificacoes, normalizarNumerosNoUpdate,
+  descartarNumerosInvalidos, descartarNumerosInvalidosNoUpdate,
+} from '../dominio/catalogo/numerosEspecificacoes.js'
 import { sincronizarGruposMppt } from '../equipamentos/inversores/index.js'
+
+/**
+ * Sincroniza os grupos de MPPT até não mudar mais (no máximo 3 passadas). A
+ * 2ª passada é a que transforma a corrente em texto ("25/12.5") em número,
+ * depois que os grupos já guardaram o valor de cada MPPT.
+ */
+function sincronizarGruposMpptAteEstavel(esp, ctx) {
+  let especificacoes = esp
+  const alteracoes = {}
+  for (let i = 0; i < 3; i++) {
+    const g = sincronizarGruposMppt(especificacoes, ctx)
+    if (!Object.keys(g.alteracoes).length) break
+    Object.assign(alteracoes, g.alteracoes)
+    especificacoes = g.especificacoes
+  }
+  return { especificacoes, alteracoes, mudou: Object.keys(alteracoes).length > 0 }
+}
 
 /**
  * Equipamento — schema EXISTENTE preservado.
@@ -220,11 +240,26 @@ EquipamentoSchema.pre('save', async function preCalcularQualidade() {
   // Grupos de MPPT (inversor string) e campos antigos sempre coerentes — 2026-12-14.
   try {
     if (this.tipo === 'inversor') {
-      const g = sincronizarGruposMppt(this.especificacoes, { fabricante: this.fabricante, modelo: this.modelo })
-      if (Object.keys(g.alteracoes).length) { this.especificacoes = g.especificacoes; this.markModified('especificacoes') }
+      const g = sincronizarGruposMpptAteEstavel(this.especificacoes, { fabricante: this.fabricante, modelo: this.modelo })
+      if (g.mudou) { this.especificacoes = g.especificacoes; this.markModified('especificacoes') }
     }
   } catch (err) {
     console.warn('[Equipamento.pre(save)] grupos de MPPT falharam:', err.message)
+  }
+  // Campo numérico que segue não sendo número ("18 A", "1.000") não é gravado
+  // (2026-12-22). A rota do operador já recusou antes; aqui chegam os caminhos
+  // automáticos (leitura de ficha, Safira, importação), que ficam com a lacuna.
+  try {
+    const d = descartarNumerosInvalidos(this.tipo, this.especificacoes)
+    if (d.descartados.length) {
+      this.especificacoes = d.especificacoes
+      this.markModified('especificacoes')
+      for (const x of d.descartados) {
+        console.warn(`[catalogo] campo numérico descartado: ${this._id} ${this.tipo} ${this.fabricante} ${this.modelo} ${x.campo}=${JSON.stringify(x.valor)} (não é número)`)
+      }
+    }
+  } catch (err) {
+    console.warn('[Equipamento.pre(save)] descarte de número inválido falhou:', err.message)
   }
   try {
     // Skip se for um doc novo sem dados mínimos (deixa as validações required cuidarem)
@@ -254,13 +289,22 @@ async function reprojetarAposUpdate() {
     for (const d of docs) {
       const set = {}
       if (d.tipo === 'inversor') {
-        const g = sincronizarGruposMppt(d.especificacoes, { fabricante: d.fabricante, modelo: d.modelo })
+        const g = sincronizarGruposMpptAteEstavel(d.especificacoes, { fabricante: d.fabricante, modelo: d.modelo })
         for (const [k, v] of Object.entries(g.alteracoes)) set[`especificacoes.${k}`] = v
-        if (Object.keys(g.alteracoes).length) d.especificacoes = g.especificacoes
+        if (g.mudou) d.especificacoes = g.especificacoes
       }
+      // O que os grupos não aproveitaram e segue não sendo número sai (2026-12-22).
+      const unset = {}
+      const x = descartarNumerosInvalidos(d.tipo, d.especificacoes)
+      for (const i of x.descartados) {
+        delete set[`especificacoes.${i.campo}`]
+        unset[`especificacoes.${i.campo}`] = ''
+        console.warn(`[catalogo] campo numérico descartado: ${d._id} ${d.tipo} ${d.fabricante} ${d.modelo} ${i.campo}=${JSON.stringify(i.valor)} (não é número)`)
+      }
+      d.especificacoes = x.especificacoes
       const r = processarEquipamento(d, { tipoEvento: 'reprojecao_automatica' })
       set.specs_canonicas = r.specs_canonicas
-      await this.model.collection.updateOne({ _id: d._id }, { $set: set })
+      await this.model.collection.updateOne({ _id: d._id }, Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set })
     }
   } catch (err) {
     console.warn('[Equipamento.post(update)] reprojeção falhou:', err.message)
@@ -269,6 +313,13 @@ async function reprojetarAposUpdate() {
 function normalizarNumerosAntesDoUpdate() {
   try { normalizarNumerosNoUpdate(this.getUpdate()) } catch (err) {
     console.warn('[Equipamento.pre(update)] normalização numérica falhou:', err.message)
+  }
+  try {
+    for (const x of descartarNumerosInvalidosNoUpdate(this.getUpdate())) {
+      console.warn(`[catalogo] campo numérico descartado no update: ${JSON.stringify(this.getFilter())} ${x.campo}=${JSON.stringify(x.valor)} (não é número)`)
+    }
+  } catch (err) {
+    console.warn('[Equipamento.pre(update)] descarte de número inválido falhou:', err.message)
   }
 }
 EquipamentoSchema.pre('findOneAndUpdate', normalizarNumerosAntesDoUpdate)
