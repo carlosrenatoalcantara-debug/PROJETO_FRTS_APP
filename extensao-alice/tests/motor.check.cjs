@@ -149,6 +149,71 @@ async function testeReal() {
   ok(rf2.falhas.some((f) => f.chave === 'micro_1.fabricante' && f.motivo === 'fabricante_fora_da_lista'), 'fabricante ausente: "fabricante_fora_da_lista"')
 }
 
+/**
+ * 2.2: várias linhas. Portal simulado: só a linha 0 existe; o "Adicionar" da linha n cria a n+1
+ * (ids `j_idt258:<n>:…`, como no portal real). Inclui existente mantido, desinstalado e "a confirmar".
+ */
+async function testeLinhas() {
+  const dl = new JSDOM(`<body><form id="solicitacao">
+<input type="checkbox" id="solicitacao:haveraInversor"><div id="tab"></div>
+<input id="solicitacao:qtdeInversor" readonly><a id="solicitacao:cmlNext" href="#">Validar Dados</a></form></body>`)
+  const d = dl.window.document
+  let validar = 0
+  d.getElementById('solicitacao:cmlNext').addEventListener('click', () => { validar++ })
+  const linhaHtml = (n) => `<div id="l${n}">
+<select id="solicitacao:j_idt258:${n}:fabricanteModuloInversor"><option value="">Nada Selecionado</option><option value="K">KEHUA TECH</option><option value="G">GROWATT</option></select>
+<select id="solicitacao:j_idt258:${n}:modeloModuloInversor"><option value="">Nada Selecionado</option><option>SPI40K-B X2</option><option>MID15KTL3-X</option></select>
+<select id="solicitacao:j_idt258:${n}:tipoProtecaoCACadastrado"><option value="">Nada Selecionado</option><option>Disjuntor</option></select>
+<input id="solicitacao:j_idt258:${n}:protecaoCACadastrado"><input id="solicitacao:j_idt258:${n}:Inversor_quantidade">
+<a id="solicitacao:j_idt258:${n}:removeInversor" href="#">Remover</a><a id="solicitacao:j_idt258:${n}:addInversor" href="#">Adicionar</a></div>`
+  let removidos = 0
+  const ligar = (n) => {
+    d.getElementById(`solicitacao:j_idt258:${n}:addInversor`).addEventListener('click', (e) => {
+      e.preventDefault()
+      setTimeout(() => { d.getElementById('tab').insertAdjacentHTML('beforeend', linhaHtml(n + 1)); ligar(n + 1) }, 15)
+    })
+    d.getElementById(`solicitacao:j_idt258:${n}:removeInversor`).addEventListener('click', () => { removidos++ })
+  }
+  d.getElementById('solicitacao:haveraInversor').addEventListener('click', () => {
+    setTimeout(() => { d.getElementById('tab').innerHTML = linhaHtml(0); ligar(0) }, 10)
+  })
+  const inv = (chave, fab, mod, qtd, extra = {}) => c(chave, 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', ...extra, partes: [
+    { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: fab }, { rotulo: 'modelo', portal_id: 'modeloModuloInversor', valor: mod },
+    { rotulo: 'quantidade', portal_id: 'Inversor_quantidade', valor: qtd }] })
+  const fl = { blocos: [{ chave: 'equipamentos', campos: [
+    inv('existente_inversor_1', 'Growatt', 'MID15KTL3-X (desinstalado)', '1', { situacao: 'desinstalado' }),
+    inv('existente_inversor_2', 'Growatt', 'MID15KTL3-X (existente)', '2', { situacao: 'mantido' }),
+    inv('existente_inversor_3', 'Growatt', 'MID15KTL3-X (existente)', '1', { situacao: 'a_confirmar' }),
+    inv('inversor_4', 'Kehua Tech', 'SPI40K-B X2', '1'),
+    c('inversor_qtd', 'Qtd', '1', 'conferir', { portal_id: 'qtdeInversor' }),
+    c('protecao_ca_tipo', 'CA', 'Disjuntor', 'conferir', { portal_escopo: 'linha', portal_id: 'tipoProtecaoCACadastrado', portal_id_micro: 'MicroInversor_tipoProtecaoCACadastrado' }),
+    c('protecao_ca_a', 'CA A', '80', 'conferir', { portal_escopo: 'linha', portal_id: 'protecaoCACadastrado', portal_id_micro: 'MicroInversor_protecaoCACadastrado' }) ] }] }
+  const k = motor.classificar(motor.itensDaFolha(fl))
+  ok(k.totaisComExistente.some((i) => i.id === 'qtdeInversor') && !k.calculados.some((i) => i.id === 'qtdeInversor'),
+    'com existente no portal, o total da folha (só o novo) não é conferido contra o do portal')
+  const r = await motor.preencher(d, fl, { esperar: (ms = 30) => new Promise((x) => setTimeout(x, Math.min(ms, 30))) })
+  const v = (n, suf) => { const e = d.getElementById(`solicitacao:j_idt258:${n}:${suf}`); return e?.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text : e?.value }
+  ok(r.falhas.length === 0, `3 linhas preenchidas sem falha${r.falhas.length ? ' — ' + JSON.stringify(r.falhas) : ''}`)
+  ok(v(0, 'fabricanteModuloInversor') === 'KEHUA TECH' && v(0, 'Inversor_quantidade') === '1', 'linha 1 = novo')
+  ok(v(1, 'modeloModuloInversor') === 'MID15KTL3-X' && v(1, 'Inversor_quantidade') === '2', 'linha 2 = existente mantido, criada pelo Adicionar')
+  ok(v(2, 'modeloModuloInversor') === 'MID15KTL3-X' && v(2, 'Inversor_quantidade') === '0', 'linha 3 = desinstalado com quantidade 0')
+  ok(!d.getElementById('solicitacao:j_idt258:3:fabricanteModuloInversor'), '"a confirmar" não vira linha')
+  ok([0, 1, 2].every((n) => v(n, 'tipoProtecaoCACadastrado') === 'Disjuntor' && v(n, 'protecaoCACadastrado') === '80'), 'proteção CA em cada linha')
+  ok(r.linhasExtras.length === 1 && /existente_inversor_3/.test(r.linhasExtras[0]), '"a confirmar" listado para o operador')
+  ok(validar === 0 && removidos === 0, 'nunca clicou Validar nem Remover')
+  ok(motor.verificar(d, fl).length === 0, 'releitura das 3 linhas sem divergência')
+  d.getElementById('solicitacao:j_idt258:2:Inversor_quantidade').value = '1'
+  ok(motor.verificar(d, fl).some((x) => /existente_inversor_1/.test(x.chave) && x.lido === '1'), 'releitura pega a quantidade do desinstalado mudada')
+  // Fase do micro fora de A/B/C fica para o operador.
+  const km = motor.classificar(motor.itensDaFolha({ blocos: [{ chave: 'e', campos: [c('micro_1', 'M', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+    { rotulo: 'fabricante', portal_id: 'fabricanteModuloMicroInversor', valor: 'Deye' }, { rotulo: 'fase', portal_id: 'MicroInversor_fase', valor: 'Monofásica' }] })] }] }))
+  ok(km.faseOperador.length === 1 && !km.preencher.some((i) => /fase/.test(i.id)), 'fase "Monofásica" não é A/B/C: operador escolhe')
+  // Sem "Adicionar" (linha anterior não existe): falha explícita, não finge.
+  const d2 = new JSDOM('<body><form id="solicitacao"><input type="checkbox" id="solicitacao:haveraInversor" checked></form></body>').window.document
+  const r2 = await motor.preencher(d2, { blocos: [{ chave: 'e', campos: [inv('inversor_1', 'Kehua Tech', 'X', '1'), inv('inversor_2', 'Kehua Tech', 'Y', '1')] }] }, { esperar: () => Promise.resolve() })
+  ok(r2.falhas.some((f) => f.motivo === 'linha_nao_criada'), 'linha que não dá para criar: "linha_nao_criada"')
+}
+
 const itens = motor.itensDaFolha(folha)
 ok(itens.some((i) => i.chave === 'inversor_1.modelo' && i.id === 'modeloModuloInversor' && i.escopo === 'linha'), 'itens: partes da linha de equipamento viram itens com o id do portal')
 const cl = motor.classificar(itens)
@@ -198,9 +263,14 @@ rel.then((r) => {
       { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Kehua Tech' }, { rotulo: 'modelo', portal_id: 'modeloModuloInversor', valor: 'SPI40K-B X2' } ] }),
     c('inversor_3', 'Inversor', 'x', 'conferir', { portal_escopo: 'linha', partes: [
       { rotulo: 'fabricante', portal_id: 'fabricanteModuloInversor', valor: 'Outra' } ] }) ] }] }
+  fl.blocos[0].campos[0].partes.push({ rotulo: 'quantidade', portal_id: 'Inversor_quantidade', valor: '2' })
   const k = motor.classificar(motor.itensDaFolha(fl))
-  ok(k.preencher.every((i) => i.campo === 'inversor_2') && k.preencher.length === 2, 'preenche só a 1ª linha nova (não o existente, que vem antes na folha)')
-  ok(k.linhasExtras.map((x) => x.campo).join() === 'existente_inversor_1,inversor_3' && /MID15 \(desinstalado\)/.test(k.linhasExtras[0].partes.join()), 'existente e linha extra listados para o operador, com o sufixo')
+  const linhaDe = (campo) => [...new Set(k.preencher.filter((i) => i.campo === campo).map((i) => i.linha))].join()
+  ok(linhaDe('inversor_2') === '0' && linhaDe('inversor_3') === '1' && linhaDe('existente_inversor_1') === '2',
+    '2.2: todas as linhas vão ao portal, na ordem novo → existente (o existente vem antes na folha)')
+  const exM = k.preencher.find((i) => i.campo === 'existente_inversor_1' && /modelo/.test(i.id))
+  const exQ = k.preencher.find((i) => i.campo === 'existente_inversor_1' && /quantidade/.test(i.id))
+  ok(exM.valor === 'MID15' && exQ.valor === '0' && k.linhasExtras.length === 0, 'desinstalado: modelo sem o sufixo e quantidade 0 (decisão 22/12)')
   const ex = motor.existentes({ blocos: [{ chave: 'equipamentos', campos: [
     { chave: 'existente_modulo_1', valor: 'Jinko · JKM550 · 20 un.', situacao: 'mantido' },
     { chave: 'existente_modulo_2', valor: 'Canadian · CS340 · 10 un. · DESINSTALADO', situacao: 'desinstalado' },
@@ -208,7 +278,7 @@ rel.then((r) => {
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   return testeMicro()
-}).then(testeReal).then(() => {
+}).then(testeReal).then(testeLinhas).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })

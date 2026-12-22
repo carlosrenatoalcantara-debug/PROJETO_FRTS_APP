@@ -21,7 +21,8 @@
       if (!id) return
       const valor = parte ? parte.valor : campo.valor
       itens.push({ chave: parte ? `${campo.chave}.${parte.rotulo}` : campo.chave, campo: campo.chave, id, valor: valor ?? null,
-        acao: campo.acao, escopo: parte ? 'linha' : (campo.portal_escopo ?? null), alternativas: campo.alternativas ?? [] })
+        acao: campo.acao, escopo: parte ? 'linha' : (campo.portal_escopo ?? null), alternativas: campo.alternativas ?? [],
+        situacao: campo.situacao ?? null })
     }
     const chaves = (folha?.blocos ?? []).flatMap((b) => (b.campos ?? []).map((c) => c.chave))
     const temMicro = chaves.some((k) => /^micro_\d+$/.test(k))
@@ -64,34 +65,102 @@
    */
   const CALCULADO = /^(potKwpModulo(Solar|Inversor|MicroInversor)|qtdeModulo|potenciaModulo|qtdeInversor|potenciaInversor|qtdeMicroInversor|potenciaMicroInversor)$/
 
+  /** Totais por seção: com linha do existente no portal, o total do portal soma o existente e a folha não. */
+  const TOTAL_DO_TIPO = { modulo: /^(qtdeModulo|potenciaModulo)$/, inversor: /^(qtdeInversor|potenciaInversor)$/, micro: /^(qtdeMicroInversor|potenciaMicroInversor)$/ }
+  const SUFIXO_EXISTENTE = /\s*\((existente|desinstalado)\)\s*$/i
+  const ORDEM_SITUACAO = { null: 0, mantido: 1, desinstalado: 2 }
+
+  /**
+   * 2.2 (22/12/2026): TODAS as linhas vão ao portal. O número da linha no id (`j_idtNNN:<n>:`) é estável;
+   * cada tipo (módulo, inversor, micro) tem a sua tabela. Ordem: novo, existente mantido, desinstalado.
+   * Desinstalado entra com quantidade 0 (decisão do usuário, 22/12); o resto igual. Existente "a confirmar"
+   * fica para o operador. Conexão e proteções (um valor na folha) vão para cada linha do tipo.
+   * A fase do micro no portal é A/B/C: valor da folha fora disso fica para o operador.
+   */
   function classificar(itens) {
     const digitar = []; const portal = []; const preencher = []; const linhasExtras = []; const calculados = []
-    // O id da linha tem prefixo dinâmico (j_idtNNN:0:): só a 1ª linha de cada tipo é alcançável com segurança.
-    // Preenche a 1ª linha NOVA; as demais (outras novas e as do existente) o operador adiciona no portal.
-    const primeira = {}
+    const faseOperador = []; const totaisComExistente = []
+    const ehLinha = (i) => i.escopo === 'linha' && /\./.test(i.chave) && !!tipoLinha(i.id)
+    const ehPorLinha = (i) => !ehLinha(i) && (i.escopo === 'linha' || i.escopo === 'micro')
+    // Linhas por tipo, na ordem novo → mantido → desinstalado.
+    const linhas = { modulo: [], inversor: [], micro: [] }
     for (const i of itens) {
-      const t = i.escopo === 'linha' && /\./.test(i.chave) ? tipoLinha(i.id) : null
-      if (t && !String(i.campo).startsWith('existente_') && !primeira[t]) primeira[t] = i.campo
+      if (!ehLinha(i) || i.situacao === 'a_confirmar') continue
+      const t = tipoLinha(i.id)
+      if (!linhas[t].some((x) => x.campo === i.campo)) linhas[t].push({ campo: i.campo, situacao: i.situacao })
     }
-    for (const i of itens) {
-      const t = i.escopo === 'linha' && /\./.test(i.chave) ? tipoLinha(i.id) : null
-      if (t && i.campo !== primeira[t]) {
-        if (!linhasExtras.some((x) => x.campo === i.campo)) linhasExtras.push({ campo: i.campo, partes: [] })
-        linhasExtras.find((x) => x.campo === i.campo).partes.push(`${i.chave.split('.').pop()}: ${i.valor ?? '—'}`)
-        continue
-      }
+    for (const t of Object.keys(linhas)) linhas[t].sort((a, b) => (ORDEM_SITUACAO[a.situacao] ?? 0) - (ORDEM_SITUACAO[b.situacao] ?? 0))
+    const indice = (t, campo) => linhas[t].findIndex((x) => x.campo === campo)
+    const temExistente = (t) => linhas[t].some((x) => x.situacao)
+    const rotear = (i) => {
       if (i.acao === 'portal') portal.push(i)
-      else if (CALCULADO.test(i.id)) calculados.push(i)
-      else if (i.valor === null || i.valor === '') digitar.push(i)
+      else if (CALCULADO.test(i.id)) {
+        const t = Object.keys(TOTAL_DO_TIPO).find((k) => TOTAL_DO_TIPO[k].test(i.id))
+        if (t && temExistente(t)) totaisComExistente.push(i)   // a folha soma só o novo
+        else calculados.push(i)
+      } else if (i.valor === null || i.valor === '') digitar.push(i)
       else preencher.push(i)
     }
-    return { preencher, digitar, portal, linhasExtras, calculados }
+    for (const i of itens) {
+      if (ehLinha(i)) {
+        const tipo = tipoLinha(i.id)
+        if (i.situacao === 'a_confirmar') {
+          if (!linhasExtras.some((x) => x.campo === i.campo)) linhasExtras.push({ campo: i.campo, partes: [] })
+          linhasExtras.find((x) => x.campo === i.campo).partes.push(`${i.chave.split('.').pop()}: ${i.valor ?? '—'}`)
+          continue
+        }
+        let valor = i.valor
+        if (/modelo/.test(i.id) && valor) valor = String(valor).replace(SUFIXO_EXISTENTE, '')
+        if (i.situacao === 'desinstalado' && /(quantidade|qtdGer)$/.test(i.id)) valor = '0'
+        const it = { ...i, valor, tipo, linha: indice(tipo, i.campo) }
+        if (/MicroInversor_fase$/.test(i.id) && !/^[ABC]$/.test(String(valor ?? '').trim())) { faseOperador.push(it); continue }
+        rotear(it)
+        continue
+      }
+      if (ehPorLinha(i)) {
+        const tipo = i.escopo === 'micro' ? 'micro' : 'inversor'
+        const n = linhas[tipo].length
+        if (!n) { rotear({ ...i, tipo }); continue }
+        for (let k = 0; k < n; k++) rotear({ ...i, tipo, linha: k, chave: n > 1 ? `${i.chave}[${k + 1}]` : i.chave })
+        continue
+      }
+      rotear(i)
+    }
+    return { preencher, digitar, portal, linhasExtras, calculados, faseOperador, totaisComExistente }
   }
 
   const todos = (doc) => [...doc.querySelectorAll('input,select,textarea')]
-  /** Reencontra o elemento a cada uso (o JSF o troca). Linhas de equipamento têm prefixo dinâmico. */
-  function achar(doc, id) {
+  /**
+   * Reencontra o elemento a cada uso (o JSF o troca). Com `linha`, casa pelo sufixo `:<linha>:<id>`
+   * (o `j_idtNNN` antes muda; o número da linha não).
+   */
+  function achar(doc, id, linha = null) {
+    if (linha !== null && linha !== undefined) return todos(doc).find((e) => e.id.endsWith(`:${linha}:${id}`)) ?? null
     return doc.getElementById(`solicitacao:${id}`) ?? todos(doc).find((e) => e.id.endsWith(`:${id}`)) ?? null
+  }
+
+  const FABRICANTE_DO_TIPO = { modulo: 'fabricanteModuloSolar', inversor: 'fabricanteModuloInversor', micro: 'fabricanteModuloMicroInversor' }
+  /**
+   * Garante a linha `linha` do tipo: se não existe, clica o "Adicionar" da linha anterior (só cria a linha
+   * no formulário; não envia nada) e espera aparecer. Nunca clica outro botão.
+   */
+  async function garantirLinha(doc, tipo, linha, { esperar }) {
+    const fab = FABRICANTE_DO_TIPO[tipo]
+    if (!fab || achar(doc, fab, linha)) return true
+    if (linha < 1) return false
+    if (!(await garantirLinha(doc, tipo, linha - 1, { esperar }))) return false
+    const ant = achar(doc, fab, linha - 1)
+    if (!ant) return false
+    const marca = `:${linha - 1}:`
+    const prefixo = ant.id.slice(0, ant.id.lastIndexOf(marca) + marca.length)
+    const btn = [...doc.querySelectorAll('a,button')].find((b) => b.id && b.id.startsWith(`${prefixo}add`))
+    if (!btn || /validar|pr[oó]ximo|continuar|enviar/i.test(btn.textContent || '')) return false
+    btn.click()
+    for (let t = 0; t < 20; t++) {
+      await esperar(400)
+      if (achar(doc, fab, linha)) return true
+    }
+    return false
   }
   const dispara = (el, tipos) => tipos.forEach((t) => el.dispatchEvent(new (el.ownerDocument.defaultView.Event)(t, { bubbles: true })))
 
@@ -151,8 +220,8 @@
 
   async function preencherUm(doc, item, { esperar }) {
     const { id, valor } = item
-    if (marcarRadioSeGrupo(doc, id, valor)) { await esperar(); return 'ok' }
-    const el = achar(doc, id)
+    if (item.linha === undefined && marcarRadioSeGrupo(doc, id, valor)) { await esperar(); return 'ok' }
+    const el = achar(doc, id, item.linha)
     if (!el) return 'ausente'
     if (el.readOnly || el.disabled) {
       // Travado mas já no estado pedido (ex.: tarifa branca desmarcada e travada em BT) não é falha.
@@ -181,9 +250,9 @@
   }
 
   /** Espera o select de modelos carregar depois de escolher o fabricante (lista vem por ajax). */
-  async function esperarOpcoes(doc, id, { esperar, tentativas = 20 }) {
+  async function esperarOpcoes(doc, id, { esperar, tentativas = 20, linha = null }) {
     for (let t = 0; t < tentativas; t++) {
-      const el = achar(doc, id)
+      const el = achar(doc, id, linha)
       if (el && el.options && el.options.length > 1) return true
       await esperar(400)
     }
@@ -196,7 +265,8 @@
    * modelos ter o modelo da folha. Nenhuma tem: fica na 1ª e o modelo sai como "fora da lista".
    */
   async function escolherFabricante(doc, item, modeloItem, { esperar }) {
-    const el0 = achar(doc, item.id)
+    const linha = item.linha
+    const el0 = achar(doc, item.id, linha)
     if (!el0) return 'ausente'
     if (el0.disabled) return 'travado'
     const alvo = opcaoPorTexto(el0, item.valor)
@@ -205,17 +275,17 @@
     const indices = [...el0.options].map((o, i) => (norm(o.text) === nome ? i : -1)).filter((i) => i >= 0)
     const idModelo = item.id.replace('fabricante', 'modelo')
     for (const idx of indices) {
-      const el = achar(doc, item.id)
+      const el = achar(doc, item.id, linha)
       el.selectedIndex = idx; dispara(el, ['change'])
       await esperar()
-      await esperarOpcoes(doc, idModelo, { esperar })
-      const m = achar(doc, idModelo)
+      await esperarOpcoes(doc, idModelo, { esperar, linha })
+      const m = achar(doc, idModelo, linha)
       if (!modeloItem || (m && opcaoPorTexto(m, modeloItem.valor))) return 'ok'
     }
     if (indices.length > 1) {
-      const el = achar(doc, item.id)
+      const el = achar(doc, item.id, linha)
       el.selectedIndex = indices[0]; dispara(el, ['change'])
-      await esperar(); await esperarOpcoes(doc, idModelo, { esperar })
+      await esperar(); await esperarOpcoes(doc, idModelo, { esperar, linha })
     }
     return 'ok'
   }
@@ -225,20 +295,31 @@
    * Para na primeira falha estrutural de fabricante/modelo? Não: registra e segue; o operador vê o relatório.
    */
   async function preencher(doc, folha, { esperar = (ms = 1200) => new Promise((r) => setTimeout(r, ms)), aoProgredir = () => {} } = {}) {
-    const { preencher: lista, digitar, portal, linhasExtras, calculados } = classificar(itensDaFolha(folha))
+    const { preencher: lista, digitar, portal, linhasExtras, calculados, faseOperador, totaisComExistente } = classificar(itensDaFolha(folha))
     const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave),
       calculados: calculados.map((i) => i.chave),
-      linhasExtras: linhasExtras.map((x) => `${x.campo}: ${x.partes.join(' · ')}`) }
+      linhasExtras: linhasExtras.map((x) => `${x.campo}: ${x.partes.join(' · ')}`),
+      faseOperador: faseOperador.map((i) => `${i.campo} (linha ${i.linha + 1})`),
+      totaisComExistente: totaisComExistente.map((i) => i.chave) }
     // As linhas de inversor/micro só aparecem com "Possui Inversor"/"Possui Micro Inversor" marcado.
     const caixaDoTipo = { inversor: 'haveraInversor', micro: 'haveraMicroInversor' }
     const abertas = new Set()
+    const linhaFalhou = new Set()
     for (const item of lista) {
-      const t = item.escopo === 'linha' || item.escopo === 'micro' ? (item.escopo === 'micro' ? 'micro' : tipoLinha(item.id)) : null
+      const t = item.tipo ?? null
       if (caixaDoTipo[t] && !abertas.has(t)) {
         abertas.add(t)
         const cx = achar(doc, caixaDoTipo[t])
         if (!cx || cx.disabled) relatorio.falhas.push({ chave: caixaDoTipo[t], motivo: cx ? 'travado' : 'ausente', valor: 'Sim' })
         else if (!cx.checked) { marcarCaixa(cx, true); await esperar(); relatorio.feitos.push(caixaDoTipo[t]) }
+      }
+      // Linha 2 em diante: cria pelo "Adicionar" da linha anterior.
+      if (t && typeof item.linha === 'number' && item.linha > 0) {
+        const k = `${t}:${item.linha}`
+        if (linhaFalhou.has(k)) { relatorio.falhas.push({ chave: item.chave, motivo: 'linha_nao_criada', valor: item.valor }); continue }
+        if (!(await garantirLinha(doc, t, item.linha, { esperar }))) {
+          linhaFalhou.add(k); relatorio.falhas.push({ chave: item.chave, motivo: 'linha_nao_criada', valor: item.valor }); continue
+        }
       }
       const ehFab = /fabricante/.test(item.id)
       const modeloItem = ehFab ? lista.find((x) => x.campo === item.campo && x.id === item.id.replace('fabricante', 'modelo')) : null
@@ -257,7 +338,7 @@
     const { preencher: digitados, calculados } = classificar(itensDaFolha(folha))
     const divergencias = []
     for (const i of [...digitados, ...calculados]) {
-      const el = achar(doc, i.id)
+      const el = achar(doc, i.id, i.linha)
       if (!el) continue
       if (el.type === 'checkbox') {
         const quer = simNao(i.valor)

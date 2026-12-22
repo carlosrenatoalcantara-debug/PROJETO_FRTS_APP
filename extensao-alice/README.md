@@ -6,6 +6,11 @@ Preenche o **Passo 1** do formulário de acesso (GD) no portal da concessionári
 **Preencher Passo 1** digita o que a folha tem, deixa o que o portal traz sozinho (endereço, classe, carga,
 coordenadas…), e mostra o que faltou, o que não conseguiu e o que o portal mostra diferente.
 
+**Equipamentos (Fase 2, 22/12/2026):** lança todas as linhas — novo, existente mantido e existente desinstalado
+(este com quantidade 0) — criando cada linha pelo botão *Adicionar* da linha anterior. Conexão e proteções vão
+para cada linha. Fica com o operador: existente "a confirmar", fase A/B/C do micro e o botão *Manual* para
+equipamento fora da lista do portal.
+
 **O que NUNCA faz:** clicar em *Validar Dados* (cria pedido real na concessionária), avançar de passo, aceitar a
 atestação, guardar senha ou resolver captcha. Esses passos são do operador.
 
