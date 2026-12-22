@@ -7,7 +7,7 @@ import BuscaWebFicha from './BuscaWebFicha'
 import PainelFichaFabricante from './PainelFichaFabricante'
 import PdfNoOneDrive from './PdfNoOneDrive'
 import { aplicarFicha } from './fichaFabricante'
-import { aplicarCampo, classificarCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
+import { aplicarCampo, classificarCampos, errosDeCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { cadastrosDaLeitura, motivoDaFalha } from '../../utils/leituraFicha'
 
 /** Garantias do módulo vivem no TOPO do documento, não em `especificacoes`. */
@@ -167,7 +167,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(updatePayload),
           })
-          if (!r.ok) throw new Error('Erro ao atualizar no banco')
+          if (!r.ok) throw new Error((await r.json().catch(() => null))?.erro || 'Erro ao atualizar no banco')
           return 'atualizado'
         }
 
@@ -176,7 +176,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         })
-        if (!r.ok) throw new Error('Erro ao salvar no banco')
+        if (!r.ok) throw new Error((await r.json().catch(() => null))?.erro || 'Erro ao salvar no banco')
         return 'criado'
       }
 
@@ -242,6 +242,8 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
       alert('Preencha fabricante e modelo')
       return
     }
+    const invalidos = errosDeCampos(camposManual)
+    if (invalidos.length) { alert(invalidos.join(' ')); return }
     try {
       const url = modulo ? `${API_URL}/api/equipamentos/${modulo._id}` : `${API_URL}/api/equipamentos`
       const { fonte_dados: _fd, ficha_fabricante: _ff, ...resto } = formData
@@ -254,7 +256,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
         body: JSON.stringify(corpo),
       })
       if (res.ok) { onSalvar(); onClose() }
-      else alert('Erro ao salvar módulo')
+      else alert((await res.json().catch(() => null))?.erro || 'Erro ao salvar módulo')
     } catch { alert('Erro ao salvar módulo') }
   }
 
