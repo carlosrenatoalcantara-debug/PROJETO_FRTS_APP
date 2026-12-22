@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Safira, { textoUnificacao, campoCerto, nivelDaLinha } from '../pages/Safira'
+import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
 
 /** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
@@ -302,5 +302,28 @@ describe('Safira — cor da linha', () => {
     expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ suspeito: 'Vmp ≥ Voc' }))).toBe('errado')
     expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l({ proposto: null }))).toBe('errado')
     expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l())).toBe(null)
+  })
+
+  it('placas órfãs: lista com sugestão, confirma na página e religa só com confirmar', async () => {
+    const ORF = [{ id: 'x1', marca: 'JINKO', modelo: 'JKM460M-60HL4-V', projetos: 23, nivel: 'mesmo_modelo', sugestao: { _id: 'j', fabricante: 'Jinko', modelo: 'JKM460M-60HL4-V', potencia_wp: 460, utilizavel: true } },
+      { id: 'x2', marca: 'HONOR', modelo: 'HY-M10/144H 575W', projetos: 10, nivel: null, sugestao: null }]
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url === '/api/safira/orfaos') return resp({ ok: true, orfaos: ORF })
+      if (url === '/api/safira/religar') {
+        const b = JSON.parse(op.body)
+        return resp({ ok: true, simulado: !b.confirmar, trocados: b.confirmar ? 23 : undefined, de: 'x1', para: { _id: 'j', fabricante: 'Jinko', modelo: 'JKM460M-60HL4-V' }, referencias: { ProjetoFV: 23 } })
+      }
+      return resp({ ok: false }, 500)
+    })
+    render(<PlacasOrfas />)
+    fireEvent.click(screen.getByText('Ver a lista'))
+    expect(await screen.findByText(/1 modelo\(s\) sem cadastro no catálogo \(10 projetos\)/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Religar' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Religar placa ao catálogo' })
+    expect(dialogo.textContent).toMatch(/23 projeto\(s\) trocam só a referência/)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Religar' }).at(-1))
+    expect(await screen.findByText(/religado a JKM460M-60HL4-V em 23 projeto/)).toBeTruthy()
+    const corpos = global.fetch.mock.calls.filter(([u]) => u === '/api/safira/religar').map(([, o]) => JSON.parse(o.body))
+    expect(corpos).toEqual([{ de: 'x1', para: 'j' }, { de: 'x1', para: 'j', confirmar: true }])
   })
 })

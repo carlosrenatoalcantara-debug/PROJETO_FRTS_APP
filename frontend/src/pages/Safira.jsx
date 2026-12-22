@@ -342,6 +342,69 @@ function Duplicatas() {
   )
 }
 
+/** Placas de projeto cujo cadastro sumiu: religar ao cadastro do catálogo, com a sua confirmação. */
+export function PlacasOrfas() {
+  const [lista, setLista] = useState(null)
+  const [aviso, setAviso] = useState(null)
+  const [aberto, setAberto] = useState(false)
+  const carregar = useCallback(async () => {
+    try { setLista((await chamar('/api/safira/orfaos')).orfaos ?? []) } catch (e) { setAviso(e.message) }
+  }, [])
+  useEffect(() => { if (aberto && lista === null) carregar() }, [aberto, lista, carregar])
+  async function religar(o) {
+    setAviso(null)
+    try {
+      const para = o.sugestao._id
+      const sim = await chamar('/api/safira/religar', { method: 'POST', body: JSON.stringify({ de: o.id, para }) })
+      const n = sim.referencias?.ProjetoFV ?? 0
+      const texto = [`No projeto: ${o.marca ?? ''} ${o.modelo ?? ''}`.trim(), `Passa a usar: ${sim.para.fabricante} ${sim.para.modelo}`,
+        `${n} projeto(s) trocam só a referência; quantidade e o resto do projeto não mudam.`].join('\n\n')
+      if (!(await confirmarNaPagina(texto, { titulo: 'Religar placa ao catálogo', botao: 'Religar' }))) return
+      const feito = await chamar('/api/safira/religar', { method: 'POST', body: JSON.stringify({ de: o.id, para, confirmar: true }) })
+      setAviso(`${o.modelo} religado a ${feito.para.modelo} em ${feito.trocados} projeto(s).`)
+      setLista((l) => l.filter((x) => x.id !== o.id))
+    } catch (e) { setAviso(e.message) }
+  }
+  const comSugestao = (lista ?? []).filter((o) => o.sugestao)
+  const semSugestao = (lista ?? []).filter((o) => !o.sugestao)
+  return (
+    <section aria-label="Placas sem cadastro nos projetos" className="space-y-2">
+      <h2 className="font-semibold text-slate-800">Placas sem cadastro nos projetos</h2>
+      <p className="text-sm text-slate-600">
+        Projetos (quase todos do SolarMarket) cuja placa aponta para um cadastro que não existe mais: a engenharia não acha
+        os dados dela. "Religar" troca só a referência para o cadastro do catálogo.
+      </p>
+      <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setAberto((v) => !v)}>{aberto ? 'Esconder' : 'Ver a lista'}</button>
+      {aviso && <p className="text-sm text-slate-700" role="status">{aviso}</p>}
+      {aberto && lista === null && <p className="text-sm text-slate-500">Carregando…</p>}
+      {aberto && lista && (
+        <>
+          <ul className="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-sm" aria-label="Com cadastro sugerido">
+            {comSugestao.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+                <span>
+                  <span className="text-slate-500">{o.marca} </span><span className="font-medium text-slate-900">{o.modelo}</span>
+                  <span className="text-xs text-slate-500"> · {o.projetos} projeto(s)</span>
+                  <span className="block text-xs text-slate-700">→ {o.sugestao.fabricante} {o.sugestao.modelo} ({o.sugestao.potencia_wp ?? '?'} W)
+                    {o.nivel === 'provavel' && <span className="text-amber-800"> · confira: o nome não é igual</span>}
+                    {!o.sugestao.utilizavel && <span className="text-amber-800"> · cadastro ainda incompleto</span>}</span>
+                </span>
+                <Button tamanho="sm" variante="secundario" onClick={() => religar(o)}>Religar</Button>
+              </li>
+            ))}
+          </ul>
+          {semSugestao.length > 0 && (
+            <details className="text-sm text-slate-600">
+              <summary>{semSugestao.length} modelo(s) sem cadastro no catálogo ({semSugestao.reduce((n, o) => n + o.projetos, 0)} projetos) — precisam da ficha</summary>
+              <ul className="mt-1 text-xs">{semSugestao.map((o) => <li key={o.id}>{o.marca} {o.modelo} · {o.projetos} projeto(s){o.candidatos ? ` · ${o.candidatos} cadastros iguais no catálogo: unifique antes` : ''}</li>)}</ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 export default function Safira() {
   const [estado, setEstado] = useState(null)
   const [propostas, setPropostas] = useState([])
@@ -464,6 +527,8 @@ export default function Safira() {
         {verHistorico ? 'Esconder' : 'Ver'} o histórico ({historico.length})
       </button>
       {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
+
+      <PlacasOrfas />
 
       <Duplicatas />
     </div>

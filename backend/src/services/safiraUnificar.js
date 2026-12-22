@@ -15,6 +15,7 @@ import { planoUnificacao, reapontarIds } from '../dominio/safira/integridade.js'
 import { revisoesDistintas } from '@fortesolar/fv-shared/inversores'
 import { relacaoEntre } from '../dominio/equipamento/identidade.js'
 import { ErroSafira } from './safiraService.js'
+import { sugestaoParaOrfao } from '../dominio/safira/orfaos.js'
 
 const Unificacao = mongoose.models.SafiraUnificacao || mongoose.model('SafiraUnificacao', new mongoose.Schema({
   manter_id: mongoose.Schema.Types.ObjectId,
@@ -121,4 +122,71 @@ export async function unificar({ manterId, removerId, simular = true, por = null
   if (sobrou) throw new ErroSafira('REFERENCIA_RESTANTE', `Ainda há ${sobrou} documento(s) apontando para o cadastro que sairia; nada foi apagado.`)
   await Equipamento.deleteOne({ _id: remover._id })
   return { simulado: false, ...resumo }
+}
+
+// ─── Placas órfãs dos projetos (2026-12-22) ──────────────────────────────────
+
+const Religacao = mongoose.models.SafiraReligacao || mongoose.model('SafiraReligacao', new mongoose.Schema({
+  de_id: String, para_id: mongoose.Schema.Types.ObjectId, referencias: mongoose.Schema.Types.Mixed,
+  feita_por: String, feita_em: { type: Date, default: Date.now },
+}, { collection: 'safira_religacoes' }))
+
+/**
+ * Placas de projeto que apontam para um cadastro que não existe mais, agrupadas
+ * pelo id que sumiu, com a sugestão do catálogo. Só leitura.
+ */
+export async function listarOrfaos() {
+  const M = await modelo('ProjetoFV')
+  const projetos = await M.collection.find({ excluido: { $ne: true } },
+    { projection: { nome: 1, 'equipamentos.paineis': 1, 'arranjos.paineis': 1 } }).toArray()
+  const catalogo = await Equipamento.find({ tipo: 'modulo', ativo: { $ne: false } }).select('fabricante modelo especificacoes.potencia_wp utilizavel_em_projeto').lean()
+  const existe = new Set((await Equipamento.find({}).select('_id').lean()).map((e) => String(e._id)))
+  const grupos = new Map()
+  for (const p of projetos) {
+    const itens = [...(p.equipamentos?.paineis ?? []), ...(p.arranjos ?? []).flatMap((a) => a?.paineis ?? [])]
+    for (const it of itens) {
+      const id = it?.equipamento_id ? String(it.equipamento_id) : null
+      if (!id || existe.has(id)) continue
+      const g = grupos.get(id) ?? { id, marca: it.marca ?? it.fabricante ?? null, modelo: it.modelo ?? null, potencia_w: it.potencia_w ?? null, projetos: new Set() }
+      g.projetos.add(String(p._id))
+      grupos.set(id, g)
+    }
+  }
+  return [...grupos.values()].map((g) => {
+    const s = sugestaoParaOrfao(g, catalogo)
+    return {
+      id: g.id, marca: g.marca, modelo: g.modelo, potencia_w: g.potencia_w, projetos: g.projetos.size,
+      sugestao: s.equipamento ? { _id: String(s.equipamento._id), fabricante: s.equipamento.fabricante, modelo: s.equipamento.modelo,
+        potencia_wp: s.equipamento.especificacoes?.potencia_wp ?? null, utilizavel: !!s.equipamento.utilizavel_em_projeto } : null,
+      nivel: s.nivel, candidatos: s.candidatos ?? null,
+    }
+  }).sort((a, b) => b.projetos - a.projetos)
+}
+
+/**
+ * Religa a placa órfã ao cadastro do catálogo: troca só o `equipamento_id` (e o
+ * `id` igual a ele) nos documentos que apontam para o id que sumiu. Sem
+ * `confirmar`, só conta. O id de origem não pode existir no catálogo — para
+ * dois cadastros existentes, o caminho é Unificar.
+ */
+export async function religar({ deId, paraId, simular = true, por = null }) {
+  if (!mongoose.Types.ObjectId.isValid(deId) || !mongoose.Types.ObjectId.isValid(paraId)) throw new ErroSafira('ID_INVALIDO', 'ID inválido.')
+  if (await Equipamento.exists({ _id: deId })) throw new ErroSafira('NAO_E_ORFAO', 'Esse cadastro existe no catálogo: para juntar dois cadastros, use Unificar.')
+  const para = await Equipamento.findById(paraId).select('tipo fabricante modelo').lean()
+  if (!para) throw new ErroSafira('NAO_ENCONTRADA', 'O cadastro de destino não existe.')
+  const refs = await referencias(deId)
+  const contagem = Object.fromEntries(refs.filter((r) => r.docs.length).map((r) => [r.nome, r.docs.length]))
+  const resumo = { de: String(deId), para: { _id: String(para._id), fabricante: para.fabricante, modelo: para.modelo }, referencias: contagem }
+  if (simular) return { simulado: true, ...resumo }
+  await Religacao.create({ de_id: String(deId), para_id: para._id, referencias: contagem, feita_por: por })
+  let trocados = 0
+  for (const { M, docs } of refs) {
+    for (const d of docs) {
+      const r = reapontarIds(d, deId, paraId, oid)
+      if (!r.trocas) continue
+      await M.collection.updateOne({ _id: d._id }, { $set: Object.fromEntries(r.raizesAlteradas.map((k) => [k, r.doc[k]])) })
+      trocados++
+    }
+  }
+  return { simulado: false, trocados, ...resumo }
 }

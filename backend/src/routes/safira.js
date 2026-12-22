@@ -11,7 +11,7 @@ import {
   aprovarProposta, rejeitarProposta, escolherModelo, ErroSafira, idsDoProjeto, propostasPorFicha,
 } from '../services/safiraService.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
-import { unificar } from '../services/safiraUnificar.js'
+import { unificar, listarOrfaos, religar } from '../services/safiraUnificar.js'
 
 const router = Router()
 const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409 }
@@ -84,6 +84,19 @@ router.post('/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) =
     }
     const r = await propostasPorFicha({ buffer: req.file?.buffer, arquivo: req.file?.originalname ?? null, tipo: req.body?.tipo || 'inversor', soProjetos: req.body?.so_projetos === 'true' })
     res.status(201).json({ ok: true, ...r })
+  } catch (err) { falha(res, err) }
+})
+
+/** Placas dos projetos cujo cadastro sumiu, com a sugestão do catálogo (só leitura). */
+router.get('/orfaos', async (_req, res) => {
+  try { res.json({ ok: true, orfaos: await listarOrfaos() }) } catch (err) { falha(res, err) }
+})
+
+/** Religa a placa órfã ao cadastro escolhido. Sem `confirmar: true` só conta. */
+router.post('/religar', async (req, res) => {
+  try {
+    const { de, para, confirmar } = req.body ?? {}
+    res.json({ ok: true, ...(await religar({ deId: de, paraId: para, simular: confirmar !== true, por: quem(req) })) })
   } catch (err) { falha(res, err) }
 })
 
