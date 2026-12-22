@@ -359,6 +359,20 @@ describe('FV-UX-029 · persistência em `arranjos[]`', () => {
     expect(screen.getByLabelText('Quantidade do inversor 1').value).toBe('2')
   })
 
+  it('25b · potência gravada vazia é completada pelo catálogo (Nizyara, micro salvo com cadastro em conflito)', async () => {
+    projetoAtual = {
+      ...PROJETO,
+      arranjos: [{
+        id: 'principal', tipo: 'principal', rotulo: 'Arranjo principal',
+        paineis: [{ id: 'm1', marca: 'Znshine', modelo: 'ZXM7', potencia_w: null, quantidade: 24, equipamento_id: 'm1' }],
+        inversores: [{ id: 'i1', marca: 'Sungrow', modelo: 'SG15RT', potencia_kw: null, quantidade: 2, equipamento_id: 'i1' }],
+      }],
+    }
+    await montar()
+    expect(document.body.textContent).not.toContain('sem potência declarada')
+    expect(document.body.textContent).toContain('15 kW')
+  })
+
   it('26 · projeto legado sem `arranjos[]` é lido de `equipamentos`', async () => {
     projetoAtual = {
       ...PROJETO, arranjos: [],

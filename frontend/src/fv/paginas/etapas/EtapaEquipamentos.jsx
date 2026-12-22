@@ -95,15 +95,32 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
    */
   const persistida = useMemo(() => {
     const dosArranjos = daArranjos(projeto?.arranjos)
-    if (dosArranjos && (dosArranjos.paineis.length || dosArranjos.inversores.length)) return dosArranjos
     const eq = projeto?.equipamentos ?? {}
     const inv = eq.inversor
-    return {
+    const base = dosArranjos && (dosArranjos.paineis.length || dosArranjos.inversores.length) ? dosArranjos : {
       paineis: (eq.paineis ?? []).map((p) => ({ ...p })),
       inversores: inv && (inv.marca || inv.modelo)
         ? [{ ...inv, quantidade: inv.quantidade ?? 1 }] : [],
     }
-  }, [projeto])
+    // Potência gravada vazia (ex.: salva quando o cadastro estava em conflito) e
+    // o catálogo hoje a declara: mostra a do catálogo. O que foi gravado com
+    // valor não é tocado; a correção vai para o projeto no próximo salvar.
+    const doCatalogo = (lista, item) => (lista ?? []).find((e) => String(e._id) === String(item.equipamento_id ?? item.id))
+    const vazio = (v) => v === null || v === undefined || v === ''
+    return {
+      ...base,
+      paineis: base.paineis.map((p) => {
+        const c = vazio(p.potencia_w) ? doCatalogo(catalogo?.modulos, p) : null
+        const w = c ? potenciaDoModulo(c) : null
+        return w === null || w === undefined ? p : { ...p, potencia_w: w }
+      }),
+      inversores: base.inversores.map((i) => {
+        const c = vazio(i.potencia_kw) ? doCatalogo(catalogo?.inversores, i) : null
+        const kw = c ? potenciaDoInversor(c) : null
+        return kw === null || kw === undefined ? i : { ...i, potencia_kw: kw }
+      }),
+    }
+  }, [projeto, catalogo])
 
   const atual = composicao ?? persistida
   const estruturaPersistida = useMemo(() => daEquipamentos(projeto?.equipamentos), [projeto])
