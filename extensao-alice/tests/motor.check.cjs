@@ -23,6 +23,7 @@ const html = `<form id="solicitacao">
 <input type="checkbox" id="solicitacao:possuiCargaPertubadora" checked>
 <input type="radio" id="solicitacao:tipoFonte:0" name="f"><label for="solicitacao:tipoFonte:0">Hidráulica</label>
 <input type="radio" id="solicitacao:tipoFonte:1" name="f"><label for="solicitacao:tipoFonte:1">Solar</label>
+<input type="checkbox" id="solicitacao:haveraInversor"><label for="solicitacao:haveraInversor">Possui Inversor</label>
 <select id="solicitacao:j_idt258:0:fabricanteModuloInversor"><option value="">Nada Selecionado</option><option value="K">KEHUA TECH</option><option value="X">OUTRA</option></select>
 <select id="solicitacao:j_idt258:0:modeloModuloInversor"><option value="">Nada Selecionado</option></select>
 <input id="solicitacao:j_idt258:0:Inversor_quantidade">
@@ -66,6 +67,37 @@ const folha = { blocos: [
   { chave: 'solicitante', campos: [ c('solicitante_email', 'E-mail', 'cliente@teste.invalid', 'conferir', { portal_id: 'emailSol', alternativas: ['conta@teste.invalid'] }) ] },
 ] }
 
+/** Micro: linha só aparece com "Possui Micro Inversor" marcado; conexão e proteções têm ids MicroInversor_… */
+async function testeMicro() {
+  const dm = new JSDOM(`<body><form id="solicitacao">
+<input type="checkbox" id="solicitacao:haveraMicroInversor"><div id="linhas"></div></form></body>`)
+  const d = dm.window.document
+  d.getElementById('solicitacao:haveraMicroInversor').addEventListener('click', () => {
+    setTimeout(() => { d.getElementById('linhas').innerHTML = `
+<select id="solicitacao:j_idt300:0:fabricanteModuloMicroInversor"><option value="">Nada Selecionado</option><option value="h">HOYMILES</option></select>
+<select id="solicitacao:j_idt300:0:modeloModuloMicroInversor"><option value="">Nada Selecionado</option><option value="1">HMS-2000-4T</option></select>
+<select id="solicitacao:j_idt300:0:MicroInversor_tipoProtecaoCACadastrado"><option value="">Nada Selecionado</option><option value="d">Disjuntor</option></select>
+<input id="solicitacao:j_idt300:0:MicroInversor_protecaoCACadastrado">
+<select id="solicitacao:j_idt300:0:tipoProtecaoCACadastrado" disabled><option value="">Nada Selecionado</option><option value="d">Disjuntor</option></select>` }, 10)
+  })
+  const fm = { blocos: [{ chave: 'equipamentos', campos: [
+    c('micro_1', 'Micro', 'x', 'conferir', { portal_escopo: 'linha', partes: [
+      { rotulo: 'fabricante', portal_id: 'fabricanteModuloMicroInversor', valor: 'Hoymiles' },
+      { rotulo: 'modelo', portal_id: 'modeloModuloMicroInversor', valor: 'HMS-2000-4T' } ] }),
+    c('protecao_ca_tipo', 'Proteção CA', 'Disjuntor', 'conferir', { portal_escopo: 'linha', portal_id: 'tipoProtecaoCACadastrado', portal_id_micro: 'MicroInversor_tipoProtecaoCACadastrado' }),
+    c('protecao_ca_a', 'Proteção CA (A)', '20', 'conferir', { portal_escopo: 'linha', portal_id: 'protecaoCACadastrado', portal_id_micro: 'MicroInversor_protecaoCACadastrado' }) ] }] }
+  const it = motor.itensDaFolha(fm)
+  ok(it.some((i) => i.id === 'MicroInversor_protecaoCACadastrado') && !it.some((i) => i.id === 'protecaoCACadastrado'), 'micro sem string: proteção usa o id MicroInversor_…')
+  const rm = await motor.preencher(d, fm, { esperar: (ms = 30) => new Promise((r) => setTimeout(r, Math.min(ms, 30))) })
+  const v = (suf) => { const e = [...d.querySelectorAll('input,select')].find((x) => x.id.endsWith(`:${suf}`)); return e?.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text : e?.value }
+  ok(d.getElementById('solicitacao:haveraMicroInversor').checked && v('fabricanteModuloMicroInversor') === 'HOYMILES', 'marcou "Possui Micro Inversor", esperou a linha e preencheu')
+  ok(v('MicroInversor_tipoProtecaoCACadastrado') === 'Disjuntor' && v('MicroInversor_protecaoCACadastrado') === '20' && rm.falhas.length === 0,
+    'proteção CA do micro preenchida nos ids do micro, sem falha')
+  const ambos = motor.itensDaFolha({ blocos: [{ chave: 'e', campos: [...fm.blocos[0].campos, c('inversor_1', 'Inv', 'x', 'conferir', { partes: [] })] }] })
+  ok(ambos.filter((i) => i.campo.startsWith('protecao_ca_a')).map((i) => i.id).join() === 'protecaoCACadastrado,MicroInversor_protecaoCACadastrado',
+    'string + micro: a mesma proteção vai para os dois tipos')
+}
+
 const itens = motor.itensDaFolha(folha)
 ok(itens.some((i) => i.chave === 'inversor_1.modelo' && i.id === 'modeloModuloInversor' && i.escopo === 'linha'), 'itens: partes da linha de equipamento viram itens com o id do portal')
 const cl = motor.classificar(itens)
@@ -90,7 +122,8 @@ rel.then((r) => {
   ok(t('fabricanteModuloInversor') === 'KEHUA TECH', 'fabricante casa sem diferença de maiúsculas ("Kehua Tech")')
   ok(t('modeloModuloInversor') === 'SPI40K-B X2', 'modelo: esperou a lista por ajax, reencontrou o elemento trocado e escolheu')
   ok(t('Inversor_quantidade') === '1' && t('emailSol') === 'cliente@teste.invalid', 'quantidade e e-mail do solicitante (1ª tentativa = cliente)')
-  ok(r.falhas.length === 0 && r.feitos.length === cl.preencher.length, 'relatório: tudo feito, sem falhas')
+  ok(r.falhas.length === 0 && r.feitos.length === cl.preencher.length + 1, 'relatório: tudo feito, sem falhas')
+  ok(doc.getElementById('solicitacao:haveraInversor').checked === true && r.feitos.includes('haveraInversor'), 'marcou "Possui Inversor" antes da linha de inversor')
   ok(validarClicado === 0, 'NUNCA clicou em Validar Dados')
   ok(motor.verificar(doc, folha).length === 0, 'verificação (ler de volta): sem divergência')
   doc.getElementById('solicitacao:tarifaBranca').checked = false
@@ -123,6 +156,8 @@ rel.then((r) => {
     { chave: 'modulo_1', valor: 'Osda · ODA620' } ] }] })
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
+  return testeMicro()
+}).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })

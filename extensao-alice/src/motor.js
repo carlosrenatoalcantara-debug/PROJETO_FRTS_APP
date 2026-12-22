@@ -23,10 +23,18 @@
       itens.push({ chave: parte ? `${campo.chave}.${parte.rotulo}` : campo.chave, campo: campo.chave, id, valor: valor ?? null,
         acao: campo.acao, escopo: parte ? 'linha' : (campo.portal_escopo ?? null), alternativas: campo.alternativas ?? [] })
     }
+    const chaves = (folha?.blocos ?? []).flatMap((b) => (b.campos ?? []).map((c) => c.chave))
+    const temMicro = chaves.some((k) => /^micro_\d+$/.test(k))
+    const temInversor = chaves.some((k) => /^inversor_\d+$/.test(k))
     for (const b of folha?.blocos ?? []) {
       for (const c of b.campos ?? []) {
         if (c.partes?.length) c.partes.forEach((p) => add(c, p))
-        else add(c)
+        else if (c.portal_id_micro) {
+          // Conexão e proteções: o micro tem ids próprios (MicroInversor_…). Um valor só na folha,
+          // vale para o tipo que o projeto tem (os dois, se tiver string e micro).
+          if (temInversor || !temMicro) add(c)
+          if (temMicro) add({ ...c, chave: `${c.chave}.micro`, portal_id: c.portal_id_micro, portal_escopo: 'micro' })
+        } else add(c)
       }
     }
     return itens
@@ -166,7 +174,17 @@
     const { preencher: lista, digitar, portal, linhasExtras } = classificar(itensDaFolha(folha))
     const relatorio = { feitos: [], falhas: [], digitar: digitar.map((i) => i.chave), portal: portal.map((i) => i.chave),
       linhasExtras: linhasExtras.map((x) => `${x.campo}: ${x.partes.join(' · ')}`) }
+    // As linhas de inversor/micro só aparecem com "Possui Inversor"/"Possui Micro Inversor" marcado.
+    const caixaDoTipo = { inversor: 'haveraInversor', micro: 'haveraMicroInversor' }
+    const abertas = new Set()
     for (const item of lista) {
+      const t = item.escopo === 'linha' || item.escopo === 'micro' ? (item.escopo === 'micro' ? 'micro' : tipoLinha(item.id)) : null
+      if (caixaDoTipo[t] && !abertas.has(t)) {
+        abertas.add(t)
+        const cx = achar(doc, caixaDoTipo[t])
+        if (!cx || cx.disabled) relatorio.falhas.push({ chave: caixaDoTipo[t], motivo: cx ? 'travado' : 'ausente', valor: 'Sim' })
+        else if (!cx.checked) { marcarCaixa(cx, true); await esperar(); relatorio.feitos.push(caixaDoTipo[t]) }
+      }
       const r = await preencherUm(doc, item, { esperar })
       if (r === 'ok') relatorio.feitos.push(item.chave)
       else relatorio.falhas.push({ chave: item.chave, motivo: r, valor: item.valor })
