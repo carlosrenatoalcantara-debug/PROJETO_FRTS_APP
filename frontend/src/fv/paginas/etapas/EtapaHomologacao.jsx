@@ -11,6 +11,7 @@ import {
 // FV-UX-043 — o parecer é da concessionária; mora nesta fase.
 import ParecerDeAcesso from '../../componentes/ParecerDeAcesso'
 import FolhaHomologacao from '../../componentes/FolhaHomologacao'
+import AliceCartao from '../../componentes/AliceCartao'
 import MemorialDescritivoCosern from '../../componentes/MemorialDescritivoCosern'
 
 /**
@@ -157,6 +158,7 @@ export default function EtapaHomologacao() {
         </p>
       )}
 
+      <AliceCartao />
       <FolhaHomologacao projetoId={id} />
       <MemorialDescritivoCosern projetoId={id} />
 
