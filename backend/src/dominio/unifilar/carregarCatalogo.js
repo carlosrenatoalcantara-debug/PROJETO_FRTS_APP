@@ -1,5 +1,5 @@
 /**
- * Fichas do catálogo que o unifilar (e o memorial de cálculo) consomem.
+ * Fichas do catálogo (módulos, inversores, otimizadores) que o unifilar (e o memorial de cálculo) consomem.
  *
  * Uma função só para os dois: o memorial descreve o MESMO modelo que o
  * diagrama desenha, então os dois precisam ler as mesmas fichas.
@@ -40,5 +40,24 @@ export async function carregarCatalogoDoUnifilar(projeto) {
   } catch (e) {
     console.warn('⚠️ unifilar: catálogo indisponível —', e.message)
   }
-  return { moduloCatalogo, modulosCatalogo, inversoresCatalogo }
+  const otimizadoresCatalogo = await carregarOtimizadoresDoProjeto(projeto)
+  return { moduloCatalogo, modulosCatalogo, inversoresCatalogo, otimizadoresCatalogo }
+}
+
+/**
+ * Fichas dos otimizadores de `arranjos[].otimizadores[]` (2026-12-22). Separada
+ * para quem só precisa delas (a folha de homologação). Best-effort, como acima.
+ */
+export async function carregarOtimizadoresDoProjeto(projeto) {
+  const otimizadoresCatalogo = {}
+  const refs = (projeto?.arranjos ?? []).flatMap((a) => (a?.otimizadores ?? []).map((o) => o?.equipamento_id)).filter(valido)
+  if (!refs.length) return otimizadoresCatalogo
+  try {
+    const { Equipamento } = await import('../../models/Equipamento.js')
+    const achados = await Equipamento.find({ _id: { $in: [...new Set(refs.map(String))] } }).lean()
+    for (const e of achados) otimizadoresCatalogo[String(e._id)] = e
+  } catch (e) {
+    console.warn('⚠️ unifilar: otimizadores indisponíveis —', e.message)
+  }
+  return otimizadoresCatalogo
 }

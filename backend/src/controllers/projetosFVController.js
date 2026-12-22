@@ -1261,7 +1261,7 @@ export const gerarUnifilarProjeto = async (req, res) => {
     // Fichas de módulos e inversores (catálogo global), as MESMAS que o
     // memorial de cálculo lê. Best-effort: sem elas o motor declara a lacuna.
     const { carregarCatalogoDoUnifilar } = await import('../dominio/unifilar/carregarCatalogo.js')
-    const { moduloCatalogo, modulosCatalogo, inversoresCatalogo } = await carregarCatalogoDoUnifilar(projeto)
+    const { moduloCatalogo, modulosCatalogo, inversoresCatalogo, otimizadoresCatalogo } = await carregarCatalogoDoUnifilar(projeto)
 
     const { gerarUnifilarDoProjeto } = await import('../dominio/unifilar/index.js')
     const resultado = gerarUnifilarDoProjeto(projeto, {
@@ -1270,6 +1270,7 @@ export const gerarUnifilarProjeto = async (req, res) => {
       moduloCatalogo,
       modulosCatalogo,
       inversoresCatalogo,
+      otimizadoresCatalogo,
     })
 
     res.json({

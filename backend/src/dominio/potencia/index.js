@@ -122,12 +122,16 @@ export function topologiaSuficiente(entrada) {
   const lacunas = []
 
   // A topologia é decidida pelo adapter (FV-DOM-031C) — não se readivinha aqui.
-  const topologia = entrada?.topologia === 'micro' ? 'micro' : 'string'
-  const contagem = topologia === 'micro' ? entrada?.micros : entrada?.arranjoMPPTs
+  const topologia = entrada?.topologia === 'micro' ? 'micro' : entrada?.topologia === 'otimizador' ? 'otimizador' : 'string'
+  // Otimizador (2026-12-22): a contagem é a de módulos do arranjo; não há MPPT a declarar.
+  const contagem = topologia === 'micro' ? entrada?.micros
+    : topologia === 'otimizador' ? (num(entrada?.dimensionamento?.numPaineis) > 0 ? [entrada.dimensionamento.numPaineis] : [])
+      : entrada?.arranjoMPPTs
   if (!Array.isArray(contagem) || contagem.length === 0) {
     lacunas.push(topologia === 'micro'
       ? 'arranjos[].configuracao_eletrica.micros'
-      : 'engenharia_eletrica.arranjo.mppts')
+      : topologia === 'otimizador' ? 'arranjos[].paineis'
+        : 'engenharia_eletrica.arranjo.mppts')
   }
 
   const pmpp = num(entrada?.painelMicro?.potenciaW ?? entrada?.painel?.potenciaW)
@@ -189,7 +193,14 @@ export function instaladaDoProjeto(projeto, { moduloCatalogo = null } = {}) {
     }
     topologias.add(porta.topologia)
 
-    const modelo = porta.topologia === 'micro'
+    // Otimizador: a potência é módulos × Pmpp — vale mesmo quando a regra de
+    // string recusa o DESENHO (outra pergunta, como na topologia mista).
+    const modelo = porta.topologia === 'otimizador'
+      ? (a.modeloEletrico?.sistema ? a.modeloEletrico : {
+        sistema: { potenciaCC: +((num(entrada.dimensionamento.numPaineis) * num(entrada.painel?.potenciaW)) / 1000).toFixed(2) },
+        resumo: { numPaineis: num(entrada.dimensionamento.numPaineis) },
+      })
+      : porta.topologia === 'micro'
       ? montarModeloMicro({
         // Mesma composição que `gerarUnifilarMicro` monta: os elétricos vêm do
         // catálogo, marca/modelo/potência do projeto. Um objeto diferente daria

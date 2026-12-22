@@ -165,7 +165,9 @@ async function _folha(req) {
     const refMod = projeto?.equipamentos?.paineis?.[0]?.equipamento_id
     const moduloCatalogo = refMod && mongoose.Types.ObjectId.isValid(refMod) ? await Equipamento.findById(refMod).lean() : null
     const { gerarUnifilarDoProjeto } = await import('../dominio/unifilar/index.js')
-    const u = gerarUnifilarDoProjeto(projeto, { moduloCatalogo, inversoresCatalogo: inversoresDocs })
+    const { carregarOtimizadoresDoProjeto } = await import('../dominio/unifilar/carregarCatalogo.js')
+    const otimizadoresCatalogo = await carregarOtimizadoresDoProjeto(projeto)
+    const u = gerarUnifilarDoProjeto(projeto, { moduloCatalogo, inversoresCatalogo: inversoresDocs, otimizadoresCatalogo })
     const e = u?.especificacoes
     const disj = Number(e?.disjuntor_ac_a)
     if (Number.isFinite(disj) && disj > 0) protecaoCa = { disjuntor_a: disj, corrente_a: Number(e?.corrente_ac_a) || null }

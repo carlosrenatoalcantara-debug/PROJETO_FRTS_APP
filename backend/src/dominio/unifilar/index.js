@@ -20,6 +20,7 @@
  */
 import { gerarUnifilarSVG } from '@fortesolar/fv-shared/engenharia/unifilar-svg'
 import { gerarUnifilarMicroSVG } from '@fortesolar/fv-shared/engenharia/unifilar-micro-svg'
+import { gerarUnifilarOtimizadorSVG } from '@fortesolar/fv-shared/engenharia/unifilar-otimizador-svg'
 import { montarModeloMicro } from '@fortesolar/fv-shared/engenharia/microinversores'
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
 import { adaptarProjetoParaUnifilar, lacunasDaProveniencia } from './adaptarProjeto.js'
@@ -52,7 +53,15 @@ function recusar(impedimento, proveniencia) {
 const CAMPO_FICHA = {
   voc: 'Voc', vmpp: 'Vmpp', isc: 'Isc', potencia_w: 'potência (W)', coef_temp_voc: 'coef. de temperatura do Voc',
   potencia_kw: 'potência (kW)', corrente_ac_saida: 'corrente CA máxima de saída',
+  tensao_max_entrada: 'tensão máx. de entrada', potencia_max_entrada_cc: 'potência máx. de entrada CC',
+  corrente_isc_max: 'Isc máx. de entrada', corrente_max_saida: 'corrente máx. de saída', modulos_max: 'módulos por otimizador',
 }
+
+const NOME_EQUIPAMENTO = { modulo: 'módulo', inversor: 'inversor', otimizador: 'otimizador' }
+/** Tela de edição de cada equipamento; o otimizador se edita no catálogo geral. */
+const linkEdicao = (f) => (!f.equipamento_id ? null
+  : f.equipamento === 'otimizador' ? '/catalogo'
+    : `/equipamentos/${f.equipamento === 'modulo' ? 'modulos' : 'inversores'}?editar=${f.equipamento_id}`)
 
 /**
  * Recusa por dado de FICHA faltando (2026-12-06, itens 8 e 9): o motor não
@@ -60,7 +69,7 @@ const CAMPO_FICHA = {
  * link para editar o equipamento no catálogo.
  */
 function impedimentoDadosFaltando(faltando, arranjoId = null) {
-  const partes = faltando.map((f) => `${f.equipamento === 'modulo' ? 'módulo' : 'inversor'}`
+  const partes = faltando.map((f) => `${NOME_EQUIPAMENTO[f.equipamento] ?? f.equipamento}`
     + `${f.rotulo ? ` ${f.rotulo}` : ''}: ${f.campos.map((c) => CAMPO_FICHA[c] ?? c).join(', ')}`)
   return {
     codigo: 'DADOS_EQUIPAMENTO_FALTANDO',
@@ -71,9 +80,7 @@ function impedimentoDadosFaltando(faltando, arranjoId = null) {
       faltando: faltando.map((f) => ({
         ...f,
         campos_rotulos: f.campos.map((c) => CAMPO_FICHA[c] ?? c),
-        link_edicao: f.equipamento_id
-          ? `/equipamentos/${f.equipamento === 'modulo' ? 'modulos' : 'inversores'}?editar=${f.equipamento_id}`
-          : null,
+        link_edicao: linkEdicao(f),
       })),
     },
   }
@@ -89,8 +96,8 @@ function impedimentoDadosFaltando(faltando, arranjoId = null) {
  * @param {string} [opts.nomeCliente]
  * @returns {{ svg, origem, proveniencia, lacunas, modelo, especificacoes }}
  */
-export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = null, moduloCatalogo = null, modulosCatalogo = {}, instalacao = null, catalogo = null, inversoresCatalogo = {} } = {}) {
-  const composicao = composicaoUnifilarDoProjeto(projeto, { nomeCliente, moduloCatalogo, modulosCatalogo, instalacao, catalogo, inversoresCatalogo })
+export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = null, moduloCatalogo = null, modulosCatalogo = {}, instalacao = null, catalogo = null, inversoresCatalogo = {}, otimizadoresCatalogo = {} } = {}) {
+  const composicao = composicaoUnifilarDoProjeto(projeto, { nomeCliente, moduloCatalogo, modulosCatalogo, instalacao, catalogo, inversoresCatalogo, otimizadoresCatalogo })
   const { proveniencia } = composicao
   // Lado CC do string: proteção integrada ao inversor é o padrão; string box é
   // opção do projeto (2026-12-05). Micro não tem proteção CC.
@@ -109,6 +116,12 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
   if (composicao.modo === MODO.SINGLE) {
     const arranjo = composicao.arranjos[0]
     const entrada = entradaDoArranjo(composicao, arranjo)
+
+    // 2026-12-22: otimizador tem modelo e desenho próprios; o portão de MPPT
+    // (contagem de strings por MPPT, Voc da string) não se aplica.
+    if (entrada.topologia === 'otimizador') {
+      return { ...gerarUnifilarOtimizador(entrada, arranjo, proveniencia, protecaoCC, distanciaCA), arranjo_id: arranjo.id ?? null }
+    }
 
     /**
      * FV-DOM-056 — o portão. Sem topologia que sustente o desenho, o domínio
@@ -167,6 +180,17 @@ export function gerarUnifilarDoProjeto(projeto, { ativos = [], nomeCliente = nul
   for (const arranjo of composicao.arranjos) {
     const entrada = entradaDoArranjo(composicao, arranjo)
     const canonico = composicao.canonico.arranjos.find((x) => x.id === arranjo.id) ?? null
+
+    if (entrada.topologia === 'otimizador') {
+      const r = gerarUnifilarOtimizador(entrada, arranjo, proveniencia, protecaoCC, distanciaCA)
+      if (r.impedimento) return r
+      if (r.rede_ca) redePorArranjo.set(arranjo.id, r.rede_ca)
+      resultados.push({ arranjo, resultado: r })
+      blocos.push({ titulo: arranjo.rotulo || arranjo.id || `Arranjo ${arranjo.ordem + 1}`,
+        subtitulo: [`${r.especificacoes.num_paineis} módulos`, `${entrada.inversor?.marca ?? ''} ${entrada.inversor?.modelo ?? ''}`.trim()].filter(Boolean).join(' · '),
+        svg: r.svg })
+      continue
+    }
 
     // Regras 3 e 4 do portão passam a valer POR ARRANJO (ver integridade.js).
     // Um arranjo irrepresentável recusa o DOCUMENTO inteiro: desenhar só a
@@ -449,6 +473,7 @@ function agregarEspecificacoes(resultados) {
     num_strings: soma('num_strings'),
     num_mppts: soma('num_mppts'),
     num_microinversores: soma('num_microinversores'),
+    num_otimizadores: soma('num_otimizadores'),
     voc_max_v: maximo('voc_max_v'),
     isc_total_a: soma('isc_total_a'),
     corrente_ac_a: soma('corrente_ac_a'),
@@ -469,6 +494,69 @@ function agregarEspecificacoes(resultados) {
       topologia: arranjo.topologia,
       especificacoes: resultado.especificacoes,
     })),
+  }
+}
+
+/**
+ * Unifilar de um arranjo com OTIMIZADORES — 2026-12-22, parte 2.
+ *
+ * O modelo vem pronto da composição (`montarModeloOtimizador`). Aqui: recusas
+ * do motor (ficha faltando, regra que não fecha), conferência da rede CA do
+ * inversor, queda CA pela distância e o desenho. Mesmo contrato de retorno dos
+ * outros caminhos; `num_mppts` não aparece (a entrada é uma só, de tensão fixa).
+ */
+function gerarUnifilarOtimizador(entrada, arranjo, proveniencia, protecaoCC = 'integrada', distanciaCA = null) {
+  const base = arranjo.modeloEletrico
+  if (!base) return recusar({ codigo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO, motivo: 'Sem modelo elétrico do arranjo com otimizador.', detalhe: null }, proveniencia)
+  if (base.incompleto) return recusar(impedimentoDadosFaltando(base.faltando, arranjo.id ?? null), proveniencia)
+  if (base.impedimento) return recusar({ ...base.impedimento, detalhe: { ...(base.impedimento.detalhe ?? {}), arranjo_id: arranjo.id ?? null } }, proveniencia)
+  const rede = avaliarRedeDoInversor({
+    especificacoes: arranjo.especificacoesInversor,
+    tensaoRede: tensaoRedeDaEntrada(entrada, base),
+    inversor: entrada.inversor?.modelo ?? null,
+    arranjo: arranjo.id ?? null,
+  })
+  if (rede.impedimento) return recusar(rede.impedimento, proveniencia)
+  const { modelo, queda: quedaCA } = aplicarQuedaCAString(base, distanciaCA)
+  const svg = gerarUnifilarOtimizadorSVG(modelo, {
+    painel: entrada.painel, inversor: entrada.inversor, nome: entrada.nome, nomeCliente: entrada.nomeCliente,
+    distribuidora: entrada.distribuidora, protecaoCC,
+  })
+  const q = modelo.inversor.quantidade
+  return {
+    svg,
+    uf: entrada.uf ?? null,
+    origem: 'dados_atuais',
+    proveniencia,
+    lacunas: lacunasDaProveniencia(proveniencia),
+    modelo,
+    rede_ca: rede.avaliacao ?? null,
+    especificacoes: {
+      topologia: 'otimizador',
+      potencia_cc_kwp: modelo.sistema.potenciaCC,
+      potencia_ca_kw: modelo.sistema.potenciaCA,
+      num_paineis: modelo.resumo.numPaineis,
+      num_strings: modelo.resumo.numStrings,
+      num_otimizadores: modelo.resumo.numOtimizadores,
+      otimizador: `${modelo.otimizador.marca ?? ''} ${modelo.otimizador.modelo} (${modelo.otimizador.ligacao}/1)`.trim(),
+      tensao_string_v: modelo.resumo.tensaoString,
+      corrente_string_a: modelo.resumo.correnteString,
+      // Corrente CA do sistema: a de cada inversor × quantidade (soma, como no multiarranjo).
+      corrente_ac_a: +(modelo.iac * q).toFixed(2),
+      cabo_dc_mm2: modelo.cabos.dc.secao,
+      cabo_ac_mm2: modelo.cabos.ac.secao,
+      disjuntor_ac_a: modelo.protecoes.djACamp,
+      dps: protecaoCC === 'integrada' && modelo.protecoes.dps
+        ? { ...modelo.protecoes.dps, modelo: 'Integrado ao inversor' } : modelo.protecoes.dps,
+      protecao_cc: protecaoCC,
+      fusivel_string_a: Number(modelo.protecoes?.fusivelString?.corrente_a) > 0 ? Number(modelo.protecoes.fusivelString.corrente_a) : null,
+      corrente_ac_origem: modelo.corrente_ac_origem,
+      avisos: (modelo.avisos ?? []).map((a) => ({ ...a, link_edicao: linkEdicao(a) })),
+      fases: modelo.sistema.fasesAC,
+      tensao_ac_v: modelo.sistema.tensaoAC,
+      queda_ca: quedaCA,
+      fontes: modelo.regra?.fontes ?? [],
+    },
   }
 }
 

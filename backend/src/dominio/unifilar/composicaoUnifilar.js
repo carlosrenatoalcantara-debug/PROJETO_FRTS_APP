@@ -26,6 +26,7 @@
  * INV-58: nada aqui é persistido — é derivação pura de `projeto`.
  */
 import { montarModeloEletrico } from '@fortesolar/fv-shared/engenharia/normativa'
+import { montarModeloOtimizador } from '@fortesolar/fv-shared/engenharia/otimizadores'
 import { lerModulo } from '@fortesolar/fv-shared/modulos'
 // BUG-QA-02: leitura canônica do envelope do inversor, com os dialetos que o
 // dicionário já declara (`vpv_max` entre eles).
@@ -51,7 +52,8 @@ export const MODO = Object.freeze({
 export const MOTIVO_COMPOSICAO = Object.freeze({
   /** Decisão F14-6B: topologia mista não é suportada — e não se escolhe uma. */
   TOPOLOGIA_MISTA_NAO_SUPORTADA: 'TOPOLOGIA_MISTA_NAO_SUPORTADA',
-  /** 2026-12-21: com otimizador a string não segue a regra de Voc — não se desenha como string. */
+  /** 2026-12-21: com otimizador a string não segue a regra de Voc — não se desenha como string.
+   *  2026-12-22 (parte 2): só para o que o motor de otimizador não recebe — projeto sem `arranjos[]`. */
   OTIMIZADOR_NAO_SUPORTADO: 'OTIMIZADOR_NAO_SUPORTADO',
 })
 
@@ -190,10 +192,61 @@ function _janelaMppt(brutoInversor, inversoresCatalogo) {
  * aqui mudaria o comportamento de projetos que hoje desenham. `otimizador` é a
  * exceção (2026-12-21, decisão do usuário): a composição inteira é recusada.
  */
-function topologiaDeDesenho(canonico, brutoInversor) {
+function topologiaDeDesenho(canonico, brutoInversor, bruto = null) {
   if (canonico?.topologia?.efetiva === 'micro') return 'micro'
   if (ehMicroPorEquipamento(brutoInversor ?? {})) return 'micro'
+  if (arranjoComOtimizador(bruto, brutoInversor)) return 'otimizador'
   return 'string'
+}
+
+/** O arranjo trabalha com otimizador: declarado, ou o inversor só trabalha assim (SolarEdge). */
+function arranjoComOtimizador(bruto, brutoInversor) {
+  if (bruto?.topologia === 'otimizador') return true
+  const inversores = bruto?.inversores?.length ? bruto.inversores : [brutoInversor]
+  return inversores.some((x) => ehOtimizadorPorEquipamento(x ?? {}))
+}
+
+/**
+ * Modelo elétrico do arranjo com otimizador (2026-12-22, parte 2): fichas do
+ * catálogo para módulo, inversor e otimizador; nada suposto. Um modelo de
+ * otimizador e um de inversor por arranjo — mais que isso é recusado.
+ */
+function _modeloOtimizador({ bruto, brutoInversor, painel, inversor, totalModulos, projetoVM, inversoresCatalogo, otimizadoresCatalogo }) {
+  const recusa = (motivo) => ({ impedimento: { codigo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO, motivo, detalhe: null } })
+  const ots = (bruto?.otimizadores ?? []).filter((o) => o?.modelo)
+  if (!ots.length) return recusa('O arranjo usa inversor com otimizadores, mas a composição não tem otimizador. Escolha o otimizador na etapa Equipamentos.')
+  if (new Set(ots.map((o) => `${o.marca ?? ''}|${o.modelo}|${o.modulos_por_otimizador ?? 1}`)).size > 1) {
+    return recusa('O arranjo tem mais de um modelo ou ligação de otimizador. O motor calcula um modelo por arranjo: separe em arranjos.')
+  }
+  const modelosInv = new Set((bruto?.inversores ?? []).map((i) => i?.modelo).filter(Boolean))
+  if (modelosInv.size > 1) return recusa('O arranjo tem mais de um modelo de inversor com otimizadores. Separe em arranjos.')
+  const o = ots[0]
+  const eqOt = o.equipamento_id ? otimizadoresCatalogo?.[String(o.equipamento_id)] ?? null : null
+  const esp = eqOt?.especificacoes ?? {}
+  const eqInv = brutoInversor?.equipamento_id ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)] ?? null : null
+  const espInv = eqInv?.especificacoes ?? {}
+  const quantidade = (bruto?.inversores ?? []).reduce((s, i) => s + (_n(i?.quantidade) ?? 1), 0) || _n(brutoInversor?.quantidade) || 1
+  const fasesTri = /trif/i.test(String(projetoVM.tipo_ligacao ?? ''))
+  const t = Number(String(projetoVM.tensao ?? '').match(/\d+/)?.[0])
+  const redeV = fasesTri ? (t === 220 || !t ? 380 : t) : (t || null)
+  return montarModeloOtimizador({
+    painel,
+    totalModulos,
+    inversor: { ...inversor, quantidade,
+      tensaoMaxEntrada: _n(valorCampo(espInv, 'tensao_max_entrada')),
+      potenciaMaxCCkWp: _n(espInv.potencia_max_entrada_cc) },
+    otimizador: {
+      marca: eqOt?.fabricante ?? o.marca ?? null, modelo: eqOt?.modelo ?? o.modelo, equipamento_id: o.equipamento_id ? String(o.equipamento_id) : null,
+      ligacao: Number(o.modulos_por_otimizador) === 2 ? 2 : 1,
+      potencia_w: _n(esp.potencia_w), tensao_max_entrada: _n(esp.tensao_max_entrada), corrente_isc_max: _n(esp.corrente_isc_max),
+      corrente_max_saida: _n(esp.corrente_max_saida), modulos_max: _n(esp.modulos_max), inversor_min_kw: _n(esp.inversor_min_kw),
+      quantidade_orcada: _n(o.quantidade),
+    },
+    dadosConsumo: { tipoLigacao: projetoVM.tipo_ligacao, tensao: projetoVM.tensao },
+    redeV,
+    uf: projetoVM.uf,
+    temperaturas: projetoVM.temperaturas,
+  })
 }
 
 /**
@@ -237,7 +290,7 @@ function _comCatalogo(micros, inversoresCatalogo) {
 
 export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
   const { nomeCliente = null, moduloCatalogo = null, instalacao = null, catalogo = null,
-    inversoresCatalogo = {} } = opts
+    inversoresCatalogo = {}, otimizadoresCatalogo = {} } = opts
   // Módulos do catálogo por id. Quem só passou `moduloCatalogo` (o do 1º
   // painel) continua funcionando.
   const modulosCatalogo = { ...(opts.modulosCatalogo ?? {}) }
@@ -319,11 +372,16 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
     // ordem de precedência entre `equipamentos.inversor` e `arranjos[].inversores[0]`
     // difere, e num projeto que declara os dois com classificações diferentes
     // isso mudaria o motor que desenha. Compatibilidade antes de simetria.
-    const topologia = single ? entrada.topologia : topologiaDeDesenho(a, brutoInversor)
+    // Otimizador vence a classificação legada: o inversor SolarEdge não é string comum.
+    const topologia = arranjoComOtimizador(bruto, brutoInversor) ? 'otimizador'
+      : single ? entrada.topologia : topologiaDeDesenho(a, brutoInversor, bruto)
 
     // Micro tem modelo PRÓPRIO (`montarModeloMicro`); `montarModeloEletrico` é
     // do caminho string e não é montado para quem não o usa.
-    const modeloEletrico = topologia === 'string'
+    const modeloEletrico = topologia === 'otimizador'
+      ? _modeloOtimizador({ bruto, brutoInversor, painel, inversor, totalModulos: a.modulos?.total ?? null,
+        projetoVM, inversoresCatalogo, otimizadoresCatalogo })
+      : topologia === 'string'
       ? montarModeloEletrico({
         painel,
         inversor,
@@ -359,16 +417,6 @@ export function composicaoUnifilarDoProjeto(projeto, opts = {}) {
         ? inversoresCatalogo?.[String(brutoInversor.equipamento_id)]?.especificacoes : null) ?? null,
     }
   })
-
-  const comOtimizador = lista.some((a, i) => {
-    const b = brutos[i]
-    if (b?.topologia === 'otimizador') return true
-    const inversores = b?.inversores?.length ? b.inversores : (single ? [projeto?.equipamentos?.inversor] : [])
-    return inversores.some((x) => ehOtimizadorPorEquipamento(x ?? {}))
-  })
-  if (comOtimizador) {
-    return { projeto: projetoVM, proveniencia, canonico, arranjos, modo: MODO.NAO_REPRESENTAVEL, motivo: MOTIVO_COMPOSICAO.OTIMIZADOR_NAO_SUPORTADO }
-  }
 
   const topologias = [...new Set(arranjos.map((a) => a.topologia))]
   if (topologias.length > 1) {
