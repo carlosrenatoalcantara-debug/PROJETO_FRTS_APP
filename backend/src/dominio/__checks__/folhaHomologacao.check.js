@@ -160,6 +160,33 @@ await ProjetoFV.updateOne({ _id: pid }, { $set: { 'fatura_extracao.cpf_cnpj': '1
 r = await req('GET')
 ok(!!r.b.pedido_comercial.atendido_em && !!(await ProjetoFV.findById(pid).lean()).homologacao.folha.pedido_comercial.atendido_em,
   'CPF completado: pedido atendido (alerta some)')
+// UC: fonte única no projeto (22/12). Digitada na folha grava na conta do projeto e sai da folha.
+await ProjetoFV.updateOne({ _id: pid }, { $set: { 'fatura_extracao.numero_cliente': '1111111111' } })
+r = await req('PUT', { dados: { uc_codigo: '2222.222.222-2' } })
+let pd = await ProjetoFV.findById(pid).lean()
+ok(r.s === 200 && pd.fatura_extracao.numero_cliente === '22222222222' && !('uc_codigo' in pd.homologacao.folha.dados)
+  && campo(r.b, 'uc_codigo').valor === '22222222222' && !campo(r.b, 'uc_codigo').divergente_do_projeto,
+  'UC digitada na folha grava no projeto e não fica cópia na folha')
+await ProjetoFV.updateOne({ _id: pid }, { $set: { 'fatura_extracao.numero_cliente': '333.333.333-33' } })
+ok(campo((await req('GET')).b, 'uc_codigo').valor === '33333333333', 'correção posterior no Projeto aparece na folha (herda)')
+// Folha antiga com cópia da UC: diverge do projeto → a tela oferece "usar o do projeto".
+await ProjetoFV.updateOne({ _id: pid }, { $set: { 'homologacao.folha.dados.uc_codigo': '1212121212' } })
+let cu = campo((await req('GET')).b, 'uc_codigo')
+ok(cu.valor === '1212121212' && cu.divergente_do_projeto === true && cu.valor_projeto === '33333333333', 'cópia antiga diferente do projeto: marcada, com o valor do projeto')
+r = await req('PUT', { dados: { uc_codigo: null } })
+cu = campo(r.b, 'uc_codigo')
+ok(cu.valor === '33333333333' && !cu.divergente_do_projeto, '"usar o do projeto" (null) apaga a cópia e volta a herdar')
+await ProjetoFV.updateOne({ _id: pid }, { $set: { 'homologacao.folha.dados.uc_codigo': '333.333.333-33' } })
+ok(!campo((await req('GET')).b, 'uc_codigo').divergente_do_projeto, 'mesma UC com outra pontuação: não é divergência')
+// Projeto congelado: a UC não muda no projeto; fica na folha como antes (e aparece a divergência).
+await ProjetoFV.updateOne({ _id: pid }, { $set: { 'governanca.freeze_status': 'CONGELADO', 'homologacao.folha.dados': { motivo: 'modificacao_contratual_conexao' } } })
+r = await req('PUT', { dados: { uc_codigo: '4444444444' } })
+pd = await ProjetoFV.findById(pid).lean()
+ok(r.s === 200 && pd.fatura_extracao.numero_cliente === '333.333.333-33' && pd.homologacao.folha.dados.uc_codigo === '4444444444'
+  && campo(r.b, 'uc_codigo').divergente_do_projeto === true, 'congelado: projeto intocado, UC só na folha, divergência visível')
+await ProjetoFV.updateOne({ _id: pid }, { $unset: { 'governanca.freeze_status': 1, 'homologacao.folha.dados.uc_codigo': 1 } })
+// Sugestão de tabela/padrão trocada pelo operador não é "divergência do projeto".
+ok(!campo((await req('GET')).b, 'disjuntor_entrada_a')?.divergente_do_projeto, 'valor da tabela trocado: sem aviso de divergência')
 auth = { id: 'u2', empresa_id: new mongoose.Types.ObjectId() }
 ok((await req('GET')).s === 404 && (await req('PUT', { dados: { uc_numero: '1' } })).s === 404, 'outro tenant: 404')
 

@@ -354,10 +354,19 @@ router.put('/folha', async (req, res) => {
     if (!v.ok) return res.status(400).json({ erro: v.erros.join('; '), codigo: 'FOLHA_INVALIDA', erros: v.erros })
     if (!mongoose.Types.ObjectId.isValid(req.params.projetoId)) return res.status(404).json({ erro: 'Projeto não encontrado' })
     const filtro = aplicarEscopo({ _id: req.params.projetoId }, req, { contexto: 'homolog.folha' })
-    const atual = await ProjetoFV.findOne(filtro, { 'homologacao.folha': 1 }).lean()
+    const atual = await ProjetoFV.findOne(filtro, { 'homologacao.folha': 1, governanca: 1, empresa_id: 1, fatura_extracao: 1 }).lean()
     if (!atual) return res.status(404).json({ erro: 'Projeto não encontrado' })
     const dados = { ...(atual.homologacao?.folha?.dados ?? {}) }
     for (const [k, x] of Object.entries(v.dados)) { if (x === null) delete dados[k]; else dados[k] = x }
+    // UC: fonte única no PROJETO (2026-12-22). Digitada aqui, grava na conta do projeto e sai da
+    // folha — senão a folha guardava uma cópia que escondia as correções feitas depois no Projeto.
+    // Projeto congelado (contrato assinado) não muda: a UC fica só na folha, como antes.
+    let ucNoProjeto = null
+    if (typeof v.dados.uc_codigo === 'string' && v.dados.uc_codigo) {
+      const { resolverCongelamento } = await import('../dominio/congelamento/resolverCongelamento.js')
+      const cong = await resolverCongelamento({ _id: atual._id, empresa_id: atual.empresa_id, governanca: atual.governanca }).catch(() => ({ congelado: true }))
+      if (!cong.congelado) { ucNoProjeto = v.dados.uc_codigo; delete dados.uc_codigo }
+    }
     // Projeto novo nasce com `homologacao: { folha: null }` (ou sem homologacao):
     // dot-notation dentro de null dá "Cannot create field ... in element {folha: null}".
     // Grava o subdocumento inteiro, sobre o que já existe.
@@ -365,7 +374,12 @@ router.put('/folha', async (req, res) => {
     const folha = { ...folhaAtual, dados, atualizado_em: new Date(),
       atualizado_por: req.auth?.nome || req.auth?.email || req.auth?.id || null }
     const temHomologacao = atual.homologacao && typeof atual.homologacao === 'object'
-    await ProjetoFV.updateOne(filtro, { $set: temHomologacao ? { 'homologacao.folha': folha } : { homologacao: { folha } } })
+    await ProjetoFV.updateOne(filtro, { $set: {
+      ...(temHomologacao ? { 'homologacao.folha': folha } : { homologacao: { folha } }),
+      // `fatura_extracao: null` em projeto antigo: dot-notation dentro de null falha.
+      ...(ucNoProjeto ? (atual.fatura_extracao && typeof atual.fatura_extracao === 'object'
+        ? { 'fatura_extracao.numero_cliente': ucNoProjeto } : { fatura_extracao: { numero_cliente: ucNoProjeto } }) : {}),
+    } })
     // CPF/CNPJ digitado aqui completa o cadastro do cliente (só se estiver vazio).
     if (v.dados.documento) {
       const proj = await ProjetoFV.findOne(filtro, { clienteId: 1 }).lean()

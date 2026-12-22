@@ -595,12 +595,27 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
 
   const c = (chave, rotulo, valor, origem, obrigatorio = false, extra = {}) =>
     ({ chave, rotulo, valor: valor === null || valor === undefined || valor === '' ? null : String(valor), origem, obrigatorio, ...extra })
+  /** Mesmo dado, apesar do formato: "995.249.032-29" = "99524903229"; 0.92 = "0,92". */
+  const mesmoDado = (a, b) => {
+    const s = (x) => String(x).trim()
+    if (s(a) === s(b)) return true
+    const d = (x) => s(x).replace(/\D/g, '')
+    if (/^[\d.\-/\s]+$/.test(s(a)) && /^[\d.\-/\s]+$/.test(s(b)) && d(a) && d(a) === d(b)
+      && !/^\d+[.,]\d+$/.test(s(a)) && !/^\d+[.,]\d+$/.test(s(b))) return true
+    const n = (x) => (typeof x === 'number' ? x : /^-?\d+(?:[.,]\d+)?$/.test(s(x)) ? Number(s(x).replace(',', '.')) : NaN)
+    return !Number.isNaN(n(a)) && n(a) === n(b)
+  }
   /** Campo digitável com valor pré-preenchido: `padrao` é o valor bruto para o editor. */
   const ed = (chave, rotulo, { padrao = null, origemPadrao = 'sistema', fmt = (x) => x, obrigatorio = false } = {}) => {
     const efetivo = tem(chave) ? dados[chave] : padrao
+    // Digitado aqui e DIFERENTE do que o projeto/cadastro tem hoje (2026-12-22): a folha
+    // escondia a correção feita depois no Projeto. Marca para a tela oferecer "usar o do projeto".
+    // Só vale contra dado do projeto/cadastro ('sistema'); sugestão de tabela/padrão pode ser trocada.
+    const divergente = tem(chave) && origemPadrao === 'sistema' && padrao !== null && padrao !== undefined
+      && !mesmoDado(dados[chave], padrao)
     return c(chave, rotulo, efetivo === null || efetivo === undefined ? null : fmt(efetivo),
       tem(chave) ? 'folha' : (padrao !== null && padrao !== undefined ? origemPadrao : 'folha'), obrigatorio,
-      { padrao: padrao ?? null })
+      { padrao: padrao ?? null, ...(divergente ? { divergente_do_projeto: true, valor_projeto: fmt(padrao) } : {}) })
   }
   // O portal da Cosern só aceita INTEIROS (listas: graus −60…60, min e seg 0…60).
   const gmsInt = (g) => {
