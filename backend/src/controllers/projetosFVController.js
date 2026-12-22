@@ -1125,8 +1125,18 @@ export const anexarContaProjetoFV = async (req, res) => {
     const { dados, arquivo_nome = null, conflitos = 'perguntar' } = req.body ?? {}
 
     const atual = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV.conta' }))
-      .select('fatura_extracao localizacao proposta_grupo_id').lean()
+      .select('fatura_extracao localizacao proposta_grupo_id governanca').lean()
     if (!atual) return res.status(404).json({ erro: 'Projeto não encontrado' })
+
+    // Mesmo guard da etapa 'fatura': projeto congelado não muda UC/fatura em silêncio.
+    const congelamento = await resolverCongelamento({ _id: atual._id, empresa_id: tenantDoReq(req), governanca: atual.governanca })
+    if (congelamento.congelado) {
+      return res.status(409).json({
+        erro: 'Projeto congelado — a conta de energia não pode ser alterada.',
+        codigo: 'PROJETO_CONGELADO', motivo: congelamento.motivo, detalhe: congelamento.detalhe,
+        dica: 'Crie uma revisão (técnica ou comercial) para reabrir antes de editar.',
+      })
+    }
 
     const r = contaNoProjeto({ projeto: atual, conta: dados, conflitos, arquivoNome: arquivo_nome })
     if (!r.gravar) {

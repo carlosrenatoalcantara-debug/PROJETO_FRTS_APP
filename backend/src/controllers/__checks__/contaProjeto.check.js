@@ -114,7 +114,14 @@ async function main() {
   r = await enviar(String(p2._id), { dados: CONTA_B }, null)
   ok(r.statusCode === 403, 'sem organização → 403 (fail-closed)')
 
-  // ── 6) RBAC: quem edita o cadastro do projeto ──────────────────────────────
+  // ── 6) projeto congelado não muda a conta ──────────────────────────────────
+  const p3 = await ProjetoFV.create({ nome: 'P3', clienteId: cliente._id, empresa_id: EMPRESA,
+    governanca: { freeze_status: 'CONGELADO' } })
+  r = await enviar(String(p3._id), { dados: CONTA_B })
+  ok(r.statusCode === 409 && r.body.codigo === 'PROJETO_CONGELADO', `congelado → 409 PROJETO_CONGELADO (veio ${r.statusCode} ${r.body?.codigo})`)
+  ok((await ProjetoFV.findById(p3._id).lean()).fatura_extracao?.numero_cliente == null, 'congelado: nada gravado')
+
+  // ── 7) RBAC: quem edita o cadastro do projeto ──────────────────────────────
   const regra = classificarProjetosFV({ method: 'POST', path: `/${p2._id}/conta` })
   ok(regra.chaves?.[0] === 'fv.cadastro' && regra.acao === 'editar', 'RBAC: fv.cadastro/editar')
 
