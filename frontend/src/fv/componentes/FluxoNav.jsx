@@ -73,7 +73,7 @@ export default function FluxoNav({ projetoId }) {
     // `-top-3 md:-top-4`: igual ao padding do <main> do app (p-3 md:p-4); com
     // top-0 o menu parava abaixo da borda e o conteúdo aparecia por cima ao rolar.
     <nav aria-label="Menu do projeto" className="sticky -top-3 md:-top-4 z-20 bg-slate-100 pt-1" data-testid="menu-projeto">
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-300 px-3">
+      <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-300 px-3">
         {grupos.map((g) => {
           const on = g.chave === aberta
           const Icone = ICONE_GRUPO[g.chave] ?? null
