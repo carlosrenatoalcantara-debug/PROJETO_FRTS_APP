@@ -1,6 +1,6 @@
 /**
  * Alice IA — caricatura (SVG) usada no painel do portal, no botão do Forte Solar e no cartão da Homologação.
- * Simétrica no eixo x=60: rosto afilado, olhos verdes amendoados, cabelo preto comprido com risca no meio,
+ * Simétrica no eixo x=60: rosto afilado, olhos verdes amendoados, cabelo preto na altura do ombro com risca no meio,
  * batom vermelho, brincos dourados.
  */
 (function (raiz) {
@@ -14,8 +14,8 @@
   </defs>
   <g clip-path="url(#af-circulo)">
   <circle cx="60" cy="60" r="58" fill="url(#af-fundo)"/>
-  <!-- cabelo comprido atrás -->
-  <path d="M24 56 Q24 12 60 12 Q96 12 96 56 L99 120 H21 Z" fill="url(#af-cabelo)"/>
+  <!-- cabelo atrás, até o ombro -->
+  <path d="M24 56 Q24 12 60 12 Q96 12 96 56 L97 102 Q60 108 23 102 Z" fill="url(#af-cabelo)"/>
   <!-- pescoço e ombros -->
   <path d="M53 88 Q60 94 67 88 V104 H53 Z" fill="#ecbc9b"/>
   <path d="M18 120 Q22 99 60 99 Q98 99 102 120 Z" fill="#b91c1c"/>
@@ -25,9 +25,9 @@
   <!-- cabelo da frente, risca no meio -->
   <path d="M60 19 C44 19 33 30 32 58 C36 42 46 31 60 28 Z" fill="url(#af-cabelo)"/>
   <path d="M60 19 C76 19 87 30 88 58 C84 42 74 31 60 28 Z" fill="url(#af-cabelo)"/>
-  <!-- mechas sobre os ombros -->
-  <path d="M33 48 Q25 86 31 120 H47 Q39 90 36 56 Z" fill="url(#af-cabelo)"/>
-  <path d="M87 48 Q95 86 89 120 H73 Q81 90 84 56 Z" fill="url(#af-cabelo)"/>
+  <!-- mechas terminando no ombro -->
+  <path d="M33 48 Q27 80 30 104 Q38 107 45 103 Q39 84 36 56 Z" fill="url(#af-cabelo)"/>
+  <path d="M87 48 Q93 80 90 104 Q82 107 75 103 Q81 84 84 56 Z" fill="url(#af-cabelo)"/>
   <path d="M46 24 Q38 30 35 44" stroke="#4a4a55" stroke-width="1.4" fill="none" opacity=".7"/>
   <path d="M74 24 Q82 30 85 44" stroke="#4a4a55" stroke-width="1.4" fill="none" opacity=".7"/>
   <!-- sobrancelhas -->
