@@ -153,8 +153,10 @@
     if (!ant) return false
     const marca = `:${linha - 1}:`
     const prefixo = ant.id.slice(0, ant.id.lastIndexOf(marca) + marca.length)
-    const btn = [...doc.querySelectorAll('a,button')].find((b) => b.id && b.id.startsWith(`${prefixo}add`))
-    if (!btn || /validar|pr[oó]ximo|continuar|enviar/i.test(btn.textContent || '')) return false
+    // Portal real (22/12): módulo `:<n>:addGerador`, inversor `:<n>:addInversor`, micro `:<n>:MicroInversor_addInversor`.
+    const btn = [...doc.querySelectorAll('a,button')].find((b) => b.id && b.id.startsWith(prefixo)
+      && /^(MicroInversor_)?add\w*$/.test(b.id.slice(prefixo.length)))
+    if (!btn || norm(btn.textContent) !== 'adicionar') return false
     btn.click()
     for (let t = 0; t < 20; t++) {
       await esperar(400)
