@@ -55,6 +55,27 @@ describe('FolhaHomologacao', () => {
     expect(api.salvarFolhaHomologacao).not.toHaveBeenCalled()
   })
 
+  it('cópia na folha diferente do Projeto: avisa e "Usar o do projeto" apaga a cópia', async () => {
+    const f = base({ faltando: [], dados: { uc_codigo: '1212121212' } })
+    f.blocos[0].campos.push({ chave: 'uc_codigo', rotulo: 'Código da unidade consumidora', valor: '1212121212', origem: 'folha', obrigatorio: true,
+      padrao: '99999999999', acao: 'preencher', divergente_do_projeto: true, valor_projeto: '99999999999' })
+    api.obterFolhaHomologacao.mockResolvedValue(f)
+    api.salvarFolhaHomologacao.mockResolvedValue(base({ faltando: [] }))
+    render(<FolhaHomologacao projetoId="p1" />)
+    expect(await screen.findByText(/Digitado aqui é diferente do Projeto \(99999999999\)/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar o do projeto' }))
+    await waitFor(() => expect(api.salvarFolhaHomologacao).toHaveBeenCalledWith('p1', { uc_codigo: null }))
+  })
+
+  it('sem permissão: aviso aparece, botão não', async () => {
+    const f = base({ faltando: [] })
+    f.blocos[0].campos.push({ chave: 'uc_codigo', rotulo: 'Código da unidade consumidora', valor: '1', origem: 'folha', divergente_do_projeto: true, valor_projeto: '2' })
+    api.obterFolhaHomologacao.mockResolvedValue(f)
+    render(<FolhaHomologacao projetoId="p1" podeEditar={false} />)
+    expect(await screen.findByText(/diferente do Projeto \(2\)/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Usar o do projeto' })).toBeNull()
+  })
+
   it('Copiar leva o valor; sem valor não copia', async () => {
     api.obterFolhaHomologacao.mockResolvedValue(base())
     render(<FolhaHomologacao projetoId="p1" />)
