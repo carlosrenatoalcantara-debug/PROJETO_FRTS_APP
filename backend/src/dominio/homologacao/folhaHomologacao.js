@@ -735,8 +735,12 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
           { nota: tipoComp === 'Porcentagem' && Math.abs(somaPct - 100) > 0.01 ? `Os percentuais somam ${br(somaPct)}% (devem somar 100%).` : null }),
         ...benefs.map((b, i) => c(`benef_${i + 1}`, tipoComp === 'Prioridade' ? `${i + 1}ª prioridade` : `Unidade ${i + 1}`,
           [b.contaContrato, b.titular, b.tipoRateio === 'percentual' ? `${br(b.valor)}%` : null].filter(Boolean).join(' · '), 'sistema', false,
+          // Portal (22/12): cada beneficiária pede CPF/CNPJ, UC e % (ou prioridade; a geradora é a 1ª).
           { partes: [{ rotulo: 'conta contrato', valor: digitos(b.contaContrato) || null },
-            ...(b.tipoRateio === 'percentual' ? [{ rotulo: '%', valor: br(b.valor) }] : [])].filter((x) => x.valor) })),
+            { rotulo: 'cpf/cnpj', valor: digitos(b.cpf_cnpj) || null },
+            ...(b.tipoRateio === 'percentual' ? [{ rotulo: '%', valor: br(b.valor) }] : []),
+            ...(tipoComp === 'Prioridade' ? [{ rotulo: 'prioridade', valor: String(i + 2) }] : [])].filter((x) => x.valor),
+          nota: digitos(b.cpf_cnpj) ? null : 'Sem CPF/CNPJ no cadastro da beneficiária: o portal exige.' })),
       ]
       : [c('benef_nenhuma', 'Unidades beneficiárias', null, 'sistema', motivo === 'lista_compensacao')] },
     solicitante: { titulo: 'Solicitante', campos: [

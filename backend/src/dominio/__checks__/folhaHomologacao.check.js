@@ -276,6 +276,12 @@ ok(formatarDocumento('52998224725') === '529.982.247-25' && formatarDocumento('1
     { contaContrato: '7002', tipoRateio: 'prioridade', valor: 2 }, { contaContrato: '7001', tipoRateio: 'prioridade', valor: 1 }] })
   ok(campo(pr, 'tipo_compensacao').valor === 'Prioridade' && campo(pr, 'benef_1').rotulo === '1ª prioridade' && campo(pr, 'benef_1').valor === '7001',
     'prioridade: tipo e ordem do cadastro')
+  const parte = (f, k, r) => campo(f, k).partes.find((p) => p.rotulo === r)?.valor ?? null
+  ok(parte(pr, 'benef_1', 'prioridade') === '2' && parte(pr, 'benef_2', 'prioridade') === '3' && /CPF\/CNPJ/.test(campo(pr, 'benef_1').nota ?? ''),
+    'portal: prioridade da beneficiária começa em 2 (geradora é 1); sem CPF/CNPJ avisa')
+  const pd = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'lista_compensacao' }, beneficiarias: [
+    { contaContrato: '7001', tipoRateio: 'percentual', valor: 100, cpf_cnpj: '111.444.777-35' }] })
+  ok(parte(pd, 'benef_1', 'cpf/cnpj') === '11144477735' && campo(pd, 'benef_1').nota === null, 'portal: CPF/CNPJ da beneficiária vai na folha (só dígitos)')
   const pc = montarFolha({ projeto: PROJ, cliente: CLI, dados: { motivo: 'lista_compensacao' }, beneficiarias: [
     { contaContrato: '7001', tipoRateio: 'percentual', valor: 60 }, { contaContrato: '7002', tipoRateio: 'percentual', valor: 30 }] })
   ok(campo(pc, 'tipo_compensacao').valor === 'Porcentagem' && /90%/.test(campo(pc, 'tipo_compensacao').nota ?? ''), 'porcentagem: avisa quando não soma 100%')
