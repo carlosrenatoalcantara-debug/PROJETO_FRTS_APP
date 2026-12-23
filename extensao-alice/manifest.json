@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Alice - Forte Solar",
-  "version": "0.1.0",
-  "description": "Preenche o formulário de acesso (GD) no portal da concessionária com a folha de homologação do Forte Solar. Nunca valida nem envia: o operador confirma.",
+  "name": "Alice IA - Forte Solar",
+  "version": "0.2.0",
+  "description": "Preenche o pedido de acesso de geração distribuída no portal da Cosern com a folha do Forte Solar. Quem valida e envia é você.",
+  "icons": { "16": "icones/alice-16.png", "32": "icones/alice-32.png", "48": "icones/alice-48.png", "128": "icones/alice-128.png" },
   "permissions": ["storage"],
   "host_permissions": [
     "https://projeto-frts-app.vercel.app/*",
