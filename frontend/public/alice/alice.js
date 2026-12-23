@@ -644,34 +644,98 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
     return rel
   }
 
-  /** Lê de volta e compara com a folha (o portal às vezes devolve valor diferente do digitado). */
-  function verificar(doc, folha) {
+  /**
+   * Lê e compara com a folha. `estrito` (Passo 3, campos travados): opção ausente e potência vazia também
+   * são divergência, porque ali não há mais o que preencher.
+   */
+  function comparar(doc, folha, { estrito = false } = {}) {
     const { preencher: digitados, calculados } = classificar(planejar(folha).itens)
-    const divergencias = []
+    const divergencias = []; const naoLidos = []; let lidos = 0
     for (const i of [...digitados, ...calculados]) {
       const el = campoManual(doc, i.id, i.linha) ?? achar(doc, i.id, i.linha)
-      if (!el) continue
+      if (!el) { if (!i.regra) naoLidos.push(i.chave); continue }
+      if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
+      lidos++
       // Fora da lista (já no relatório como "use o Manual"): não repete como divergência.
-      if (el.tagName === 'SELECT' && i.linha !== undefined && i.valor && !opcaoPorTexto(el, i.valor)) continue
-      if (/^potKwp/.test(i.id) && el.value === '') continue
+      if (!estrito && el.tagName === 'SELECT' && i.linha !== undefined && i.valor && !opcaoPorTexto(el, i.valor)) continue
+      if (!estrito && /^potKwp/.test(i.id) && el.value === '') continue
       if (el.type === 'checkbox') {
         const quer = simNao(i.valor)
         if (quer !== null && el.checked !== quer) divergencias.push({ chave: i.chave, esperado: i.valor, lido: el.checked ? 'Sim' : 'Não' })
         continue
       }
       const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
-      if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
       if (mesmoValor(atual, i.valor)) continue
+      if (i.id === 'codUC' && soDigitos(atual) && soDigitos(atual) === soDigitos(i.valor)) continue   // zeros à esquerda
       // E-mail trocado pela alternativa (2.5) não é divergência.
       if (i.id === 'emailSol' && (i.alternativas ?? []).some((a) => norm(a) === norm(atual))) continue
       if (norm(atual) !== norm(i.valor) && !(/^\d+\./.test(String(i.valor)) && norm(atual).startsWith(norm(i.valor).slice(0, 2)))) {
         divergencias.push({ chave: i.chave, esperado: i.valor, lido: atual })
       }
     }
-    return divergencias
+    return { divergencias, lidos, naoLidos }
+  }
+  /** Passo 1: só as divergências. */
+  const verificar = (doc, folha) => comparar(doc, folha).divergencias
+
+  // ── 2.6 — conferência dos passos 2 a 4 (só leitura: nunca clica nem altera a página) ──────────────
+  const valorFolha = (folha, chave) => (folha?.blocos ?? []).flatMap((b) => b.campos ?? []).find((c) => c.chave === chave)?.valor ?? null
+  const soDigitos = (s) => String(s ?? '').replace(/\D/g, '').replace(/^0+/, '')
+
+  /** Passo 2: cálculo de rede do portal × "Análise de acesso" da folha. Recebe o texto da página. */
+  function conferirPasso2(texto, folha) {
+    const t = String(texto ?? '').replace(/\s+/g, ' ')
+    const kw = (re) => numBr(re.exec(t)?.[1])
+    const igual = (a, b) => a !== null && b !== null && Math.abs(a - b) < 0.011
+    const br = (n) => (n === null ? null : `${brNum(n, 2)} kW`)
+    const linhas = []
+    const por = (rotulo, portal, esperado, bate, nota = null) => linhas.push({ rotulo, portal, esperado,
+      situacao: portal === null ? 'nao_lido' : esperado === null ? 'sem_base' : bate ? 'ok' : 'diferente', nota })
+    const disp = kw(/Pot[eê]ncia Disponibilizada:?\s*([\d.,]+)\s*kW/i)
+    const dispF = numBr(valorFolha(folha, 'an_potencia_disponibilizada'))
+    por('Potência disponibilizada', br(disp), br(dispF), igual(disp, dispF))
+    // Portal real (14 e 22/12): a geração mostrada foi a soma dos MÓDULOS; a folha usa os inversores (CA).
+    const ger = kw(/Pot[eê]ncia de Gera[cç][aã]o:?\s*([\d.,]+)\s*kW/i)
+    const itens = planejar(folha).itens
+    const total = (id) => numBr(itens.find((i) => i.id === id)?.valor)
+    const mod = total('potenciaModulo')
+    const inv = numBr(valorFolha(folha, 'an_potencia_geracao'))
+    const pelosModulos = igual(ger, mod)
+    por('Potência de geração', br(ger), br(mod ?? inv), pelosModulos || igual(ger, inv),
+      ger !== null && !pelosModulos && igual(ger, inv) ? 'o portal usou a soma dos inversores' : null)
+    const cls = /Classifica[cç][aã]o de gera[cç][aã]o:?\s*(Microgera[cç][aã]o|Minigera[cç][aã]o)/i.exec(t)?.[1] ?? null
+    const clsF = valorFolha(folha, 'an_classificacao')
+    por('Classificação', cls, clsF, !!cls && norm(clsF).startsWith(norm(cls).slice(0, 4)))
+    const gar = /garantia de fiel cumprimento\s*\??:?\s*(Sim|N[aã]o)/i.exec(t)?.[1] ?? null
+    const garF = valorFolha(folha, 'an_garantia')
+    por('Garantia de fiel cumprimento', gar, garF, !!gar && norm(garF).split(' ')[0] === norm(gar))
+    return { validado: /Dados validados com sucesso/i.test(t), linhas }
   }
 
-  const api = { listaDaFolha, preencherLista, itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
+  /**
+   * Passo 3 (Revisão): a única página que mostra cliente E protocolo juntos. `mesmoCliente`: UC igual à
+   * da folha; ligação nova (sem UC) compara o CPF/CNPJ. Sem ler, é null: não libera gravar o protocolo.
+   */
+  function conferirPasso3(doc, folha) {
+    const ucF = soDigitos(valorFolha(folha, 'uc_codigo'))
+    const docF = soDigitos(valorFolha(folha, 'documento'))
+    const idDe = (chave) => (folha?.blocos ?? []).flatMap((b) => b.campos ?? []).find((c) => c.chave === chave)?.portal_id
+    const chave = ucF ? 'uc_codigo' : 'documento'
+    const esperado = ucF || docF
+    const id = idDe(chave)
+    const lido = id ? soDigitos(achar(doc, id)?.value) : ''
+    return { ...comparar(doc, folha, { estrito: true }), chaveCliente: ucF ? 'UC' : 'CPF/CNPJ',
+      mesmoCliente: esperado && lido ? esperado === lido : null }
+  }
+
+  /** Passo 4: os quatro documentos que o portal gera. Recebe os textos dos links. */
+  const DOCS_PASSO4 = ['Memorial Descritivo', 'Formulário de Solicitação', 'Diagrama Unifilar Básico', 'Dados para Geradora Solar Fotovoltaica']
+  function conferirPasso4(textos) {
+    const tem = (textos ?? []).map(norm)
+    return { presentes: DOCS_PASSO4.filter((d) => tem.includes(norm(d))), faltando: DOCS_PASSO4.filter((d) => !tem.includes(norm(d))) }
+  }
+
+  const api = { conferirPasso2, conferirPasso3, conferirPasso4, listaDaFolha, preencherLista, itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else raiz.AliceMotor = api
 })(typeof globalThis !== 'undefined' ? globalThis : this)
@@ -791,6 +855,7 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
 (function () {
   if (document.getElementById('alice-painel') || !globalThis.AliceMotor) return
   const M = globalThis.AliceMotor
+  const P = globalThis.AlicePasta
   const VALIDADE_MS = 2 * 60 * 60 * 1000
   const p = document.createElement('div')
   p.id = 'alice-painel'
@@ -798,7 +863,7 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
   const BTN = 'padding:6px 10px;border:0;border-radius:6px;background:#0f172a;color:#fff;cursor:pointer;margin:0 4px 4px 0'
   const foto = globalThis.AliceAvatar?.img(36) ?? ''
   p.innerHTML = `<div style="display:flex;align-items:center;gap:8px">${foto}<b style="font-size:14px">Alice IA</b></div><div id="alice-msg" style="margin:6px 0"></div><button id="alice-ir" style="${BTN}">Preencher Passo 1</button>`
-    + `<button id="alice-salvar" style="${BTN};background:#047857">Salvar documentos na pasta</button><div id="alice-rel"></div>`
+    + `<button id="alice-conferir" style="${BTN}">Conferir este passo</button><button id="alice-salvar" style="${BTN};background:#047857">Salvar documentos na pasta</button><div id="alice-rel"></div>`
   document.body.appendChild(p)
   const msg = (t) => { p.querySelector('#alice-msg').textContent = t }
   const rel = p.querySelector('#alice-rel')
@@ -809,18 +874,22 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
   // portal (window.opener), por mensagem só para a origem do Forte Solar. Fica só na memória da página.
   const ORIGENS_FORTE = ['https://projeto-frts-app.vercel.app', 'http://localhost:5173']
   const extensao = !!globalThis.chrome?.storage?.session
-  function pedirAoForte() {
+  function falarComForte(pedido, tipoResposta, ms) {
     return new Promise((ok) => {
       if (!window.opener) return ok(null)
       const fim = (v) => { clearTimeout(t); removeEventListener('message', h); ok(v) }
-      const t = setTimeout(() => fim(null), 5000)
+      const t = setTimeout(() => fim(null), ms)
       function h(e) {
-        if (!ORIGENS_FORTE.includes(e.origin) || e.data?.tipo !== 'alice:folha') return
-        fim(e.data.folha ? { projetoId: e.data.projetoId, folha: e.data.folha, em: Date.now() } : null)
+        if (!ORIGENS_FORTE.includes(e.origin) || e.data?.tipo !== tipoResposta) return
+        fim(e.data)
       }
       addEventListener('message', h)
-      for (const o of ORIGENS_FORTE) { try { window.opener.postMessage({ tipo: 'alice:pedir-folha' }, o) } catch { /* outra origem */ } }
+      for (const o of ORIGENS_FORTE) { try { window.opener.postMessage(pedido, o) } catch { /* outra origem */ } }
     })
+  }
+  async function pedirAoForte() {
+    const r = await falarComForte({ tipo: 'alice:pedir-folha' }, 'alice:folha', 5000)
+    return r?.folha ? { projetoId: r.projetoId, folha: r.folha, em: Date.now() } : null
   }
   async function carregar() {
     if (!extensao) {
@@ -833,7 +902,67 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
     if (Date.now() - d.em > VALIDADE_MS) { await chrome.storage.session.remove('alice_folha'); msg('A folha expirou (2 h). Gere de novo no Forte Solar.'); return null }
     return d
   }
-  carregar().then((d) => d && msg(`Folha carregada. Faça o login, escolha a solicitação e clique em Preencher.`))
+  // Passo pela página: 1 preenche; 2 a 4 só conferem (sozinho ao abrir, não altera nada); 4 também salva.
+  const PASSO = /NvalidarDados/.test(location.pathname) ? 2 : /Nrevisao/.test(location.pathname) ? 3 : /Ndownload/.test(location.pathname) ? 4 : 1
+  p.querySelector('#alice-ir').style.display = PASSO === 1 ? '' : 'none'
+  p.querySelector('#alice-conferir').style.display = PASSO === 1 ? 'none' : ''
+  p.querySelector('#alice-salvar').style.display = PASSO === 4 ? '' : 'none'
+  if (PASSO === 1) carregar().then((d) => d && msg(`Folha carregada. Faça o login, escolha a solicitação e clique em Preencher.`))
+
+  // ── 2.6: conferência dos passos 2 a 4 ─────────────────────────────────────────────────────────────
+  // O protocolo só é gravado no projeto pelo clique do operador, e só na Revisão com o cliente conferido.
+  const CONFERIDO = 'alice_conferido'   // sessionStorage desta aba: protocolo → projeto já conferido no Passo 3
+  async function conferir() {
+    const d = await carregar()
+    if (!d) return
+    rel.innerHTML = ''
+    const texto = document.body.innerText ?? document.body.textContent
+    const protocolo = P.protocoloDaPagina(texto)
+    if (PASSO === 2) {
+      const r = M.conferirPasso2(texto, d.folha)
+      const ruins = r.linhas.filter((l) => l.situacao !== 'ok')
+      msg(!r.validado ? 'O portal não mostra "Dados validados com sucesso". Leia a mensagem dele.' : ruins.length ? 'Validado, mas confira os itens abaixo.' : 'Validado, e o cálculo do portal bate com a folha.')
+      const ROT = { ok: 'bate', diferente: 'DIFERENTE', nao_lido: 'não li na página', sem_base: 'a folha não tem este valor' }
+      rel.innerHTML = lista('Cálculo de rede', r.linhas.map((l) => `<b>${esc(l.rotulo)}</b>: portal ${esc(l.portal ?? '—')}, folha ${esc(l.esperado ?? '—')}: ${ROT[l.situacao]}${l.nota ? ` (${esc(l.nota)})` : ''}`))
+      return
+    }
+    if (PASSO === 4) {
+      const r = M.conferirPasso4(P.linksDownload(document).map((l) => l.texto))
+      let visto = null
+      try { visto = JSON.parse(sessionStorage.getItem(CONFERIDO) ?? 'null') } catch { /* segue sem */ }
+      const conferido = !!protocolo && visto?.protocolo === protocolo && visto?.projetoId === d.projetoId
+      msg(r.faltando.length ? 'Faltam documentos nesta página.' : 'Os 4 documentos estão aqui.')
+      rel.innerHTML = lista('Atenção', conferido ? [] : ['Esta página não mostra o cliente, e não conferi este pedido na Revisão. Antes de salvar, confirme que é o do projeto aberto no Forte Solar.'])
+        + lista('Faltando', r.faltando.map(esc)) + lista('Documentos', r.presentes.map(esc))
+      return
+    }
+    const r = M.conferirPasso3(document, d.folha)
+    msg(r.mesmoCliente === false ? `ATENÇÃO: a ${r.chaveCliente} deste pedido NÃO é a do projeto aberto no Forte Solar.`
+      : r.mesmoCliente === null ? `Não consegui ler a ${r.chaveCliente} nesta página: confira o cliente à mão.`
+        : r.divergencias.length ? `Cliente confere. ${r.divergencias.length} campo(s) diferente(s) da folha.` : `Cliente confere. ${r.lidos} campos lidos, sem diferença.`)
+    rel.innerHTML = lista('O portal mostra diferente da folha', r.divergencias.map((x) => `<b>${esc(x.chave)}</b>: folha ${esc(x.esperado)}, portal ${esc(x.lido || '(vazio)')}`))
+      + lista('Não achei na página (confira à mão)', r.naoLidos.map(esc))
+    if (r.mesmoCliente !== true) return
+    if (!protocolo) { rel.insertAdjacentHTML('beforeend', lista('Protocolo', ['não achei o número na página'])); return }
+    try { sessionStorage.setItem(CONFERIDO, JSON.stringify({ protocolo, projetoId: d.projetoId })) } catch { /* só perde o aviso do Passo 4 */ }
+    if (extensao || !window.opener) { rel.insertAdjacentHTML('beforeend', lista('Protocolo', [`<b>${esc(protocolo)}</b>: digite na Homologação do projeto`])); return }
+    const b = document.createElement('button')
+    b.id = 'alice-protocolo'; b.style.cssText = `${BTN};margin-top:6px`
+    b.textContent = `Gravar protocolo ${protocolo} no projeto`
+    b.onclick = async () => {
+      b.disabled = true
+      const g = await falarComForte({ tipo: 'alice:gravar-protocolo', projetoId: d.projetoId, protocolo }, 'alice:protocolo', 20000)
+      msg(!g ? 'O Forte Solar não respondeu. Confira na Homologação se o protocolo entrou.'
+        : g.situacao === 'gravado' ? `Protocolo ${protocolo} gravado no projeto.`
+          : g.situacao === 'ja_estava' ? `O projeto já tinha o protocolo ${protocolo}.`
+            : g.situacao === 'diferente' ? `Não gravei: o projeto já tem o protocolo ${g.atual}. Se for trocar, faça na Homologação.`
+              : `Não gravei: ${g.erro ?? 'erro no Forte Solar'}`)
+      b.disabled = !!g && g.situacao !== 'erro'
+    }
+    rel.append(b)
+  }
+  const rodarConferencia = () => conferir().catch((e) => msg(`Erro na conferência: ${e.message}`))
+  p.querySelector('#alice-conferir').onclick = rodarConferencia
 
   p.querySelector('#alice-ir').onclick = async () => {
     const d = await carregar()
@@ -875,7 +1004,6 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
   // ── Passo 4: documentos direto na pasta do cliente ───────────────────────────────────────────────
   // A pasta raiz ("OneDrive\Forte Solar\3 - Projetos") é escolhida UMA vez; o navegador guarda o acesso
   // (IndexedDB deste site). Nas próximas vezes pede só "Permitir".
-  const P = globalThis.AlicePasta
   const BANCO = 'alice', LOJA = 'pastas'
   function banco() {
     return new Promise((ok, erro) => {
@@ -933,6 +1061,7 @@ if (location.hostname !== 'gdneoenergiacosern.neoenergia.com') { alert('A Alice 
       msg(e?.name === 'AbortError' ? 'Escolha de pasta cancelada.' : `Erro: ${e.message}`)
     }
   }
+  if (PASSO !== 1) rodarConferencia()
 })()
 
 })();

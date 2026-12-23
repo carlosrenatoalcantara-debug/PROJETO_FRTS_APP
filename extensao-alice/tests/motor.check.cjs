@@ -439,7 +439,36 @@ rel.then((r) => {
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   return testeMicro()
-}).then(testeReal).then(testeLinhas).then(testeManual).then(testeFases).then(testeConexaoAntesDaFase).then(testeEmail).then(testeLista).then(() => {
+}).then(testeReal).then(testeLinhas).then(testeManual).then(testeFases).then(testeConexaoAntesDaFase).then(testeEmail).then(testeLista).then(testeConferencia).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })
+
+/** 2.6: conferência dos passos 2 a 4, só leitura (textos do portal real de 22/12, dados fictícios). */
+function testeConferencia() {
+  const f2 = { blocos: [
+    { chave: 'analise', campos: [c('an_potencia_disponibilizada', '', '19,38'), c('an_potencia_geracao', '', '13,5'), c('an_classificacao', '', 'Microgeração'), c('an_garantia', '', 'Não')] },
+    { chave: 'id', campos: [c('uc_codigo', 'UC', '7000123456', 'preencher', { portal_id: 'codUC' }), c('documento', 'Doc', '11144477735', 'conferir', { portal_id: 'cadNacional' })] },
+    { chave: 'eq', campos: [c('modulos_kwp_total', '', '9,92', 'conferir', { portal_id: 'potenciaModulo' }),
+      c('modulo_1', '', 'x', 'conferir', { portal_escopo: 'linha', partes: [{ rotulo: 'modelo', portal_id: 'modeloModuloSolar', valor: 'MOD-620' }] })] }] }
+  const texto = (disp, ger) => `Dados validados com sucesso! Veja o resultado dos cálculos de rede disponibilizados: Potência Disponibilizada ${disp} kW Potência de Geração ${ger} kW Classificação de geração Microgeração Será necessário documento garantia de fiel cumprimento ? Não Voltar e alterar`
+  const a = motor.conferirPasso2(texto('19,38', '9,92'), f2)
+  ok(a.validado && a.linhas.length === 4 && a.linhas.every((l) => l.situacao === 'ok'), '2.6 passo 2: cálculo do portal bate com a folha (geração = soma dos módulos)')
+  const b = motor.conferirPasso2(texto('15,00', '12,00'), f2)
+  ok(b.linhas[0].situacao === 'diferente' && b.linhas[1].situacao === 'diferente', '2.6 passo 2: valor diferente é apontado')
+  const n = motor.conferirPasso2('Erro no portal', f2)
+  ok(!n.validado && n.linhas.every((l) => l.situacao === 'nao_lido'), '2.6 passo 2: página sem resultado não vira "bate"')
+
+  const revisao = (uc, modelo) => new JSDOM(`<body><form><input id="dados_calculados:codUC" value="${uc}" disabled><input id="dados_calculados:cadNacional" value="111.444.777-35" disabled>
+    <input id="dados_calculados:potenciaModulo" value="9.92" disabled><select id="dados_calculados:j_idt9:0:modeloModuloSolar" disabled><option selected>${modelo}</option></select><a id="dados_calculados:cmlNext">Próximo Passo</a></form></body>`).window.document
+  const d = revisao('007000123456', 'MOD-620'); const antes = d.body.innerHTML; let cliques = 0
+  d.addEventListener('click', () => { cliques++ })
+  const r = motor.conferirPasso3(d, f2)
+  ok(r.mesmoCliente === true && r.divergencias.length === 0 && r.lidos === 4, '2.6 passo 3: cliente confere e campos iguais')
+  ok(cliques === 0 && d.body.innerHTML === antes, '2.6: a conferência não clica nem altera a página')
+  ok(motor.conferirPasso3(revisao('7000999999', 'MOD-620'), f2).mesmoCliente === false, '2.6 passo 3: UC de outro cliente é apontada')
+  ok(motor.conferirPasso3(revisao('', 'MOD-620'), f2).mesmoCliente === null, '2.6 passo 3: UC ilegível não conta como conferida')
+  ok(motor.conferirPasso3(revisao('7000123456', 'OUTRO'), f2).divergencias[0]?.chave === 'modulo_1.modelo', '2.6 passo 3: modelo trocado pelo portal é apontado')
+  const p4 = motor.conferirPasso4(['Memorial Descritivo', 'Formulário de Solicitação', 'Diagrama Unifilar Básico'])
+  ok(p4.presentes.length === 3 && p4.faltando[0] === 'Dados para Geradora Solar Fotovoltaica', '2.6 passo 4: aponta o documento que falta')
+}

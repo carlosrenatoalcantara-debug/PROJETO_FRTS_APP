@@ -5,6 +5,7 @@
 (function () {
   if (document.getElementById('alice-painel') || !globalThis.AliceMotor) return
   const M = globalThis.AliceMotor
+  const P = globalThis.AlicePasta
   const VALIDADE_MS = 2 * 60 * 60 * 1000
   const p = document.createElement('div')
   p.id = 'alice-painel'
@@ -12,7 +13,7 @@
   const BTN = 'padding:6px 10px;border:0;border-radius:6px;background:#0f172a;color:#fff;cursor:pointer;margin:0 4px 4px 0'
   const foto = globalThis.AliceAvatar?.img(36) ?? ''
   p.innerHTML = `<div style="display:flex;align-items:center;gap:8px">${foto}<b style="font-size:14px">Alice IA</b></div><div id="alice-msg" style="margin:6px 0"></div><button id="alice-ir" style="${BTN}">Preencher Passo 1</button>`
-    + `<button id="alice-salvar" style="${BTN};background:#047857">Salvar documentos na pasta</button><div id="alice-rel"></div>`
+    + `<button id="alice-conferir" style="${BTN}">Conferir este passo</button><button id="alice-salvar" style="${BTN};background:#047857">Salvar documentos na pasta</button><div id="alice-rel"></div>`
   document.body.appendChild(p)
   const msg = (t) => { p.querySelector('#alice-msg').textContent = t }
   const rel = p.querySelector('#alice-rel')
@@ -23,18 +24,22 @@
   // portal (window.opener), por mensagem só para a origem do Forte Solar. Fica só na memória da página.
   const ORIGENS_FORTE = ['https://projeto-frts-app.vercel.app', 'http://localhost:5173']
   const extensao = !!globalThis.chrome?.storage?.session
-  function pedirAoForte() {
+  function falarComForte(pedido, tipoResposta, ms) {
     return new Promise((ok) => {
       if (!window.opener) return ok(null)
       const fim = (v) => { clearTimeout(t); removeEventListener('message', h); ok(v) }
-      const t = setTimeout(() => fim(null), 5000)
+      const t = setTimeout(() => fim(null), ms)
       function h(e) {
-        if (!ORIGENS_FORTE.includes(e.origin) || e.data?.tipo !== 'alice:folha') return
-        fim(e.data.folha ? { projetoId: e.data.projetoId, folha: e.data.folha, em: Date.now() } : null)
+        if (!ORIGENS_FORTE.includes(e.origin) || e.data?.tipo !== tipoResposta) return
+        fim(e.data)
       }
       addEventListener('message', h)
-      for (const o of ORIGENS_FORTE) { try { window.opener.postMessage({ tipo: 'alice:pedir-folha' }, o) } catch { /* outra origem */ } }
+      for (const o of ORIGENS_FORTE) { try { window.opener.postMessage(pedido, o) } catch { /* outra origem */ } }
     })
+  }
+  async function pedirAoForte() {
+    const r = await falarComForte({ tipo: 'alice:pedir-folha' }, 'alice:folha', 5000)
+    return r?.folha ? { projetoId: r.projetoId, folha: r.folha, em: Date.now() } : null
   }
   async function carregar() {
     if (!extensao) {
@@ -47,7 +52,67 @@
     if (Date.now() - d.em > VALIDADE_MS) { await chrome.storage.session.remove('alice_folha'); msg('A folha expirou (2 h). Gere de novo no Forte Solar.'); return null }
     return d
   }
-  carregar().then((d) => d && msg(`Folha carregada. Faça o login, escolha a solicitação e clique em Preencher.`))
+  // Passo pela página: 1 preenche; 2 a 4 só conferem (sozinho ao abrir, não altera nada); 4 também salva.
+  const PASSO = /NvalidarDados/.test(location.pathname) ? 2 : /Nrevisao/.test(location.pathname) ? 3 : /Ndownload/.test(location.pathname) ? 4 : 1
+  p.querySelector('#alice-ir').style.display = PASSO === 1 ? '' : 'none'
+  p.querySelector('#alice-conferir').style.display = PASSO === 1 ? 'none' : ''
+  p.querySelector('#alice-salvar').style.display = PASSO === 4 ? '' : 'none'
+  if (PASSO === 1) carregar().then((d) => d && msg(`Folha carregada. Faça o login, escolha a solicitação e clique em Preencher.`))
+
+  // ── 2.6: conferência dos passos 2 a 4 ─────────────────────────────────────────────────────────────
+  // O protocolo só é gravado no projeto pelo clique do operador, e só na Revisão com o cliente conferido.
+  const CONFERIDO = 'alice_conferido'   // sessionStorage desta aba: protocolo → projeto já conferido no Passo 3
+  async function conferir() {
+    const d = await carregar()
+    if (!d) return
+    rel.innerHTML = ''
+    const texto = document.body.innerText ?? document.body.textContent
+    const protocolo = P.protocoloDaPagina(texto)
+    if (PASSO === 2) {
+      const r = M.conferirPasso2(texto, d.folha)
+      const ruins = r.linhas.filter((l) => l.situacao !== 'ok')
+      msg(!r.validado ? 'O portal não mostra "Dados validados com sucesso". Leia a mensagem dele.' : ruins.length ? 'Validado, mas confira os itens abaixo.' : 'Validado, e o cálculo do portal bate com a folha.')
+      const ROT = { ok: 'bate', diferente: 'DIFERENTE', nao_lido: 'não li na página', sem_base: 'a folha não tem este valor' }
+      rel.innerHTML = lista('Cálculo de rede', r.linhas.map((l) => `<b>${esc(l.rotulo)}</b>: portal ${esc(l.portal ?? '—')}, folha ${esc(l.esperado ?? '—')}: ${ROT[l.situacao]}${l.nota ? ` (${esc(l.nota)})` : ''}`))
+      return
+    }
+    if (PASSO === 4) {
+      const r = M.conferirPasso4(P.linksDownload(document).map((l) => l.texto))
+      let visto = null
+      try { visto = JSON.parse(sessionStorage.getItem(CONFERIDO) ?? 'null') } catch { /* segue sem */ }
+      const conferido = !!protocolo && visto?.protocolo === protocolo && visto?.projetoId === d.projetoId
+      msg(r.faltando.length ? 'Faltam documentos nesta página.' : 'Os 4 documentos estão aqui.')
+      rel.innerHTML = lista('Atenção', conferido ? [] : ['Esta página não mostra o cliente, e não conferi este pedido na Revisão. Antes de salvar, confirme que é o do projeto aberto no Forte Solar.'])
+        + lista('Faltando', r.faltando.map(esc)) + lista('Documentos', r.presentes.map(esc))
+      return
+    }
+    const r = M.conferirPasso3(document, d.folha)
+    msg(r.mesmoCliente === false ? `ATENÇÃO: a ${r.chaveCliente} deste pedido NÃO é a do projeto aberto no Forte Solar.`
+      : r.mesmoCliente === null ? `Não consegui ler a ${r.chaveCliente} nesta página: confira o cliente à mão.`
+        : r.divergencias.length ? `Cliente confere. ${r.divergencias.length} campo(s) diferente(s) da folha.` : `Cliente confere. ${r.lidos} campos lidos, sem diferença.`)
+    rel.innerHTML = lista('O portal mostra diferente da folha', r.divergencias.map((x) => `<b>${esc(x.chave)}</b>: folha ${esc(x.esperado)}, portal ${esc(x.lido || '(vazio)')}`))
+      + lista('Não achei na página (confira à mão)', r.naoLidos.map(esc))
+    if (r.mesmoCliente !== true) return
+    if (!protocolo) { rel.insertAdjacentHTML('beforeend', lista('Protocolo', ['não achei o número na página'])); return }
+    try { sessionStorage.setItem(CONFERIDO, JSON.stringify({ protocolo, projetoId: d.projetoId })) } catch { /* só perde o aviso do Passo 4 */ }
+    if (extensao || !window.opener) { rel.insertAdjacentHTML('beforeend', lista('Protocolo', [`<b>${esc(protocolo)}</b>: digite na Homologação do projeto`])); return }
+    const b = document.createElement('button')
+    b.id = 'alice-protocolo'; b.style.cssText = `${BTN};margin-top:6px`
+    b.textContent = `Gravar protocolo ${protocolo} no projeto`
+    b.onclick = async () => {
+      b.disabled = true
+      const g = await falarComForte({ tipo: 'alice:gravar-protocolo', projetoId: d.projetoId, protocolo }, 'alice:protocolo', 20000)
+      msg(!g ? 'O Forte Solar não respondeu. Confira na Homologação se o protocolo entrou.'
+        : g.situacao === 'gravado' ? `Protocolo ${protocolo} gravado no projeto.`
+          : g.situacao === 'ja_estava' ? `O projeto já tinha o protocolo ${protocolo}.`
+            : g.situacao === 'diferente' ? `Não gravei: o projeto já tem o protocolo ${g.atual}. Se for trocar, faça na Homologação.`
+              : `Não gravei: ${g.erro ?? 'erro no Forte Solar'}`)
+      b.disabled = !!g && g.situacao !== 'erro'
+    }
+    rel.append(b)
+  }
+  const rodarConferencia = () => conferir().catch((e) => msg(`Erro na conferência: ${e.message}`))
+  p.querySelector('#alice-conferir').onclick = rodarConferencia
 
   p.querySelector('#alice-ir').onclick = async () => {
     const d = await carregar()
@@ -89,7 +154,6 @@
   // ── Passo 4: documentos direto na pasta do cliente ───────────────────────────────────────────────
   // A pasta raiz ("OneDrive\Forte Solar\3 - Projetos") é escolhida UMA vez; o navegador guarda o acesso
   // (IndexedDB deste site). Nas próximas vezes pede só "Permitir".
-  const P = globalThis.AlicePasta
   const BANCO = 'alice', LOJA = 'pastas'
   function banco() {
     return new Promise((ok, erro) => {
@@ -147,4 +211,5 @@
       msg(e?.name === 'AbortError' ? 'Escolha de pasta cancelada.' : `Erro: ${e.message}`)
     }
   }
+  if (PASSO !== 1) rodarConferencia()
 })()

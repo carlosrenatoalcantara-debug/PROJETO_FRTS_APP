@@ -569,34 +569,98 @@
     return rel
   }
 
-  /** Lê de volta e compara com a folha (o portal às vezes devolve valor diferente do digitado). */
-  function verificar(doc, folha) {
+  /**
+   * Lê e compara com a folha. `estrito` (Passo 3, campos travados): opção ausente e potência vazia também
+   * são divergência, porque ali não há mais o que preencher.
+   */
+  function comparar(doc, folha, { estrito = false } = {}) {
     const { preencher: digitados, calculados } = classificar(planejar(folha).itens)
-    const divergencias = []
+    const divergencias = []; const naoLidos = []; let lidos = 0
     for (const i of [...digitados, ...calculados]) {
       const el = campoManual(doc, i.id, i.linha) ?? achar(doc, i.id, i.linha)
-      if (!el) continue
+      if (!el) { if (!i.regra) naoLidos.push(i.chave); continue }
+      if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
+      lidos++
       // Fora da lista (já no relatório como "use o Manual"): não repete como divergência.
-      if (el.tagName === 'SELECT' && i.linha !== undefined && i.valor && !opcaoPorTexto(el, i.valor)) continue
-      if (/^potKwp/.test(i.id) && el.value === '') continue
+      if (!estrito && el.tagName === 'SELECT' && i.linha !== undefined && i.valor && !opcaoPorTexto(el, i.valor)) continue
+      if (!estrito && /^potKwp/.test(i.id) && el.value === '') continue
       if (el.type === 'checkbox') {
         const quer = simNao(i.valor)
         if (quer !== null && el.checked !== quer) divergencias.push({ chave: i.chave, esperado: i.valor, lido: el.checked ? 'Sim' : 'Não' })
         continue
       }
       const atual = el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value
-      if (el.type === 'radio' || doc.getElementById(`solicitacao:${i.id}:0`)) continue
       if (mesmoValor(atual, i.valor)) continue
+      if (i.id === 'codUC' && soDigitos(atual) && soDigitos(atual) === soDigitos(i.valor)) continue   // zeros à esquerda
       // E-mail trocado pela alternativa (2.5) não é divergência.
       if (i.id === 'emailSol' && (i.alternativas ?? []).some((a) => norm(a) === norm(atual))) continue
       if (norm(atual) !== norm(i.valor) && !(/^\d+\./.test(String(i.valor)) && norm(atual).startsWith(norm(i.valor).slice(0, 2)))) {
         divergencias.push({ chave: i.chave, esperado: i.valor, lido: atual })
       }
     }
-    return divergencias
+    return { divergencias, lidos, naoLidos }
+  }
+  /** Passo 1: só as divergências. */
+  const verificar = (doc, folha) => comparar(doc, folha).divergencias
+
+  // ── 2.6 — conferência dos passos 2 a 4 (só leitura: nunca clica nem altera a página) ──────────────
+  const valorFolha = (folha, chave) => (folha?.blocos ?? []).flatMap((b) => b.campos ?? []).find((c) => c.chave === chave)?.valor ?? null
+  const soDigitos = (s) => String(s ?? '').replace(/\D/g, '').replace(/^0+/, '')
+
+  /** Passo 2: cálculo de rede do portal × "Análise de acesso" da folha. Recebe o texto da página. */
+  function conferirPasso2(texto, folha) {
+    const t = String(texto ?? '').replace(/\s+/g, ' ')
+    const kw = (re) => numBr(re.exec(t)?.[1])
+    const igual = (a, b) => a !== null && b !== null && Math.abs(a - b) < 0.011
+    const br = (n) => (n === null ? null : `${brNum(n, 2)} kW`)
+    const linhas = []
+    const por = (rotulo, portal, esperado, bate, nota = null) => linhas.push({ rotulo, portal, esperado,
+      situacao: portal === null ? 'nao_lido' : esperado === null ? 'sem_base' : bate ? 'ok' : 'diferente', nota })
+    const disp = kw(/Pot[eê]ncia Disponibilizada:?\s*([\d.,]+)\s*kW/i)
+    const dispF = numBr(valorFolha(folha, 'an_potencia_disponibilizada'))
+    por('Potência disponibilizada', br(disp), br(dispF), igual(disp, dispF))
+    // Portal real (14 e 22/12): a geração mostrada foi a soma dos MÓDULOS; a folha usa os inversores (CA).
+    const ger = kw(/Pot[eê]ncia de Gera[cç][aã]o:?\s*([\d.,]+)\s*kW/i)
+    const itens = planejar(folha).itens
+    const total = (id) => numBr(itens.find((i) => i.id === id)?.valor)
+    const mod = total('potenciaModulo')
+    const inv = numBr(valorFolha(folha, 'an_potencia_geracao'))
+    const pelosModulos = igual(ger, mod)
+    por('Potência de geração', br(ger), br(mod ?? inv), pelosModulos || igual(ger, inv),
+      ger !== null && !pelosModulos && igual(ger, inv) ? 'o portal usou a soma dos inversores' : null)
+    const cls = /Classifica[cç][aã]o de gera[cç][aã]o:?\s*(Microgera[cç][aã]o|Minigera[cç][aã]o)/i.exec(t)?.[1] ?? null
+    const clsF = valorFolha(folha, 'an_classificacao')
+    por('Classificação', cls, clsF, !!cls && norm(clsF).startsWith(norm(cls).slice(0, 4)))
+    const gar = /garantia de fiel cumprimento\s*\??:?\s*(Sim|N[aã]o)/i.exec(t)?.[1] ?? null
+    const garF = valorFolha(folha, 'an_garantia')
+    por('Garantia de fiel cumprimento', gar, garF, !!gar && norm(garF).split(' ')[0] === norm(gar))
+    return { validado: /Dados validados com sucesso/i.test(t), linhas }
   }
 
-  const api = { listaDaFolha, preencherLista, itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
+  /**
+   * Passo 3 (Revisão): a única página que mostra cliente E protocolo juntos. `mesmoCliente`: UC igual à
+   * da folha; ligação nova (sem UC) compara o CPF/CNPJ. Sem ler, é null: não libera gravar o protocolo.
+   */
+  function conferirPasso3(doc, folha) {
+    const ucF = soDigitos(valorFolha(folha, 'uc_codigo'))
+    const docF = soDigitos(valorFolha(folha, 'documento'))
+    const idDe = (chave) => (folha?.blocos ?? []).flatMap((b) => b.campos ?? []).find((c) => c.chave === chave)?.portal_id
+    const chave = ucF ? 'uc_codigo' : 'documento'
+    const esperado = ucF || docF
+    const id = idDe(chave)
+    const lido = id ? soDigitos(achar(doc, id)?.value) : ''
+    return { ...comparar(doc, folha, { estrito: true }), chaveCliente: ucF ? 'UC' : 'CPF/CNPJ',
+      mesmoCliente: esperado && lido ? esperado === lido : null }
+  }
+
+  /** Passo 4: os quatro documentos que o portal gera. Recebe os textos dos links. */
+  const DOCS_PASSO4 = ['Memorial Descritivo', 'Formulário de Solicitação', 'Diagrama Unifilar Básico', 'Dados para Geradora Solar Fotovoltaica']
+  function conferirPasso4(textos) {
+    const tem = (textos ?? []).map(norm)
+    return { presentes: DOCS_PASSO4.filter((d) => tem.includes(norm(d))), faltando: DOCS_PASSO4.filter((d) => !tem.includes(norm(d))) }
+  }
+
+  const api = { conferirPasso2, conferirPasso3, conferirPasso4, listaDaFolha, preencherLista, itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else raiz.AliceMotor = api
 })(typeof globalThis !== 'undefined' ? globalThis : this)

@@ -36,6 +36,32 @@ async function main() {
   d2.window.eval(codigo)
   await new Promise((r) => setTimeout(r, 30))
   ok(!/Folha carregada/.test(d2.window.document.getElementById('alice-msg').textContent), 'folha vinda de outra origem é ignorada')
+  // 2.6: Revisão (Passo 3). Só oferece gravar o protocolo com a UC do projeto; grava só no clique.
+  const FORTE = 'https://projeto-frts-app.vercel.app'
+  const folha3 = { blocos: [{ campos: [{ chave: 'uc_codigo', valor: '7000123456', portal_id: 'codUC' }] }] }
+  async function revisao(uc) {
+    const d = new JSDOM(`<body><p>O número para acompanhamento desta solicitação é 2612000001.</p><input id="dados_calculados:codUC" value="${uc}" disabled></body>`,
+      { url: 'https://gdneoenergiacosern.neoenergia.com/pages/Nrevisao.jsf', runScripts: 'outside-only' })
+    const enviados = []
+    d.window.opener = { postMessage: (m, origem) => {
+      if (origem !== FORTE) return
+      enviados.push(m)
+      const resp = m.tipo === 'alice:pedir-folha' ? { tipo: 'alice:folha', projetoId: 'p1', folha: folha3 } : { tipo: 'alice:protocolo', situacao: 'gravado' }
+      setTimeout(() => d.window.dispatchEvent(new d.window.MessageEvent('message', { origin: FORTE, data: resp })), 5)
+    } }
+    d.window.eval(codigo)
+    await new Promise((r) => setTimeout(r, 40))
+    return { doc: d.window.document, enviados }
+  }
+  const certo = await revisao('7000123456')
+  const botao = certo.doc.getElementById('alice-protocolo')
+  ok(!!botao && certo.enviados.every((m) => m.tipo === 'alice:pedir-folha'), 'Passo 3: oferece gravar o protocolo, e não grava sozinho')
+  botao?.click()
+  await new Promise((r) => setTimeout(r, 40))
+  const g = certo.enviados.find((m) => m.tipo === 'alice:gravar-protocolo')
+  ok(g?.projetoId === 'p1' && g?.protocolo === '2612000001' && /gravado/.test(certo.doc.getElementById('alice-msg').textContent), 'Passo 3: o clique grava o protocolo no projeto da folha')
+  const errado = await revisao('7000999999')
+  ok(!errado.doc.getElementById('alice-protocolo') && /NÃO é a do projeto/.test(errado.doc.getElementById('alice-msg').textContent), 'Passo 3: pedido de outro cliente avisa e não oferece gravar')
   // Fora do portal: não monta nada.
   const d3 = new JSDOM('<body></body>', { url: 'https://outro.example/', runScripts: 'outside-only' })
   let alerta = ''; d3.window.alert = (t) => { alerta = t }

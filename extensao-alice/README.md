@@ -38,6 +38,13 @@ carrega `frontend/public/alice/alice.js` (o mesmo `src/`, gerado por `node exten
 e pede a folha à aba do Forte Solar por `postMessage`, só entre as duas origens. Mudou `src/`? Gere de novo
 (o teste `tests/favorito.check.cjs` acusa a diferença).
 
+## Conferência dos passos 2 a 4 (só leitura)
+
+- **Passo 2:** potência disponibilizada, geração, classificação e garantia do portal × folha.
+- **Passo 3 (Revisão):** compara a UC (ou o CPF/CNPJ, na ligação nova) e os campos com a folha. Só aqui, com o
+  cliente conferido, aparece *Gravar protocolo no projeto* (favorito); nunca troca um protocolo já gravado.
+- **Passo 4:** aponta documento que falta.
+
 ## Instalar (modo desenvolvedor)
 1. Chrome: `chrome://extensions` · Edge: `edge://extensions`.
 2. Ligue **Modo do desenvolvedor** → **Carregar sem compactação** → escolha esta pasta `extensao-alice`.
