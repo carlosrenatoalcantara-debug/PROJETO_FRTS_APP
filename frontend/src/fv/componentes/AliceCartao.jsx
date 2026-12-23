@@ -10,7 +10,10 @@ import { ALICE_SRC } from './aliceAvatar'
  *   • "Enviar ao portal" dispara `alice:enviar`; a extensão responde com `alice:estado` (texto).
  * Sem a extensão, mostra como instalar. Nada aqui grava no servidor.
  */
-export default function AliceCartao() {
+/** Link da Alice na loja do Edge (extensao-alice/LOJA_EDGE.md). Vazio = ainda não publicada. */
+export const LOJA_ALICE_URL = ''
+
+export default function AliceCartao({ lojaUrl = LOJA_ALICE_URL }) {
   const [instalada, setInstalada] = useState(() => typeof document !== 'undefined' && !!document.documentElement.dataset.aliceExtensao)
   const [estado, setEstado] = useState(null)
   const [comoInstalar, setComoInstalar] = useState(false)
@@ -45,14 +48,20 @@ export default function AliceCartao() {
         ) : (
           <div className="mt-3">
             <p className="text-xs font-medium text-amber-800">A Alice não está instalada neste navegador.</p>
-            <button type="button" onClick={() => setComoInstalar((v) => !v)} className="mt-1 text-xs font-medium text-amber-900 underline">
+            {lojaUrl && (
+              <a href={lojaUrl} target="_blank" rel="noopener noreferrer"
+                className="mt-2 inline-block rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+                Instalar no Edge
+              </a>
+            )}
+            {!lojaUrl && <button type="button" onClick={() => setComoInstalar((v) => !v)} className="mt-1 block text-xs font-medium text-amber-900 underline">
               {comoInstalar ? 'Esconder' : 'Como instalar'}
-            </button>
-            {comoInstalar && (
+            </button>}
+            {!lojaUrl && comoInstalar && (
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-slate-700">
                 <li>Use o <b>Edge</b> ou o <b>Chrome</b> (o navegador embutido do app Claude não carrega extensões).</li>
                 <li>Abra <code className="font-mono">edge://extensions</code> (ou <code className="font-mono">chrome://extensions</code>) e ligue o <b>Modo do desenvolvedor</b>.</li>
-                <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <code className="font-mono">extensao-alice</code> do projeto.</li>
+                <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <b>OneDrive › Forte Solar › Alice IA - extensao</b>.</li>
                 <li>Recarregue esta página: o botão <b>Enviar ao portal Cosern</b> aparece aqui.</li>
               </ol>
             )}

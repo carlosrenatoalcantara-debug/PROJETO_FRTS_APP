@@ -40,6 +40,12 @@ describe('AliceCartao', () => {
     expect(screen.getByRole('button', { name: 'Enviar ao portal Cosern' })).toBeTruthy()
   })
 
+  it('publicada na loja: mostra "Instalar no Edge" no lugar das instruções', () => {
+    render(<AliceCartao lojaUrl="https://microsoftedge.microsoft.com/addons/detail/x" />)
+    expect(screen.getByRole('link', { name: 'Instalar no Edge' }).getAttribute('href')).toBe('https://microsoftedge.microsoft.com/addons/detail/x')
+    expect(screen.queryByRole('button', { name: 'Como instalar' })).toBeNull()
+  })
+
   it('marca o cartão para a extensão esconder o botão flutuante', () => {
     const { container } = render(<AliceCartao />)
     expect(container.querySelector('[data-alice-cartao]')).toBeTruthy()
