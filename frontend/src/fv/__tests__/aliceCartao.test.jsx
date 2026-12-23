@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn() }))
+const api = vi.hoisted(() => ({ obterFolhaHomologacao: vi.fn(), obterStatusHomologacao: vi.fn(), registrarProtocoloHomologacao: vi.fn() }))
 vi.mock('../api/agregadosFvApi', () => api)
 const { default: AliceCartao, codigoFavorito, PORTAL_COSERN } = await import('../componentes/AliceCartao')
 
@@ -45,6 +45,34 @@ describe('AliceCartao', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(source.postMessage).not.toHaveBeenCalled()
     expect(api.obterFolhaHomologacao).not.toHaveBeenCalled()
+  })
+
+  describe('gravar protocolo (pedido do portal, Passo 3)', () => {
+    async function pedir(dados, atual = null, origin = PORTAL) {
+      vi.spyOn(window, 'open').mockReturnValue(null)
+      api.registrarProtocoloHomologacao.mockReset().mockResolvedValue({ sucesso: true })
+      api.obterStatusHomologacao.mockReset().mockResolvedValue({ homologacao: { numero_protocolo: atual } })
+      render(<AliceCartao projetoId="p1" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar ao portal Cosern' }))
+      const source = { postMessage: vi.fn() }
+      window.dispatchEvent(new MessageEvent('message', { origin, data: { tipo: 'alice:gravar-protocolo', projetoId: 'p1', protocolo: '2612000001', ...dados }, source }))
+      await new Promise((r) => setTimeout(r, 20))
+      return source.postMessage.mock.calls[0]?.[0]
+    }
+    it('projeto sem protocolo: grava', async () => {
+      expect((await pedir({})).situacao).toBe('gravado')
+      expect(api.registrarProtocoloHomologacao).toHaveBeenCalledWith('p1', '2612000001')
+    })
+    it('já tem outro protocolo: não troca', async () => {
+      expect(await pedir({}, '2611000009')).toMatchObject({ situacao: 'diferente', atual: '2611000009' })
+      expect(api.registrarProtocoloHomologacao).not.toHaveBeenCalled()
+    })
+    it('outro projeto, número inválido ou outra origem: não grava', async () => {
+      expect((await pedir({ projetoId: 'p2' })).situacao).toBe('erro')
+      cleanup(); expect((await pedir({ protocolo: 'abc' })).situacao).toBe('erro')
+      cleanup(); expect(await pedir({}, null, 'https://site-estranho.example')).toBeUndefined()
+      expect(api.registrarProtocoloHomologacao).not.toHaveBeenCalled()
+    })
   })
 
   it('a extensão segue como opção, com as instruções', () => {

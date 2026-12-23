@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ALICE_SRC } from './aliceAvatar'
-import { obterFolhaHomologacao } from '../api/agregadosFvApi'
+import { obterFolhaHomologacao, obterStatusHomologacao, registrarProtocoloHomologacao } from '../api/agregadosFvApi'
 
 /**
  * Cartão "Alice IA" na Homologação (22/12/2026).
@@ -12,7 +12,8 @@ import { obterFolhaHomologacao } from '../api/agregadosFvApi'
  *    origem do portal recebe, e a folha é lida na hora, com a sessão do operador;
  *  • EXTENSÃO (opcional): `<html data-alice-extensao>`; o botão dispara `alice:enviar` e a extensão
  *    responde com `alice:estado` (extensao-alice/src/content-forte.js).
- * Nada aqui grava no servidor.
+ * Única gravação: o protocolo, quando o operador clica "Gravar protocolo" no painel (Passo 3, cliente
+ * conferido). Protocolo diferente já gravado nunca é trocado daqui.
  */
 export const LOJA_ALICE_URL = ''
 export const PORTAL_COSERN = 'https://gdneoenergiacosern.neoenergia.com/pages/NformularioBasico.jsf'
@@ -26,11 +27,29 @@ export const codigoFavorito = (origem) =>
 // Atende o portal enquanto esta aba (SPA) estiver aberta, mesmo depois de sair da Homologação.
 let envio = null
 let ouvindo = false
+async function gravarProtocolo(projetoId, protocolo) {
+  if (!envio || projetoId !== envio.projetoId) return { situacao: 'erro', erro: 'O projeto aberto no Forte Solar mudou. Envie de novo ao portal.' }
+  if (!/^\d{6,}$/.test(String(protocolo ?? ''))) return { situacao: 'erro', erro: 'Número de protocolo inválido.' }
+  try {
+    const st = await obterStatusHomologacao(projetoId)
+    const atual = String(st?.homologacao?.numero_protocolo ?? '').trim()
+    if (atual) return { situacao: atual === protocolo ? 'ja_estava' : 'diferente', atual }
+    await registrarProtocoloHomologacao(projetoId, protocolo)
+    window.dispatchEvent(new CustomEvent('alice:protocolo-gravado', { detail: projetoId }))
+    return { situacao: 'gravado' }
+  } catch (e) { return { situacao: 'erro', erro: e?.message ?? 'falha ao gravar' } }
+}
 function ouvirPortal() {
   if (ouvindo) return
   ouvindo = true
   window.addEventListener('message', async (e) => {
-    if (e.origin !== ORIGEM_PORTAL || e.data?.tipo !== 'alice:pedir-folha' || !e.source) return
+    if (e.origin !== ORIGEM_PORTAL || !e.source) return
+    if (e.data?.tipo === 'alice:gravar-protocolo') {
+      const r = await gravarProtocolo(e.data.projetoId, e.data.protocolo)
+      e.source.postMessage({ tipo: 'alice:protocolo', ...r }, ORIGEM_PORTAL)
+      return
+    }
+    if (e.data?.tipo !== 'alice:pedir-folha') return
     const resposta = (folha) => e.source.postMessage({ tipo: 'alice:folha', projetoId: envio?.projetoId ?? null, folha }, ORIGEM_PORTAL)
     if (!envio || Date.now() - envio.em > VALIDADE_MS) { envio = null; resposta(null); return }
     try { resposta(await obterFolhaHomologacao(envio.projetoId)) } catch { resposta(null) }

@@ -88,6 +88,13 @@ export default function EtapaHomologacao() {
 
   useEffect(() => { recarregar() }, [recarregar])
 
+  // A Alice gravou o protocolo a partir do portal (Passo 3): mostra aqui sem recarregar a página.
+  useEffect(() => {
+    const aoGravar = (e) => { if (e.detail === id) recarregar() }
+    window.addEventListener('alice:protocolo-gravado', aoGravar)
+    return () => window.removeEventListener('alice:protocolo-gravado', aoGravar)
+  }, [id, recarregar])
+
   /** Avanço operacional — pode ser barrado pelo Gate no servidor. */
   async function mudarEstado(novo) {
     setErroAcao(null)
