@@ -44,7 +44,14 @@
     const email = r.email ? [r.email.tentando
       ? `O portal recusou ${esc(r.email.recusado || '(vazio)')}; coloquei ${esc(r.email.tentando)}. Clique Validar Dados de novo.`
       : `O portal recusou ${esc(r.email.recusado || '(vazio)')} e acabaram as alternativas: chame o operador.`] : []
+    const L = r.lista
+    const compensacao = L ? [
+      `${L.linhas} beneficiária(s) lançada(s) (${esc(L.tipo)}). Confira e clique você mesmo em <b>Salvar</b> no diálogo.`
+        + (L.tipo === 'Prioridade' ? ' Marque a UC para armazenamento do saldo excedente.' : ''),
+      ...L.puladas.map((p) => `Pulada: ${esc(p)} (complete o cadastro da beneficiária no Projeto)`),
+      ...L.falhas.map((f) => `Não consegui: ${esc(f)}`)] : []
     rel.innerHTML = lista('Atenção', [...(r.avisos ?? []).map(esc), ...email])
+      + lista('Lista de Compensação', compensacao)
       + lista('Faltou preencher (digite)', r.digitar.map(esc))
       + lista('Fora da lista do portal: clique "Manual" (contornado em vermelho) e clique Preencher de novo; a Alice digita',
         (r.manual ?? []).map((m) => `${NOME[m.tipo] ?? esc(m.tipo)}, linha ${m.linha + 1}: ${esc(m.fabricante ?? '—')} · ${esc(m.modelo ?? '—')}${m.potencia ? ` · ${esc(m.potencia)} kW` : ''}`))

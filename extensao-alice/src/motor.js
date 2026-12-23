@@ -497,7 +497,76 @@
       return { tipo, linha, campo, botao: botaoManual(doc, tipo, linha)?.id ?? null,
         fabricante: val(/^fabricante/), modelo: val(/^modelo/), potencia: val(/^potKwp/) }
     })
+    // 2.4: por último (a modalidade e a UC já estão no formulário).
+    relatorio.lista = await preencherLista(doc, folha, { esperar })
     return relatorio
+  }
+
+  /**
+   * 2.4 — Lista de Compensação (diálogo do portal, levantado em 22/12/2026). Puro.
+   * Geradora: em Porcentagem, o % dela é o da linha com a própria UC (se houver) ou 100 − soma das outras;
+   * em Prioridade é fixa em 1 e as beneficiárias seguem 2, 3… Sem CPF/CNPJ: pula e avisa.
+   */
+  function listaDaFolha(folha) {
+    const campos = (folha?.blocos ?? []).flatMap((b) => b.campos ?? [])
+    const tipo = campos.find((c) => c.chave === 'tipo_compensacao')?.valor ?? null
+    const uc = String(campos.find((c) => c.chave === 'uc_codigo')?.valor ?? '').replace(/\D/g, '')
+    const benefs = campos.filter((c) => /^benef_\d+$/.test(c.chave)).map((c) => {
+      const p = (r) => c.partes?.find((x) => x.rotulo === r)?.valor ?? null
+      return { chave: c.chave, uc: p('conta contrato'), doc: p('cpf/cnpj'), pct: p('%') }
+    })
+    if (!/^(Porcentagem|Prioridade)$/.test(tipo ?? '') || !benefs.length) return null
+    const propria = uc ? benefs.find((b) => b.uc === uc) : null
+    const outras = benefs.filter((b) => b !== propria)
+    const linhas = outras.filter((b) => b.doc && b.uc).map((b, k) => ({ ...b, prioridade: String(k + 2) }))
+    const somaOutras = outras.reduce((t, b) => t + (numBr(b.pct) ?? 0), 0)
+    const pctGeradora = tipo !== 'Porcentagem' ? null : propria ? numBr(propria.pct) : 100 - somaOutras
+    return { tipo, pctGeradora: pctGeradora === null ? null : brNum(pctGeradora, 2), linhas,
+      puladas: outras.filter((b) => !(b.doc && b.uc)).map((b) => `${b.chave}: ${b.uc ? 'sem CPF/CNPJ' : 'sem UC'}`) }
+  }
+
+  /** Abre o diálogo, escolhe o tipo, liga o Manual e lança as linhas. NÃO clica em Salvar (é do operador). */
+  async function preencherLista(doc, folha, { esperar }) {
+    const plano = listaDaFolha(folha)
+    if (!plano) return null
+    const rel = { tipo: plano.tipo, linhas: 0, falhas: [], puladas: plano.puladas }
+    const id = (s) => doc.getElementById(`solicitacao:${s}`)
+    const btn = id('btnCompensacao')
+    if (!btn) { rel.falhas.push('botão Lista de Compensação não encontrado'); return rel }
+    if (btn.classList.contains('disabled')) { rel.falhas.push('botão Lista de Compensação travado: confira modalidade e UC'); return rel }
+    btn.click(); await esperar()
+    const tipo = id('tipoCompensacao')
+    const op = tipo && opcaoPorTexto(tipo, plano.tipo)
+    if (!op) { rel.falhas.push(`tipo ${plano.tipo} não encontrado`); return rel }
+    if (tipo.value !== op.value) { tipo.value = op.value; dispara(tipo, ['change']); await esperar() }
+    const linhaGeradora = () => doc.querySelectorAll('[id="solicitacao:gridGeradora_data"] tr td').length > 1
+    if (!linhaGeradora()) { id('inserirListaCompManualmente')?.click(); await esperar() }
+    if (!linhaGeradora()) { rel.falhas.push('modo Manual não abriu'); return rel }
+    if (plano.pctGeradora !== null) {
+      const g = doc.querySelector('[id^="solicitacao:gridGeradora:0:"][type="text"]')
+      if (g) await digitarTexto(g, plano.pctGeradora, { esperar }); else rel.falhas.push('percentual da geradora não encontrado')
+    }
+    const campos = (k) => [...doc.querySelectorAll(`[id^="solicitacao:gridBeneficiarias:${k}:"]`)]
+    for (let k = 0; k < plano.linhas.length; k++) {
+      const b = plano.linhas[k]
+      for (let t = 0; t < 10 && !campos(k).some((e) => e.type === 'text'); t++) {
+        if (t === 0) id('addListaComp')?.click()
+        await esperar(t === 0 ? undefined : 400)
+      }
+      const texto = () => campos(k).filter((e) => e.tagName === 'INPUT' && e.type === 'text')
+      if (!texto().length) { rel.falhas.push(`${b.chave}: linha não criada`); continue }
+      await digitarTexto(texto()[0], b.doc, { esperar })
+      await digitarTexto(texto()[1], b.uc, { esperar })
+      if (plano.tipo === 'Porcentagem') {
+        if (texto()[2]) await digitarTexto(texto()[2], b.pct, { esperar }); else rel.falhas.push(`${b.chave}: campo % não encontrado`)
+      } else {
+        const sel = campos(k).find((e) => e.tagName === 'SELECT')
+        const o = sel && opcaoPorTexto(sel, b.prioridade)
+        if (o) { sel.value = o.value; dispara(sel, ['change']); await esperar() } else rel.falhas.push(`${b.chave}: prioridade ${b.prioridade} não disponível`)
+      }
+      rel.linhas++
+    }
+    return rel
   }
 
   /** Lê de volta e compara com a folha (o portal às vezes devolve valor diferente do digitado). */
@@ -527,7 +596,7 @@
     return divergencias
   }
 
-  const api = { itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
+  const api = { listaDaFolha, preencherLista, itensDaFolha, planejar, ajustarParaPortal, classificar, preencher, verificar, achar, norm, existentes }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else raiz.AliceMotor = api
 })(typeof globalThis !== 'undefined' ? globalThis : this)

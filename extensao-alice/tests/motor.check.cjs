@@ -140,6 +140,47 @@ async function testeEmail() {
   ok(d3.getElementById('solicitacao:emailSol').value === 'cliente@teste.invalid', 'sem recusa: e-mail do cliente primeiro')
 }
 
+/** 2.4: Lista de Compensação no diálogo (ids do portal real, 22/12; dados fictícios). */
+async function testeLista() {
+  const fl = (tipo, benefs, uc = '9000') => ({ blocos: [
+    { chave: 'identificacao', campos: [c('uc_codigo', 'UC', uc, 'conferir', { portal_id: 'codUC' })] },
+    { chave: 'compensacao', campos: [c('tipo_compensacao', 'Tipo', tipo, 'conferir'),
+      ...benefs.map((b, i) => c(`benef_${i + 1}`, 'B', 'x', 'conferir', { partes: [
+        { rotulo: 'conta contrato', valor: b.uc }, ...(b.doc ? [{ rotulo: 'cpf/cnpj', valor: b.doc }] : []), ...(b.pct ? [{ rotulo: '%', valor: b.pct }] : [])] }))] }] })
+  const p = motor.listaDaFolha(fl('Porcentagem', [{ uc: '7001', doc: '11144477735', pct: '30' }, { uc: '7002', pct: '20' }]))
+  ok(p.pctGeradora === '50' && p.linhas.length === 1 && p.puladas.length === 1, 'porcentagem: geradora = 100 − soma das outras; sem CPF/CNPJ é pulada')
+  ok(motor.listaDaFolha(fl('Porcentagem', [{ uc: '9000', doc: '1', pct: '60' }, { uc: '7001', doc: '2', pct: '40' }])).pctGeradora === '60', 'a própria UC na lista: o % dela vai para a geradora')
+  ok(motor.listaDaFolha(fl('Prioridade', [{ uc: '7001', doc: '1' }, { uc: '7002', doc: '2' }])).linhas.map((l) => l.prioridade).join() === '2,3', 'prioridade: geradora é 1, beneficiárias 2, 3')
+  ok(motor.listaDaFolha(fl(null, [])) === null, 'sem lista na folha: nada a fazer')
+
+  const d = new JSDOM(`<body><form id="solicitacao">
+<a id="solicitacao:btnCompensacao" class="btn">Lista de Compensação</a>
+<select id="solicitacao:tipoCompensacao"><option value="p">Porcentagem</option><option value="r">Prioridade</option></select>
+<a id="solicitacao:inserirListaCompManualmente">Manual</a><a id="solicitacao:addListaComp">Adicionar</a>
+<a id="solicitacao:enviarCompensacao">Salvar</a>
+<table><tbody id="solicitacao:gridGeradora_data"><tr><td></td></tr></tbody></table>
+<table><tbody id="solicitacao:gridBeneficiarias_data"></tbody></table></form></body>`).window.document
+  let salvar = 0; let n = 0
+  d.getElementById('solicitacao:enviarCompensacao').addEventListener('click', () => salvar++)
+  d.getElementById('solicitacao:inserirListaCompManualmente').addEventListener('click', () => setTimeout(() => {
+    d.getElementById('solicitacao:gridGeradora_data').innerHTML = '<tr><td>Geradora</td><td>x</td><td>y</td><td><input type="text" id="solicitacao:gridGeradora:0:j_idt736"></td></tr>' }, 10))
+  d.getElementById('solicitacao:addListaComp').addEventListener('click', () => setTimeout(() => {
+    const k = n++
+    d.getElementById('solicitacao:gridBeneficiarias_data').insertAdjacentHTML('beforeend', `<tr><td>Beneficiária</td>
+<td><input type="text" id="solicitacao:gridBeneficiarias:${k}:j_idt747"></td><td><input type="text" id="solicitacao:gridBeneficiarias:${k}:j_idt749"></td>
+<td><input type="text" id="solicitacao:gridBeneficiarias:${k}:j_idt751"></td><td><a id="solicitacao:gridBeneficiarias:${k}:listaCompDelete">Deletar</a></td></tr>`) }, 10))
+  const folhaL = fl('Porcentagem', [{ uc: '7001', doc: '11144477735', pct: '30' }, { uc: '7002', doc: '52998224725', pct: '20' }])
+  const r = await motor.preencherLista(d, folhaL, { esperar: (ms = 25) => new Promise((res) => setTimeout(res, Math.min(ms, 25))) })
+  const v = (s) => d.getElementById(`solicitacao:${s}`)?.value
+  ok(r.linhas === 2 && r.falhas.length === 0 && v('gridGeradora:0:j_idt736') === '50', 'abre, liga o Manual, geradora com 50%')
+  ok([v('gridBeneficiarias:0:j_idt747'), v('gridBeneficiarias:0:j_idt749'), v('gridBeneficiarias:0:j_idt751'), v('gridBeneficiarias:1:j_idt749'), v('gridBeneficiarias:1:j_idt751')].join() === '11144477735,7001,30,7002,20',
+    'cada beneficiária na sua linha: CPF/CNPJ, UC e %')
+  ok(salvar === 0, 'Salvar do diálogo fica com o operador')
+  const dt = new JSDOM('<body><form id="solicitacao"><a id="solicitacao:btnCompensacao" class="btn disabled">L</a></form></body>').window.document
+  const rt = await motor.preencherLista(dt, folhaL, { esperar: () => Promise.resolve() })
+  ok(rt.linhas === 0 && /travado/.test(rt.falhas[0]), 'botão travado (modalidade/UC): avisa e não força')
+}
+
 /** Micro: linha só aparece com "Possui Micro Inversor" marcado; conexão e proteções têm ids MicroInversor_… */
 async function testeMicro() {
   const dm = new JSDOM(`<body><form id="solicitacao">
@@ -398,7 +439,7 @@ rel.then((r) => {
   ok(ex.length === 2 && ex[1].situacao === 'desinstalado', 'existentes: lê mantido × desinstalado da folha (o novo não entra)')
   ok(r2.falhas.length === 1 && r2.falhas[0].motivo === 'sem_opcao', 'sem opção na lista: relatório diz "sem_opcao" (operador decide)')
   return testeMicro()
-}).then(testeReal).then(testeLinhas).then(testeManual).then(testeFases).then(testeConexaoAntesDaFase).then(testeEmail).then(() => {
+}).then(testeReal).then(testeLinhas).then(testeManual).then(testeFases).then(testeConexaoAntesDaFase).then(testeEmail).then(testeLista).then(() => {
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passaram.')
   process.exit(falhas ? 1 : 0)
 }).catch((e) => { console.error(e); process.exit(1) })
