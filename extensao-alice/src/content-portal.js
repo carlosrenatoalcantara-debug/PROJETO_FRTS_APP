@@ -19,7 +19,29 @@
   const lista = (titulo, itens) => (itens.length ? `<p style="margin:6px 0 2px"><b>${titulo}</b></p><ul style="margin:0;padding-left:16px">${itens.map((i) => `<li>${i}</li>`).join('')}</ul>` : '')
   const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
 
+  // Extensão: folha no storage.session. Favorito (sem extensão): pede à aba do Forte Solar que abriu o
+  // portal (window.opener), por mensagem só para a origem do Forte Solar. Fica só na memória da página.
+  const ORIGENS_FORTE = ['https://projeto-frts-app.vercel.app', 'http://localhost:5173']
+  const extensao = !!globalThis.chrome?.storage?.session
+  function pedirAoForte() {
+    return new Promise((ok) => {
+      if (!window.opener) return ok(null)
+      const fim = (v) => { clearTimeout(t); removeEventListener('message', h); ok(v) }
+      const t = setTimeout(() => fim(null), 5000)
+      function h(e) {
+        if (!ORIGENS_FORTE.includes(e.origin) || e.data?.tipo !== 'alice:folha') return
+        fim(e.data.folha ? { projetoId: e.data.projetoId, folha: e.data.folha, em: Date.now() } : null)
+      }
+      addEventListener('message', h)
+      for (const o of ORIGENS_FORTE) { try { window.opener.postMessage({ tipo: 'alice:pedir-folha' }, o) } catch { /* outra origem */ } }
+    })
+  }
   async function carregar() {
+    if (!extensao) {
+      const d = await pedirAoForte()
+      if (!d) msg('Sem folha. Abra o portal pelo botão "Enviar ao portal Cosern" da Homologação, no Forte Solar, e deixe aquela aba aberta.')
+      return d
+    }
     const { alice_folha: d } = await chrome.storage.session.get('alice_folha')
     if (!d) { msg('Sem folha. Abra o projeto no Forte Solar e clique "Alice → portal".'); return null }
     if (Date.now() - d.em > VALIDADE_MS) { await chrome.storage.session.remove('alice_folha'); msg('A folha expirou (2 h). Gere de novo no Forte Solar.'); return null }

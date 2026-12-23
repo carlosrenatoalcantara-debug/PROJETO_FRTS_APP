@@ -30,6 +30,14 @@ atestação, guardar senha ou resolver captcha. Esses passos são do operador.
 
 **Dados do cliente:** ficam só em memória do navegador (`storage.session`) e expiram em 2 h ou ao fechar o navegador.
 
+## Sem instalar: favorito (padrão desde 22/12/2026)
+
+No cartão *Alice IA* da Homologação, arraste o botão **Alice IA** para a barra de favoritos (uma vez).
+*Enviar ao portal Cosern* abre o portal numa aba ligada à do Forte Solar; no portal, clique no favorito: ele
+carrega `frontend/public/alice/alice.js` (o mesmo `src/`, gerado por `node extensao-alice/gerar-favorito.cjs`)
+e pede a folha à aba do Forte Solar por `postMessage`, só entre as duas origens. Mudou `src/`? Gere de novo
+(o teste `tests/favorito.check.cjs` acusa a diferença).
+
 ## Instalar (modo desenvolvedor)
 1. Chrome: `chrome://extensions` · Edge: `edge://extensions`.
 2. Ligue **Modo do desenvolvedor** → **Carregar sem compactação** → escolha esta pasta `extensao-alice`.
