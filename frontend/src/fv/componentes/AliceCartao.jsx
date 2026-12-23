@@ -1,22 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ALICE_SRC } from './aliceAvatar'
+import { obterFolhaHomologacao } from '../api/agregadosFvApi'
 
 /**
  * Cartão "Alice IA" na Homologação (22/12/2026).
  *
- * A Alice é uma EXTENSÃO do Chrome/Edge: preenche o portal da Cosern com a folha abaixo. O cartão só
- * conversa com ela por eventos no `window` (ver extensao-alice/src/content-forte.js):
- *   • instalada: `<html data-alice-extensao>` ou o evento `alice:pronta`;
- *   • "Enviar ao portal" dispara `alice:enviar`; a extensão responde com `alice:estado` (texto).
- * Sem a extensão, mostra como instalar. Nada aqui grava no servidor.
+ * Dois jeitos de usar a Alice no portal da Cosern:
+ *  • FAVORITO (padrão, sem instalar nada): o operador arrasta "Alice IA" para a barra de favoritos uma vez.
+ *    "Enviar ao portal Cosern" abre o portal numa aba ligada a esta; no portal, o favorito carrega o painel
+ *    (public/alice/alice.js, gerado de extensao-alice/src) e pede a folha a esta aba por mensagem — só a
+ *    origem do portal recebe, e a folha é lida na hora, com a sessão do operador;
+ *  • EXTENSÃO (opcional): `<html data-alice-extensao>`; o botão dispara `alice:enviar` e a extensão
+ *    responde com `alice:estado` (extensao-alice/src/content-forte.js).
+ * Nada aqui grava no servidor.
  */
-/** Link da Alice na loja do Edge (extensao-alice/LOJA_EDGE.md). Vazio = ainda não publicada. */
 export const LOJA_ALICE_URL = ''
+export const PORTAL_COSERN = 'https://gdneoenergiacosern.neoenergia.com/pages/NformularioBasico.jsf'
+const ORIGEM_PORTAL = 'https://gdneoenergiacosern.neoenergia.com'
+const VALIDADE_MS = 2 * 60 * 60 * 1000
 
-export default function AliceCartao({ lojaUrl = LOJA_ALICE_URL }) {
+/** Código do favorito: carrega o painel do site do Forte Solar (sempre a versão atual). */
+export const codigoFavorito = (origem) =>
+  `javascript:(function(){var s=document.createElement('script');s.src='${origem}/alice/alice.js?v='+Date.now();document.body.appendChild(s)})()`
+
+// Atende o portal enquanto esta aba (SPA) estiver aberta, mesmo depois de sair da Homologação.
+let envio = null
+let ouvindo = false
+function ouvirPortal() {
+  if (ouvindo) return
+  ouvindo = true
+  window.addEventListener('message', async (e) => {
+    if (e.origin !== ORIGEM_PORTAL || e.data?.tipo !== 'alice:pedir-folha' || !e.source) return
+    const resposta = (folha) => e.source.postMessage({ tipo: 'alice:folha', projetoId: envio?.projetoId ?? null, folha }, ORIGEM_PORTAL)
+    if (!envio || Date.now() - envio.em > VALIDADE_MS) { envio = null; resposta(null); return }
+    try { resposta(await obterFolhaHomologacao(envio.projetoId)) } catch { resposta(null) }
+  })
+}
+
+export default function AliceCartao({ projetoId = null, lojaUrl = LOJA_ALICE_URL }) {
   const [instalada, setInstalada] = useState(() => typeof document !== 'undefined' && !!document.documentElement.dataset.aliceExtensao)
   const [estado, setEstado] = useState(null)
-  const [comoInstalar, setComoInstalar] = useState(false)
+  const [extensaoAberta, setExtensaoAberta] = useState(false)
+  const favorito = useRef(null)
 
   useEffect(() => {
     const pronta = () => setInstalada(true)
@@ -26,6 +51,19 @@ export default function AliceCartao({ lojaUrl = LOJA_ALICE_URL }) {
     return () => { window.removeEventListener('alice:pronta', pronta); window.removeEventListener('alice:estado', aviso) }
   }, [])
 
+  // href "javascript:" pelo DOM: o React avisa (e as versões novas bloqueiam) quando vai no JSX.
+  useEffect(() => { favorito.current?.setAttribute('href', codigoFavorito(window.location.origin)) }, [instalada])
+
+  function enviarPeloFavorito() {
+    if (!projetoId) return
+    ouvirPortal()
+    envio = { projetoId, em: Date.now() }
+    // Com nome e SEM noopener: o portal precisa do window.opener para pedir a folha a esta aba.
+    window.open(PORTAL_COSERN, 'alice-portal')
+    setEstado('Portal aberto. Faça o login, abra o formulário e clique no favorito "Alice IA".')
+  }
+
+  const botao = 'rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50'
   return (
     <div data-alice-cartao className="mt-4 flex gap-4 rounded-lg border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-4">
       <img src={ALICE_SRC} alt="Alice IA" width={64} height={64} className="h-16 w-16 shrink-0 rounded-full shadow" />
@@ -36,35 +74,40 @@ export default function AliceCartao({ lojaUrl = LOJA_ALICE_URL }) {
         </p>
         {instalada ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('alice:enviar'))}
-              className="rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
-            >
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('alice:enviar'))} className={botao}>
               Enviar ao portal Cosern
             </button>
-            <span role="status" className="text-xs text-slate-600">{estado ?? 'Pronta neste navegador.'}</span>
+            <span role="status" className="text-xs text-slate-600">{estado ?? 'Extensão pronta neste navegador.'}</span>
           </div>
         ) : (
-          <div className="mt-3">
-            <p className="text-xs font-medium text-amber-800">A Alice não está instalada neste navegador.</p>
-            {lojaUrl && (
-              <a href={lojaUrl} target="_blank" rel="noopener noreferrer"
-                className="mt-2 inline-block rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
-                Instalar no Edge
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+              <span className="font-medium">1ª vez:</span>
+              <a ref={favorito} href="#alice" onClick={(e) => e.preventDefault()} draggable
+                title="Arraste para a barra de favoritos"
+                className="inline-flex cursor-grab items-center gap-1.5 rounded-full border border-amber-300 bg-white py-0.5 pl-0.5 pr-3 font-semibold text-slate-900 shadow-sm">
+                <img src={ALICE_SRC} alt="" width={20} height={20} className="h-5 w-5 rounded-full" />Alice IA
               </a>
-            )}
-            {!lojaUrl && <button type="button" onClick={() => setComoInstalar((v) => !v)} className="mt-1 block text-xs font-medium text-amber-900 underline">
-              {comoInstalar ? 'Esconder' : 'Como instalar'}
-            </button>}
-            {!lojaUrl && comoInstalar && (
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-slate-700">
-                <li>Use o <b>Edge</b> ou o <b>Chrome</b> (o navegador embutido do app Claude não carrega extensões).</li>
-                <li>Abra <code className="font-mono">edge://extensions</code> (ou <code className="font-mono">chrome://extensions</code>) e ligue o <b>Modo do desenvolvedor</b>.</li>
+              <span>arraste este botão para a barra de favoritos (Ctrl+Shift+B mostra a barra).</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={enviarPeloFavorito} disabled={!projetoId} className={botao}>
+                Enviar ao portal Cosern
+              </button>
+              <span role="status" className="text-xs text-slate-600">{estado ?? 'No portal, depois do login, clique no favorito "Alice IA". Deixe esta aba aberta.'}</span>
+            </div>
+            <button type="button" onClick={() => setExtensaoAberta((v) => !v)} className="text-xs text-slate-500 underline">
+              {extensaoAberta ? 'Esconder' : 'Prefere a extensão do navegador?'}
+            </button>
+            {extensaoAberta && (lojaUrl ? (
+              <a href={lojaUrl} target="_blank" rel="noopener noreferrer" className={`${botao} inline-block`}>Instalar no Edge</a>
+            ) : (
+              <ol className="list-decimal space-y-1 pl-5 text-xs text-slate-700">
+                <li>No <b>Edge</b> ou no <b>Chrome</b>, abra <code className="font-mono">edge://extensions</code> e ligue o <b>Modo do desenvolvedor</b>.</li>
                 <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <b>OneDrive › Forte Solar › Alice IA - extensao</b>.</li>
-                <li>Recarregue esta página: o botão <b>Enviar ao portal Cosern</b> aparece aqui.</li>
+                <li>Recarregue esta página.</li>
               </ol>
-            )}
+            ))}
           </div>
         )}
       </div>

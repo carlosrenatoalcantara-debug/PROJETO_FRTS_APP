@@ -158,7 +158,7 @@ export default function EtapaHomologacao() {
         </p>
       )}
 
-      <AliceCartao />
+      <AliceCartao projetoId={id} />
       <FolhaHomologacao projetoId={id} />
       <MemorialDescritivoCosern projetoId={id} />
 
