@@ -60,6 +60,7 @@ export default function AliceCartao({ projetoId = null, lojaUrl = LOJA_ALICE_URL
   const [instalada, setInstalada] = useState(() => typeof document !== 'undefined' && !!document.documentElement.dataset.aliceExtensao)
   const [estado, setEstado] = useState(null)
   const [extensaoAberta, setExtensaoAberta] = useState(false)
+  const [copia, setCopia] = useState(null)
   const favorito = useRef(null)
 
   useEffect(() => {
@@ -73,6 +74,11 @@ export default function AliceCartao({ projetoId = null, lojaUrl = LOJA_ALICE_URL
   // href "javascript:" pelo DOM: o React avisa (e as versões novas bloqueiam) quando vai no JSX.
   useEffect(() => { favorito.current?.setAttribute('href', codigoFavorito(window.location.origin)) }, [instalada])
 
+  async function copiarFavorito() {
+    try { await navigator.clipboard.writeText(codigoFavorito(window.location.origin)); setCopia('Copiado.') }
+    catch { setCopia('O navegador não deixou copiar.') }
+  }
+
   function enviarPeloFavorito() {
     if (!projetoId) return
     ouvirPortal()
@@ -83,6 +89,25 @@ export default function AliceCartao({ projetoId = null, lojaUrl = LOJA_ALICE_URL
   }
 
   const botao = 'rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50'
+  const blocoFavorito = (
+    <div className="space-y-1 text-xs text-slate-700">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">1ª vez:</span>
+        <a ref={favorito} href="#alice" onClick={(e) => e.preventDefault()} draggable
+          title="Arraste para a barra de favoritos"
+          className="inline-flex cursor-grab items-center gap-1.5 rounded-full border border-amber-300 bg-white py-0.5 pl-0.5 pr-3 font-semibold text-slate-900 shadow-sm">
+          <img src={ALICE_SRC} alt="" width={20} height={20} draggable={false} className="pointer-events-none h-5 w-5 rounded-full" />Alice IA
+        </a>
+        <span>arraste este botão para a barra de favoritos (Ctrl+Shift+B mostra a barra).</span>
+      </div>
+      <div>
+        Não conseguiu arrastar?{' '}
+        <button type="button" onClick={copiarFavorito} className="font-medium text-slate-900 underline">Copiar o código</button>
+        {' '}e, na barra de favoritos, clique com o botão direito › Adicionar página: nome <b>Alice IA</b>, URL = o código copiado.
+        {copia && <span className="ml-1 font-medium" data-alice-copia>{copia}</span>}
+      </div>
+    </div>
+  )
   return (
     <div data-alice-cartao className="mt-4 flex gap-4 rounded-lg border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-4">
       <img src={ALICE_SRC} alt="Alice IA" width={64} height={64} className="h-16 w-16 shrink-0 rounded-full shadow" />
@@ -97,18 +122,14 @@ export default function AliceCartao({ projetoId = null, lojaUrl = LOJA_ALICE_URL
               Enviar ao portal Cosern
             </button>
             <span role="status" className="text-xs text-slate-600">{estado ?? 'Extensão pronta neste navegador.'}</span>
+            <div className="w-full space-y-1 border-t border-amber-100 pt-2">
+              <p className="text-xs text-slate-600">Para usar o favorito no lugar da extensão, crie-o abaixo, desligue a extensão em <code className="font-mono">edge://extensions</code> e recarregue esta página.</p>
+              {blocoFavorito}
+            </div>
           </div>
         ) : (
           <div className="mt-3 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-              <span className="font-medium">1ª vez:</span>
-              <a ref={favorito} href="#alice" onClick={(e) => e.preventDefault()} draggable
-                title="Arraste para a barra de favoritos"
-                className="inline-flex cursor-grab items-center gap-1.5 rounded-full border border-amber-300 bg-white py-0.5 pl-0.5 pr-3 font-semibold text-slate-900 shadow-sm">
-                <img src={ALICE_SRC} alt="" width={20} height={20} className="h-5 w-5 rounded-full" />Alice IA
-              </a>
-              <span>arraste este botão para a barra de favoritos (Ctrl+Shift+B mostra a barra).</span>
-            </div>
+            {blocoFavorito}
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" onClick={enviarPeloFavorito} disabled={!projetoId} className={botao}>
                 Enviar ao portal Cosern

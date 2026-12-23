@@ -93,6 +93,17 @@ describe('AliceCartao', () => {
     window.removeEventListener('alice:enviar', pedido)
   })
 
+  it('com a extensão ligada o favorito também aparece, e dá para copiar o código', async () => {
+    document.documentElement.dataset.aliceExtensao = '0.2.0'
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<AliceCartao projetoId="p1" />)
+    expect(screen.getByTitle('Arraste para a barra de favoritos').getAttribute('href')).toBe(codigoFavorito(window.location.origin))
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar o código' }))
+    await waitFor(() => expect(screen.getByText('Copiado.')).toBeTruthy())
+    expect(writeText).toHaveBeenCalledWith(codigoFavorito(window.location.origin))
+  })
+
   it('extensão que carrega depois do cartão: troca para o modo extensão', () => {
     render(<AliceCartao projetoId="p1" />)
     act(() => { window.dispatchEvent(new CustomEvent('alice:pronta')) })
