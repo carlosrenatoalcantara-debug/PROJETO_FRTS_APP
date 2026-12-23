@@ -136,6 +136,20 @@ também não.
 - Coordenadas: listas de inteiros (graus −60…60, minutos e segundos 0…60); com UC existente vêm travadas.
 - E-mail do solicitante (`emailSol`): editável e vazio no formulário novo; travado depois da 1ª validação.
 - Lista de Compensação: botão próprio; linhas por **Manual/Adicionar** ou **Upload do arquivo**.
+  Levantada em 22/12/2026 (motivo 2, sem validar):
+  - botão `btnCompensacao` só libera com modalidade ≠ Compensação Local **e** UC carregada; aviso do
+    portal: "número de UCs que recebem créditos deve ser maior do que zero" (`quantidadeUC`, conta sozinho
+    a cada linha adicionada);
+  - diálogo: `tipoCompensacao` (Porcentagem | Prioridade, ajax redesenha as grades), `inserirListaCompManualmente`
+    (Manual), `inserirListaCompAdd` (Desfazer), `addListaComp` (Adicionar), upload CSV, `enviarCompensacao`
+    (Salvar, só grava a lista no formulário), `btnFecharComp` (Fechar);
+  - linha da **geradora** (`gridGeradora:0`): CPF/CNPJ e UC vêm do formulário; Porcentagem → percentual
+    digitável (`gridGeradora:0:j_idt736`, máx. 5); Prioridade → fixa em 1;
+  - linha de **beneficiária** n (`gridBeneficiarias:<n>:`): CPF/CNPJ (`j_idt747`, máx. 18), UC (`j_idt749`,
+    máx. 15), percentual (`j_idt751`, máx. 5) ou, em Prioridade, `prioridadeValor` (2, 3…); Deletar
+    (`listaCompDelete`). Cada campo dispara ajax ao mudar;
+  - Prioridade tem ainda a coluna "UC para Armazenamento do Saldo Excedente" (rádio, uma linha).
+  - Os `j_idtNNN` podem mudar entre versões do portal: casar pelo sufixo e pela coluna.
 - Grupo A tem ainda: `demandaGeracao`, transformador `potenciaTrafo` (75 / 112,5 / 225 / Outro),
   `instalacao` (posto/cabine/subestação), `ligacao` (16 tipos) e `impedancia`. Declarações opcionais 1–3.
 - Abrir um protocolo pela lista (olho) volta sempre ao Passo 1. Status intermediários existem
