@@ -16,8 +16,8 @@ export { criarListarAtivos, diaLocal, FOLGA_FECHAMENTO_MS, inicioDoDia, normaliz
 const HORA = 3600000
 const DIAS_PADRAO = 30
 const DIAS_POR_CHAMADA = 30                    // limite da Deye: 31
-const TIPOS_GERADORES = new Set(['INVERTER', 'MICRO_INVERTER', 'MICRO_STORAGE_IN_ONE'])
-const USINAS_POR_CHAMADA = 10
+export const TIPOS_GERADORES = new Set(['INVERTER', 'MICRO_INVERTER', 'MICRO_STORAGE_IN_ONE'])
+export const USINAS_POR_CHAMADA = 10
 const ATUAIS_POR_CHAMADA = 10
 const CHAVES_ENERGIA_DIA = ['Production', 'generation']
 const CHAVE_POTENCIA = 'TotalActiveACOutputPower'

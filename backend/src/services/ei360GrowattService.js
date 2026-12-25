@@ -1,7 +1,7 @@
 /** Conexão com a Growatt (token da OpenAPI, tirado no portal OSS). */
 import { EI360Telemetry } from '../models/EI360Telemetry.js'
 import { createGrowattClient, GrowattApiError } from '../ei360/growatt/growattClient.js'
-import { createGrowattConnector } from '../ei360/growatt/growattConnector.js'
+import { createGrowattConnector, TIPOS_GERADORES } from '../ei360/growatt/growattConnector.js'
 import { criarServicoConexao, ErroConexaoEi360, texto } from './ei360ConexaoService.js'
 
 export const DIAS_COLETA = 30   // o conector pula os dias já gravados com mais de uma semana
@@ -26,10 +26,18 @@ async function conferir(corpo, { criarCliente = createGrowattClient }) {
   return { segredos, conta: 'Conta Growatt', resumo: { equipamentos } }
 }
 
+/** A Growatt não informa a usina nem o cliente nesta API: só a série e o tipo. */
+async function listar(segredos, { criarCliente = createGrowattClient }) {
+  return (await criarCliente(segredos).equipamentos())
+    .filter((d) => TIPOS_GERADORES.has(d.deviceType))
+    .map((d) => ({ serie: d.deviceSn, tipo: 'inversor', usina: '' }))
+}
+
 export const servicoGrowatt = criarServicoConexao({
   provider: 'GROWATT_DIRECT',
   nome: 'Growatt',
   conferir,
+  listar,
   criarConector: async ({ con, ...deps }) => createGrowattConnector({
     ...deps,
     jaGravados: new Set(await EI360Telemetry.distinct('source_record_id', {

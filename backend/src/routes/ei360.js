@@ -7,6 +7,7 @@ import { createGrowattConnector } from '../ei360/growatt/growattConnector.js'
 import { ErroConexaoEi360 } from '../services/ei360ConexaoService.js'
 import { servicoDeye } from '../services/ei360DeyeService.js'
 import { servicoGrowatt } from '../services/ei360GrowattService.js'
+import { equipamentosParaVincular, esquecerContas, vincular } from '../services/ei360VinculoService.js'
 import { catalogWithConnectorStatus, ei360ConnectorRegistry } from '../ei360/connectorRegistry.js'
 
 const router = Router()
@@ -50,11 +51,14 @@ for (const [caminho, servico] of [['/deye', servicoDeye], ['/growatt', servicoGr
   router.get(caminho, tratar(async (req, res) => res.json(await servico.estado(req.auth.empresa_id))))
 
   router.put(caminho, ADMINISTRA, tratar(async (req, res) => {
-    res.json({ sucesso: true, ...(await servico.salvar(req.auth.empresa_id, req.body)) })
+    const r = await servico.salvar(req.auth.empresa_id, req.body)
+    esquecerContas(req.auth.empresa_id)
+    res.json({ sucesso: true, ...r })
   }))
 
   router.delete(caminho, ADMINISTRA, tratar(async (req, res) => {
     await servico.remover(req.auth.empresa_id)
+    esquecerContas(req.auth.empresa_id)
     res.json({ sucesso: true })
   }))
 
@@ -64,5 +68,14 @@ for (const [caminho, servico] of [['/deye', servicoDeye], ['/growatt', servicoGr
     res.status(202).json({ sucesso: true })
   }))
 }
+
+// Mostra nomes de clientes e grava cadastro: os dois lados só para quem administra.
+router.get('/equipamentos', ADMINISTRA, tratar(async (req, res) => {
+  res.json(await equipamentosParaVincular(req.auth.empresa_id, { atualizar: req.query.atualizar === '1' }))
+}))
+
+router.post('/equipamentos/vincular', ADMINISTRA, tratar(async (req, res) => {
+  res.json({ sucesso: true, ...(await vincular(req.auth.empresa_id, req.body?.itens, { usuario: req.auth.email })) })
+}))
 
 export default router

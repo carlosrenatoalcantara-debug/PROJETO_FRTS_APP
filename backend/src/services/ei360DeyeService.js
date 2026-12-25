@@ -4,7 +4,8 @@
  */
 import { createHash } from 'node:crypto'
 import { createDeyeClient, DeyeApiError } from '../ei360/deye/deyeClient.js'
-import { createDeyeConnector } from '../ei360/deye/deyeConnector.js'
+import { createDeyeConnector, TIPOS_GERADORES, USINAS_POR_CHAMADA } from '../ei360/deye/deyeConnector.js'
+import { emLotes } from '../ei360/comum.js'
 import { criarServicoConexao, ErroConexaoEi360, texto } from './ei360ConexaoService.js'
 
 export const DIAS_PRIMEIRA_COLETA = 30
@@ -44,10 +45,24 @@ async function conferir(corpo, { criarCliente = createDeyeClient }) {
   return { segredos, conta, resumo: { usinas } }
 }
 
+async function listar(segredos, { criarCliente = createDeyeClient }) {
+  const cliente = criarCliente(segredos)
+  const usinas = new Map((await cliente.usinas()).map((u) => [u.id, texto(u.name)]))
+  const itens = []
+  for (const lote of emLotes([...usinas.keys()], USINAS_POR_CHAMADA)) {
+    for (const d of await cliente.equipamentosDasUsinas(lote)) {
+      if (!TIPOS_GERADORES.has(d.deviceType)) continue
+      itens.push({ serie: d.deviceSn, tipo: d.deviceType === 'INVERTER' ? 'inversor' : 'microinversor', usina: usinas.get(d.stationId) || '' })
+    }
+  }
+  return itens
+}
+
 export const servicoDeye = criarServicoConexao({
   provider: 'DEYE_DIRECT',
   nome: 'Deye',
   conferir,
+  listar,
   criarConector: ({ con: _con, ...deps }) => createDeyeConnector(deps),
   diasDaColeta: (con) => (con.last_sync_at ? DIAS_RELEITURA : DIAS_PRIMEIRA_COLETA),
 })

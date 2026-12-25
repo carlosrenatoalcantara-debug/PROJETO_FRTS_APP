@@ -45,14 +45,18 @@ const HistoricoSchema = new mongoose.Schema({
   alteracoes:  { type: [{ campo: String, de: mongoose.Schema.Types.Mixed, para: mongoose.Schema.Types.Mixed }], default: undefined, _id: false },
 }, { _id: false })
 
+/** Equipamento que já existia no fabricante (EI360) e foi ligado ao cliente, sem projeto aqui. */
+export const PREFIXO_VINCULO = 'ei360:'
+const ehVinculo = (doc) => String(doc?.chave_origem ?? '').startsWith(PREFIXO_VINCULO)
+
 const AtivoEquipamentoSchema = new mongoose.Schema({
   // IMPL-000 (Fase 0.5) — M-4: isolamento organizacional. Aditivo, default null.
   empresa_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', default: null, index: true },
   // ── Vínculos ────────────────────────────────────────────────────────────────
-  projeto_id:     { type: mongoose.Schema.Types.ObjectId, ref: 'ProjetoFV',   required: true, index: true },
+  projeto_id:     { type: mongoose.Schema.Types.ObjectId, ref: 'ProjetoFV', required() { return !ehVinculo(this) }, index: true },
   arranjo_id:     { type: String, default: null, index: true },                 // = ProjetoFV.arranjos[].id
   equipamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Equipamento',  default: null },
-  cliente_id:     { type: mongoose.Schema.Types.ObjectId, ref: 'Cliente',      default: null, index: true },
+  cliente_id:     { type: mongoose.Schema.Types.ObjectId, ref: 'Cliente', default: null, required() { return ehVinculo(this) }, index: true },
 
   // ── Identidade física (as-built) ──────────────────────────────────────────────
   tipo: {

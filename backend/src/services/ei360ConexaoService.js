@@ -9,9 +9,10 @@ import { EI360Telemetry } from '../models/EI360Telemetry.js'
 import { createConnectorRegistry } from '../ei360/connectorRegistry.js'
 import { criarListarAtivos } from '../ei360/comum.js'
 import { createEi360TelemetryIngestionService, EI360IngestionError } from './ei360TelemetryIngestion.js'
-import { encryptEi360Secrets, validarConfiguracaoCriptografiaEi360 } from './ei360SecretService.js'
+import { decryptEi360Secrets, encryptEi360Secrets, validarConfiguracaoCriptografiaEi360 } from './ei360SecretService.js'
 
 const DIA = 24 * 3600000
+const DIAS_COMPLETO = 30
 export const TIPOS_ATIVO = ['inversor', 'microinversor']
 
 export class ErroConexaoEi360 extends Error {
@@ -32,9 +33,10 @@ function cifraConfigurada() {
  * @param nome fabricante, como aparece nas mensagens ("a Deye")
  * @param conferir (corpo, { criarCliente }) → { segredos, conta, resumo }; testa na origem e lança ErroConexaoEi360
  * @param criarConector ({ con, listarAtivos, avisar, agora, criarCliente? }) → conector (pode ser assíncrono)
+ * @param listar (segredos, { criarCliente? }) → equipamentos geradores da conta: [{ serie, tipo, usina, detalhe }]
  * @param diasDaColeta (con) → quantos dias para trás pedir
  */
-export function criarServicoConexao({ provider, nome, conferir, criarConector, diasDaColeta }) {
+export function criarServicoConexao({ provider, nome, conferir, listar, criarConector, diasDaColeta }) {
   const buscarConexao = (empresa_id) =>
     EI360Connection.findOne({ empresa_id, provider, status: { $ne: 'revoked' } }).sort({ createdAt: -1 })
 
@@ -108,7 +110,7 @@ export function criarServicoConexao({ provider, nome, conferir, criarConector, d
       })
       const r = await servico.ingestConnection({
         empresa_id, connection_id: _id,
-        since: new Date(inicio.getTime() - diasDaColeta(con) * DIA),
+        since: new Date(inicio.getTime() - (con.reler_tudo ? DIAS_COMPLETO : diasDaColeta(con)) * DIA),
         until: inicio,   // com fim definido o conector traz só energia: potência diária só ocuparia espaço
       })
       const resultado = {
@@ -116,7 +118,7 @@ export function criarServicoConexao({ provider, nome, conferir, criarConector, d
         fora_da_conta: avisos.ATIVO_FORA_DA_CONTA || 0, series_repetidas: avisos.SERIE_REPETIDA || 0,
         tipos_sem_suporte: avisos.TIPO_SEM_SUPORTE || 0, dias_pendentes: avisos.DIAS_PENDENTES || 0,
       }
-      await gravar({ last_sync_error: null, last_sync_result: resultado })
+      await gravar({ last_sync_error: null, last_sync_result: resultado, reler_tudo: false })
       return { ok: true, resultado }
     } catch (e) {
       const mensagem = e instanceof EI360IngestionError ? e.message : 'Falha interna ao gravar as leituras.'
@@ -153,5 +155,15 @@ export function criarServicoConexao({ provider, nome, conferir, criarConector, d
     return { conexoes: conexoes.length, falhas }
   }
 
-  return Object.freeze({ nome, estado, salvar, remover, iniciarColeta, coletarTodas })
+  /** Equipamentos da conta, ou null se a empresa não tem conexão ativa. */
+  async function equipamentosDaConta(empresa_id, opcoes = {}) {
+    const con = await EI360Connection.findOne({ empresa_id, provider, status: 'active' }).sort({ createdAt: -1 }).select('+secret_ciphertext').lean()
+    if (!con?.secret_ciphertext) return null
+    return listar(decryptEi360Secrets(con.secret_ciphertext, con._id), opcoes)
+  }
+
+  const pedirReleitura = (empresa_id) =>
+    EI360Connection.updateOne({ empresa_id, provider, status: 'active' }, { $set: { reler_tudo: true } })
+
+  return Object.freeze({ provider, nome, estado, salvar, remover, iniciarColeta, coletarTodas, equipamentosDaConta, pedirReleitura })
 }

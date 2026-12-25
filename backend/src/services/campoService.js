@@ -190,12 +190,14 @@ export async function registrarEquipamentoCampo(token, ativoId, dados = {}) {
   if (!ativo) throw new ErroCampo(404, 'EQUIPAMENTO_NAO_ENCONTRADO', 'Este equipamento não é desta obra.')
 
   const alteracoes = []
+  let vinculo = null   // a mesma série, já ligada ao cliente pelo monitoramento
   if ('numero_serie' in dados) {
     const serie = dados.numero_serie === '' ? null : limpo(normSerie(dados.numero_serie), 60)
     if (serie) {
       const outro = await AtivoEquipamento.findOne({ _id: { $ne: ativo._id }, empresa_id: envio.empresa_id ?? null, numero_serie: serie })
         .select('projeto_id modelo').lean()
-      if (outro) {
+      if (outro && !outro.projeto_id) vinculo = outro
+      else if (outro) {
         const mesma = String(outro.projeto_id) === String(envio.projeto_id)
         throw new ErroCampo(409, 'SERIE_DUPLICADA', mesma
           ? `O número ${serie} já foi lido em outro equipamento desta obra (${outro.modelo ?? ''}). Confira qual é qual.`
@@ -227,6 +229,10 @@ export async function registrarEquipamentoCampo(token, ativoId, dados = {}) {
   ativo.historico.push({ tipo: 'comissionamento', usuario: por, descricao: `Lido em campo (envio Rev ${String(envio.revisao).padStart(2, '0')})`,
     status_de: de, status_para: ativo.status, alteracoes })
   await ativo.save()
+  if (vinculo) {
+    const { absorverVinculo } = await import('./ei360VinculoService.js')
+    await absorverVinculo(vinculo._id, ativo)
+  }
   return { equipamento: vistaCampo(ativo.toObject(), dados.codigo ?? null) }
 }
 
