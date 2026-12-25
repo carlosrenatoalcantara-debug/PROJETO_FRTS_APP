@@ -8,6 +8,7 @@ import { RefreshCw, Save, Trash2 } from 'lucide-react'
 import Card, { CardHeader, CardBody } from '../ui/Card'
 import Button from '../ui/Button'
 import { confirmarNaPagina } from '../ui/confirmarNaPagina'
+import VincularEquipamentos from './VincularEquipamentos'
 import { usePermissao } from '../../hooks/usePermissao'
 import { buscarConexao, coletarAgora, removerConexao, salvarConexao } from '../../services/ei360Api'
 
@@ -26,7 +27,7 @@ const FABRICANTES = [
   },
   {
     id: 'growatt', nome: 'Growatt', titulo: 'Growatt',
-    descricao: 'Traz a energia gerada por dia de cada inversor. Inversor híbrido ainda não é atendido.',
+    descricao: 'Traz a energia gerada por dia de cada inversor. Híbridos e a linha MIN ainda não são atendidos.',
     campos: [{ chave: 'token', rotulo: 'Token da Growatt', tipo: 'password', dica: 'São 32 caracteres. Chega por e-mail depois do pedido de API no portal oss.growatt.com.' }],
     conectado: (r) => `Growatt conectada: ${plural(r.equipamentos, 'equipamento encontrado', 'equipamentos encontrados')} na conta.`,
   },
@@ -50,7 +51,7 @@ function Situacao({ conexao, nome }) {
       {r && <p>{plural(r.novas, 'dia novo gravado', 'dias novos gravados')} e {plural(r.atualizadas, 'completado', 'completados')}, somando todos os equipamentos.</p>}
       {r?.fora_da_conta > 0 && <p className="text-amber-800">{plural(r.fora_da_conta, 'equipamento cadastrado não foi achado', 'equipamentos cadastrados não foram achados')} na conta {nome}. Pode ser de outra marca ou estar com o número de série errado.</p>}
       {r?.series_repetidas > 0 && <p className="text-amber-800">{plural(r.series_repetidas, 'número de série está repetido', 'números de série estão repetidos')} no cadastro e {r.series_repetidas === 1 ? 'ficou' : 'ficaram'} de fora.</p>}
-      {r?.tipos_sem_suporte > 0 && <p className="text-amber-800">{plural(r.tipos_sem_suporte, 'equipamento é', 'equipamentos são')} de um tipo ainda não atendido, como o híbrido, e {r.tipos_sem_suporte === 1 ? 'ficou' : 'ficaram'} de fora.</p>}
+      {r?.tipos_sem_suporte > 0 && <p className="text-amber-800">{plural(r.tipos_sem_suporte, 'equipamento é', 'equipamentos são')} de um tipo ainda não atendido e {r.tipos_sem_suporte === 1 ? 'ficou' : 'ficaram'} de fora.</p>}
       {r?.dias_pendentes > 0 && <p className="text-amber-800">{plural(r.dias_pendentes, 'dia ficou', 'dias ficaram')} para a próxima coleta: a {nome} limitou as consultas.</p>}
     </div>
   )
@@ -129,7 +130,7 @@ function ConexaoFabricante({ fabricante }) {
 
         {estado && (
           <p className="text-sm text-slate-700">
-            {estado.ativos.com_serie} de {plural(estado.ativos.total, 'equipamento', 'equipamentos')} com número de série no cadastro. Só esses podem ser monitorados.
+            {estado.ativos.com_serie} de {plural(estado.ativos.total, 'equipamento', 'equipamentos')} com número de série. Só esses podem ser monitorados.
           </p>
         )}
 
@@ -193,5 +194,11 @@ function ConexaoFabricante({ fabricante }) {
 }
 
 export default function MonitoramentoConfig() {
-  return <div className="space-y-4">{FABRICANTES.map((f) => <ConexaoFabricante key={f.id} fabricante={f} />)}</div>
+  const { pode } = usePermissao()
+  return (
+    <div className="space-y-4">
+      {pode('configuracoes', 'administrar') && <VincularEquipamentos />}
+      {FABRICANTES.map((f) => <ConexaoFabricante key={f.id} fabricante={f} />)}
+    </div>
+  )
 }

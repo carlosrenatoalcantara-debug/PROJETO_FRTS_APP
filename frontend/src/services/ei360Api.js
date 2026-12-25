@@ -10,4 +10,7 @@ async function pedir(caminho, opcoes = {}) {
 export const buscarConexao = (fabricante) => pedir(`/${fabricante}`)
 export const salvarConexao = (fabricante, dados) => pedir(`/${fabricante}`, { method: 'PUT', body: JSON.stringify(dados) })
 export const removerConexao = (fabricante) => pedir(`/${fabricante}`, { method: 'DELETE' })
+/** Equipamentos das contas conectadas, com o cliente de cada um ou uma sugestão. */
+export const buscarEquipamentos = (atualizar) => pedir(`/equipamentos${atualizar ? '?atualizar=1' : ''}`)
+export const vincularEquipamentos = (itens) => pedir('/equipamentos/vincular', { method: 'POST', body: JSON.stringify({ itens }) })
 export const coletarAgora = (fabricante) => pedir(`/${fabricante}/coletar`, { method: 'POST' })
