@@ -35,6 +35,10 @@ const ROTULOS = {
   'fatura_extracao.subgrupo': 'Subgrupo',
   'fatura_extracao.grupo_tarifario': 'Grupo tarifário',
   'fatura_extracao.consumo_mensal_kwh': 'Consumo (kWh/mês)',
+  'fatura_extracao.consumo_origem': 'Origem do consumo',
+  'fatura_extracao.demanda_contratada_kw': 'Demanda contratada (kW)',
+  'fatura_extracao.modalidade_tarifaria': 'Modalidade tarifária',
+  'fatura_extracao.grupo_a': 'Medições do Grupo A',
   'fatura_extracao.valor_kwh': 'Tarifa (R$/kWh)',
   'fatura_extracao.historico_12meses': 'Histórico de consumo',
   'fatura_extracao.nome': 'Titular da conta',
@@ -55,8 +59,18 @@ const texto = (v) => {
   const s = typeof v === 'string' ? v.trim() : (typeof v === 'number' ? String(v) : '')
   return s === '' ? null : s
 }
+// Bloco de medições (grupo_a): vale como UM campo, para nunca misturar medições de duas contas.
+// O schema devolve o bloco com todos os campos null em projeto sem conta de Grupo A: isso é vazio.
+const eBloco = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date)
 const vazio = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '') ||
-  (Array.isArray(v) && v.length === 0)
+  (Array.isArray(v) && v.length === 0) || (eBloco(v) && Object.values(v).every(vazio))
+/** O bloco como texto, para o operador comparar as duas contas. */
+function resumoDoBloco(v) {
+  if (!eBloco(v)) return v
+  const kw = v.demanda_real_kw ?? null
+  return [`conta ${v.referencia ?? 'sem mês'}`, kw === null ? null : `demanda real ${Number(kw).toLocaleString('pt-BR')} kW`]
+    .filter(Boolean).join(', ')
+}
 const norm = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
 const digitos = (v) => String(v ?? '').replace(/\D/g, '')
 const SO_DIGITOS = new Set(['fatura_extracao.numero_cliente', 'fatura_extracao.codigo_instalacao',
@@ -67,7 +81,8 @@ function iguais(caminho, a, b) {
     const f = (l) => JSON.stringify((l ?? []).map((m) => [norm(m?.mes), Number(m?.consumo)]))
     return f(a) === f(b)
   }
-  if (typeof b === 'number') return Number(a) === b
+  if (eBloco(a) && eBloco(b)) return Object.keys(b).every((k) => iguais(k, a[k], b[k]))
+  if (typeof b === 'number') return a !== null && a !== undefined && Number(a) === b
   if (SO_DIGITOS.has(caminho)) return digitos(a) === digitos(b)
   return norm(a) === norm(b)
 }
@@ -119,7 +134,8 @@ export function contaNoProjeto({ projeto, conta, conflitos: modo = 'perguntar', 
     const atual = ler(projeto, caminho)
     if (!vazio(atual) && iguais(caminho, atual, lido)) continue
     if (!vazio(atual) && modo !== 'substituir') {
-      conflitos.push({ campo: caminho, rotulo: ROTULOS[caminho] ?? caminho, atual, lido })
+      conflitos.push({ campo: caminho, rotulo: ROTULOS[caminho] ?? caminho,
+        atual: resumoDoBloco(atual), lido: resumoDoBloco(lido) })
       continue
     }
     $set[caminho] = lido

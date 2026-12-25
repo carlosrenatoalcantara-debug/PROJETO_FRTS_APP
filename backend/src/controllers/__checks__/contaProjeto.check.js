@@ -11,6 +11,8 @@ import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { Cliente } from '../../models/Cliente.js'
 import { anexarContaProjetoFV } from '../projetosFVController.js'
 import { classificarProjetosFV } from '../../services/rbacRotas.js'
+import { extrairDadosDoTexto } from '../../dominio/fatura/textoFatura.js'
+import { FATURA_COSERN_A4_VERDE } from '../../dominio/fatura/__fixtures__/faturasSinteticas.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
@@ -124,6 +126,26 @@ async function main() {
   // ── 7) RBAC: quem edita o cadastro do projeto ──────────────────────────────
   const regra = classificarProjetosFV({ method: 'POST', path: `/${p2._id}/conta` })
   ok(regra.chaves?.[0] === 'fv.cadastro' && regra.acao === 'editar', 'RBAC: fv.cadastro/editar')
+
+  // ── 8) Grupo A: medições entram, e a conta de outro mês é conflito ─────────
+  const contaA = extrairDadosDoTexto(FATURA_COSERN_A4_VERDE)
+  const p4 = await ProjetoFV.create({ nome: 'P4', clienteId: cliente._id, empresa_id: EMPRESA })
+  const lerP4 = async () => (await ProjetoFV.findById(p4._id).lean()).fatura_extracao
+  r = await enviar(String(p4._id), { dados: contaA })
+  let f4 = await lerP4()
+  ok(r.statusCode === 200 && f4.grupo_a?.demanda_real_kw === 92.6, `grupo A: demanda real gravada (veio ${r.statusCode}, ${f4.grupo_a?.demanda_real_kw})`)
+  ok(f4.demanda_contratada_kw === 80 && f4.modalidade_tarifaria === 'verde', 'grupo A: demanda contratada e modalidade gravadas')
+  r = await enviar(String(p4._id), { dados: contaA })
+  ok(r.statusCode === 200 && r.body.aplicados.length === 0, 'grupo A: reler a mesma conta não é conflito')
+  const contaMes = { ...contaA, grupoA: { ...contaA.grupoA, referencia: '11/2026', demandaRealKw: 97 } }
+  r = await enviar(String(p4._id), { dados: contaMes })
+  const cA = r.body.conflitos?.find((x) => x.campo === 'fatura_extracao.grupo_a')
+  ok(r.statusCode === 409 && /10\/2026.*92,6/.test(cA?.atual) && /11\/2026.*97/.test(cA?.lido), 'grupo A: conta de outro mês → conflito legível')
+  r = await enviar(String(p4._id), { dados: contaMes, conflitos: 'manter' })
+  ok((await lerP4()).grupo_a.demanda_real_kw === 92.6, "grupo A: 'manter' preserva as medições")
+  r = await enviar(String(p4._id), { dados: contaMes, conflitos: 'substituir' })
+  f4 = await lerP4()
+  ok(f4.grupo_a.demanda_real_kw === 97 && f4.grupo_a.referencia === '11/2026', "grupo A: 'substituir' troca o bloco inteiro")
 
   await mongoose.disconnect()
   await mongod.stop()
