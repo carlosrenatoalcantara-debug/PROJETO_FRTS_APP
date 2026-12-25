@@ -6,8 +6,8 @@ import {
   estaCriptografado,
   protegerSenhaWifi,
   sanitizarAtivo,
-  sanitizarCamposEtiqueta,
 } from '../../src/services/ativoSeguranca.js'
+import { scanEtiqueta } from '../../src/controllers/ativosController.js'
 import { aplicarEscopo, ErroTenantAusente } from '../../src/dominio/tenancy/index.js'
 
 process.env.ENCRYPTION_KEY = 'a'.repeat(64)
@@ -35,11 +35,13 @@ test('serialização de ativo omite segredo legado ou cifrado sem mutar o origin
   }
 })
 
-test('resposta de OCR omite a senha e informa somente se foi reconhecida', () => {
-  const campos = sanitizarCamposEtiqueta({ numero_serie: 'fixture-serial', wifi_senha: 'fixture-secret-never-real' })
-  assert.equal(Object.hasOwn(campos, 'wifi_senha'), false)
-  assert.equal(campos.wifi_senha_definida, true)
-  assert.equal(JSON.stringify(campos).includes('fixture-secret-never-real'), false)
+test('leitura da etiqueta devolve a senha a quem a enviou, sem o texto bruto', async () => {
+  const req = { body: { texto: 'S/N: FIXTURE123456\nSSID: fixture-net\nPassword: fixture-pass' } }
+  let resposta
+  const res = { status() { return this }, json(v) { resposta = v } }
+  await scanEtiqueta(req, res)
+  assert.equal(resposta.campos.wifi_senha, 'fixture-pass')
+  assert.equal(Object.hasOwn(resposta, 'texto_bruto'), false)
 })
 
 test('rotas gerais aplicam cifragem e sanitização; modelo protege todo save', async () => {
@@ -49,7 +51,6 @@ test('rotas gerais aplicam cifragem e sanitização; modelo protege todo save', 
 
   assert.match(controller, /itens:\s*itens\.map\(sanitizarAtivo\)/)
   assert.match(controller, /item:\s*sanitizarAtivo\(ativo\)/)
-  assert.match(controller, /campos:\s*sanitizarCamposEtiqueta\(r\.campos\)/)
   assert.match(controller, /protegerSenhaWifi\(doc\.conectividade\.senha_wifi,\s*doc\._id\)/)
   assert.match(controller, /protegerSenhaWifi\(senhaRecebida,\s*ativo\._id\)/)
   assert.match(model, /AtivoEquipamentoSchema\.pre\('save',[\s\S]*?protegerSenhaWifi\(valor,\s*this\._id\)/)

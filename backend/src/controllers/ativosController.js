@@ -9,7 +9,7 @@ import { AtivoEquipamento } from '../models/AtivoEquipamento.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
 import { Equipamento } from '../models/Equipamento.js'
 import { gerarAtivosProjeto, gerarQrCode } from '../services/ativoService.js'
-import { criptografar, descriptografar, protegerSenhaWifi, sanitizarAtivo, sanitizarCamposEtiqueta } from '../services/ativoSeguranca.js'
+import { criptografar, descriptografar, protegerSenhaWifi, sanitizarAtivo } from '../services/ativoSeguranca.js'
 import { parseEtiqueta } from '../services/etiquetaParser.js'
 
 function _dbOk(res) {
@@ -392,8 +392,10 @@ export const scanEtiqueta = async (req, res) => {
       fonte = 'ocr'
     }
     if (!texto.trim()) return res.status(400).json({ erro: 'Envie {texto} (QR) ou uma foto no campo "foto".' })
+    // A senha lida volta para quem enviou a etiqueta: é ela que preenche o
+    // comissionamento. O texto bruto não volta e nada é gravado aqui.
     const r = parseEtiqueta(texto, { fabricante: req.body?.fabricante })
-    res.json({ sucesso: true, fonte, campos: sanitizarCamposEtiqueta(r.campos), confianca: r.confianca })
+    res.json({ sucesso: true, fonte, campos: r.campos, confianca: r.confianca })
   } catch (e) { res.status(500).json({ erro: e.message }) }
 }
 

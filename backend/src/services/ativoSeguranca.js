@@ -68,12 +68,3 @@ export function sanitizarAtivo(ativo) {
   }
   return obj
 }
-
-/** O OCR pode extrair segredo, mas a API devolve somente se foi reconhecido. */
-export function sanitizarCamposEtiqueta(campos = {}) {
-  const out = { ...campos }
-  const senha = out.wifi_senha
-  delete out.wifi_senha
-  out.wifi_senha_definida = senha != null && senha !== ''
-  return out
-}

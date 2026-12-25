@@ -133,6 +133,9 @@ const AtivoEquipamentoSchema = new mongoose.Schema({
 AtivoEquipamentoSchema.pre('save', function protegerSenhaWifiAntesDeSalvar() {
   const valor = this.conectividade?.senha_wifi
   if (valor == null || valor === '') return
+  // Legado em claro, sem chave no ambiente e sem alteração da senha: não impede
+  // salvar o resto (medição, status). Senha nova sem chave continua recusada.
+  if (!process.env.ENCRYPTION_KEY && !this.isModified('conectividade.senha_wifi')) return
   const protegido = protegerSenhaWifi(valor, this._id)
   if (protegido !== valor) {
     this.conectividade.senha_wifi = protegido

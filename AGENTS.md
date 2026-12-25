@@ -42,9 +42,5 @@ O Codex é responsável pelo trabalho do EI360 na branch `feature/ei360`. O agen
 
 Esses caminhos são pistas de auditoria, não uma declaração de que os recursos estejam completos ou operacionais. Confirmar os caminhos e o comportamento no código atual.
 
-## Primeira tarefa autorizada: EI360-00
-Executar somente auditoria técnica. Não modificar código, criar migrations, alterar banco, criar arquivos no produto, fazer deploy ou commits de implementação. A documentação de auditoria pode ser produzida em `docs/ei360/` na branch dedicada.
-
-Entregar diagnóstico verificável, evidências por caminho/trecho, lacunas, riscos, arquitetura proposta, dependências, testes recomendados e plano de execução. Distinguir claramente: implementado e testado; implementado mas não comprovado; parcial; inexistente.
-
-Ao concluir, parar e aguardar aprovação explícita antes de EI360-01.
+## Situação
+EI360-00 (auditoria) e EI360-01 (fundação) concluídas. A próxima etapa, EI360-02, depende de aprovação explícita: ver `docs/ei360/EI360-01-FUNDACAO.md`.
