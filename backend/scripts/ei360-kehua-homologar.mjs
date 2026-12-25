@@ -63,16 +63,16 @@ try {
     console.log('tempo real:')
     for (const l of mostrar(atual?.[0]?.dataList)) console.log(`  ${l}`)
 
-    const h = await tentar('histórico', () => api.historico(d.sn, `${ontem} 00:00:00`, `${ontem} 23:59:59`, { pageSize: 100 }))
+    // Três dias numa chamada só: decide se a coleta cabe no limite da Kehua.
+    const h = await tentar('histórico', () => api.historico(d.sn, `${somarDias(ontem, -2)} 00:00:00`, `${ontem} 23:59:59`, { pageSize: 1000 }))
     const lidas = leiturasDoHistorico(h)
-    console.log(`histórico de ${ontem}: ${lidas.length} leitura(s) nesta página, total informado ${h?.total ?? '—'}`)
-    if (lidas.length) {
-      const [a, b] = [lidas[0], lidas.at(-1)]
-      console.log(`  da página: ${hora(a.collectTime)} até ${hora(b.collectTime)} (horário de Natal)`)
-      const antes = new Map((a.dataList || []).map((x) => [x.code, x.value]))
-      const energia = numericos(b.dataList).filter((x) => /energy|elec|generat|yield|kwh|day|total/i.test(`${x.code} ${x.name}`))
-      for (const x of energia) console.log(`  ${x.code} [${x.name}]: ${antes.get(x.code)} → ${x.value}`)
+    console.log(`histórico de ${somarDias(ontem, -2)} a ${ontem}, página de 1000: ${lidas.length} leitura(s), total informado ${h?.total ?? '—'}, página devolvida ${h?.pageSize ?? '—'}`)
+    const dias = Map.groupBy(lidas, (x) => diaLocal(new Date(Number(x.collectTime)), FUSO))
+    for (const [dia, l] of dias) {
+      const v = l.map((x) => (x.dataList || []).find((p) => p.code === 'dayElec')?.value).filter((x) => x != null && x !== '').map(Number)
+      console.log(`  ${dia}: ${l.length} leituras, ${hora(l[0].collectTime)} a ${hora(l.at(-1).collectTime)} · dayElec: ${v.length} valores, primeiro ${v[0] ?? '—'}, maior ${v.length ? Math.max(...v) : '—'}, último ${v.at(-1) ?? '—'}`)
     }
+    if (lidas.length) console.log(`  códigos no histórico: ${numericos(lidas.at(-1).dataList).map((x) => x.code).slice(0, 60).join(', ') || '—'}`)
   }
   console.log('\nFim.')
 } catch (e) {
