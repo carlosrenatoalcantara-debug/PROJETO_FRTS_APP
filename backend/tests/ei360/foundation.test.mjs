@@ -144,7 +144,7 @@ test('ingestão impõe tenant do backend, valida ativo no tenant e usa chave ide
   assert.equal(writes[0].updateOne.update.$setOnInsert.empresa_id, 'tenant-a')
   assert.equal(writes.length, 1)
   assert.equal(writes[0].updateOne.filter.connection_id, 'connection-a')
-  assert.deepEqual(result, { received: 2, inserted: 1, duplicates: 1 })
+  assert.deepEqual(result, { received: 2, inserted: 1, updated: 0, duplicates: 1 })
 })
 
 test('ingestão rejeita ativo de outro tenant antes de gravar qualquer leitura', async () => {

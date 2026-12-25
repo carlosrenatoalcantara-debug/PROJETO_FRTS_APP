@@ -53,11 +53,13 @@ export function createEi360TelemetryIngestionService({
           since,
           until,
         })
-      } catch {
+      } catch (error) {
         await Connection.updateOne({ _id: connection._id, empresa_id }, {
           $set: { last_sync_status: 'error' },
         })
-        throw new EI360IngestionError('EI360_CONNECTOR_FAILED', 502, 'Falha ao coletar dados da fonte autorizada.')
+        throw new EI360IngestionError('EI360_CONNECTOR_FAILED', 502,
+          // Só o conector que garante mensagem sem credencial (`seguro`) tem o texto repassado.
+          error?.seguro === true ? error.message : 'Falha ao coletar dados da fonte autorizada.')
       }
       if (!Array.isArray(candidates)) {
         throw new EI360IngestionError('EI360_CONNECTOR_CONTRACT', 502, 'Conector retornou formato inválido.')
@@ -97,7 +99,7 @@ export function createEi360TelemetryIngestionService({
         await Connection.updateOne({ _id: connection._id, empresa_id }, {
           $set: { last_sync_at: collectedAt, last_sync_status: 'ok' },
         })
-        return { received: 0, inserted: 0, duplicates: 0 }
+        return { received: 0, inserted: 0, updated: 0, duplicates: 0 }
       }
 
       const assetIds = [...new Set(batch.map((reading) => reading.ativo_id))]
@@ -107,19 +109,36 @@ export function createEi360TelemetryIngestionService({
         throw new EI360IngestionError('EI360_ASSET_OUT_OF_SCOPE', 403, 'Uma ou mais leituras não correspondem a ativos desta empresa.')
       }
 
-      const operations = batch.map((reading) => ({
-        updateOne: {
-          filter: {
-            empresa_id,
-            connection_id: connection._id,
-            source_record_id: reading.source_record_id,
-            metric: reading.metric,
-            measured_at: reading.measured_at,
+      // timestamps: false — senão o Mongoose renova updatedAt e toda releitura conta como mudança.
+      const operations = batch.map((reading) => {
+        const filter = {
+          empresa_id,
+          connection_id: connection._id,
+          source_record_id: reading.source_record_id,
+          metric: reading.metric,
+          measured_at: reading.measured_at,
+        }
+        if (reading.reading_kind !== 'interval') {
+          return {
+            updateOne: {
+              filter, update: { $setOnInsert: { ...reading, createdAt: collectedAt } }, upsert: true, timestamps: false,
+            },
+          }
+        }
+        // Energia de um período só cresce: o equipamento que ficou sem internet completa
+        // o dia depois. Uma resposta menor (falha da fonte) não apaga o que já foi lido.
+        // `unit` no filtro: mudança de unidade colide no índice único em vez de comparar
+        // grandezas diferentes.
+        const { value, unit, ...fixos } = reading
+        return {
+          updateOne: {
+            filter: { ...filter, unit },
+            update: { $max: { value }, $setOnInsert: { ...fixos, unit, createdAt: collectedAt } },
+            upsert: true,
+            timestamps: false,
           },
-          update: { $setOnInsert: reading },
-          upsert: true,
-        },
-      }))
+        }
+      })
       const result = await Telemetry.bulkWrite(operations, { ordered: true })
       await Connection.updateOne({ _id: connection._id, empresa_id }, {
         $set: { last_sync_at: collectedAt, last_sync_status: 'ok' },
@@ -129,6 +148,7 @@ export function createEi360TelemetryIngestionService({
       return {
         received: normalized.length,
         inserted,
+        updated: result.modifiedCount || 0,
         duplicates: normalized.length - inserted,
       }
     },

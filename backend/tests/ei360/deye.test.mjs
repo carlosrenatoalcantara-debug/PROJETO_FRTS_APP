@@ -202,8 +202,8 @@ test('ingestão completa: grava no ativo certo, não duplica e não cruza empres
       })]),
     })
     const pedido = { empresa_id: empresaA, connection_id: con._id, since: '2026-12-23T12:00:00Z' }
-    assert.deepEqual(await servico.ingestConnection(pedido), { received: 3, inserted: 3, duplicates: 0 })
-    assert.deepEqual(await servico.ingestConnection(pedido), { received: 3, inserted: 0, duplicates: 3 })
+    assert.deepEqual(await servico.ingestConnection(pedido), { received: 3, inserted: 3, updated: 0, duplicates: 0 })
+    assert.deepEqual(await servico.ingestConnection(pedido), { received: 3, inserted: 0, updated: 0, duplicates: 3 })
     const gravadas = await EI360Telemetry.find().lean()
     assert.equal(gravadas.length, 3)
     assert.ok(gravadas.every((g) => String(g.ativo_id) === String(a._id) && String(g.empresa_id) === String(empresaA)))

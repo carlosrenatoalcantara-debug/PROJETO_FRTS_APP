@@ -150,9 +150,9 @@ test('EI360 com Express e Mongo efêmero: RBAC, conexões, tenants, ingestão, d
     }])
     const ingestion = ingestionFactory({ Connection, Asset, Telemetry, connectorRegistry: registry })
     const firstRun = await ingestion.ingestConnection({ empresa_id: empresaA, connection_id: connection._id })
-    assert.deepEqual(firstRun, { received: 2, inserted: 1, duplicates: 1 })
+    assert.deepEqual(firstRun, { received: 2, inserted: 1, updated: 0, duplicates: 1 })
     const secondRun = await ingestion.ingestConnection({ empresa_id: empresaA, connection_id: connection._id })
-    assert.deepEqual(secondRun, { received: 2, inserted: 0, duplicates: 2 })
+    assert.deepEqual(secondRun, { received: 2, inserted: 0, updated: 0, duplicates: 2 })
 
     const assetIds = (await Asset.find({ empresa_id: empresaA, projeto_id: ativoA.projeto_id }).distinct('_id'))
     const history = await Telemetry.find({
