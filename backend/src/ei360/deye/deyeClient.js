@@ -23,6 +23,7 @@ export class DeyeApiError extends Error {
     this.detalhe = detalhe
     this.name = 'DeyeApiError'
     this.codigo = codigo
+    this.seguro = true   // a mensagem nunca leva credencial, URL nem texto do fornecedor
   }
 }
 

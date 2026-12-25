@@ -16,6 +16,13 @@ const ei360ConnectionSchema = new mongoose.Schema({
   secret_version: { type: Number, default: 1 },
   last_sync_at: { type: Date, default: null },
   last_sync_status: { type: String, enum: ['never', 'ok', 'error'], default: 'never' },
+  last_sync_error: { type: String, default: null, maxlength: 300 },   // texto para a tela, sem credencial
+  last_sync_result: {
+    type: new mongoose.Schema({
+      recebidas: Number, novas: Number, atualizadas: Number, fora_da_conta: Number, series_repetidas: Number,
+    }, { _id: false }),
+    default: null,
+  },
 }, {
   timestamps: true,
   collection: 'ei360_connections',

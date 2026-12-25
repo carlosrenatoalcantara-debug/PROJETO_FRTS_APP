@@ -402,6 +402,8 @@ async function iniciarServidor() {
     if (bdConectada) {
       const { agendarSafira } = await import('./services/safiraAgenda.js')
       agendarSafira()
+      const { agendarEi360 } = await import('./services/ei360Agenda.js')
+      agendarEi360()
     }
 
     console.log('✅ Parser routes loaded successfully before server start')
