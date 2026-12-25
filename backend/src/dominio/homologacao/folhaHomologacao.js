@@ -559,7 +559,10 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
   const isolacao = dados.ramal_isolacao ?? 'xlpe_hepr_cobre'
   // Grupo A: disjuntor e bitola do ramal também vêm da tabela da Cosern, cruzada com a potência dos
   // inversores (regra do operador, 15/12/2026). `cat` segue null em Grupo A (sem categoria do padrão BT).
-  const catEntrada = cat ?? (grupoA ? categoriaSugerida({ fases: fases ?? 3, potenciaCaKw }).categoria : null)
+  // Sem inversor definido, ou com usina acima da maior categoria, a tabela não responde: fica vazio
+  // para o operador (a sugestão seria o menor padrão, ou um disjuntor menor que a usina).
+  const catGrupoA = grupoA && num(potenciaCaKw) > 0 ? categoriaSugerida({ fases: fases ?? 3, potenciaCaKw }).categoria : null
+  const catEntrada = cat ?? (catGrupoA && potenciaDisponivelKw(catGrupoA) >= num(potenciaCaKw) ? catGrupoA : null)
   const bitolaTabela = bitolaDaTabela(catEntrada, { ramalTipo, isolacao })
   const tensaoFatura = num(fe.tensao_v) ?? num(String(fe.tipo_ligacao ?? '').match(/(\d{3})\s*V/i)?.[1])
   // Grupo A: a tensão de atendimento é de média tensão e a fatura não a traz. Não deduzir 380 V

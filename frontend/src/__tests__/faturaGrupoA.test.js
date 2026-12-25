@@ -162,6 +162,12 @@ describe('Folha de Homologação — cliente Grupo A', () => {
     expect(campo('disjuntor_entrada_a').origem).toBe('tabela')
     expect(campo('ramal_bitola_mm2').valor).toBe('50')
   })
+  it.each([['sem inversor definido', null], ['usina acima da maior categoria', 200]])('%s: disjuntor e bitola ficam vazios', (_, potenciaCaKw) => {
+    const s = montarFolha({ projeto, dados: { motivo: 'modificacao_contratual_conexao' }, potenciaCaKw })
+    const valor = (k) => s.blocos.flatMap((b) => b.campos).find((x) => x.chave === k).valor
+    expect(valor('disjuntor_entrada_a')).toBeNull()
+    expect(valor('ramal_bitola_mm2')).toBeNull()
+  })
   it('Grupo B não ganha os campos de Grupo A', () => {
     const b = montarFolha({ projeto: { fatura_extracao: { subgrupo: 'B1', classificacao: 'B1', tipo_ligacao: 'Trifásico 380V' } }, dados: { motivo: 'ligacao_nova' }, potenciaCaKw: 10 })
     expect(b.blocos.flatMap((x) => x.campos).some((x) => x.chave === 'demanda_contratada_kw')).toBe(false)
