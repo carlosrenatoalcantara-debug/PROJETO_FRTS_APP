@@ -1,4 +1,4 @@
-/** ei360Api.js — conexão com a DeyeCloud (monitoramento). A credencial só vai, nunca volta. */
+/** ei360Api.js — conexão com cada fabricante (monitoramento). A credencial só vai, nunca volta. */
 async function pedir(caminho, opcoes = {}) {
   const res = await fetch(`/api/ei360${caminho}`, { headers: { 'Content-Type': 'application/json' }, ...opcoes })
   const corpo = await res.json().catch(() => ({}))
@@ -6,7 +6,8 @@ async function pedir(caminho, opcoes = {}) {
   return corpo
 }
 
-export const buscarDeye = () => pedir('/deye')
-export const salvarDeye = (dados) => pedir('/deye', { method: 'PUT', body: JSON.stringify(dados) })
-export const removerDeye = () => pedir('/deye', { method: 'DELETE' })
-export const coletarDeye = () => pedir('/deye/coletar', { method: 'POST' })
+/** `fabricante`: 'deye' ou 'growatt'. */
+export const buscarConexao = (fabricante) => pedir(`/${fabricante}`)
+export const salvarConexao = (fabricante, dados) => pedir(`/${fabricante}`, { method: 'PUT', body: JSON.stringify(dados) })
+export const removerConexao = (fabricante) => pedir(`/${fabricante}`, { method: 'DELETE' })
+export const coletarAgora = (fabricante) => pedir(`/${fabricante}/coletar`, { method: 'POST' })

@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen as tela, within, fireEvent, waitFor, act } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ buscarDeye: vi.fn(), salvarDeye: vi.fn(), removerDeye: vi.fn(), coletarDeye: vi.fn() }))
+const growatt = vi.hoisted(() => ({ buscar: vi.fn(), salvar: vi.fn(), remover: vi.fn(), coletar: vi.fn() }))
 const perm = vi.hoisted(() => ({ administra: true }))
-vi.mock('../../../services/ei360Api', () => api)
+vi.mock('../../../services/ei360Api', () => {
+  const rota = (nome) => (f, ...a) => (f === 'deye' ? api[`${nome}Deye`](...a) : growatt[nome](...a))
+  return { buscarConexao: rota('buscar'), salvarConexao: rota('salvar'), removerConexao: rota('remover'), coletarAgora: rota('coletar') }
+})
 vi.mock('../../../hooks/usePermissao', () => ({ usePermissao: () => ({ pode: () => perm.administra }) }))
 vi.mock('../../ui/confirmarNaPagina', () => ({ confirmarNaPagina: vi.fn().mockResolvedValue(true) }))
 import MonitoramentoConfig from '../MonitoramentoConfig'
 
+const cartao = (titulo) => within(tela.getByRole('heading', { name: titulo }).parentElement.parentElement)
+const screen = new Proxy({}, { get: (_o, k) => cartao('Deye (DeyeCloud)')[k] })
 const base = { cifra_configurada: true, ativos: { total: 10, com_serie: 4 }, conexao: null }
 const con = { conta: 'Empresa Fictícia', status: 'active', coletando: false, ultima_coleta: null, ultimo_status: 'never', ultimo_erro: null, resultado: null }
 const preencher = () => {
@@ -19,7 +25,9 @@ const preencher = () => {
 beforeEach(() => {
   perm.administra = true
   Object.values(api).forEach((f) => f.mockReset())
+  Object.values(growatt).forEach((f) => f.mockReset())
   api.buscarDeye.mockResolvedValue(base)
+  growatt.buscar.mockResolvedValue(base)
 })
 afterEach(() => vi.useRealTimers())
 
@@ -86,5 +94,23 @@ describe('MonitoramentoConfig', () => {
     const n = api.buscarDeye.mock.calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(20000) })
     expect(api.buscarDeye.mock.calls.length).toBe(n)
+  })
+
+  it('Growatt: só pede o token, conecta e avisa o que ficou de fora', async () => {
+    render(<MonitoramentoConfig />)
+    const g = cartao('Growatt')
+    const campo = await g.findByLabelText('Token da Growatt')
+    expect(campo.type).toBe('password')
+    expect(g.queryByLabelText('Região da conta')).toBeNull()
+    fireEvent.change(campo, { target: { value: 'tokenficticio0123456789' } })
+    growatt.salvar.mockResolvedValue({ conta: 'Conta Growatt', equipamentos: 12 })
+    growatt.buscar.mockResolvedValue({ ...base, conexao: { ...con, conta: 'Conta Growatt', ultimo_status: 'ok', ultima_coleta: '2026-12-25T10:30:00Z', resultado: { recebidas: 1, novas: 1, atualizadas: 0, fora_da_conta: 0, series_repetidas: 0, tipos_sem_suporte: 1, dias_pendentes: 3 } } })
+    fireEvent.click(g.getByText('Conferir e salvar'))
+    expect(await g.findByText('Growatt conectada: 12 equipamentos encontrados na conta.')).toBeTruthy()
+    expect(growatt.salvar).toHaveBeenCalledWith({ token: 'tokenficticio0123456789' })
+    expect(api.salvarDeye).not.toHaveBeenCalled()
+    expect(g.queryByLabelText('Token da Growatt')).toBeNull()
+    expect(g.getByText(/1 equipamento é de um tipo ainda não atendido/)).toBeTruthy()
+    expect(g.getByText(/3 dias ficaram para a próxima coleta: a Growatt limitou/)).toBeTruthy()
   })
 })
