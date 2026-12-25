@@ -82,12 +82,12 @@ test('relê uma semana e pula o que já foi gravado antes disso', async () => {
 })
 test('separa por tipo e conta o que ficou de fora', async () => {
   const { rodar, pedidos, avisos } = montar({
-    ativos: ['SN-1', 'SN-2', 'SN-3', 'OUTRA', 'REP', 'REP'].map((numero_serie, i) => ({ _id: `a${i}`, numero_serie })),
-    equipamentos: [{ deviceSn: 'SN-1', deviceType: 'max' }, { deviceSn: 'SN-2', deviceType: 'min' }, { deviceSn: 'SN-3', deviceType: 'sph' }, { deviceSn: 'NAO-CADASTRADO', deviceType: 'max' }],
+    ativos: ['SN-1', 'SN-2', 'SN-3', 'SN-4', 'OUTRA', 'REP', 'REP'].map((numero_serie, i) => ({ _id: `a${i}`, numero_serie })),
+    equipamentos: [{ deviceSn: 'SN-1', deviceType: 'max' }, { deviceSn: 'SN-2', deviceType: 'inv' }, { deviceSn: 'SN-3', deviceType: 'sph' }, { deviceSn: 'SN-4', deviceType: 'min' }, { deviceSn: 'NAO-CADASTRADO', deviceType: 'max' }],
   })
   assert.equal((await rodar(1)).length, 2)
-  assert.deepEqual(pedidos, [[DIA, 'max', 'SN-1'], [DIA, 'min', 'SN-2']])
-  assert.deepEqual(avisos, { SERIE_REPETIDA: 1, ATIVO_FORA_DA_CONTA: 1, TIPO_SEM_SUPORTE: 1 })
+  assert.deepEqual(pedidos, [[DIA, 'max', 'SN-1'], [DIA, 'inv', 'SN-2']])
+  assert.deepEqual(avisos, { SERIE_REPETIDA: 1, ATIVO_FORA_DA_CONTA: 1, TIPO_SEM_SUPORTE: 2 })
 })
 test('limite: espera 5 minutos e repete; persistindo, entrega o que já veio', async () => {
   let n = 0

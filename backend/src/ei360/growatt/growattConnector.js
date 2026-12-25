@@ -2,7 +2,7 @@
  * Conector Growatt do EI360: energia gerada por dia, por equipamento.
  *
  * A V4 não tem total diário: devolve as leituras do dia (a cada ~5 min), cada uma com o
- * acumulado do dia. Conferido na conta real em 25/12/2026 nos tipos max e min.
+ * acumulado do dia. Conferido na conta real em 25/12/2026 no tipo max.
  * Só dias encerrados. A Growatt aceita um dia por chamada, então pede-se do mais novo
  * para o mais antigo e só o que falta: se o limite dela estourar, o essencial já veio.
  */
@@ -11,7 +11,9 @@ import { ativosPorSerie, diaLocal, emLotes, FOLGA_FECHAMENTO_MS, inicioDoDia, no
 
 // A API não informa fuso; as horas vêm no horário local da usina (conferido: 4h55 às 17h50).
 export const FUSO_GROWATT = 'America/Fortaleza'
-const TIPOS_GERADORES = new Set(['inv', 'max', 'min'])   // híbridos somam descarga de bateria: não homologados
+// Fora: híbridos somam descarga de bateria; e no `min` o eacToday não é a geração do dia
+// (conta real, 25/12/2026: 0,4 kWh na API contra 32,2 no portal). Volta quando achar o campo certo.
+export const TIPOS_GERADORES = new Set(['inv', 'max'])
 export const DIAS_RELEITURA = 7                          // relidos sempre: o datalogger pode completar o dia depois
 const DIAS_PADRAO = 30
 const ENTRE_CHAMADAS_MS = 1000

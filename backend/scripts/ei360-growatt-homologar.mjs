@@ -31,6 +31,11 @@ const leituras = (x) => {
   return energiaHoje(x) !== null ? [x] : Object.values(x).flatMap(leituras)
 }
 
+/** Contadores de energia diferentes de zero: o campo certo muda com o modelo. */
+const contadores = (x) => Object.entries(x)
+  .filter(([k, v]) => /^[a-zA-Z0-9]{1,30}$/.test(k) && /today|total/i.test(k) && String(v ?? '').trim() !== '' && Number(v) > 0)
+  .map(([k, v]) => `${k}=${Number(Number(v).toFixed(2))}`).join(' ')
+
 try {
   console.log('\nO token que você colar não aparece na tela.\n')
   const token = await pedir('Token da Growatt', (v) => { try { return !!normalizarToken(v) } catch { return false } }, 'o token tem só letras e números, sem espaços.')
@@ -77,6 +82,8 @@ try {
         const v = l.map((x) => Number(energiaHoje(x))).filter(Number.isFinite)
         const t = l.map((x) => String(x.time ?? '')).sort()
         console.log(`  equipamento ${++i}: ${l.length} leituras, ${t[0]} a ${t.at(-1)} · energia do dia: maior ${Math.max(...v)} kWh`)
+        const ultima = [...l].sort((a, b) => (String(a.time) < String(b.time) ? -1 : 1)).at(-1)
+        if (tipo !== 'max' || i === 1) console.log(`    contadores às ${String(ultima.time).slice(11)}: ${contadores(ultima)}`)
       }
     }
   }
