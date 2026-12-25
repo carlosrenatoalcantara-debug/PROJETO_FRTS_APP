@@ -17,7 +17,10 @@ if (!process.stdin.isTTY) { console.error('Rode num terminal interativo.'); proc
 function perguntar(rotulo, { oculto = false } = {}) {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-    rl.question(rotulo, (v) => { rl.close(); if (oculto) process.stdout.write('\n'); resolve(v.trim()) })
+    // Oculto: o rótulo fica numa linha própria. Se o painel muda de tamanho, o
+    // readline apaga a linha atual e não a redesenha, porque a escrita está muda.
+    if (oculto) process.stdout.write(`${rotulo}\n`)
+    rl.question(oculto ? '' : rotulo, (v) => { rl.close(); resolve(v.trim()) })
     if (oculto) rl._writeToOutput = () => {}
   })
 }
