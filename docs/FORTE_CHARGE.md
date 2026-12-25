@@ -4,7 +4,7 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 
 ## Regras
 
-- Valor do kWh = (total da conta − multas, juros e parcelamentos) ÷ kWh faturados, com 6 casas.
+- Valor do kWh = (total da conta − multas, juros e parcelamentos + créditos de energia solar abatidos) ÷ kWh faturados, com 6 casas.
 - Restituição = kWh carregados × valor do kWh.
 - Simples = alíquota × repasse (recargas − taxa da plataforma − comissão), sem abater a restituição.
 - A recarga pertence ao mês em que começou (horário de Fortaleza). A conta usada é a que tem o mês como referência.

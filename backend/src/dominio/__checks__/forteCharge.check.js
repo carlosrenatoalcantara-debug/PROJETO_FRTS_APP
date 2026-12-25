@@ -93,8 +93,13 @@ ok(cos.soma_confere && cos.total === 2413.3 && cos.kwh_faturado === 2290 && cos.
 ok(valorDoKwh(cos).valor_kwh === 1.053843, 'Cosern: valor do kWh 1,0538')
 const enel = lerFaturaFechamento(ENEL.join('\n'))
 ok(enel.soma_confere && enel.total === 5820.79 && enel.kwh_faturado === 6296 && enel.referencia === '2026-11' && enel.avisos.length === 0, 'Enel: total e 6.296 kWh')
+ok(valorDoKwh(enel).creditos === 35.43 && valorDoKwh(enel).valor_kwh === 0.930149, 'Enel: crédito solar não reduz o valor do kWh')
+const solar = lerFaturaFechamento(['Companhia Energética do Ceará', '11/2026', '11110000 / 22220000 R$ 1.911,81', 'Itens de Fatura Unid.', 'Ajuste Financeiro A Crédito 142,50- 0,00 0,00', 'CIP ILUM PUB PREF MUNICIPAL 359,76 0,00',
+  'Energia Ativa Fornecida TE kWh 8.351 0,27389 2.287,22 48,85', 'Energia Atv Inj TE oUC 09/2026 mPT GD1 kWh 8.348 0,27387- 2.287,13- 48,82-', 'Energia Atv Inj TUSD oUC 10/2026 mPT GD2 kWh 8.348 0,42461- 3.544,61- 94,61-',
+  'Energia Ativa Fornecida TUSD kWh 8.351 0,62736 5.239,07 111,89', 'Subtotal Faturamento 1.694,55', 'NOV26 8351.00 29 LID'].join('\n'))
+ok(solar.soma_confere && solar.kwh_faturado === 8351 && valorDoKwh(solar).creditos === 5831.74 && valorDoKwh(solar).valor_kwh === 0.92726, 'conta quase toda abatida por crédito solar: kWh 0,9273 e não 0,2289')
 const atraso = lerFaturaFechamento(COSERN(['Multa 11/2026 40,00', 'Juros de Mora 11/2026 5,50', 'Parcelamento 3/10 100,00'], '2.558,80').join('\n'))
-ok(atraso.soma_confere && valorDoKwh(atraso).excluido === 145.5 && valorDoKwh(atraso).valor_kwh === 1.053843, 'multa, juros e parcelamento não mudam o valor do kWh')
+ok(atraso.soma_confere && valorDoKwh(atraso).encargos === 145.5 && valorDoKwh(atraso).valor_kwh === 1.053843, 'multa, juros e parcelamento não mudam o valor do kWh')
 ok(lerFaturaFechamento(COSERN([], '2.500,00').join('\n')).soma_confere === false, 'itens que não somam o total: não confere')
 ok(lerFaturaFechamento('qualquer coisa').total === null, 'conta desconhecida: nada é inventado')
 ok(valorDoKwh({ total: 10, kwh_faturado: 0, itens: [] }) === null, 'sem kWh não há divisão por zero')
@@ -205,6 +210,12 @@ try {
   ok(imutavel, 'fechamento não se edita')
   ok((await api(outro, 'GET', `/fechamentos/${f1._id}/pdf`)).s === 404 && (await api(outro, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25' })).s === 404, 'outra empresa não abre nem paga o fechamento')
   ok((await api(adm, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25', referencia: 'Pix' })).s === 200, 'registra o pagamento')
+
+  // Conta com encargo e crédito solar: cada parcela aparece com o próprio nome.
+  const mista = { ...lida, total: 1953.3, itens: [...lida.itens, { descricao: 'Multa', valor: 40, categoria: 'multa', fora_do_calculo: true }, { descricao: 'Crédito', valor: -500, categoria: 'injetada', fora_do_calculo: true }] }
+  await api(adm, 'PUT', `/locais/${l._id}/fatura`, mista)
+  const tm = (await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=cliente`)).d)).replace(/\s+/g, ' ')
+  ok(tm.includes('- multas, juros e parcelamentos R$ 40,00 + créditos de energia solar abatidos R$ 500,00 = R$ 2.413,30') && tm.includes('283,74'), 'relatório mostra encargo e crédito solar separados')
 
   // Término que chega depois, no CSV seguinte, e complemento à mão.
   await ChargeRecarga.updateOne({ sessao_id: String(LINHAS[0].id) }, { $set: { fim: null, contato: null } })

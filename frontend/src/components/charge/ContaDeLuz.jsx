@@ -5,8 +5,8 @@ import Input from '../ui/Input'
 import { chargeApi } from '../../services/chargeApi'
 import { campo, lerNumero, mesBr, numero, paraCampo, reais } from './formato'
 
-const CATEGORIAS = { energia: 'Energia', injetada: 'Energia injetada', bandeira: 'Bandeira', iluminacao: 'Iluminação pública', compensacao: 'Compensação', multa: 'Multa', juros: 'Juros', parcelamento: 'Parcelamento', outros: 'Outros' }
-const FORA = ['multa', 'juros', 'parcelamento']
+const CATEGORIAS = { energia: 'Energia', injetada: 'Crédito solar', bandeira: 'Bandeira', iluminacao: 'Iluminação pública', compensacao: 'Compensação', multa: 'Multa', juros: 'Juros', parcelamento: 'Parcelamento', outros: 'Outros' }
+const FORA = ['multa', 'juros', 'parcelamento', 'injetada']
 const dinheiro = (v) => (Number.isFinite(v) ? numero(v) : '')
 const editavel = (f, mes, local) => ({
   referencia: f?.referencia ?? mes, uc: f?.uc || local.uc, distribuidora: f?.distribuidora ?? local.distribuidora, leitura_anterior: f?.leitura_anterior ?? '', leitura_atual: f?.leitura_atual ?? '',
@@ -60,7 +60,7 @@ export default function ContaDeLuz({ local, mes, fatura, estimado, podeEditar, o
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">Compare com a conta antes de confirmar.</p>
+      <p className="text-sm text-slate-600">Compare com a conta antes de confirmar. Multa, juros, parcelamento e crédito solar não entram no valor do kWh.</p>
       {f.avisos.map((a) => <p key={a} className="text-sm text-amber-800">{a}</p>)}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Input rotulo="Referência" aria-label="Referência" type="month" value={f.referencia} onChange={(e) => setF({ ...f, referencia: e.target.value })} />

@@ -106,7 +106,9 @@ function Fechamento({ m, podeEditar, onMudou }) {
           <p className="text-sm text-slate-700">{m.estimado ? 'Valor estimado a restituir' : 'Valor a restituir ao condomínio'}</p>
           <p className="text-2xl font-bold text-slate-900">{reais(c.restituicao)}</p>
           {c.tarifa && <p className="mt-2 text-sm text-slate-600">{numero(t.kwh, 3)} kWh × R$ {numero(c.tarifa.valor_kwh, 6)}</p>}
-          {c.tarifa && <p className="text-sm text-slate-600">kWh: {reais(c.tarifa.base)} ÷ {numero(c.tarifa.kwh_faturado, 0)}{c.tarifa.excluido ? `, sem ${reais(c.tarifa.excluido)} de multa, juros e parcelamento` : ''}</p>}
+          {c.tarifa && <p className="text-sm text-slate-600">kWh: {reais(c.tarifa.base)} ÷ {numero(c.tarifa.kwh_faturado, 0)}</p>}
+          {c.tarifa?.encargos > 0 && <p className="text-sm text-slate-600">Sem {reais(c.tarifa.encargos)} de multa, juros e parcelamento</p>}
+          {c.tarifa?.creditos > 0 && <p className="text-sm text-slate-600">Sem descontar {reais(c.tarifa.creditos)} de crédito solar</p>}
         </div>
       </div>
 

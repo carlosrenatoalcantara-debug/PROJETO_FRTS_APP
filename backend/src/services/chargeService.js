@@ -206,7 +206,7 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
     local, mes, periodo, recargas, so_no_csv: soNoCsvPendentes(mes, importacoes, recargas), fatura: limparFatura(usada), estimado: !doMes, calculo, pendencias,
     fechamentos: fechamentos.map((f) => ({ _id: f._id, revisao: f.revisao, motivo: f.motivo, fechado_por: f.fechado_por, fechado_em: f.fechado_em, pagamento: f.pagamento,
       restituicao: f.registro.calculo.restituicao, resultado: f.registro.calculo.resultado })),
-    mudou_depois_de_fechar: !!ultimo && JSON.stringify(ultimo.registro.calculo) !== JSON.stringify(calculo),
+    mudou_depois_de_fechar: !!ultimo && ['restituicao', 'simples', 'resultado'].some((k) => ultimo.registro.calculo[k] !== calculo[k]),
   }
 }
 

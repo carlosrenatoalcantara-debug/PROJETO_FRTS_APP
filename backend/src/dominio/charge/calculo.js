@@ -1,7 +1,9 @@
 /**
  * Forte Charge — cálculo do mês do condomínio (regras do dono, 25/12/2026).
  *
- *   valor do kWh = (total da fatura − multas, juros e parcelamentos) ÷ kWh faturados
+ *   valor do kWh = (total da fatura − multas, juros e parcelamentos + créditos de energia
+ *                  solar abatidos) ÷ kWh faturados. O crédito que o carregador usa deixaria
+ *                  de abater o resto da conta: não barateia a restituição.
  *   restituição  = kWh carregados × valor do kWh
  *   Simples      = alíquota × repasse (recargas − taxa da plataforma − gestão),
  *                  SEM abater a restituição
@@ -12,15 +14,22 @@ import { arred, somar } from './util.js'
 /** O valor do kWh é usado com 6 casas: quem refizer a conta com o que lê no relatório chega ao mesmo centavo. */
 export const CASAS_TARIFA = 6
 
+const ENCARGOS = ['multa', 'juros', 'parcelamento']
+
 export function valorDoKwh(fatura) {
   if (!fatura) return null
   const total = Number(fatura.total)
   const kwh = Number(fatura.kwh_faturado)
   if (!Number.isFinite(total) || !Number.isFinite(kwh) || kwh <= 0) return null
-  const excluido = somar((fatura.itens ?? []).filter((i) => i.fora_do_calculo).map((i) => i.valor))
+  const fora = (fatura.itens ?? []).filter((i) => i.fora_do_calculo)
+  const excluido = somar(fora.map((i) => i.valor))
+  const de = (teste) => somar(fora.filter((i) => teste(i.categoria)).map((i) => i.valor))
+  const encargos = de((c) => ENCARGOS.includes(c))
+  const creditos = arred(-de((c) => c === 'injetada'))
+  const outros = de((c) => c !== 'injetada' && !ENCARGOS.includes(c))
   const base = arred(total - excluido)
   if (base <= 0) return null
-  return { total, excluido, base, kwh_faturado: kwh, valor_kwh: arred(base / kwh, CASAS_TARIFA) }
+  return { total, excluido, encargos, creditos, outros, base, kwh_faturado: kwh, valor_kwh: arred(base / kwh, CASAS_TARIFA) }
 }
 
 /** Alíquota que vale no mês: a última vigência que começou até ele. */
