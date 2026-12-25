@@ -98,6 +98,9 @@ const solar = lerFaturaFechamento(['Companhia Energética do Ceará', '11/2026',
   'Energia Ativa Fornecida TE kWh 8.351 0,27389 2.287,22 48,85', 'Energia Atv Inj TE oUC 09/2026 mPT GD1 kWh 8.348 0,27387- 2.287,13- 48,82-', 'Energia Atv Inj TUSD oUC 10/2026 mPT GD2 kWh 8.348 0,42461- 3.544,61- 94,61-',
   'Energia Ativa Fornecida TUSD kWh 8.351 0,62736 5.239,07 111,89', 'Subtotal Faturamento 1.694,55', 'NOV26 8351.00 29 LID'].join('\n'))
 ok(solar.soma_confere && solar.kwh_faturado === 8351 && valorDoKwh(solar).creditos === 5831.74 && valorDoKwh(solar).valor_kwh === 0.92726, 'conta quase toda abatida por crédito solar: kWh 0,9273 e não 0,2289')
+const real = valorDoKwh(solar, 20)
+ok(real.creditos_pagos === 4665.39 && real.base === 6577.2 && real.valor_kwh === 0.787594, 'desconto de 20% na compra do crédito: custo real, kWh 0,7876')
+ok(valorDoKwh(solar, 0).valor_kwh === 0.92726 && valorDoKwh(cos, 20).valor_kwh === 1.053843, 'desconto 0 = valor cheio; conta sem crédito não muda')
 const atraso = lerFaturaFechamento(COSERN(['Multa 11/2026 40,00', 'Juros de Mora 11/2026 5,50', 'Parcelamento 3/10 100,00'], '2.558,80').join('\n'))
 ok(atraso.soma_confere && valorDoKwh(atraso).encargos === 145.5 && valorDoKwh(atraso).valor_kwh === 1.053843, 'multa, juros e parcelamento não mudam o valor do kWh')
 ok(lerFaturaFechamento(COSERN([], '2.500,00').join('\n')).soma_confere === false, 'itens que não somam o total: não confere')
@@ -216,6 +219,18 @@ try {
   await api(adm, 'PUT', `/locais/${l._id}/fatura`, mista)
   const tm = (await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=cliente`)).d)).replace(/\s+/g, ' ')
   ok(tm.includes('- multas, juros e parcelamentos R$ 40,00 + créditos de energia solar abatidos R$ 500,00 = R$ 2.413,30') && tm.includes('283,74'), 'relatório mostra encargo e crédito solar separados')
+
+  // Sem o desconto cadastrado, a conta com crédito não fecha; com ele, vale o custo real.
+  const semDesc = (await api(adm, 'GET', mesUrl)).d
+  ok(semDesc.pendencias.some((p) => p.codigo === 'SEM_DESCONTO_CREDITO' && p.bloqueia), 'crédito solar sem desconto informado: bloqueia')
+  const vigente = { desde: '2026-01', aliquota_pct: 6, gestao_pct: 3 }
+  ok((await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ ...vigente, desconto_credito_pct: 120 }] })).s === 400, 'desconto acima de 100%: recusado')
+  await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ ...vigente, desconto_credito_pct: 20 }] })
+  const comDesc = (await api(adm, 'GET', mesUrl)).d
+  ok(!comDesc.pendencias.some((p) => p.codigo === 'SEM_DESCONTO_CREDITO') && comDesc.calculo.tarifa.base === 2313.3, 'com desconto de 20%: base usa os R$ 400 pagos')
+  const td = (await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=cliente`)).d)).replace(/\s+/g, ' ')
+  ok(td.includes('pagos pelo condomínio (R$ 500,00 com 20% de desconto) R$ 400,00 = R$ 2.313,30'), 'relatório do condomínio mostra o desconto')
+  await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ ...vigente, desconto_credito_pct: 0 }] })
 
   // Término que chega depois, no CSV seguinte, e complemento à mão.
   await ChargeRecarga.updateOne({ sessao_id: String(LINHAS[0].id) }, { $set: { fim: null, contato: null } })

@@ -25,7 +25,9 @@ const telefone = (v) => { const m = String(v ?? '').match(/^\+?55(\d{2})(\d{4,5}
 
 /** " - multas ... R$ x + créditos ... R$ y": cada parcela que muda a base do kWh. */
 const parcelas = (k) => [
-  [k.encargos ?? k.excluido, 'multas, juros e parcelamentos'], [-(k.creditos ?? 0), 'créditos de energia solar abatidos'], [k.outros ?? 0, 'outros itens fora do cálculo'],
+  [k.encargos ?? k.excluido, 'multas, juros e parcelamentos'], [-(k.creditos_pagos ?? k.creditos ?? 0), k.desconto_credito_pct > 0
+    ? `créditos de energia solar pagos pelo condomínio (${brl(k.creditos)} com ${String(k.desconto_credito_pct).replace('.', ',')}% de desconto)`
+    : 'créditos de energia solar abatidos'], [k.outros ?? 0, 'outros itens fora do cálculo'],
 ].filter(([v]) => v).map(([v, r]) => ` ${v > 0 ? '-' : '+'} ${r} ${brl(Math.abs(v))}`).join('')
 
 function lerLogo(logo) {

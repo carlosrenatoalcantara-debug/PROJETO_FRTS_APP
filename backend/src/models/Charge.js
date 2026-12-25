@@ -34,6 +34,8 @@ const localSchema = new Schema({
       desde: mes,
       aliquota_pct: { type: Number, required: true, min: 0, max: 100 },
       gestao_pct:   { type: Number, required: true, min: 0, max: 100 },
+      // Desconto com que o condomínio compra os créditos solares; null = não informado.
+      desconto_credito_pct: { type: Number, default: null, min: 0, max: 100 },
     }, { _id: false })],
     validate: [(v) => v.length > 0 && new Set(v.map((x) => x.desde)).size === v.length, 'Informe ao menos uma vigência, sem repetir o mês.'],
   },

@@ -1,9 +1,10 @@
 /**
  * Forte Charge — cálculo do mês do condomínio (regras do dono, 25/12/2026).
  *
- *   valor do kWh = (total da fatura − multas, juros e parcelamentos + créditos de energia
- *                  solar abatidos) ÷ kWh faturados. O crédito que o carregador usa deixaria
- *                  de abater o resto da conta: não barateia a restituição.
+ *   valor do kWh = (total da fatura − multas, juros e parcelamentos + custo dos créditos
+ *                  de energia solar abatidos) ÷ kWh faturados. O custo do crédito é o valor
+ *                  abatido menos o desconto com que o condomínio compra (custo real);
+ *                  sem desconto cadastrado, vale o valor cheio.
  *   restituição  = kWh carregados × valor do kWh
  *   Simples      = alíquota × repasse (recargas − taxa da plataforma − gestão),
  *                  SEM abater a restituição
@@ -16,7 +17,7 @@ export const CASAS_TARIFA = 6
 
 const ENCARGOS = ['multa', 'juros', 'parcelamento']
 
-export function valorDoKwh(fatura) {
+export function valorDoKwh(fatura, desconto_credito_pct = null) {
   if (!fatura) return null
   const total = Number(fatura.total)
   const kwh = Number(fatura.kwh_faturado)
@@ -27,9 +28,11 @@ export function valorDoKwh(fatura) {
   const encargos = de((c) => ENCARGOS.includes(c))
   const creditos = arred(-de((c) => c === 'injetada'))
   const outros = de((c) => c !== 'injetada' && !ENCARGOS.includes(c))
-  const base = arred(total - excluido)
+  const pct = creditos > 0 && Number.isFinite(desconto_credito_pct) ? desconto_credito_pct : null
+  const creditos_pagos = pct === null ? creditos : arred(creditos * (1 - pct / 100))
+  const base = arred(total - excluido - creditos + creditos_pagos)
   if (base <= 0) return null
-  return { total, excluido, encargos, creditos, outros, base, kwh_faturado: kwh, valor_kwh: arred(base / kwh, CASAS_TARIFA) }
+  return { total, excluido, encargos, creditos, desconto_credito_pct: pct, creditos_pagos, outros, base, kwh_faturado: kwh, valor_kwh: arred(base / kwh, CASAS_TARIFA) }
 }
 
 /** Alíquota que vale no mês: a última vigência que começou até ele. */
@@ -60,8 +63,8 @@ export function totaisDasRecargas(recargas, importacoes = []) {
   return { ...linhas, ...oficial.totais, recargas: recargas.length, kwh_linhas: linhas.kwh, origem: 'total do relatório da plataforma' }
 }
 
-export function calcularMes({ totais, fatura, aliquota_pct }) {
-  const kwh = valorDoKwh(fatura)
+export function calcularMes({ totais, fatura, aliquota_pct, desconto_credito_pct }) {
+  const kwh = valorDoKwh(fatura, desconto_credito_pct)
   const restituicao = kwh ? arred(totais.kwh * kwh.valor_kwh) : null
   const simples = Number.isFinite(aliquota_pct) ? arred(totais.repasse * aliquota_pct / 100) : null
   const resultado = restituicao === null || simples === null ? null : arred(totais.repasse - restituicao - simples)

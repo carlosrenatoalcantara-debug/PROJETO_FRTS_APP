@@ -4,11 +4,12 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 
 ## Regras
 
-- Valor do kWh = (total da conta − multas, juros e parcelamentos + créditos de energia solar abatidos) ÷ kWh faturados, com 6 casas.
+- Valor do kWh = (total da conta − multas, juros e parcelamentos + custo dos créditos de energia solar) ÷ kWh faturados, com 6 casas.
+- Custo dos créditos = valor abatido na conta − desconto com que o condomínio compra (cadastrado no local, por período). Conta com crédito e sem desconto informado não fecha; use 0 quando não houver.
 - Restituição = kWh carregados × valor do kWh.
 - Simples = alíquota × repasse (recargas − taxa da plataforma − comissão), sem abater a restituição.
 - A recarga pertence ao mês em que começou (horário de Fortaleza). A conta usada é a que tem o mês como referência.
-- Alíquota e comissão têm mês de início.
+- Alíquota, comissão e desconto dos créditos têm mês de início.
 
 ## Fluxo
 

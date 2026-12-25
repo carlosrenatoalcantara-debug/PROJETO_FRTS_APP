@@ -37,6 +37,9 @@ export function pendenciasDoMes({ local, mes, recargas, importacoes, fatura, cal
 
   if (!importacoes.length) add('SEM_IMPORTACAO', 'Importe o CSV e o PDF do Clube Charger deste mês.', true)
   if (!fatura) add('SEM_FATURA', 'Falta confirmar a conta de luz deste mês. O valor é só uma estimativa.', true)
+  if (calculo.tarifa?.creditos > 0 && calculo.tarifa.desconto_credito_pct === null) {
+    add('SEM_DESCONTO_CREDITO', 'A conta tem crédito solar. Informe no local o desconto com que o condomínio compra os créditos (0 se não houver).', true)
+  }
   if (calculo.simples === null) add('SEM_ALIQUOTA', 'Não há alíquota do Simples cadastrada para este mês.', true)
 
   if (diaLocal(hoje) <= ultimoDiaDoMes(mes)) add('MES_ABERTO', 'O mês ainda não terminou.')

@@ -34,8 +34,8 @@ function dadosDoLocal(corpo) {
   if (!Array.isArray(vigencias) || !vigencias.length) throw new ErroCharge(400, 'SEM_VIGENCIA', 'Informe a alíquota e a comissão, com o mês de início.')
   const vig = vigencias.map((v) => {
     const pct = (x) => (typeof x === 'number' && x >= 0 && x <= 100)
-    if (!MES_VALIDO.test(v?.desde ?? '') || !pct(v.aliquota_pct) || !pct(v.gestao_pct)) throw new ErroCharge(400, 'VIGENCIA_INVALIDA', 'Vigência com mês ou percentual inválido.')
-    return { desde: v.desde, aliquota_pct: v.aliquota_pct, gestao_pct: v.gestao_pct }
+    if (!MES_VALIDO.test(v?.desde ?? '') || !pct(v.aliquota_pct) || !pct(v.gestao_pct) || (v.desconto_credito_pct != null && !pct(v.desconto_credito_pct))) throw new ErroCharge(400, 'VIGENCIA_INVALIDA', 'Vigência com mês ou percentual inválido.')
+    return { desde: v.desde, aliquota_pct: v.aliquota_pct, gestao_pct: v.gestao_pct, desconto_credito_pct: v.desconto_credito_pct ?? null }
   })
   if (new Set(vig.map((v) => v.desde)).size !== vig.length) throw new ErroCharge(400, 'VIGENCIA_REPETIDA', 'Há duas vigências no mesmo mês.')
   return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), estacao: estacao.trim(), estacao_chave: chaveEstacao(estacao),
@@ -194,7 +194,8 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
   const recargas = brutas.map(limparRecarga)
   const usada = doMes ?? anterior
   const totais = totaisDasRecargas(recargas, importacoes)
-  const calculo = calcularMes({ totais, fatura: usada, aliquota_pct: vigenteNoMes(local.vigencias, mes)?.aliquota_pct })
+  const vigente = vigenteNoMes(local.vigencias, mes)
+  const calculo = calcularMes({ totais, fatura: usada, aliquota_pct: vigente?.aliquota_pct, desconto_credito_pct: vigente?.desconto_credito_pct })
   const pendencias = pendenciasDoMes({ local, mes, recargas, importacoes, fatura: doMes, calculo, hoje })
   const ultimo = fechamentos[0]
   // Período que os relatórios cobrem dentro do mês: vai escrito no PDF.

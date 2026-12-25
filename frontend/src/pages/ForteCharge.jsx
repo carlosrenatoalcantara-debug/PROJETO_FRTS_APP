@@ -108,7 +108,7 @@ function Fechamento({ m, podeEditar, onMudou }) {
           {c.tarifa && <p className="mt-2 text-sm text-slate-600">{numero(t.kwh, 3)} kWh × R$ {numero(c.tarifa.valor_kwh, 6)}</p>}
           {c.tarifa && <p className="text-sm text-slate-600">kWh: {reais(c.tarifa.base)} ÷ {numero(c.tarifa.kwh_faturado, 0)}</p>}
           {c.tarifa?.encargos > 0 && <p className="text-sm text-slate-600">Sem {reais(c.tarifa.encargos)} de multa, juros e parcelamento</p>}
-          {c.tarifa?.creditos > 0 && <p className="text-sm text-slate-600">Sem descontar {reais(c.tarifa.creditos)} de crédito solar</p>}
+          {c.tarifa?.creditos > 0 && <p className="text-sm text-slate-600">{c.tarifa.desconto_credito_pct > 0 ? `Com ${reais(c.tarifa.creditos_pagos)} pagos pelos créditos solares (${reais(c.tarifa.creditos)} menos ${numero(c.tarifa.desconto_credito_pct, 2)}%)` : `Sem descontar ${reais(c.tarifa.creditos)} de crédito solar`}</p>}
         </div>
       </div>
 
