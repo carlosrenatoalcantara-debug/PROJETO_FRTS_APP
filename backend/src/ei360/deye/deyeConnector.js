@@ -1,9 +1,9 @@
 /**
- * Conector Deye do EI360: energia gerada por dia e por equipamento.
+ * Conector Deye do EI360: energia gerada por dia e potência atual, por equipamento.
  *
- * Por que só isso: é o único dado por equipamento cuja chave E unidade a Deye
- * documenta (`generation`, kWh). Potência instantânea depende dos nomes de ponto
- * lidos na conta real — ver backend/scripts/ei360-deye-homologar.mjs.
+ * Chaves conferidas na conta real em 25/12/2026 (micro e string). A documentação
+ * diverge: chama a energia diária de `generation`, mas a API devolve `Production`;
+ * e /device/list volta vazio em conta de empresa, por isso a busca é por usina.
  *
  * Só dias ENCERRADOS: a ingestão grava cada leitura uma única vez, então a geração
  * parcial de hoje ficaria congelada como se fosse a do dia inteiro.
@@ -16,6 +16,10 @@ export const FOLGA_FECHAMENTO_MS = 6 * HORA   // tempo para o datalogger termina
 const DIAS_PADRAO = 30
 const DIAS_POR_CHAMADA = 30                    // limite da Deye: 31
 const TIPOS_GERADORES = new Set(['INVERTER', 'MICRO_INVERTER', 'MICRO_STORAGE_IN_ONE'])
+const USINAS_POR_CHAMADA = 10
+const ATUAIS_POR_CHAMADA = 10
+const CHAVES_ENERGIA_DIA = ['Production', 'generation']
+const CHAVE_POTENCIA = 'TotalActiveACOutputPower'
 const PARA_KWH = { wh: 0.001, kwh: 1, mwh: 1000 }
 
 export const normalizarSerie = (v) => String(v ?? '').trim().toUpperCase()
@@ -46,7 +50,10 @@ function fusoValido(fuso) {
 // ── Conversão ───────────────────────────────────────────────────────────────
 /** kWh da linha diária, ou null quando a Deye não informou valor. */
 function geracaoKwh(linha) {
-  const item = (linha.itemList || []).find((i) => i?.key === 'generation')
+  const itens = linha.itemList || []
+  const item = itens.find((i) => CHAVES_ENERGIA_DIA.includes(i?.key))
+  // Linha com dados mas sem a chave: o contrato mudou. Calar aqui viraria "não gerou".
+  if (!item && itens.length) throw new DeyeApiError('DEYE_RESPOSTA', 'Histórico diário sem o campo de geração.')
   if (!item || item.value == null || String(item.value).trim() === '') return null
   const valor = Number(item.value)
   const fator = PARA_KWH[String(item.unit ?? '').trim().toLowerCase()]
@@ -55,6 +62,21 @@ function geracaoKwh(linha) {
   }
   return Number((valor * fator).toFixed(6))
 }
+
+/** Potência CA atual, ou null quando o equipamento não informa. */
+function leituraPotencia(dado, agora) {
+  const ponto = (dado.dataList || []).find((p) => p?.key === CHAVE_POTENCIA)
+  const segundos = Number(dado.collectionTime)
+  if (!ponto || ponto.value == null || String(ponto.value).trim() === '' || !(segundos > 0)) return null
+  const value = Number(ponto.value)
+  if (!Number.isFinite(value) || !['W', 'kW'].includes(ponto.unit)) {
+    throw new DeyeApiError('DEYE_RESPOSTA', 'Potência atual com valor ou unidade fora do esperado.')
+  }
+  const medidaEm = new Date(segundos * 1000)
+  return medidaEm.getTime() > agora.getTime() + HORA ? null : { value, unit: ponto.unit, measured_at: medidaEm }
+}
+
+const emLotes = (lista, n) => Array.from({ length: Math.ceil(lista.length / n) }, (_, i) => lista.slice(i * n, i * n + n))
 
 /**
  * @param listarAtivos ({ empresa_id, cliente_id, ativo_id }) → [{ _id, numero_serie }], já no escopo da empresa
@@ -89,8 +111,14 @@ export function createDeyeConnector({
       if (porSerie.size === 0) return []
 
       const cliente = criarCliente(secrets)
-      const naConta = (await cliente.equipamentos()).filter((d) =>
-        TIPOS_GERADORES.has(d.deviceType) && porSerie.has(normalizarSerie(d.deviceSn)))
+      const encontrados = new Map()
+      for (const lote of emLotes((await cliente.usinas()).map((u) => u.id), USINAS_POR_CHAMADA)) {
+        for (const d of await cliente.equipamentosDasUsinas(lote)) {
+          const serie = normalizarSerie(d.deviceSn)
+          if (TIPOS_GERADORES.has(d.deviceType) && porSerie.has(serie)) encontrados.set(serie, d)
+        }
+      }
+      const naConta = [...encontrados.values()]
       if (naConta.length < porSerie.size) avisar('ATIVO_FORA_DA_CONTA', { quantidade: porSerie.size - naConta.length })
 
       const limite = new Date(Math.min(agora().getTime(), until ? new Date(until).getTime() : Infinity))
@@ -110,7 +138,7 @@ export function createDeyeConnector({
             // O esquema da Deye chama de `time`; o exemplo dela, de `collectionTime`.
             const dia = String(linha.time ?? linha.collectionTime ?? '').slice(0, 10)
             if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new DeyeApiError('DEYE_RESPOSTA', 'Histórico diário com data ilegível.')
-            // A Deye não diz se endAt entra no resultado: descarta o que sobrar.
+            // Na prática a Deye inclui o dia de endAt: descarta o que sobrar.
             if (dia < de || dia >= ate) continue
             const value = geracaoKwh(linha)
             if (value == null) continue
@@ -118,11 +146,30 @@ export function createDeyeConnector({
             const serie = normalizarSerie(deviceSn)
             leituras.push({
               ativo_id: porSerie.get(serie)._id,
-              source_record_id: `${serie}:generation:${dia}`,
+              source_record_id: `${serie}:energia-dia:${dia}`,
               metric: 'generation_energy', reading_kind: 'interval', value, unit: 'kWh',
               measured_at: fimDoDia, period_start: inicioDoDia(dia, fuso), period_end: fimDoDia,
               source_timezone: fuso,
             })
+          }
+        }
+      }
+
+      // Potência é retrato de agora: não cabe numa busca de período passado.
+      if (!until) {
+        for (const tipo of new Set(naConta.map((d) => d.deviceType))) {
+          const series = naConta.filter((d) => d.deviceType === tipo).map((d) => d.deviceSn)
+          for (const lote of emLotes(series, ATUAIS_POR_CHAMADA)) {
+            for (const dado of await cliente.atuais(lote, tipo)) {
+              const serie = normalizarSerie(dado.deviceSn)
+              const potencia = encontrados.has(serie) ? leituraPotencia(dado, agora()) : null
+              if (!potencia) continue
+              leituras.push({
+                ativo_id: porSerie.get(serie)._id,
+                source_record_id: `${serie}:${CHAVE_POTENCIA}`,
+                metric: 'generation_power', reading_kind: 'instantaneous', ...potencia,
+              })
+            }
           }
         }
       }

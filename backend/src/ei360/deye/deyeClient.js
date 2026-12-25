@@ -118,7 +118,8 @@ export function createDeyeClient(credenciais, {
     /** Até 10 usinas por chamada, com paginação: alternativa a /device/list. */
     equipamentosDasUsinas: (stationIds) => paginar('/station/device', 'deviceListItems', { stationIds }),
     pontos: (deviceSn, deviceType) => chamar('/device/measurePoints', { deviceSn, deviceType }),
-    atuais: async (deviceSn, deviceType) => (await chamar('/device/latest', { deviceList: [deviceSn], deviceType })).deviceDataList || [],
+    /** Até 10 equipamentos do mesmo tipo por chamada. */
+    atuais: async (series, deviceType) => (await chamar('/device/latest', { deviceList: [series].flat(), deviceType })).deviceDataList || [],
     /** Estatística diária; startAt/endAt em yyyy-MM-dd, até 31 dias por chamada. */
     historicoDiario: async (deviceSn, deviceType, startAt, endAt) =>
       (await chamar('/device/history', { deviceSn, deviceType, granularity: 2, startAt, endAt })).dataList || [],

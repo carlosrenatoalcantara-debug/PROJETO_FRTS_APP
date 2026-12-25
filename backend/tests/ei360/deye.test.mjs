@@ -14,20 +14,30 @@ const FUSO = 'America/Fortaleza'
 const CRED = { regiao: 'us', app_id: 'app-ficticio', app_secret: 'segredo-ficticio', email: 'conta@example.test', password_sha256: 'a'.repeat(64) }
 const ok = (corpo) => ({ ok: true, status: 200, json: async () => ({ success: true, code: '1000000', ...corpo }) })
 
-/** API Deye simulada: devolve também o dia de `endAt`, o pior caso da ambiguidade. */
-function apiFalsa({ equipamentos = [{ deviceSn: 'sn-1', deviceType: 'INVERTER' }], valor = () => '10.50', unidade = 'kWh', fuso = FUSO, campo = 'time' } = {}) {
+/** API Deye simulada no formato visto na conta real: inclui o dia de `endAt` e /device/list vazio. */
+function apiFalsa({ equipamentos = [{ deviceSn: 'sn-1', deviceType: 'INVERTER' }], valor = () => '10.50', unidade = 'kWh', fuso = FUSO, campo = 'time', chave = 'Production', usinas = 1, potencia = null } = {}) {
   const chamadas = []
   const fetchImpl = async (url, init) => {
     const { pathname } = new URL(url)
     const corpo = JSON.parse(init.body)
     chamadas.push({ url, caminho: pathname, corpo, init })
     if (pathname.endsWith('/account/token')) return ok({ accessToken: 'Bearer tk' })
-    if (pathname.endsWith('/device/list')) return ok({ deviceList: equipamentos.slice((corpo.page - 1) * corpo.size, corpo.page * corpo.size) })
+    if (pathname.endsWith('/device/list')) return ok({ deviceList: [] })
+    if (pathname.endsWith('/station/list')) return ok({ stationList: Array.from({ length: usinas }, (_, i) => ({ id: i + 1 })) })
+    if (pathname.endsWith('/station/device')) {
+      assert.ok(corpo.stationIds.length <= 10)
+      const itens = corpo.stationIds.includes(usinas) ? equipamentos : []
+      return ok({ deviceListItems: itens.slice((corpo.page - 1) * corpo.size, corpo.page * corpo.size) })
+    }
+    if (pathname.endsWith('/device/latest')) {
+      assert.ok(corpo.deviceList.length <= 10)
+      return ok({ deviceDataList: potencia ? corpo.deviceList.map((deviceSn) => ({ deviceSn, ...potencia })) : [] })
+    }
     if (pathname.endsWith('/device/measurePoints')) return ok({ timeZone: fuso })
     if (pathname.endsWith('/device/history')) {
       const dataList = []
       for (let d = corpo.startAt; d <= corpo.endAt; d = somarDias(d, 1)) {
-        dataList.push({ [campo]: d, itemList: [{ key: 'generation', value: valor(d), unit: unidade }, { key: 'consumption', value: '99', unit: 'kWh' }] })
+        dataList.push({ [campo]: d, itemList: [{ key: chave, value: valor(d), unit: unidade }, { key: 'Consumption', value: '99', unit: 'kWh' }] })
       }
       return ok({ dataList })
     }
@@ -63,7 +73,7 @@ test('dias locais: meia-noite de Fortaleza e virada de horário de verão', () =
 test('traz só dias encerrados, sem o dia de hoje, no contrato do EI360', async () => {
   const api = apiFalsa()
   const r = await buscar(conector(api), { since: '2026-12-22T12:00:00Z' })
-  assert.deepEqual(r.map((x) => x.source_record_id), ['SN-1:generation:2026-12-22', 'SN-1:generation:2026-12-23', 'SN-1:generation:2026-12-24'])
+  assert.deepEqual(r.map((x) => x.source_record_id), ['SN-1:energia-dia:2026-12-22', 'SN-1:energia-dia:2026-12-23', 'SN-1:energia-dia:2026-12-24'])
   assert.equal(r[0].value, 10.5)
   assert.equal(r[0].unit, 'kWh')
   assert.equal(r[0].period_start.toISOString(), '2026-12-22T03:00:00.000Z')
@@ -108,6 +118,39 @@ test('série repetida não é atribuída; ativo fora da conta e coletor são ign
   assert.deepEqual(avisos, [['SERIE_REPETIDA', 1], ['ATIVO_FORA_DA_CONTA', 2]])
 })
 
+test('chave de energia ausente é erro, não silêncio; a chave da documentação também serve', async () => {
+  const desde = { since: '2026-12-24T12:00:00Z' }
+  await assert.rejects(buscar(conector(apiFalsa({ chave: 'OutroNome' })), desde), /geração/)
+  assert.equal((await buscar(conector(apiFalsa({ chave: 'generation' })), desde)).length, 1)
+})
+
+test('potência atual: hora do equipamento, lotes de 10, e fora de busca de período passado', async () => {
+  const coleta = Date.parse('2026-12-25T14:55:00Z') / 1000
+  const com = (value, unit = 'W', collectionTime = coleta) => ({ collectionTime, dataList: [{ key: 'TotalActiveACOutputPower', value, unit }] })
+  const pot = async (potencia, p = {}) => (await buscar(conector(apiFalsa({ potencia })), { since: '2026-12-25T12:00:00Z', ...p })).filter((x) => x.metric === 'generation_power')
+  const [r] = await pot(com('611'))
+  assert.equal(r.value, 611)
+  assert.equal(r.unit, 'W')
+  assert.equal(r.measured_at.toISOString(), '2026-12-25T14:55:00.000Z')
+  assert.equal((await pot(com('0')))[0].value, 0)
+  assert.equal((await pot(com(''))).length, 0)
+  assert.equal((await pot(com('611', 'W', coleta + 86400))).length, 0)
+  assert.equal((await pot(com('611'), { until: '2026-12-20T12:00:00Z' })).length, 0)
+  await assert.rejects(pot(com('611', 'V')), /Potência/)
+
+  const equipamentos = Array.from({ length: 23 }, (_, i) => ({ deviceSn: `M${i}`, deviceType: 'MICRO_INVERTER' }))
+  const api = apiFalsa({ equipamentos, potencia: com('1') })
+  const c = conector(api, { listarAtivos: async () => equipamentos.map((e, i) => ({ _id: `a${i}`, numero_serie: e.deviceSn })) })
+  assert.equal((await buscar(c, { since: '2026-12-25T12:00:00Z' })).length, 23)
+  assert.equal(api.chamadas.filter((x) => x.caminho.endsWith('/device/latest')).length, 3)
+})
+
+test('percorre todas as usinas da conta, dez por vez', async () => {
+  const api = apiFalsa({ usinas: 120 })
+  assert.equal((await buscar(conector(api), { since: '2026-12-24T12:00:00Z' })).length, 1)
+  assert.equal(api.chamadas.filter((x) => x.caminho.endsWith('/station/device')).length, 12)
+})
+
 test('lista de equipamentos é paginada', async () => {
   const equipamentos = Array.from({ length: 200 }, (_, i) => ({ deviceSn: `X${i}`, deviceType: 'INVERTER' })).concat({ deviceSn: 'SN-1', deviceType: 'INVERTER' })
   assert.equal((await buscar(conector(apiFalsa({ equipamentos })), { since: '2026-12-24T12:00:00Z' })).length, 1)
@@ -149,7 +192,7 @@ test('ingestão completa: grava no ativo certo, não duplica e não cruza empres
       { empresa_id: empresaB, projeto_id: projeto, tipo: 'inversor', numero_serie: 'SN-2' },
     ])
     const con = await EI360Connection.create({ empresa_id: empresaA, provider: 'DEYE_DIRECT', status: 'active' })
-    const api = apiFalsa({ equipamentos: ['SN-1', 'SN-2'].map((deviceSn) => ({ deviceSn, deviceType: 'INVERTER' })) })
+    const api = apiFalsa({ potencia: { collectionTime: Date.parse('2026-12-25T14:55:00Z') / 1000, dataList: [{ key: 'TotalActiveACOutputPower', value: '611', unit: 'W' }] }, equipamentos: ['SN-1', 'SN-2'].map((deviceSn) => ({ deviceSn, deviceType: 'INVERTER' })) })
     const servico = createEi360TelemetryIngestionService({
       Connection: EI360Connection, Asset: AtivoEquipamento, Telemetry: EI360Telemetry,
       connectorRegistry: createConnectorRegistry([createDeyeConnector({
@@ -159,10 +202,10 @@ test('ingestão completa: grava no ativo certo, não duplica e não cruza empres
       })]),
     })
     const pedido = { empresa_id: empresaA, connection_id: con._id, since: '2026-12-23T12:00:00Z' }
-    assert.deepEqual(await servico.ingestConnection(pedido), { received: 2, inserted: 2, duplicates: 0 })
-    assert.deepEqual(await servico.ingestConnection(pedido), { received: 2, inserted: 0, duplicates: 2 })
+    assert.deepEqual(await servico.ingestConnection(pedido), { received: 3, inserted: 3, duplicates: 0 })
+    assert.deepEqual(await servico.ingestConnection(pedido), { received: 3, inserted: 0, duplicates: 3 })
     const gravadas = await EI360Telemetry.find().lean()
-    assert.equal(gravadas.length, 2)
+    assert.equal(gravadas.length, 3)
     assert.ok(gravadas.every((g) => String(g.ativo_id) === String(a._id) && String(g.empresa_id) === String(empresaA)))
   } finally {
     await mongoose.disconnect()
