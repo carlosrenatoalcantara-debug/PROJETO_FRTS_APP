@@ -8,6 +8,7 @@ import TextosPropostaFvConfig from '../components/configuracoes/TextosPropostaFv
 import PortaisConcessionariasConfig from '../components/configuracoes/PortaisConcessionariasConfig'
 import PoliticaComercialFvConfig from '../components/configuracoes/PoliticaComercialFvConfig'
 import NotificacoesConfig from '../components/configuracoes/NotificacoesConfig'
+import MonitoramentoConfig from '../components/configuracoes/MonitoramentoConfig'
 import Card, { CardHeader, CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
@@ -334,6 +335,7 @@ export const ABAS_CONFIG = [
   { chave: 'financeiro', rotulo: 'Financeiro' },
   { chave: 'templates',  rotulo: 'Templates' },
   { chave: 'notificacoes', rotulo: 'Notificações' },
+  { chave: 'monitoramento', rotulo: 'Monitoramento' },
   { chave: 'acessos',    rotulo: 'Acessos' },
 ]
 
@@ -721,6 +723,8 @@ export default function Configuracoes() {
       {aba === 'templates' && <TemplatesConfig />}
 
       {aba === 'notificacoes' && <NotificacoesConfig />}
+
+      {aba === 'monitoramento' && <MonitoramentoConfig />}
 
       {aba === 'acessos' && (<>
       {/* Alertas */}
