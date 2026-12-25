@@ -6,33 +6,13 @@
  * de série, nome de usina nem de cliente: pode ser colada numa conversa.
  */
 import { createHash } from 'node:crypto'
-import readline from 'node:readline'
 import { createDeyeClient, DEYE_REGIOES } from '../src/ei360/deye/deyeClient.js'
 import { diaLocal, somarDias } from '../src/ei360/deye/deyeConnector.js'
+import { pedir, perguntar } from './perguntaOculta.mjs'
 
 const regiao = process.argv[2] || 'us'   // Américas, inclui o Brasil
 if (!DEYE_REGIOES.includes(regiao)) { console.error(`Região inválida: use ${DEYE_REGIOES.join(', ')}.`); process.exit(2) }
 if (!process.stdin.isTTY) { console.error('Rode num terminal interativo.'); process.exit(2) }
-
-function perguntar(rotulo, { oculto = false } = {}) {
-  return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-    // Oculto: o rótulo fica numa linha própria. Se o painel muda de tamanho, o
-    // readline apaga a linha atual e não a redesenha, porque a escrita está muda.
-    if (oculto) process.stdout.write(`${rotulo}\n`)
-    rl.question(oculto ? '' : rotulo, (v) => { rl.close(); resolve(v.trim()) })
-    if (oculto) rl._writeToOutput = () => {}
-  })
-}
-
-/** Pergunta sem mostrar o que foi digitado e repete até o formato fazer sentido. */
-async function pedir(rotulo, valido, dica) {
-  for (;;) {
-    const v = await perguntar(`${rotulo} (não aparece na tela): `, { oculto: true })
-    if (valido(v)) { console.log(`   ✓ recebido, ${v.length} caracteres`); return v }
-    console.log(`   ✗ não parece certo: ${dica} Tente de novo.`)
-  }
-}
 
 try {
   console.log('\nNada do que você colar aparece na tela. Cole só quando a pergunta surgir.\n')
