@@ -25,7 +25,10 @@ const OPCOES = {
   socketTimeoutMS: 30000,           // Reduzido de 45s
   connectTimeoutMS: 5000,           // Reduzido de 10s
   retryWrites: false,
-  maxPoolSize: 1,                   // Reduzido de padrão para menor uso de recursos
+  // Era 1: TODAS as consultas de todos os usuários esperavam numa fila única
+  // (medido 16/12: 5 pedidos juntos de 2 s levavam 9-10 s). 10 conexões ficam
+  // muito abaixo do teto do Atlas M0 (500) e o driver só as abre sob demanda.
+  maxPoolSize: Number(process.env.MONGODB_MAX_POOL) || 10,
 }
 
 /**

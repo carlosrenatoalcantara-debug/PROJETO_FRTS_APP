@@ -2685,11 +2685,13 @@ export const listarOpcoesFV = async (req, res) => {
     const tenant = tenantDoReq(req)
     const detalhados = await Promise.all(opcoes.map(async (o) => {
       const filtro = { projeto_ref: o._id, empresa_id: tenant }
-      const [orc, baseline, gEng] = await Promise.all([
+      // Baseline e Gate numa leitura só (antes a Baseline era lida duas vezes).
+      const [orc, g] = await Promise.all([
         OrcamentoService.vigenteDoProjeto(filtro).catch(() => null),
-        BaselineService.doProjeto(filtro).catch(() => null),
-        BaselineService.avaliarGate('engenharia', filtro).catch(() => null),
+        BaselineService.avaliarGates(['engenharia'], filtro).catch(() => null),
       ])
+      const baseline = g?.baseline ?? null
+      const gEng = g?.fases?.engenharia ?? null
       const composicao = composicaoDoProjeto(o)
       // ── F14-3C · topologia resolvida pelo ADAPTER ──────────────────────────
       //

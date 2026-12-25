@@ -212,12 +212,12 @@ export const obterGate = async (req, res) => {
     const { erro, projeto, filtro } = await projetoNoEscopo(req)
     if (erro) return res.status(erro.status).json(erro.corpo)
 
+    const { baseline, fases: decisoes } = await BaselineService.avaliarGates(FASES_GATE, filtro)
     const fases = {}
     for (const fase of FASES_GATE) {
-      const r = await BaselineService.avaliarGate(fase, filtro)
+      const r = decisoes[fase]
       fases[fase] = { liberado: r.liberado, motivo: r.motivo ?? null, mensagem: r.mensagem ?? null }
     }
-    const baseline = await BaselineService.doProjeto(filtro)
 
     res.json(envelope(projeto, {
       /** Autoritativo: é a mesma decisão que bloqueia no domínio. */
@@ -244,9 +244,10 @@ export const listarFases = async (req, res) => {
     if (erro) return res.status(erro.status).json(erro.corpo)
 
     const ROTULOS = { engenharia: 'Engenharia', homologacao: 'Homologação' }
+    const { fases: decisoes } = await BaselineService.avaliarGates(FASES_BIFURCACAO, filtro)
     const fases = []
     for (const chave of FASES_BIFURCACAO) {
-      const r = await BaselineService.avaliarGate(chave, filtro)
+      const r = decisoes[chave]
       fases.push({
         chave,
         rotulo: ROTULOS[chave] ?? chave,

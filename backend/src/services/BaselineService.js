@@ -82,10 +82,32 @@ export const BaselineService = {
    * @returns {{ liberado: boolean, motivo?: string, mensagem?: string, baseline?: object|null }}
    */
   async avaliarGate(fase, filtroProjeto) {
-    const baseline = await BaselineRepository.acharPorProjeto(filtroProjeto)
-    const opcao = await _opcaoDoProjeto(filtroProjeto)
-    const contrato = fase === FASE_OBRA ? await _contratoDoProjeto(filtroProjeto) : null
+    const [baseline, opcao, contrato] = await Promise.all([
+      BaselineRepository.acharPorProjeto(filtroProjeto),
+      _opcaoDoProjeto(filtroProjeto),
+      fase === FASE_OBRA ? _contratoDoProjeto(filtroProjeto) : null,
+    ])
     return { ...avaliarGate({ fase, baseline, opcao, contrato }), baseline: baseline || null, opcao }
+  },
+
+  /**
+   * Várias fases de uma vez, lendo Baseline, opção e contrato UMA vez só.
+   * Mesma decisão de `avaliarGate` por fase; antes o endpoint do Gate relia
+   * os mesmos documentos para cada fase (3 fases = 3× as mesmas consultas).
+   * @returns {{ baseline: object|null, opcao: object|null, fases: Object<string, object> }}
+   */
+  async avaliarGates(fases, filtroProjeto) {
+    const precisaContrato = fases.includes(FASE_OBRA)
+    const [baseline, opcao, contrato] = await Promise.all([
+      BaselineRepository.acharPorProjeto(filtroProjeto),
+      _opcaoDoProjeto(filtroProjeto),
+      precisaContrato ? _contratoDoProjeto(filtroProjeto) : null,
+    ])
+    const resultado = {}
+    for (const fase of fases) {
+      resultado[fase] = avaliarGate({ fase, baseline, opcao, contrato: fase === FASE_OBRA ? contrato : null })
+    }
+    return { baseline: baseline || null, opcao, fases: resultado }
   },
 
   /**
