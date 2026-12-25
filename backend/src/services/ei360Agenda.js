@@ -3,7 +3,8 @@
  * com a folga de 6 h do conector. Desliga com EI360_AGENDA=desligada.
  */
 import cron from 'node-cron'
-import { coletarTodasDeye } from './ei360DeyeService.js'
+import { servicoDeye } from './ei360DeyeService.js'
+import { servicoGrowatt } from './ei360GrowattService.js'
 
 export const AGENDA_EI360 = '30 7 * * *'
 
@@ -13,9 +14,11 @@ export function agendarEi360({ agenda = AGENDA_EI360, env = process.env } = {}) 
     return null
   }
   const tarefa = cron.schedule(agenda, () => {
-    coletarTodasDeye()
-      .then((r) => r.conexoes && console.log(`⏰ [EI360] Deye: ${r.conexoes} conexão(ões), ${r.falhas} com falha`))
-      .catch((e) => console.warn('⏰ [EI360] coleta não rodou:', e?.name))
+    for (const s of [servicoDeye, servicoGrowatt]) {
+      s.coletarTodas()
+        .then((r) => r.conexoes && console.log(`⏰ [EI360] ${s.nome}: ${r.conexoes} conexão(ões), ${r.falhas} com falha`))
+        .catch((e) => console.warn(`⏰ [EI360] coleta ${s.nome} não rodou:`, e?.name))
+    }
   }, { timezone: 'America/Fortaleza' })
   console.log('✅ EI360: coleta diária agendada (7h30)')
   return tarefa

@@ -20,6 +20,7 @@ const ei360ConnectionSchema = new mongoose.Schema({
   last_sync_result: {
     type: new mongoose.Schema({
       recebidas: Number, novas: Number, atualizadas: Number, fora_da_conta: Number, series_repetidas: Number,
+      tipos_sem_suporte: Number, dias_pendentes: Number,
     }, { _id: false }),
     default: null,
   },

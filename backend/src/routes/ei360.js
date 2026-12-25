@@ -1,15 +1,20 @@
 import { Router } from 'express'
 import { protegerBloco } from '../middleware/rbacMiddleware.js'
 import { AtivoEquipamento } from '../models/AtivoEquipamento.js'
-import { createDeyeConnector, criarListarAtivos } from '../ei360/deye/deyeConnector.js'
-import { ErroConexaoDeye, estadoDeye, iniciarColetaDeye, removerConexaoDeye, salvarConexaoDeye } from '../services/ei360DeyeService.js'
+import { criarListarAtivos } from '../ei360/comum.js'
+import { createDeyeConnector } from '../ei360/deye/deyeConnector.js'
+import { createGrowattConnector } from '../ei360/growatt/growattConnector.js'
+import { ErroConexaoEi360 } from '../services/ei360ConexaoService.js'
+import { servicoDeye } from '../services/ei360DeyeService.js'
+import { servicoGrowatt } from '../services/ei360GrowattService.js'
 import { catalogWithConnectorStatus, ei360ConnectorRegistry } from '../ei360/connectorRegistry.js'
 
 const router = Router()
 
-// Homologado com conta real em 25/12/2026 (docs/ei360/EI360-02-CONECTOR-DEYE.md).
-if (!ei360ConnectorRegistry.has('DEYE_DIRECT')) {
-  ei360ConnectorRegistry.register(createDeyeConnector({ listarAtivos: criarListarAtivos(AtivoEquipamento) }))
+// Homologados com conta real em 25/12/2026 (docs/ei360/EI360-02 e EI360-03).
+for (const criar of [createDeyeConnector, createGrowattConnector]) {
+  const conector = criar({ listarAtivos: criarListarAtivos(AtivoEquipamento) })
+  if (!ei360ConnectorRegistry.has(conector.provider)) ei360ConnectorRegistry.register(conector)
 }
 
 // Providers remain visible as candidates; no provider is reported operational until
@@ -29,33 +34,35 @@ router.get('/sources', (_req, res) => {
   res.json({ sources: catalogWithConnectorStatus(registry) })
 })
 
-// ── Conexão Deye ────────────────────────────────────────────────────────────
+// ── Conexão com cada fabricante ─────────────────────────────────────────────
 // Ver o estado: quem vê a engenharia. Mexer na credencial: só quem administra.
 const ADMINISTRA = protegerBloco('configuracoes', { acao: 'administrar' })
 
 const tratar = (fn) => async (req, res) => {
   try { await fn(req, res) } catch (e) {
-    if (e instanceof ErroConexaoDeye) return res.status(e.status).json({ erro: e.message, codigo: e.codigo, ...e.extra })
-    console.error('[EI360] rota Deye:', e?.name)   // sem a mensagem: pode citar o corpo
+    if (e instanceof ErroConexaoEi360) return res.status(e.status).json({ erro: e.message, codigo: e.codigo, ...e.extra })
+    console.error('[EI360] rota de conexão:', e?.name)   // sem a mensagem: pode citar o corpo
     return res.status(500).json({ erro: 'Falha interna no monitoramento.', codigo: 'EI360_ERRO' })
   }
 }
 
-router.get('/deye', tratar(async (req, res) => res.json(await estadoDeye(req.auth.empresa_id))))
+for (const [caminho, servico] of [['/deye', servicoDeye], ['/growatt', servicoGrowatt]]) {
+  router.get(caminho, tratar(async (req, res) => res.json(await servico.estado(req.auth.empresa_id))))
 
-router.put('/deye', ADMINISTRA, tratar(async (req, res) => {
-  res.json({ sucesso: true, ...(await salvarConexaoDeye(req.auth.empresa_id, req.body)) })
-}))
+  router.put(caminho, ADMINISTRA, tratar(async (req, res) => {
+    res.json({ sucesso: true, ...(await servico.salvar(req.auth.empresa_id, req.body)) })
+  }))
 
-router.delete('/deye', ADMINISTRA, tratar(async (req, res) => {
-  await removerConexaoDeye(req.auth.empresa_id)
-  res.json({ sucesso: true })
-}))
+  router.delete(caminho, ADMINISTRA, tratar(async (req, res) => {
+    await servico.remover(req.auth.empresa_id)
+    res.json({ sucesso: true })
+  }))
 
-router.post('/deye/coletar', ADMINISTRA, tratar(async (req, res) => {
-  const { fim } = await iniciarColetaDeye(req.auth.empresa_id)
-  fim.catch(() => {})   // a falha já fica registrada na conexão
-  res.status(202).json({ sucesso: true })
-}))
+  router.post(`${caminho}/coletar`, ADMINISTRA, tratar(async (req, res) => {
+    const { fim } = await servico.iniciarColeta(req.auth.empresa_id)
+    fim.catch(() => {})   // a falha já fica registrada na conexão
+    res.status(202).json({ sucesso: true })
+  }))
+}
 
 export default router

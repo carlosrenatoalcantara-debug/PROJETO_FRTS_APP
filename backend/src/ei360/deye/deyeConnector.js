@@ -9,10 +9,11 @@
  * parcial de hoje ficaria congelada como se fosse a do dia inteiro.
  */
 import { createDeyeClient, DeyeApiError } from './deyeClient.js'
+import { ativosPorSerie, diaLocal, emLotes, FOLGA_FECHAMENTO_MS, inicioDoDia, normalizarSerie, somarDias } from '../comum.js'
+
+export { criarListarAtivos, diaLocal, FOLGA_FECHAMENTO_MS, inicioDoDia, normalizarSerie, somarDias } from '../comum.js'
 
 const HORA = 3600000
-const DIA = 24 * HORA
-export const FOLGA_FECHAMENTO_MS = 6 * HORA   // tempo para o datalogger terminar de enviar o dia
 const DIAS_PADRAO = 30
 const DIAS_POR_CHAMADA = 30                    // limite da Deye: 31
 const TIPOS_GERADORES = new Set(['INVERTER', 'MICRO_INVERTER', 'MICRO_STORAGE_IN_ONE'])
@@ -21,27 +22,6 @@ const ATUAIS_POR_CHAMADA = 10
 const CHAVES_ENERGIA_DIA = ['Production', 'generation']
 const CHAVE_POTENCIA = 'TotalActiveACOutputPower'
 const PARA_KWH = { wh: 0.001, kwh: 1, mwh: 1000 }
-
-export const normalizarSerie = (v) => String(v ?? '').trim().toUpperCase()
-
-// ── Datas locais ────────────────────────────────────────────────────────────
-function partes(instante, fuso) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(instante).map((x) => [x.type, x.value]))
-  return { dia: `${p.year}-${p.month}-${p.day}`, comoUtc: Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) }
-}
-export const diaLocal = (instante, fuso) => partes(instante, fuso).dia
-export const somarDias = (dia, n) => new Date(Date.parse(`${dia}T00:00:00Z`) + n * DIA).toISOString().slice(0, 10)
-
-/** Instante UTC da meia-noite local de `dia` (yyyy-MM-dd). */
-export function inicioDoDia(dia, fuso) {
-  const alvo = Date.parse(`${dia}T00:00:00Z`)
-  let t = alvo
-  for (let i = 0; i < 2; i++) t = alvo - (partes(new Date(t), fuso).comoUtc - t)
-  return new Date(t)
-}
 
 function fusoValido(fuso) {
   try { new Intl.DateTimeFormat('en-US', { timeZone: fuso }); return Boolean(fuso) } catch { return false }
@@ -76,8 +56,6 @@ function leituraPotencia(dado, agora) {
   return medidaEm.getTime() > agora.getTime() + HORA ? null : { value, unit: ponto.unit, measured_at: medidaEm }
 }
 
-const emLotes = (lista, n) => Array.from({ length: Math.ceil(lista.length / n) }, (_, i) => lista.slice(i * n, i * n + n))
-
 /**
  * @param listarAtivos ({ empresa_id, cliente_id, ativo_id }) → [{ _id, numero_serie }], já no escopo da empresa
  * @param avisar (codigo, detalhe) → registra o que foi ignorado, sem número de série
@@ -95,19 +73,7 @@ export function createDeyeConnector({
     version: '1',
 
     async fetchTelemetry({ connection, secrets, since = null, until = null }) {
-      const porSerie = new Map()
-      const repetidas = new Set()
-      for (const a of await listarAtivos({
-        empresa_id: connection.empresa_id, cliente_id: connection.cliente_id, ativo_id: connection.ativo_id,
-      })) {
-        const serie = normalizarSerie(a.numero_serie)
-        if (!serie) continue
-        if (porSerie.has(serie)) repetidas.add(serie)
-        porSerie.set(serie, a)
-      }
-      // Mesma série em dois ativos: não dá para saber de quem é a energia.
-      for (const s of repetidas) porSerie.delete(s)
-      if (repetidas.size) avisar('SERIE_REPETIDA', { quantidade: repetidas.size })
+      const porSerie = await ativosPorSerie(listarAtivos, connection, avisar)
       if (porSerie.size === 0) return []
 
       const cliente = criarCliente(secrets)
@@ -176,15 +142,4 @@ export function createDeyeConnector({
       return leituras
     },
   })
-}
-
-/** Ativos geradores com número de série, sempre dentro da empresa da conexão. */
-export function criarListarAtivos(Asset) {
-  return ({ empresa_id, cliente_id, ativo_id }) => {
-    if (!empresa_id) throw new TypeError('empresa_id é obrigatório para listar ativos.')
-    const filtro = { empresa_id, tipo: { $in: ['inversor', 'microinversor'] }, numero_serie: { $nin: [null, ''] } }
-    if (cliente_id) filtro.cliente_id = cliente_id
-    if (ativo_id) filtro._id = ativo_id
-    return Asset.find(filtro).select('_id numero_serie').lean()
-  }
 }
