@@ -1,6 +1,6 @@
 /**
  * Homologação da API Deye com a conta real. Somente leitura; não grava em banco.
- *   cd backend && node scripts/ei360-deye-homologar.mjs
+ *   cd backend && node scripts/ei360-deye-homologar.mjs [us|eu|india]   (padrão: us)
  *
  * As credenciais são digitadas aqui e ficam só na memória. A saída não traz número
  * de série, nome de usina nem de cliente: pode ser colada numa conversa.
@@ -10,6 +10,8 @@ import readline from 'node:readline'
 import { createDeyeClient, DEYE_REGIOES } from '../src/ei360/deye/deyeClient.js'
 import { diaLocal, somarDias } from '../src/ei360/deye/deyeConnector.js'
 
+const regiao = process.argv[2] || 'us'   // Américas, inclui o Brasil
+if (!DEYE_REGIOES.includes(regiao)) { console.error(`Região inválida: use ${DEYE_REGIOES.join(', ')}.`); process.exit(2) }
 if (!process.stdin.isTTY) { console.error('Rode num terminal interativo.'); process.exit(2) }
 
 function perguntar(rotulo, { oculto = false } = {}) {
@@ -32,7 +34,7 @@ async function pedir(rotulo, valido, dica) {
 try {
   console.log('\nNada do que você colar aparece na tela. Cole só quando a pergunta surgir.\n')
   const cred = {
-    regiao: (await perguntar(`Região da conta (${DEYE_REGIOES.join('/')}) [us]: `)) || 'us',
+    regiao,
     app_id: await pedir('1/4 AppId', (v) => /^\d{8,24}$/.test(v), 'o AppId tem só números.'),
     app_secret: await pedir('2/4 AppSecret', (v) => /^[A-Za-z0-9]{24,}$/.test(v) && /[A-Za-z]/.test(v), 'o AppSecret é longo, só letras e números.'),
     email: await pedir('3/4 E-mail da conta DeyeCloud', (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'digite o e-mail completo.'),
