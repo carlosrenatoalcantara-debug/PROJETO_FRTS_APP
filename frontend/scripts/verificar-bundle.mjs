@@ -44,6 +44,19 @@ function origensEncontradas(texto) {
   return [...achadas]
 }
 
+/**
+ * Citações legítimas de produção, que não são endereço de API: o link para o
+ * site institucional (Login, Calculadora) e a origem que o favorito da Alice
+ * aceita. Só vale o literal exato entre aspas: com porta ou caminho (`/api`)
+ * volta a ser acusado. Sem isto, staging era sempre recusado e o alvo
+ * production passava mesmo sem o endereço da API.
+ */
+const semCitacoesLegitimas = (arquivo, texto) => {
+  const limpo = texto.replace(/(["'`])https:\/\/www\.fortesolar\.com\.br\/?\1/g, '$1$1')
+  return /[\\/]alice[\\/]alice\.js$/.test(arquivo)
+    ? limpo.replace(/(["'`])https:\/\/projeto-frts-app\.vercel\.app\1/g, '$1$1') : limpo
+}
+
 /** Placeholders que denunciam configuração não preenchida. */
 const PLACEHOLDERS = ['SUBSTITUA-API-STAGING', 'SUBSTITUA_CHAVE_STAGING', 'your_google_maps_api_key']
 
@@ -64,7 +77,7 @@ function lerBundle(dir) {
   for (const entrada of readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, entrada.name)
     if (entrada.isDirectory()) texto += lerBundle(p)
-    else if (/\.(js|css|html)$/.test(entrada.name)) texto += readFileSync(p, 'utf8')
+    else if (/\.(js|css|html)$/.test(entrada.name)) texto += semCitacoesLegitimas(p, readFileSync(p, 'utf8'))
   }
   return texto
 }
