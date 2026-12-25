@@ -55,7 +55,9 @@ const chavesDe = (aba) => B.blocosDaAba(aba).map((b) => b.chave)
 ok(chavesDe('fv').includes('financeiro') && chavesDe('ev').includes('financeiro'), 'Financeiro aparece em FV e EV')
 ok(!chavesDe('ev').some((c) => c.includes('homologacao')), 'EV não tem homologação')
 ok(B.CATALOGO_BLOCOS.find((b) => b.chave === 'ev.contrato').emBreve === true, 'contrato EV marcado "em breve"')
-ok(JSON.stringify(chavesDe('sistema')) === JSON.stringify(['catalogo', 'configuracoes']), 'Sistema: Catálogo e Configurações')
+ok(JSON.stringify(chavesDe('sistema')) === JSON.stringify(['charge', 'catalogo', 'configuracoes']), 'Sistema: Forte Charge, Catálogo e Configurações')
+ok(['diretor', 'engenheiro', 'tecnico', 'comercial', 'financeiro', 'visualizador', 'perfil-inexistente'].every((p) => B.padraoDoPerfil(p).charge === 'nenhum'),
+  'Forte Charge: só o administrador vê por padrão')
 ok(B.CATALOGO_BLOCOS.find((b) => b.chave === 'fv.engenharia').rotulo === 'Engenharia e operação', 'rótulo "Engenharia e operação"')
 
 // ── 3 · ajustes ──────────────────────────────────────────────────────────
@@ -122,8 +124,8 @@ ok((await chamar('POST', p1, vend)).status === 403, 'comercial não edita homolo
 
 const lista = await chamar('GET', '/api/gestao/permissoes', admin)
 const bia = lista.json?.pessoas?.find((p) => p.nome === 'bia')
-ok(lista.status === 200 && bia?.efetivas['fv.homologacao'] === 'visualizar' && lista.json.blocos.length === 12,
-  'matriz por pessoa: 12 blocos, efetivas por pessoa')
+ok(lista.status === 200 && bia?.efetivas['fv.homologacao'] === 'visualizar' && lista.json.blocos.length === 13,
+  'matriz por pessoa: 13 blocos, efetivas por pessoa')
 ok((await chamar('GET', '/api/gestao/permissoes', vend)).status === 403, 'comercial não abre equipe e permissões')
 ok((await chamar('GET', '/api/gestao/permissoes', dire)).status === 403, 'diretor (aprovar) não abre permissões')
 

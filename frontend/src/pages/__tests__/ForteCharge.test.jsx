@@ -1,0 +1,69 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import ForteCharge from '../ForteCharge'
+import { lerNumero } from '../../components/charge/formato'
+
+const LOCAL = { _id: 'l1', nome: 'Condomínio Teste', estacao: 'X', uc: '11122233', distribuidora: 'Cosern', vigencias: [{ desde: '2026-01', aliquota_pct: 6, gestao_pct: 3 }] }
+const FATURA = { referencia: '2026-12', distribuidora: 'Cosern', uc: '11122233', total: 2413.3, kwh_faturado: 2290, itens: [{ descricao: 'Consumo', valor: 2413.3, categoria: 'energia', fora_do_calculo: false }] }
+const mes = (extra = {}) => ({
+  local: LOCAL, mes: '2026-12', so_no_csv: [], fatura: FATURA, estimado: false, pendencias: [], fechamentos: [], mudou_depois_de_fechar: false,
+  recargas: [{ _id: 'r1', cliente_nome: 'Ana Teste', contato: '+5584900000001', inicio: '2026-12-02T12:00:00Z', fim: '2026-12-02T13:00:00Z', kwh: 269.24, bruto: 481.95 }],
+  calculo: { totais: { recargas: 26, kwh: 269.244, bruto: 481.95, cupons: 0, taxa: 28.61, gestao: 14.46, repasse: 438.88 }, tarifa: { base: 2413.3, kwh_faturado: 2290, valor_kwh: 1.053843, excluido: 0 }, restituicao: 283.74, aliquota_pct: 6, simples: 26.33, resultado: 128.81 },
+  ...extra,
+})
+let chamadas
+function servidor(dados, locais = [LOCAL]) {
+  chamadas = []
+  vi.stubGlobal('fetch', vi.fn(async (url, op = {}) => {
+    chamadas.push({ url: String(url), metodo: op.method ?? 'GET', corpo: op.body })
+    const corpo = String(url).endsWith('/locais') ? { itens: locais } : String(url).includes('/mes/') && !op.method ? dados : { sucesso: true }
+    return { ok: true, status: 200, json: async () => corpo }
+  }))
+}
+beforeEach(() => servidor(mes()))
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+describe('Forte Charge', () => {
+  it('mostra a restituição e todos os custos do mês', async () => {
+    render(<ForteCharge />)
+    expect(await screen.findByText('R$ 283,74')).toBeTruthy()
+    for (const v of ['− R$ 28,61', '− R$ 14,46', 'R$ 438,88', '− R$ 26,33', 'R$ 128,81']) expect(screen.getByText(v)).toBeTruthy()
+  })
+  it('sem a conta do mês, avisa que é estimativa e não deixa fechar', async () => {
+    servidor(mes({ estimado: true, pendencias: [{ codigo: 'SEM_FATURA', texto: 'Falta confirmar a conta.', bloqueia: true }] }))
+    render(<ForteCharge />)
+    expect(await screen.findByText('Valor estimado a restituir')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Fechar mês' }).disabled).toBe(true)
+  })
+  it('fecha só depois da confirmação e envia a justificativa', async () => {
+    servidor(mes({ pendencias: [{ codigo: 'MES_ABERTO', texto: 'O mês ainda não terminou.', bloqueia: false }] }))
+    render(<ForteCharge />)
+    fireEvent.change(await screen.findByLabelText(/Por que fechar/), { target: { value: 'recorte conferido' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar mês' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(chamadas.some((c) => c.url.endsWith('/fechar'))).toBe(false)
+    fireEvent.click([...dialogo.querySelectorAll('button')].at(-1))
+    await waitFor(() => expect(chamadas.find((c) => c.url.endsWith('/fechar'))?.corpo).toContain('recorte conferido'))
+  })
+  it('item marcado como multa sai do cálculo; soma errada impede confirmar', async () => {
+    render(<ForteCharge />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Corrigir valores' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar item' }))
+    fireEvent.change(screen.getByLabelText('Item 2'), { target: { value: 'Multa' } })
+    fireEvent.change(screen.getByLabelText('Tipo do item 2'), { target: { value: 'multa' } })
+    fireEvent.change(screen.getByLabelText('Valor do item 2'), { target: { value: '100,00' } })
+    expect(screen.getByRole('button', { name: 'Confirmar conta' }).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Total da conta'), { target: { value: '2.513,30' } })
+    expect(screen.getByText(/R\$ 2.413,30 ÷ 2.290 = R\$ 1,0538/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar conta' }))
+    await waitFor(() => { const c = chamadas.find((x) => x.metodo === 'PUT'); expect(JSON.parse(c.corpo).itens[1]).toMatchObject({ valor: 100, fora_do_calculo: true }) })
+  })
+  it('sem locais, orienta a cadastrar o primeiro', async () => {
+    servidor(null, [])
+    render(<ForteCharge />)
+    expect(await screen.findByText(/Cadastre o primeiro condomínio/)).toBeTruthy()
+  })
+  it('lê números em português', () => {
+    expect([lerNumero('2.413,30'), lerNumero('6.237'), lerNumero('5.5'), lerNumero('-231,08'), lerNumero('abc'), lerNumero('')]).toEqual([2413.3, 6237, 5.5, -231.08, null, null])
+  })
+})

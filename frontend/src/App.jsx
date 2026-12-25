@@ -32,6 +32,7 @@ const RecomendacaoKits = lazy(() => import('./pages/RecomendacaoKits'))
 const PropostaPublica = lazy(() => import('./pages/PropostaPublica'))
 // FV-UX-035 — proposta do fluxo canônico: um link por grupo, todas as opções.
 const PropostaFVPublica = lazy(() => import('./pages/PropostaFVPublica'))
+const ForteCharge = lazy(() => import('./pages/ForteCharge'))
 const PainelExecutivo = lazy(() => import('./pages/PainelExecutivo'))
 const Auditoria = lazy(() => import('./pages/Auditoria'))
 const FaturaRevisao = lazy(() => import('./pages/FaturaRevisao'))
@@ -91,6 +92,7 @@ export default function App() {
         <Route path="projetos-ev"             element={P(ProjetosEV)} />
         <Route path="projetos-ev/:id/editar"  element={P(NovaPropostaEV)} />
         <Route path="projetos-ev/:id"         element={P(ProjetosEVDetalhes)} />
+        <Route path="forte-charge"            element={P(ForteCharge)} />
         <Route path="homologacao"             element={P(Homologacao)} />
         <Route path="catalogo"                element={P(Catalogo)} />
         <Route path="materiais"               element={P(Materiais)} />

@@ -1,0 +1,223 @@
+/**
+ * forteCharge.check.js — Forte Charge (25/12/2026), ponta a ponta com banco em memória.
+ *
+ * Os números são os do primeiro fechamento feito à mão pelo dono (26 recargas,
+ * R$ 283,74 a restituir, R$ 128,81 de resultado). Nomes, telefones, UC e nº de
+ * sessão são fictícios.
+ *
+ *   node backend/src/dominio/__checks__/forteCharge.check.js
+ */
+import http from 'node:http'
+import crypto from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import express from 'express'
+import mongoose from 'mongoose'
+import PDFDocument from 'pdfkit'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+
+process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex')
+process.env.JWT_REFRESH_SECRET = crypto.randomBytes(48).toString('hex')
+process.env.ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex')
+
+const { arred, numeroBr, dataHoraFortaleza, mesLocal } = await import('../charge/util.js')
+const { valorDoKwh, vigenteNoMes } = await import('../charge/calculo.js')
+const { lerFaturaFechamento } = await import('../charge/faturaFechamento.js')
+const { casar, lerCsvRecargas, lerPdfResultados } = await import('../charge/relatorioPlataforma.js')
+const { primeiroDiaSemRelatorio } = await import('../charge/pendencias.js')
+const { fecharMes, montarMes, textoDoPdf } = await import('../../services/chargeService.js')
+const { ChargeFechamento, ChargeRecarga } = await import('../../models/Charge.js')
+const { default: User } = await import('../../models/User.js')
+const { default: rotas } = await import('../../routes/charge.js')
+const { decodificarUsuario, exigirOrganizacao, protegerBloco } = await import('../../middleware/rbacMiddleware.js')
+const { default: JWTService } = await import('../../security/jwt.js')
+
+let falhas = 0
+const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
+const secao = (t) => console.log(`\n── ${t}`)
+const erroDe = (f) => { try { f(); return null } catch (e) { return e.codigo ?? e.message } }
+
+// ── arquivos fictícios no formato real ───────────────────────────────────
+const NOMES = ['Ana Teste da Silva', 'Bruno Teste', 'Carla Teste Lima']
+const FONES = ['+5584900000001', '+5584900000002', '+5584900000003']
+const ESTACAO = 'ESTACAO TESTE - Estação PRIVADA'
+const LINHAS = JSON.parse(readFileSync(new URL('./fixtures/chargeRecargas.json', import.meta.url), 'utf8'))
+  .map(([id, ini, min, n, kwh, bruto, taxa, repasse, gestao]) => ({ id, ini, min, n, kwh, bruto, taxa, repasse, gestao }))
+const v = (x, c = 2) => x.toFixed(c).replace('.', ',')
+const br = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`
+const soma = (l, c) => arred(l.reduce((t, r) => t + r[c], 0))
+const TOTAL = { kwh: 269.244, bruto: 481.95, taxa: 28.61, repasse: 438.88, gestao: 14.46 }
+const CAB = ['Data/hora · Recarga Cliente kWh Bruto Cupons e ajustes Fee ClubeCharger', '(estimado)', 'Repasse do Operador']
+const linhasPdf = (l = LINHAS, total = TOTAL, de = '01/12/2026', ate = '22/12/2026') => {
+  const out = ['Zee Flow Eletropostos', 'Relatório de recargas e resultados', `${de} a ${ate} · Sessões cobradas · início da recarga`, 'Detalhamento das recargas', ESTACAO, ...CAB]
+  for (const r of l) out.push(`${br(r.ini)} ·`, `#${r.id}`, `${NOMES[r.n]} ${v(r.kwh)} BRL ${v(r.bruto)} BRL 0,00 BRL ${v(r.taxa)} BRL ${v(r.repasse)}`, `Gestão (líquido): BRL ${v(r.gestao)}`)
+  out.push(`Total da estação ${l.length} recargas ${v(total.kwh, 3)} BRL ${v(total.bruto)} BRL 0,00 BRL ${v(total.taxa)} BRL ${v(total.repasse)}`, `Gestão (líquido): BRL ${v(total.gestao)}`)
+  return out
+}
+const pdfDe = (linhas) => new Promise((res) => {
+  const d = new PDFDocument({ size: 'A4', margin: 30 }); const p = []
+  d.on('data', (c) => p.push(c)); d.on('end', () => res(Buffer.concat(p)))
+  d.fontSize(8); for (const l of linhas) d.text(l.replace(/\t/g, ' '), 30, undefined, { width: 535 }); d.end()
+})
+const fimDe = (r) => new Date(Date.parse(`${r.ini}:00Z`) + r.min * 60000).toISOString().slice(0, 16)
+const CSV_CAB = 'Estação;Usuário;Telefone;Data/hora (America/Fortaleza);Conector;Status;Origem;Energia;Valor;Modalidade de utilização;ID da tag;Apelido da tag;Frota'
+const linhaCsv = (r) => `${ESTACAO};${NOMES[r.n]};${FONES[r.n]};${br(fimDe(r))};Conector 1;Encerrada;Pix;${v(r.kwh)} kWh;BRL ${v(r.bruto)};;;;`
+const csvDe = (l, extra = []) => Buffer.from(`\uFEFF${[CSV_CAB, ...l.map(linhaCsv), ...extra].join('\r\n')}\r\n`)
+const TARDIA = { n: 0, ini: '2026-12-24T16:00', min: 124, kwh: 12.07, bruto: 21.6 }
+
+const COSERN = (extra = [], total = '2.413,30') => [
+  'Consumo-TUSD kWh 2.290,00 0,64562587 1.478,48 78,17 1.478,48 20,00 295,70 0,48236000',
+  'Consumo-TE kWh 2.290,00 0,39276153 899,42 47,56 899,42 20,00 179,88 0,29344000',
+  'Ilum. Púb. Municipal 266,48', 'Comp.FIC Mês 10/26 231,08-', ...extra,
+  'www.neoenergia.com|Ligue grátis 116', 'COMPANHIA ENERGÉTICA DO RIO GRANDE DO NORTE',
+  'NÚMERO DA UNIDADE CONSUMIDORA', '1.111.222.333-44', 'DATAS DE LEITURAS LEITURA ANTERIOR 05/11/2026 LEITURA ATUAL 08/12/2026 N° DE DIAS 33',
+  'REF:MÊS/ANO', '12/2026 VENCIMENTO', 'TOTAL A PAGAR R$', total, 'CONSUMO FATURADO N°DIAS FAT', 'DEZ26 2290 33', 'NOV26 1778 30',
+  'Pagamento em atraso gera multa 2%(Res.1.000/ANEEL),', 'juros 1% a.m (lei 10.438/02) 99,00']
+const ENEL = ['Companhia Energética do Ceará', 'Residencial TRIFÁSICO 20/10/2026 18/11/2026 29 17/12/2026', '11/2026', '11110000 / 22220000 R$ 5.820,79',
+  'Itens de Fatura Unid. Quant. Preço unit (R$)', 'CIP ILUM PUB PREF MUNICIPAL 181,98 0,00 0,00 0,00% 0,00',
+  '\tEnergia Consumida Faturada TE kWh 6.237 0,27388 1.708,21 36,47 1.708,21 20,00% 341,64 0,21326', '\tEnergia Ativa Fornecida TE kWh 59 0,27407 16,17 0,36 16,17 20,00% 3,23 0,21326',
+  '\tEnergia Atv Inj TE mUC 11/2026 mPT GD2 kWh 59 0,27373- 16,15- 0,34- 16,15- 20,00% 3,23- 0,21326', '\tEnergia Atv Inj TUSD mUC 11/2026 mPT GD2 kWh 59 0,32678- 19,28- 0,51- 0,00 0,00% 0,00 0,31825',
+  '\tEnergia Ativa Fornecida TUSD kWh 59 0,62712 37,00 0,78 37,00 20,00% 7,40 0,48849', '\tEnergia Consumida Faturada TUSD kWh 6.237 0,62736 3.912,86 83,58 3.912,86 20,00% 782,57 0,48849',
+  'Subtotal Faturamento 5.638,81', 'NOV26 6296.00 29 LID']
+
+// ── 1 · números e datas ──────────────────────────────────────────────────
+secao('números e datas')
+ok(arred(1.005) === 1.01 && arred(-1.005) === -1.01 && arred(NaN) === null, 'meio centavo arredonda para cima')
+ok(numeroBr('1.478,48') === 1478.48 && numeroBr('231,08-') === -231.08 && numeroBr('6.237') === 6237 && numeroBr('12a') === null, 'números em português')
+ok(dataHoraFortaleza('31/02/2026 10:00') === null, 'data que não existe é recusada')
+ok(mesLocal(dataHoraFortaleza('31/12/2026 23:30')) === '2026-12', '23:30 de 31/12 é dezembro no horário local')
+
+// ── 2 · conta de luz ─────────────────────────────────────────────────────
+secao('conta de luz')
+const cos = lerFaturaFechamento(COSERN().join('\n'))
+ok(cos.soma_confere && cos.total === 2413.3 && cos.kwh_faturado === 2290 && cos.referencia === '2026-12' && cos.itens.length === 4, 'Cosern: total, kWh do mês (não a média) e referência')
+ok(valorDoKwh(cos).valor_kwh === 1.053843, 'Cosern: valor do kWh 1,0538')
+const enel = lerFaturaFechamento(ENEL.join('\n'))
+ok(enel.soma_confere && enel.total === 5820.79 && enel.kwh_faturado === 6296 && enel.referencia === '2026-11' && enel.avisos.length === 0, 'Enel: total e 6.296 kWh')
+const atraso = lerFaturaFechamento(COSERN(['Multa 11/2026 40,00', 'Juros de Mora 11/2026 5,50', 'Parcelamento 3/10 100,00'], '2.558,80').join('\n'))
+ok(atraso.soma_confere && valorDoKwh(atraso).excluido === 145.5 && valorDoKwh(atraso).valor_kwh === 1.053843, 'multa, juros e parcelamento não mudam o valor do kWh')
+ok(lerFaturaFechamento(COSERN([], '2.500,00').join('\n')).soma_confere === false, 'itens que não somam o total: não confere')
+ok(lerFaturaFechamento('qualquer coisa').total === null, 'conta desconhecida: nada é inventado')
+ok(valorDoKwh({ total: 10, kwh_faturado: 0, itens: [] }) === null, 'sem kWh não há divisão por zero')
+
+// ── 3 · arquivos ─────────────────────────────────────────────────────────
+secao('arquivos do Clube Charger')
+const lido = lerPdfResultados(linhasPdf().join('\n'))
+ok(lido.recargas.length === 26 && lido.totais[0].kwh === 269.244 && lido.recargas[0].estacao === ESTACAO, 'PDF: 26 recargas e totais')
+ok(erroDe(() => lerPdfResultados(linhasPdf(LINHAS, { ...TOTAL, bruto: 482.95 }).join('\n'))) === 'TOTAIS_DIVERGENTES', 'PDF com total diferente das linhas: recusado')
+const quebrado = linhasPdf(); quebrado.splice(quebrado.findIndex((l) => l.startsWith('Gestão')), 1)
+ok(['LEITURA_INCOMPLETA', 'TOTAIS_DIVERGENTES'].includes(erroDe(() => lerPdfResultados(quebrado.join('\n')))), 'PDF com recarga ilegível: recusado')
+const partido = linhasPdf(); partido.splice(partido.indexOf(`#${LINHAS[3].id}`) + 1, 0, '', '-- 7 of 8 --', '', 'Zee Flow Eletropostos', 'Relatório de recargas e resultados', '01/12/2026 a 22/12/2026 · Sessões cobradas · início da recarga', 'Gerado em 23/12/2026 20:06 | America/Fortaleza Página 8', ESTACAO, ...CAB)
+let nomePartido = null; try { nomePartido = lerPdfResultados(partido.join('\n')).recargas[3].cliente_nome } catch (e) { nomePartido = e.codigo }
+ok(nomePartido === NOMES[LINHAS[3].n], 'recarga partida entre duas páginas mantém o nome certo')
+const doCsv = lerCsvRecargas(csvDe(LINHAS, [linhaCsv(TARDIA)]).toString())
+const par = casar(lido.recargas, doCsv)
+ok(par.pares.size === 26 && par.semCsv.length === 0 && par.semPdf.length === 1, 'as 26 casam; a de 24/12 fica separada')
+const igual = [{ sessao_id: 'a', estacao: ESTACAO, cliente_nome: 'X', kwh: 5, bruto: 9, inicio: new Date('2026-12-01T10:00Z') }, { sessao_id: 'b', estacao: ESTACAO, cliente_nome: 'X', kwh: 5, bruto: 9, inicio: new Date('2026-12-01T10:05Z') }]
+const gemeas = casar(igual, igual.map((r) => ({ ...r, fim: new Date(+r.inicio + 36e5) })))
+ok(gemeas.pares.size === 0 && gemeas.semCsv.every((s) => s.ambigua), 'duas recargas idênticas: não casa por palpite')
+ok(primeiroDiaSemRelatorio('2026-12', [{ de: '2026-12-01', ate: '2026-12-22' }]) === '2026-12-23' && primeiroDiaSemRelatorio('2026-12', [{ de: '2026-12-20', ate: '2027-01-03' }, { de: '2026-11-25', ate: '2026-12-22' }]) === null, 'dias sem relatório são percebidos')
+ok(vigenteNoMes([{ desde: '2026-01', aliquota_pct: 6 }, { desde: '2027-01', aliquota_pct: 8 }], '2026-12').aliquota_pct === 6, 'alíquota nova não altera mês antigo')
+
+// ── 4 · ponta a ponta ────────────────────────────────────────────────────
+secao('ponta a ponta')
+const mongo = await MongoMemoryServer.create()
+let servidor
+try {
+  await mongoose.connect(mongo.getUri())
+  await Promise.all(['ChargeLocal', 'ChargeRecarga', 'ChargeImportacao', 'ChargeFatura', 'ChargeFechamento'].map((m) => mongoose.model(m).init()))
+  const [E1, E2] = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()]
+  const pessoa = (nome, perfil, empresa_id) => User.create({ nome, email: `${nome}@check.test`, perfil, empresa_id, ativo: true, senha_hash: 'x'.repeat(60) })
+  const jwt = new JWTService()
+  const tok = (u) => jwt.generateTokenPair({ id: String(u._id), email: u.email, role: u.perfil, empresa_id: String(u.empresa_id) }).accessToken
+  const [adm, dir, vis, outro] = (await Promise.all([pessoa('adm', 'administrador', E1), pessoa('dir', 'diretor', E1), pessoa('vis', 'visualizador', E1), pessoa('outro', 'administrador', E2)])).map(tok)
+  const app = express(); app.use(express.json()); app.use(decodificarUsuario); app.use('/api/charge', protegerBloco('charge'), exigirOrganizacao, rotas)
+  servidor = http.createServer(app); await new Promise((r) => servidor.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${servidor.address().port}/api/charge`
+  const api = async (t, metodo, rota, corpo) => {
+    const form = corpo instanceof FormData
+    const r = await fetch(url + rota, { method: metodo, headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(corpo && !form ? { 'Content-Type': 'application/json' } : {}) }, body: form ? corpo : corpo && JSON.stringify(corpo) })
+    const tipo = r.headers.get('content-type') ?? ''
+    return { s: r.status, d: tipo.includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()) }
+  }
+  const form = (o) => { const f = new FormData(); for (const [k, x] of Object.entries(o)) typeof x === 'string' ? f.append(k, x) : f.append(k, new Blob([x]), k); return f }
+
+  ok((await api(null, 'GET', '/locais')).s === 401, 'sem login: 401')
+  ok((await api(dir, 'GET', '/locais')).s === 403 && (await api(vis, 'GET', '/locais')).s === 403, 'diretor e visualizador: sem acesso por padrão')
+  const LOCAL = { nome: 'Condomínio Teste', endereco: 'Rua Teste, 1', estacao: 'Estacao  teste', distribuidora: 'Cosern', uc: '1.111.222.333-44', vigencias: [{ desde: '2026-01', aliquota_pct: 6, gestao_pct: 3 }] }
+  const l = (await api(adm, 'POST', '/locais', LOCAL)).d
+  ok(!!l._id && (await api(adm, 'POST', '/locais', LOCAL)).s === 409, 'cria o local; a mesma estação duas vezes não')
+  ok((await api(adm, 'POST', '/locais', { ...LOCAL, estacao: 'x', vigencias: [{ desde: '2026-13', aliquota_pct: 6, gestao_pct: 3 }] })).s === 400, 'vigência inválida: recusada')
+  const mesUrl = `/locais/${l._id}/mes/2026-12`
+  ok((await api(outro, 'GET', mesUrl)).s === 404 && (await api(outro, 'GET', '/locais')).d.itens.length === 0, 'outra empresa não enxerga o local')
+
+  const pdf = await pdfDe(linhasPdf()); const csv = csvDe(LINHAS, [linhaCsv(TARDIA)])
+  const previa = await api(adm, 'POST', '/importar', form({ pdf, csv }))
+  if (previa.s !== 200) console.log(previa)
+  ok(previa.s === 200 && previa.d.estacoes[0].novas === 26 && await ChargeRecarga.countDocuments() === 0, 'prévia mostra 26 novas e não grava nada')
+  ok((await api(outro, 'POST', '/importar', form({ pdf, csv, gravar: 'sim' }))).s === 422, 'estação não cadastrada: não grava')
+  const grav = await api(adm, 'POST', '/importar', form({ pdf, csv, gravar: 'sim' }))
+  ok(grav.d.gravado && await ChargeRecarga.countDocuments() === 26, 'gravou 26')
+  const de2 = await api(adm, 'POST', '/importar', form({ pdf, csv, gravar: 'sim' }))
+  ok(de2.d.estacoes[0].ja_existentes === 26 && de2.d.estacoes[0].novas === 0 && await ChargeRecarga.countDocuments() === 26, 'importar de novo não duplica')
+  const crua = await ChargeRecarga.collection.findOne({})
+  ok(crua.contato.startsWith('enc:v1:'), 'telefone cifrado no banco')
+  ok((await api(adm, 'POST', '/importar', form({ pdf: Buffer.from('nada'), csv }))).s === 400, 'arquivo que não é PDF: recusado')
+
+  let m = (await api(adm, 'GET', mesUrl)).d
+  ok(m.fatura === null && m.calculo.restituicao === null && m.estimado, 'sem conta de luz: sem valor inventado')
+  ok(m.so_no_csv.length === 1 && m.pendencias.some((p) => p.codigo === 'SO_NO_CSV'), 'a recarga de 24/12 aparece como pendência')
+  ok(m.recargas[0].contato === FONES[LINHAS.at(-1).n] && m.recargas.every((r) => r.fim), 'contato e término na tela')
+  ok((await api(adm, 'POST', `${mesUrl}/fechar`, { justificativa: 'teste de fechamento' })).d.codigo === 'FECHAMENTO_BLOQUEADO', 'sem conta de luz não fecha')
+
+  const lida = (await api(adm, 'POST', `/locais/${l._id}/fatura/ler`, form({ fatura: await pdfDe(COSERN()) }))).d
+  ok(lida.uc_confere === true && lida.soma_confere && lida.kwh_faturado === 2290, 'lê a conta enviada em PDF')
+  ok((await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, uc: '999999' })).s === 422, 'conta de outra UC: recusada')
+  ok((await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, total: 2000 })).s === 422, 'total que não bate: recusado')
+  await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, referencia: '2026-11' })
+  m = (await api(adm, 'GET', mesUrl)).d
+  ok(m.estimado && m.calculo.restituicao === 283.74 && m.pendencias.some((p) => p.codigo === 'SEM_FATURA' && p.bloqueia), 'com a conta anterior: só estimativa, não fecha')
+  await api(adm, 'PUT', `/locais/${l._id}/fatura`, lida)
+  m = (await api(adm, 'GET', mesUrl)).d
+  const c = m.calculo
+  ok(c.totais.recargas === 26 && c.totais.kwh === 269.244 && c.totais.bruto === 481.95 && c.totais.taxa === 28.61 && c.totais.gestao === 14.46 && c.totais.repasse === 438.88, 'totais: 26 recargas, 269,244 kWh, R$ 481,95')
+  ok(c.restituicao === 283.74 && c.simples === 26.33 && c.resultado === 128.81, 'restituição 283,74 · Simples 26,33 · resultado 128,81')
+
+  // Relatório do cliente: nada de receita.
+  const tc = await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=cliente`)).d)
+  const ti = await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=interno`)).d)
+  ok(tc.includes('283,74') && tc.includes('269,244') && tc.includes(NOMES[2]) && tc.includes('(84) 90000-0001') && tc.includes('PRÉVIA') && tc.includes('01/12/2026 a 22/12/2026'), 'relatório do cliente: recargas, contato, total e restituição')
+  ok(!/481,95|438,88|28,61|14,46|26,33|128,81|Simples|Repasse|Taxa|Gestor|Comissão/i.test(tc), 'relatório do cliente não mostra receita, taxas nem resultado')
+  ok(['481,95', '28,61', '14,46', '438,88', '26,33', '128,81', '283,74'].every((x) => ti.includes(x)), 'relatório interno: todos os custos')
+
+  ok((await api(adm, 'POST', `${mesUrl}/fechar`, {})).d.codigo === 'JUSTIFICATIVA', 'com avisos em aberto exige justificativa')
+  const depois = { hoje: new Date('2027-01-05T12:00:00Z') }
+  const dois = await Promise.allSettled([1, 2].map(() => fecharMes(E1, l._id, '2026-12', { justificativa: 'recorte de 01 a 22/12' }, 'adm', depois)))
+  ok(dois.filter((d) => d.status === 'fulfilled').length === 1 && await ChargeFechamento.countDocuments() === 1, 'dois cliques em Fechar: um fechamento')
+  const f1 = (await ChargeFechamento.findOne().lean())
+  ok(f1.registro.recargas.every((r) => r.contato.startsWith('enc:v1:')), 'telefone cifrado também no fechamento')
+  const antes = await textoDoPdf((await api(adm, 'GET', `/fechamentos/${f1._id}/pdf?tipo=interno`)).d)
+  await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ desde: '2026-01', aliquota_pct: 10, gestao_pct: 3 }] })
+  ok(antes === await textoDoPdf((await api(adm, 'GET', `/fechamentos/${f1._id}/pdf?tipo=interno`)).d) && antes.includes('128,81'), 'mudar a alíquota não altera o mês fechado')
+  ok((await montarMes(E1, l._id, '2026-12', depois)).mudou_depois_de_fechar, 'a tela avisa que os dados mudaram')
+  ok((await api(adm, 'POST', `${mesUrl}/fechar`, { justificativa: 'recorte de teste' })).d.codigo === 'MOTIVO', 'fechar de novo exige motivo')
+  ok((await api(adm, 'POST', `${mesUrl}/fechar`, { justificativa: 'recorte de teste', motivo: 'alíquota corrigida' })).d.revisao === 2 && await ChargeFechamento.countDocuments() === 2, 'revisão 2 criada; a 1 continua')
+  let imutavel = false; try { await ChargeFechamento.updateOne({ _id: f1._id }, { $set: { hash: 'x' } }) } catch { imutavel = true }
+  ok(imutavel, 'fechamento não se edita')
+  ok((await api(outro, 'GET', `/fechamentos/${f1._id}/pdf`)).s === 404 && (await api(outro, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25' })).s === 404, 'outra empresa não abre nem paga o fechamento')
+  ok((await api(adm, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25', referencia: 'Pix' })).s === 200, 'registra o pagamento')
+
+  // Término que chega depois, no CSV seguinte, e complemento à mão.
+  await ChargeRecarga.updateOne({ sessao_id: String(LINHAS[0].id) }, { $set: { fim: null, contato: null } })
+  const alvo = await ChargeRecarga.findOne({ sessao_id: String(LINHAS[0].id) }).lean()
+  ok((await api(adm, 'PUT', `/recargas/${alvo._id}`, { fim: '2026-12-01T10:00' })).s === 400, 'término antes do início: recusado')
+  ok((await api(outro, 'PUT', `/recargas/${alvo._id}`, { contato: 'x' })).s === 404, 'outra empresa não altera a recarga')
+  const resto = LINHAS.slice(1); const totalResto = { kwh: soma(resto, 'kwh'), bruto: soma(resto, 'bruto'), taxa: soma(resto, 'taxa'), repasse: soma(resto, 'repasse'), gestao: soma(resto, 'gestao') }
+  await api(adm, 'POST', '/importar', form({ pdf: await pdfDe(linhasPdf(resto, totalResto)), csv: csvDe(LINHAS), gravar: 'sim' }))
+  const completa = await ChargeRecarga.findOne({ sessao_id: String(LINHAS[0].id) }).lean()
+  ok(completa.fim && completa.contato.startsWith('enc:v1:'), 'término que chega em outro CSV completa a recarga já gravada')
+} finally {
+  if (servidor) await new Promise((r) => servidor.close(r))
+  await mongoose.disconnect(); await mongo.stop()
+}
+console.log(falhas === 0 ? '\nOK — Forte Charge.' : `\n${falhas} falha(s).`)
+process.exit(falhas === 0 ? 0 : 1)

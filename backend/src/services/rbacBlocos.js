@@ -53,6 +53,10 @@ export const CATALOGO_BLOCOS = Object.freeze([
   { chave: 'financeiro',      aba: 'financeiro', rotulo: 'Financeiro',
     niveis: COM_APROVAR, rotuloNivel: { aprovar: 'aprovar (desconto à vista, estorno)' } },
 
+  // Forte Charge (2026-12-25): fora do padrão de todos os perfis, menos o administrador.
+  { chave: 'charge',          aba: 'sistema', rotulo: 'Forte Charge',
+    niveis: ['nenhum', 'visualizar', 'editar', 'administrar'], rotuloNivel: { visualizar: 'ver (inclui receita e contatos)', editar: 'importar e fechar o mês' } },
+
   { chave: 'catalogo',        aba: 'sistema', rotulo: 'Catálogo',
     niveis: ['nenhum', 'visualizar', 'editar', 'administrar'], rotuloNivel: { administrar: 'editar e excluir' } },
   { chave: 'configuracoes',   aba: 'sistema', rotulo: 'Configurações',

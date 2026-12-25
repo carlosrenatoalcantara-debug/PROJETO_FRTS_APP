@@ -10,6 +10,7 @@ const titulos = {
   '/projetos-fv':   'Projetos Fotovoltaicos (legado)',
   '/projetos-fv/novo': 'Novo Projeto FV',
   '/projetos-ev':   'Projetos Elétrico-Veicular',
+  '/forte-charge': 'Forte Charge',
   '/homologacao':   'Homologação',
   '/configuracoes': 'Configurações',
 }
