@@ -5,14 +5,31 @@
  * O token é digitado aqui e fica só na memória. A saída não traz número de série,
  * nome de usina nem de cliente: pode ser colada numa conversa.
  */
-import { createGrowattClient, normalizarToken } from '../src/ei360/growatt/growattClient.js'
+import { createGrowattClient, energiaHoje, normalizarToken } from '../src/ei360/growatt/growattClient.js'
 import { diaLocal, somarDias } from '../src/ei360/deye/deyeConnector.js'
 import { pedir } from './perguntaOculta.mjs'
 
 if (!process.stdin.isTTY) { console.error('Rode num terminal interativo.'); process.exit(2) }
-const TIPOS = { 1: 'inversor', 2: 'armazenamento', 3: 'outros', 4: 'MAX', 5: 'SPH', 6: 'SPA', 7: 'MIN', 8: 'PCS', 9: 'HPS', 10: 'PBD' }
+const TENTATIVAS_LISTA = 10
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 const contar = (l, f) => Object.entries(l.reduce((a, x) => ({ ...a, [f(x)]: (a[f(x)] || 0) + 1 }), {})).map(([k, n]) => `${k}: ${n}`).join(' · ') || '—'
-const pausa = () => new Promise((r) => setTimeout(r, 1500))
+
+/** Forma da resposta sem valores nem séries: { min: [2 x {120 campos}] }. */
+const forma = (x, n = 0) => {
+  if (Array.isArray(x)) return `[${x.length} x ${x.length ? forma(x[0], n + 1) : '—'}]`
+  if (x && typeof x === 'object') {
+    const k = Object.keys(x)
+    if (k.length > 8 || n > 5) return `{${k.length} campos}`
+    return `{ ${k.map((c) => `${/^[a-zA-Z_-]{1,20}$/.test(c) ? c : '<série>'}: ${forma(x[c], n + 1)}`).join(', ')} }`
+  }
+  return x === null ? 'nulo' : typeof x
+}
+/** Acha as leituras em qualquer nível da resposta. */
+const leituras = (x) => {
+  if (Array.isArray(x)) return x.flatMap(leituras)
+  if (!x || typeof x !== 'object') return []
+  return energiaHoje(x) !== null ? [x] : Object.values(x).flatMap(leituras)
+}
 
 try {
   console.log('\nO token que você colar não aparece na tela.\n')
@@ -26,36 +43,42 @@ try {
       console.log(`${nome}: ✗ ${e.name === 'GrowattApiError' ? e.message : 'falha inesperada'}${d ? ` Growatt diz: ${d}` : ''}`)
       if (e.codigo === 'GROWATT_TOKEN') { console.log('\nParei aqui.'); process.exit(1) }
       return null
-    } finally { await pausa() }
+    }
   }
 
   console.log('\n═══ RESULTADO (pode copiar daqui para baixo) ═══')
-  const usinas = await tentar('usinas', () => api.usinas()) || []
-  identificadores.push(...usinas.map((u) => u.name))
-  console.log(`usinas: ${usinas.length}`)
-
-  // Uma consulta por usina, em sequência: mostra se o limite de 5 min é por usina ou pela conta.
-  const eqs = []
-  for (const [k, u] of usinas.slice(0, 20).entries()) {
-    const l = await tentar(`equipamentos da usina ${k + 1}`, () => api.equipamentos(u.plant_id))
-    if (l) eqs.push(...l.map((d) => ({ ...d, plant_id: u.plant_id })))
+  let eqs = []
+  for (let n = 1; n <= TENTATIVAS_LISTA; n++) {
+    eqs = await tentar('lista de equipamentos', () => api.equipamentos()) || []
+    if (eqs.length || n === TENTATIVAS_LISTA) break
+    console.log(`lista vazia (${n} de ${TENTATIVAS_LISTA}). O vínculo pode demorar; tento de novo em 1 minuto…`)
+    await dormir(Number(process.env.EI360_ESPERA_MS) || 60000)
   }
-  identificadores.push(...eqs.flatMap((d) => [d.device_sn, d.datalogger_sn]))
-  console.log(`equipamentos: ${eqs.length} · tipos: ${contar(eqs, (d) => TIPOS[d.type] ?? d.type)}`)
+  identificadores.push(...eqs.flatMap((d) => [d.deviceSn, d.datalogSn]))
+  console.log(`equipamentos: ${eqs.length} · tipos: ${contar(eqs, (d) => d.deviceType)}`)
 
   const ontem = somarDias(diaLocal(new Date(), 'America/Fortaleza'), -1)
-  const geram = eqs.filter((d) => d.device_sn && String(d.type) !== '3')
-  const amostra = [...geram.filter((d) => !d.lost), ...geram.filter((d) => d.lost)].slice(0, 3)
-  for (const [k, d] of amostra.entries()) {
-    console.log(`\n── exemplo ${k + 1}: ${TIPOS[d.type] ?? d.type}`)
-    for (const dia of [ontem, somarDias(ontem, -1)]) {
-      const v = await tentar(`energia de ${dia}`, () => api.energiaDoDia(d.device_sn, dia))
-      if (v !== null) console.log(`energia de ${dia}: ${typeof v === 'object' ? JSON.stringify(Object.keys(v ?? {})) : v} kWh`)
+  for (const [k, tipo] of [...new Set(eqs.map((d) => d.deviceType))].entries()) {
+    const sns = eqs.filter((d) => d.deviceType === tipo).map((d) => d.deviceSn).slice(0, 50)
+    if (k) await dormir(5500)
+    console.log(`\n── tipo ${tipo}, ${sns.length} equipamento(s)`)
+    const u = await tentar('última leitura', () => api.ultimos(sns, tipo))
+    if (u) {
+      const l = leituras(u)
+      console.log(`última leitura: ${forma(u)}`)
+      for (const x of l.slice(0, 5)) console.log(`  ${x.time ?? '—'} · energia do dia ${energiaHoje(x)} kWh · potência ${x.pac ?? '—'} W`)
     }
-  }
-  if (amostra[0]) {
-    const l = await tentar('usina por dia', () => api.energiaDaUsina(amostra[0].plant_id, somarDias(ontem, -2), ontem)) || []
-    console.log(`\nusina do exemplo 1, por dia: ${l.map((x) => `${x.date} = ${x.energy}`).join(' · ') || '—'}`)
+    const h = await tentar(`dia ${ontem}`, () => api.dia(sns, tipo, ontem))
+    if (h) {
+      console.log(`dia ${ontem}: ${forma(h)}`)
+      const porSerie = Map.groupBy(leituras(h), (x) => x.serialNum ?? x.deviceSn ?? x.sn ?? '?')
+      let i = 0
+      for (const [, l] of porSerie) {
+        const v = l.map((x) => Number(energiaHoje(x))).filter(Number.isFinite)
+        const t = l.map((x) => String(x.time ?? '')).sort()
+        console.log(`  equipamento ${++i}: ${l.length} leituras, ${t[0]} a ${t.at(-1)} · energia do dia: maior ${Math.max(...v)} kWh`)
+      }
+    }
   }
   console.log('\nFim.')
 } catch (e) {
