@@ -52,7 +52,7 @@ async function lerContas(empresa_id, { atualizar = false, servicos = SERVICOS, a
   const listas = await Promise.all(servicos.map(async (s) => {
     try {
       return ((await s.equipamentosDaConta(empresa_id, opcoes)) ?? [])
-        .map((e) => ({ provider: s.provider, fabricante: s.nome, serie: normalizarSerie(e.serie), tipo: e.tipo, usina: e.usina }))
+        .map((e) => ({ provider: s.provider, fabricante: s.nome, serie: normalizarSerie(e.serie), tipo: e.tipo, usina: e.usina, usina_id: e.usina_id || null }))
         .filter((e) => e.serie)
     } catch (e) {
       falhas.push({ fabricante: s.nome, erro: e?.seguro === true ? e.message : 'Falha ao consultar a conta.' })

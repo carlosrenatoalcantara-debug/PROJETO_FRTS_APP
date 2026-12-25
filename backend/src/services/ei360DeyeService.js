@@ -52,7 +52,7 @@ async function listar(segredos, { criarCliente = createDeyeClient }) {
   for (const lote of emLotes([...usinas.keys()], USINAS_POR_CHAMADA)) {
     for (const d of await cliente.equipamentosDasUsinas(lote)) {
       if (!TIPOS_GERADORES.has(d.deviceType)) continue
-      itens.push({ serie: d.deviceSn, tipo: d.deviceType === 'INVERTER' ? 'inversor' : 'microinversor', usina: usinas.get(d.stationId) || '' })
+      itens.push({ serie: d.deviceSn, tipo: d.deviceType === 'INVERTER' ? 'inversor' : 'microinversor', usina: usinas.get(d.stationId) || '', usina_id: String(d.stationId ?? '') })
     }
   }
   return itens

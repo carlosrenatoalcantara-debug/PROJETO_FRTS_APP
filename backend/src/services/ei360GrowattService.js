@@ -30,7 +30,7 @@ async function conferir(corpo, { criarCliente = createGrowattClient }) {
 async function listar(segredos, { criarCliente = createGrowattClient }) {
   return (await criarCliente(segredos).equipamentos())
     .filter((d) => TIPOS_GERADORES.has(d.deviceType))
-    .map((d) => ({ serie: d.deviceSn, tipo: 'inversor', usina: '' }))
+    .map((d) => ({ serie: d.deviceSn, tipo: 'inversor', usina: '', usina_id: '' }))
 }
 
 export const servicoGrowatt = criarServicoConexao({

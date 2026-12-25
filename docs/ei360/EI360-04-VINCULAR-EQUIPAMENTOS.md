@@ -8,6 +8,7 @@ Usinas instaladas antes do sistema existem na conta do fabricante, mas não têm
 - As duas rotas exigem `configuracoes` nível `administrar`.
 
 ## Regras
+- A tela mostra uma linha por usina; o cliente escolhido vale para todos os inversores dela.
 - O vínculo é um `AtivoEquipamento` **sem projeto**, com `chave_origem` iniciada por `ei360:`. Só ele dispensa `projeto_id`, e exige `cliente_id`. Não aparece nas telas de obra, que filtram por projeto.
 - Vincular de novo troca o cliente e registra no histórico. Equipamento de projeto mantém o cliente do projeto.
 - Série lida em obra que já estava vinculada: as leituras passam ao equipamento do projeto e o vínculo é apagado.
