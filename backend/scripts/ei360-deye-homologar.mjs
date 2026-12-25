@@ -20,14 +20,24 @@ function perguntar(rotulo, { oculto = false } = {}) {
   })
 }
 
+/** Pergunta sem mostrar o que foi digitado e repete até o formato fazer sentido. */
+async function pedir(rotulo, valido, dica) {
+  for (;;) {
+    const v = await perguntar(`${rotulo} (não aparece na tela): `, { oculto: true })
+    if (valido(v)) { console.log(`   ✓ recebido, ${v.length} caracteres`); return v }
+    console.log(`   ✗ não parece certo: ${dica} Tente de novo.`)
+  }
+}
+
 try {
+  console.log('\nNada do que você colar aparece na tela. Cole só quando a pergunta surgir.\n')
   const cred = {
     regiao: (await perguntar(`Região da conta (${DEYE_REGIOES.join('/')}) [us]: `)) || 'us',
-    app_id: await perguntar('AppId: '),
-    app_secret: await perguntar('AppSecret (não aparece): ', { oculto: true }),
-    email: await perguntar('E-mail da conta DeyeCloud: '),
+    app_id: await pedir('1/4 AppId', (v) => /^\d{8,24}$/.test(v), 'o AppId tem só números.'),
+    app_secret: await pedir('2/4 AppSecret', (v) => /^[A-Za-z0-9]{24,}$/.test(v) && /[A-Za-z]/.test(v), 'o AppSecret é longo, só letras e números.'),
+    email: await pedir('3/4 E-mail da conta DeyeCloud', (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'digite o e-mail completo.'),
   }
-  cred.password_sha256 = createHash('sha256').update(await perguntar('Senha (não aparece): ', { oculto: true }), 'utf8').digest('hex')
+  cred.password_sha256 = createHash('sha256').update(await pedir('4/4 Senha da conta DeyeCloud', (v) => v.length > 0 && !/^[a-f0-9]{32}$/.test(v), 'está vazia ou é o AppSecret.'), 'utf8').digest('hex')
 
   let api = createDeyeClient(cred)
   const empresas = await api.empresas()
