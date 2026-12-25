@@ -92,8 +92,9 @@ router.post('/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) =
 })
 
 /** Placas dos projetos cujo cadastro sumiu, com a sugestão do catálogo (só leitura). */
-router.get('/orfaos', async (_req, res) => {
-  try { res.json({ ok: true, orfaos: await listarOrfaos() }) } catch (err) { falha(res, err) }
+router.get('/orfaos', async (req, res) => {
+  const tipo = req.query?.tipo === 'inversor' ? 'inversor' : 'modulo'
+  try { res.json({ ok: true, orfaos: await listarOrfaos({ tipo }) }) } catch (err) { falha(res, err) }
 })
 
 /** Religa a placa órfã ao cadastro escolhido. Sem `confirmar: true` só conta. */

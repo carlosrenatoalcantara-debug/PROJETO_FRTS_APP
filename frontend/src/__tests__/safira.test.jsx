@@ -330,4 +330,13 @@ describe('Safira — cor da linha', () => {
     const corpos = global.fetch.mock.calls.filter(([u]) => u === '/api/safira/religar').map(([, o]) => JSON.parse(o.body))
     expect(corpos).toEqual([{ de: 'x1', para: 'j' }, { de: 'x1', para: 'j', confirmar: true }])
   })
+
+  it('inversores órfãos: pede a lista de inversores e mostra a potência em kW', async () => {
+    const ORF = [{ id: 'i1', marca: 'Deye', modelo: 'SUN-8K-G03', projetos: 6, nivel: 'mesmo_modelo', sugestao: { _id: 'd8', fabricante: 'Deye', modelo: 'SUN-8K-G03', potencia_wp: null, potencia_kw: 8, utilizavel: true } }]
+    global.fetch = vi.fn((url) => (url === '/api/safira/orfaos?tipo=inversor' ? resp({ ok: true, orfaos: ORF }) : resp({ ok: false }, 500)))
+    render(<PlacasOrfas tipo="inversor" />)
+    expect(screen.getByRole('heading', { name: 'Inversores sem cadastro nos projetos' })).toBeTruthy()
+    fireEvent.click(screen.getByText('Ver a lista'))
+    expect(await screen.findByText(/SUN-8K-G03 \(8 kW\)/)).toBeTruthy()
+  })
 })

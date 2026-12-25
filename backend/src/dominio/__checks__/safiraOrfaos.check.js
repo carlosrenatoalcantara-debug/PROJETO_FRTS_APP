@@ -8,7 +8,7 @@
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { sugestaoParaOrfao } from '../safira/orfaos.js'
+import { sugestaoParaOrfao, sugestaoParaInversorOrfao, chaveDoInversor } from '../safira/orfaos.js'
 import { Equipamento } from '../../models/Equipamento.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { listarOrfaos, religar } from '../../services/safiraUnificar.js'
@@ -32,6 +32,17 @@ s = sugestaoParaOrfao({ marca: 'SIRIUS', modelo: 'SIRIUS-HD144P-545' }, cat)
 ok(s.equipamento === null && s.candidatos === 2, 'dois cadastros iguais no catálogo → operador escolhe')
 s = sugestaoParaOrfao({ marca: 'JINKO', modelo: 'JKM460M-60HL4-V', potencia_w: 470 }, cat)
 ok(s.equipamento === null, 'potência diferente → nenhum')
+
+console.log('sugestaoParaInversorOrfao (puro)')
+const ci = [{ _id: 'd8', modelo: 'SUN-8K-G03' }, { _id: 'd8g', modelo: 'SUN-8K-G' }, { _id: 'k1', modelo: 'SPI20K-B X2' }, { _id: 'r1', modelo: 'ABC-100K' }, { _id: 'r2', modelo: 'ABC100K' }]
+ok(chaveDoInversor('SUN 8K-g03') === chaveDoInversor('SUN-8K-G03'), 'chave ignora espaço, hífen e caixa')
+ok(sugestaoParaInversorOrfao({ modelo: 'sun 8k g03' }, ci).equipamento?._id === 'd8', 'mesmo código com grafia diferente casa')
+ok(sugestaoParaInversorOrfao({ modelo: 'SUN-8K-G03' }, ci).nivel === 'mesmo_modelo', 'idêntico = mesmo_modelo')
+ok(sugestaoParaInversorOrfao({ modelo: 'SUN-8K-G' }, ci).equipamento?._id === 'd8g', 'G e G03 não se confundem (família muda por letra)')
+ok(sugestaoParaInversorOrfao({ modelo: 'SUN-8K-G @220' }, ci).nivel === 'provavel', 'sufixo @220 casa, mas pede conferência')
+ok(sugestaoParaInversorOrfao({ modelo: 'TECH SPI20K-B X2' }, ci).equipamento?._id === 'k1', '"TECH" não conta')
+ok(sugestaoParaInversorOrfao({ modelo: 'SUN-10K-G' }, ci).equipamento === null, 'parecido não serve')
+ok(sugestaoParaInversorOrfao({ modelo: 'abc 100k' }, ci).candidatos === 2, 'dois iguais no catálogo: nenhum (unificar antes)')
 
 console.log('listarOrfaos / religar (Mongo em memória)')
 const srv = await MongoMemoryServer.create()
@@ -58,5 +69,21 @@ try {
   ok(b.arranjos[0].paineis[0].equipamento_id === String(j) && b.arranjos[0].paineis[0].id === String(j), 'texto continua texto')
   ok((await mongoose.connection.collection('safira_religacoes').countDocuments({ de_id: String(sumiu), feita_por: 'teste' })) === 1, 'registro da religação gravado')
   ok((await listarOrfaos()).length === 0, 'nada mais órfão')
+  // Inversor: equipamentos.inversor (SolarMarket, objeto) e micros do arranjo.
+  const [d8] = await Equipamento.collection.insertMany([{ tipo: 'inversor', fabricante: 'Deye', modelo: 'SUN-8K-G03', especificacoes: { potencia_kw: 8 }, ativo: true }]).then((x) => Object.values(x.insertedIds))
+  const sumiuInv = new mongoose.Types.ObjectId(); const sumiuMicro = new mongoose.Types.ObjectId()
+  const p3 = new mongoose.Types.ObjectId()
+  await ProjetoFV.collection.insertMany([
+    { _id: p3, nome: 'Projeto C', equipamentos: { inversor: { equipamento_id: sumiuInv, fabricante: 'Deye', modelo: 'SUN-8K-G03', quantidade: 1 } } },
+    { nome: 'Projeto D', arranjos: [{ configuracao_eletrica: { micros: [{ equipamento_id: String(sumiuMicro), modelo: 'MICRO-QQ', quantidade: 3 }] } }] },
+  ])
+  const li = await listarOrfaos({ tipo: 'inversor' })
+  ok(li.length === 2, 'inversor do SolarMarket e micro do arranjo entram na lista de inversores')
+  ok(li.find((o) => o.id === String(sumiuInv))?.sugestao?._id === String(d8), 'sugere o Deye do catálogo')
+  ok(li.find((o) => o.id === String(sumiuMicro))?.sugestao === null, 'micro sem cadastro fica sem sugestão')
+  ok((await listarOrfaos()).length === 0, 'a lista de placas não mistura inversor')
+  r = await religar({ deId: String(sumiuInv), paraId: String(d8), simular: false, por: 'teste' })
+  const c = await ProjetoFV.collection.findOne({ _id: p3 })
+  ok(r.trocados === 1 && c.equipamentos.inversor.equipamento_id.equals(d8) && c.equipamentos.inversor.quantidade === 1, 'religar troca o inversor do SolarMarket e mantém a quantidade')
 } finally { await mongoose.disconnect(); await srv.stop() }
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo ok'); process.exit(falhas ? 1 : 0)

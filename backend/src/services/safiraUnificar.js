@@ -15,7 +15,7 @@ import { planoUnificacao, reapontarIds } from '../dominio/safira/integridade.js'
 import { revisoesDistintas } from '@fortesolar/fv-shared/inversores'
 import { relacaoEntre } from '../dominio/equipamento/identidade.js'
 import { ErroSafira } from './safiraService.js'
-import { sugestaoParaOrfao } from '../dominio/safira/orfaos.js'
+import { sugestaoParaOrfao, sugestaoParaInversorOrfao } from '../dominio/safira/orfaos.js'
 
 const Unificacao = mongoose.models.SafiraUnificacao || mongoose.model('SafiraUnificacao', new mongoose.Schema({
   manter_id: mongoose.Schema.Types.ObjectId,
@@ -135,15 +135,20 @@ const Religacao = mongoose.models.SafiraReligacao || mongoose.model('SafiraRelig
  * Placas de projeto que apontam para um cadastro que não existe mais, agrupadas
  * pelo id que sumiu, com a sugestão do catálogo. Só leitura.
  */
-export async function listarOrfaos() {
+export async function listarOrfaos({ tipo = 'modulo' } = {}) {
+  const inversor = tipo === 'inversor'
   const M = await modelo('ProjetoFV')
-  const projetos = await M.collection.find({ excluido: { $ne: true } },
-    { projection: { nome: 1, 'equipamentos.paineis': 1, 'arranjos.paineis': 1 } }).toArray()
-  const catalogo = await Equipamento.find({ tipo: 'modulo', ativo: { $ne: false } }).select('fabricante modelo especificacoes.potencia_wp utilizavel_em_projeto').lean()
+  const projetos = await M.collection.find({ excluido: { $ne: true } }, { projection: inversor
+    ? { nome: 1, 'equipamentos.inversor': 1, 'arranjos.inversores': 1, 'arranjos.configuracao_eletrica.micros': 1 }
+    : { nome: 1, 'equipamentos.paineis': 1, 'arranjos.paineis': 1 } }).toArray()
+  const catalogo = await Equipamento.find({ tipo: inversor ? 'inversor' : 'modulo', ativo: { $ne: false } })
+    .select('fabricante modelo especificacoes.potencia_wp especificacoes.potencia_kw utilizavel_em_projeto').lean()
   const existe = new Set((await Equipamento.find({}).select('_id').lean()).map((e) => String(e._id)))
   const grupos = new Map()
   for (const p of projetos) {
-    const itens = [...(p.equipamentos?.paineis ?? []), ...(p.arranjos ?? []).flatMap((a) => a?.paineis ?? [])]
+    const itens = inversor
+      ? [p.equipamentos?.inversor, ...(p.arranjos ?? []).flatMap((a) => [...(a?.inversores ?? []), ...(a?.configuracao_eletrica?.micros ?? [])])].filter(Boolean)
+      : [...(p.equipamentos?.paineis ?? []), ...(p.arranjos ?? []).flatMap((a) => a?.paineis ?? [])]
     for (const it of itens) {
       const id = it?.equipamento_id ? String(it.equipamento_id) : null
       if (!id || existe.has(id)) continue
@@ -153,11 +158,11 @@ export async function listarOrfaos() {
     }
   }
   return [...grupos.values()].map((g) => {
-    const s = sugestaoParaOrfao(g, catalogo)
+    const s = inversor ? sugestaoParaInversorOrfao(g, catalogo) : sugestaoParaOrfao(g, catalogo)
     return {
       id: g.id, marca: g.marca, modelo: g.modelo, potencia_w: g.potencia_w, projetos: g.projetos.size,
       sugestao: s.equipamento ? { _id: String(s.equipamento._id), fabricante: s.equipamento.fabricante, modelo: s.equipamento.modelo,
-        potencia_wp: s.equipamento.especificacoes?.potencia_wp ?? null, utilizavel: !!s.equipamento.utilizavel_em_projeto } : null,
+        potencia_wp: s.equipamento.especificacoes?.potencia_wp ?? null, potencia_kw: s.equipamento.especificacoes?.potencia_kw ?? null, utilizavel: !!s.equipamento.utilizavel_em_projeto } : null,
       nivel: s.nivel, candidatos: s.candidatos ?? null,
     }
   }).sort((a, b) => b.projetos - a.projetos)

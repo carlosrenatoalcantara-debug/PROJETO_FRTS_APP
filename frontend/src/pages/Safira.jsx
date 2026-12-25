@@ -342,14 +342,21 @@ function Duplicatas() {
   )
 }
 
-/** Placas de projeto cujo cadastro sumiu: religar ao cadastro do catálogo, com a sua confirmação. */
-export function PlacasOrfas() {
+const TEXTO_ORFAOS = {
+  modulo: { titulo: 'Placas sem cadastro nos projetos', coisa: 'placa', dialogo: 'Religar placa ao catálogo' },
+  inversor: { titulo: 'Inversores sem cadastro nos projetos', coisa: 'inversor (ou micro)', dialogo: 'Religar inversor ao catálogo' },
+}
+const potenciaSugerida = (s) => (s.potencia_wp ? `${s.potencia_wp} W` : s.potencia_kw ? `${s.potencia_kw} kW` : '?')
+
+/** Placa ou inversor de projeto cujo cadastro sumiu: religar ao cadastro do catálogo, com a sua confirmação. */
+export function PlacasOrfas({ tipo = 'modulo' }) {
+  const t = TEXTO_ORFAOS[tipo] ?? TEXTO_ORFAOS.modulo
   const [lista, setLista] = useState(null)
   const [aviso, setAviso] = useState(null)
   const [aberto, setAberto] = useState(false)
   const carregar = useCallback(async () => {
-    try { setLista((await chamar('/api/safira/orfaos')).orfaos ?? []) } catch (e) { setAviso(e.message) }
-  }, [])
+    try { setLista((await chamar(tipo === 'inversor' ? '/api/safira/orfaos?tipo=inversor' : '/api/safira/orfaos')).orfaos ?? []) } catch (e) { setAviso(e.message) }
+  }, [tipo])
   useEffect(() => { if (aberto && lista === null) carregar() }, [aberto, lista, carregar])
   async function religar(o) {
     setAviso(null)
@@ -359,7 +366,7 @@ export function PlacasOrfas() {
       const n = sim.referencias?.ProjetoFV ?? 0
       const texto = [`No projeto: ${o.marca ?? ''} ${o.modelo ?? ''}`.trim(), `Passa a usar: ${sim.para.fabricante} ${sim.para.modelo}`,
         `${n} projeto(s) trocam só a referência; quantidade e o resto do projeto não mudam.`].join('\n\n')
-      if (!(await confirmarNaPagina(texto, { titulo: 'Religar placa ao catálogo', botao: 'Religar' }))) return
+      if (!(await confirmarNaPagina(texto, { titulo: t.dialogo, botao: 'Religar' }))) return
       const feito = await chamar('/api/safira/religar', { method: 'POST', body: JSON.stringify({ de: o.id, para, confirmar: true }) })
       setAviso(`${o.modelo} religado a ${feito.para.modelo} em ${feito.trocados} projeto(s).`)
       setLista((l) => l.filter((x) => x.id !== o.id))
@@ -368,11 +375,11 @@ export function PlacasOrfas() {
   const comSugestao = (lista ?? []).filter((o) => o.sugestao)
   const semSugestao = (lista ?? []).filter((o) => !o.sugestao)
   return (
-    <section aria-label="Placas sem cadastro nos projetos" className="space-y-2">
-      <h2 className="font-semibold text-slate-800">Placas sem cadastro nos projetos</h2>
+    <section aria-label={t.titulo} className="space-y-2">
+      <h2 className="font-semibold text-slate-800">{t.titulo}</h2>
       <p className="text-sm text-slate-600">
-        Projetos (quase todos do SolarMarket) cuja placa aponta para um cadastro que não existe mais: a engenharia não acha
-        os dados dela. "Religar" troca só a referência para o cadastro do catálogo.
+        Projetos (quase todos do SolarMarket) cujo {t.coisa} aponta para um cadastro que não existe mais: a engenharia não acha
+        os dados. "Religar" troca só a referência para o cadastro do catálogo.
       </p>
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setAberto((v) => !v)}>{aberto ? 'Esconder' : 'Ver a lista'}</button>
       {aviso && <p className="text-sm text-slate-700" role="status">{aviso}</p>}
@@ -385,7 +392,7 @@ export function PlacasOrfas() {
                 <span>
                   <span className="text-slate-500">{o.marca} </span><span className="font-medium text-slate-900">{o.modelo}</span>
                   <span className="text-xs text-slate-500"> · {o.projetos} projeto(s)</span>
-                  <span className="block text-xs text-slate-700">→ {o.sugestao.fabricante} {o.sugestao.modelo} ({o.sugestao.potencia_wp ?? '?'} W)
+                  <span className="block text-xs text-slate-700">→ {o.sugestao.fabricante} {o.sugestao.modelo} ({potenciaSugerida(o.sugestao)})
                     {o.nivel === 'provavel' && <span className="text-amber-800"> · confira: o nome não é igual</span>}
                     {!o.sugestao.utilizavel && <span className="text-amber-800"> · cadastro ainda incompleto</span>}</span>
                 </span>
@@ -533,6 +540,7 @@ export default function Safira() {
       {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
 
       <PlacasOrfas />
+      <PlacasOrfas tipo="inversor" />
 
       <Duplicatas />
     </div>

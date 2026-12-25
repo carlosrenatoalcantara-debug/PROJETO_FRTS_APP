@@ -43,3 +43,32 @@ export function sugestaoParaOrfao(item, catalogo = []) {
   if (parecidos.length === 1) return { equipamento: parecidos[0], nivel: 'provavel' }
   return { equipamento: null, nivel: null, ...(parecidos.length ? { candidatos: parecidos.length } : {}) }
 }
+
+/**
+ * Inversor (e micro) de projeto cujo cadastro sumiu (levantamento de 25/12/2026:
+ * 119 modelos em 240 projetos, quase todos do SolarMarket, no campo
+ * `equipamentos.inversor`).
+ *
+ * "SUN-8K-G03", "SUN 8K G03" e "sun-8k-g03" são o mesmo código. "TECH" (Kehua
+ * TECH) e espaços/hífens não contam. O sufixo "@220" do SolarMarket (tensão
+ * escolhida no projeto) sai da comparação, mas a sugestão vira "provável":
+ * o operador confere a tensão antes de religar.
+ */
+export const chaveDoInversor = (m) => String(m ?? '').toUpperCase()
+  .replace(/@\s*\d+.*$/, '').replace(/\bTECH\b/g, '').replace(/[\s\-_/().]/g, '')
+
+/**
+ * @param {{modelo?}} item  o inversor como está no projeto
+ * @param {Array} catalogo  inversores do catálogo ({ _id, fabricante, modelo })
+ * @returns {{ equipamento: object, nivel: 'mesmo_modelo'|'provavel' } | { equipamento: null, nivel: null, candidatos?: number }}
+ *   Só o código idêntico serve; parecido não (inversores da mesma família mudam
+ *   de potência e de fase por uma letra). Mais de um igual → o operador unifica antes.
+ */
+export function sugestaoParaInversorOrfao(item, catalogo = []) {
+  const k = chaveDoInversor(item?.modelo)
+  if (k.length < 4) return { equipamento: null, nivel: null }
+  const iguais = catalogo.filter((e) => chaveDoInversor(e.modelo) === k)
+  if (iguais.length > 1) return { equipamento: null, nivel: null, candidatos: iguais.length }
+  if (!iguais.length) return { equipamento: null, nivel: null }
+  return { equipamento: iguais[0], nivel: /@/.test(String(item?.modelo ?? '')) ? 'provavel' : 'mesmo_modelo' }
+}
