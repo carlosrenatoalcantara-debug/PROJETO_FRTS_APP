@@ -22,7 +22,9 @@
     "sm:import:apply": "node scripts/importar-solarmarket.mjs --apply",
     "sm:import:verbose": "node scripts/importar-solarmarket.mjs --verbose",
     "test:ei360:foundation": "node --test tests/ei360/foundation.test.mjs",
-    "test:ei360:integration": "node --test tests/ei360/integration.test.mjs"
+    "test:ei360:integration": "node --test tests/ei360/integration.test.mjs",
+    "test:ei360:deye": "node --test tests/ei360/deye.test.mjs",
+    "ei360:deye:homologar": "node scripts/ei360-deye-homologar.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.0",
