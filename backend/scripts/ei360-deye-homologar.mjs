@@ -42,7 +42,11 @@ try {
   if (empresas.length > 1) {
     console.log('\nEmpresas ligadas à conta:')
     empresas.forEach((e, k) => console.log(`  ${k + 1}. ${e.companyName}`))
-    while (!escolhida) escolhida = empresas[Number(await perguntar(`Digite só o número da lista, de 1 a ${empresas.length}: `)) - 1]
+    while (!escolhida) {
+      const n = await perguntar(`Digite só o número da lista, de 1 a ${empresas.length}: `)
+      if (n === null) { console.log('\nCancelado.'); process.exit(1) }
+      escolhida = empresas[Number(n) - 1]
+    }
   }
   if (escolhida) {
     console.log(`\nEmpresa: ${escolhida.companyName}`)
