@@ -17,8 +17,10 @@ const TAMANHO_PAGINA = 200
 const MAX_PAGINAS = 100
 
 export class DeyeApiError extends Error {
-  constructor(codigo, mensagem) {
+  /** `detalhe` é texto do fornecedor: não vai para a mensagem nem deve ir para log. */
+  constructor(codigo, mensagem, detalhe = '') {
     super(mensagem)
+    this.detalhe = detalhe
     this.name = 'DeyeApiError'
     this.codigo = codigo
   }
@@ -75,7 +77,7 @@ export function createDeyeClient(credenciais, {
         try { json = await resp.json() } catch { throw new DeyeApiError('DEYE_RESPOSTA', `Deye devolveu resposta ilegível em ${caminho}.`) }
         if (json?.success !== true) {
           const codigo = /^\d{1,12}$/.test(texto(json?.code)) ? texto(json.code) : 'sem código'
-          throw new DeyeApiError('DEYE_RECUSOU', `Deye recusou ${caminho} (código ${codigo}).`)
+          throw new DeyeApiError('DEYE_RECUSOU', `Deye recusou ${caminho} (código ${codigo}).`, texto(json?.msg).slice(0, 160))
         }
         return json
       }
@@ -98,10 +100,10 @@ export function createDeyeClient(credenciais, {
     return post(caminho, corpo)
   }
 
-  async function paginar(caminho, campo) {
+  async function paginar(caminho, campo, extra = {}) {
     const itens = []
     for (let page = 1; page <= MAX_PAGINAS; page++) {
-      const r = await chamar(caminho, { page, size: TAMANHO_PAGINA })
+      const r = await chamar(caminho, { ...extra, page, size: TAMANHO_PAGINA })
       const lote = Array.isArray(r[campo]) ? r[campo] : []
       itens.push(...lote)
       if (lote.length < TAMANHO_PAGINA) return itens
@@ -113,6 +115,8 @@ export function createDeyeClient(credenciais, {
     empresas: async () => (await chamar('/account/info')).orgInfoList || [],
     usinas: () => paginar('/station/list', 'stationList'),
     equipamentos: () => paginar('/device/list', 'deviceList'),
+    /** Até 10 usinas por chamada, com paginação: alternativa a /device/list. */
+    equipamentosDasUsinas: (stationIds) => paginar('/station/device', 'deviceListItems', { stationIds }),
     pontos: (deviceSn, deviceType) => chamar('/device/measurePoints', { deviceSn, deviceType }),
     atuais: async (deviceSn, deviceType) => (await chamar('/device/latest', { deviceList: [deviceSn], deviceType })).deviceDataList || [],
     /** Estatística diária; startAt/endAt em yyyy-MM-dd, até 31 dias por chamada. */
