@@ -21,7 +21,7 @@ import { normalizarArranjos } from './arranjosService.js'
 // tipo do ativo → código de 3 letras do QR
 const TIPO3 = {
   modulo: 'MOD', inversor: 'INV', microinversor: 'MICRO',
-  otimizador: 'OTIM', bess: 'BESS', carregador: 'CARR',
+  otimizador: 'OTIM', bess: 'BESS', carregador: 'CARR', medidor: 'MED',
 }
 
 /** Mapeia o `tipo` de um inversor do arranjo para o `tipo` do ativo. */
