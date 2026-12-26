@@ -1,25 +1,11 @@
-import { useState } from 'react'
-import { Copy, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
+import Copiar from './Copiar'
 import { mesBr } from './formato'
 
 const SITES = [
   { serve: /enel/i, nome: 'Enel', url: 'https://www.eneldistribuicao.com.br/ce/AcessoRapidosegundavia.aspx' },
   { serve: /cosern|neoenergia/i, nome: 'Cosern', url: 'https://agenciavirtual.neoenergia.com/' },
 ]
-
-function Copiar({ rotulo, valor }) {
-  const [feito, setFeito] = useState('')
-  async function copiar() { try { await navigator.clipboard.writeText(valor); setFeito('Copiado') } catch { setFeito('Selecione e copie') } }
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-slate-500">{rotulo}</p>
-      <button type="button" onClick={copiar} aria-label={`Copiar ${rotulo}`} className="flex max-w-full items-center gap-2 text-sm font-medium text-slate-900 hover:text-primary-700">
-        <span className="truncate tabular-nums">{valor}</span><Copy size={14} className="shrink-0" aria-hidden />
-      </button>
-      <p role="status" className="text-xs text-emerald-700">{feito}</p>
-    </div>
-  )
-}
 
 /** Abre o site da concessionária com os dados à mão. Login e verificação ficam com a pessoa. */
 export default function BuscarConta({ local, mes }) {

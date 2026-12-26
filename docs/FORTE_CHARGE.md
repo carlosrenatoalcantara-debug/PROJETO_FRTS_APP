@@ -21,6 +21,8 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 2. **Conta de luz** (Cosern ou Enel): os itens são lidos do PDF e a pessoa confirma. A soma precisa bater com o total e a unidade consumidora com a do local. O arquivo não é guardado.
 3. **Fechar**: grava uma fotografia imutável. Correção gera nova revisão com motivo. Avisos em aberto exigem justificativa.
 
+O local guarda para onde vai a restituição (Pix ou conta bancária, JSON cifrado). Aparece no fechamento para copiar; não entra nos relatórios. O sistema não faz a transferência.
+
 O relatório do condomínio não mostra receita, taxas, imposto nem resultado. Telefones são gravados cifrados.
 
 ## Acesso do síndico

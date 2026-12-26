@@ -25,9 +25,22 @@ export async function textoDoPdf(buffer) {
   try { return (await parser.getText()).text ?? '' } catch { throw new ErroArquivo('Não consegui abrir o PDF.') } finally { await parser.destroy().catch(() => {}) }
 }
 
+/** Pix e/ou conta bancária do condomínio. Tudo vazio → null. */
+function dadosDeRecebimento(r) {
+  const t = (k) => (typeof r?.[k] === 'string' || typeof r?.[k] === 'number' ? String(r[k]).trim().slice(0, 120) : '')
+  const d = Object.fromEntries(['favorecido', 'documento', 'pix', 'banco', 'agencia', 'conta'].map((k) => [k, t(k)]))
+  if (!Object.values(d).some(Boolean)) return null
+  const conta = [d.banco, d.agencia, d.conta].filter(Boolean).length
+  if (conta > 0 && conta < 3) throw new ErroCharge(400, 'CONTA_INCOMPLETA', 'Informe banco, agência e conta.')
+  if (!d.pix && !conta) throw new ErroCharge(400, 'SEM_DESTINO', 'Informe a chave Pix ou a conta bancária.')
+  if (!d.favorecido) throw new ErroCharge(400, 'SEM_FAVORECIDO', 'Informe o nome do favorecido.')
+  if (d.documento && !(d.documento = documentoValido(d.documento))) throw new ErroCharge(400, 'DOCUMENTO_INVALIDO', 'CPF ou CNPJ do favorecido inválido.')
+  return d
+}
+
 // ── Locais ──────────────────────────────────────────────────────────────────
 function dadosDoLocal(corpo) {
-  const { nome, endereco, estacao, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente } = corpo ?? {}
+  const { nome, endereco, estacao, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente, recebimento } = corpo ?? {}
   for (const [rotulo, v] of [['nome', nome], ['estação', estacao], ['unidade consumidora', uc]]) {
     if (typeof v !== 'string' || !v.trim()) throw new ErroCharge(400, 'CAMPO_OBRIGATORIO', `Informe: ${rotulo}.`)
   }
@@ -42,11 +55,17 @@ function dadosDoLocal(corpo) {
   })
   if (new Set(vig.map((v) => v.desde)).size !== vig.length) throw new ErroCharge(400, 'VIGENCIA_REPETIDA', 'Há duas vigências no mesmo mês.')
   return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), estacao: estacao.trim(), estacao_chave: chaveEstacao(estacao),
-    distribuidora: String(distribuidora ?? '').trim(), uc: uc.trim(), codigo_cliente: String(codigo_cliente ?? '').trim(), titular_documento: cifrar(documento), vigencias: vig.sort((a, b) => a.desde.localeCompare(b.desde)), ativo: ativo !== false }
+    distribuidora: String(distribuidora ?? '').trim(), uc: uc.trim(), vigencias: vig.sort((a, b) => a.desde.localeCompare(b.desde)), ativo: ativo !== false,
+    // Campo que não veio no pedido fica como está.
+    ...(codigo_cliente === undefined ? {} : { codigo_cliente: String(codigo_cliente ?? '').trim() }),
+    ...(titular_documento === undefined ? {} : { titular_documento: cifrar(documento) }),
+    ...(recebimento === undefined ? {} : { recebimento: guardarRecebimento(dadosDeRecebimento(recebimento)) }) }
 }
+const guardarRecebimento = (d) => (d ? cifrar(JSON.stringify(d)) : null)
+function lerRecebimento(v) { try { return JSON.parse(decifrar(v ?? null)) } catch { return null } }
 const estacaoRepetida = (e) => { if (e?.code === 11000) throw new ErroCharge(409, 'ESTACAO_REPETIDA', 'Já existe um local com esta estação.'); throw e }
 
-const mostrarLocal = (l) => ({ ...l, titular_documento: decifrar(l.titular_documento ?? null) })
+const mostrarLocal = (l) => ({ ...l, titular_documento: decifrar(l.titular_documento ?? null), recebimento: lerRecebimento(l.recebimento) })
 export const listarLocais = async (empresa) => (await ChargeLocal.find({ empresa_id: empresa }).sort({ nome: 1 }).lean()).map(mostrarLocal)
 export const criarLocal = async (empresa, corpo) => mostrarLocal((await ChargeLocal.create({ ...dadosDoLocal(corpo), empresa_id: empresa }).catch(estacaoRepetida)).toObject())
 export async function atualizarLocal(empresa, id, corpo) {

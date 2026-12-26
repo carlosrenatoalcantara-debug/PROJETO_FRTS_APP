@@ -244,6 +244,13 @@ try {
   ok((await mandar(adm3, [['c.pdf', await pdfDe(COSERN([], '2.500,00'))]])).d.itens[0].situacao === 'conferir', 'soma que não bate: não grava')
   const outras = LINHAS.map((r, i) => (i ? r : { ...r, taxa: r.taxa + 0.03 }))
   ok((await mandar(adm3, [['r.csv', csv], ['r.pdf', await pdfDe(linhasPdf(outras))]])).d.itens[0].situacao === 'conferir', 'recarga já gravada com outro valor: não altera sozinha')
+  const REC = { favorecido: 'Condomínio Teste', documento: '11.222.333/0001-81', pix: 'pix@condominio.test', banco: '', agencia: '', conta: '' }
+  const comRec = async (recebimento) => (await api(adm3, 'PUT', `/locais/${le._id}`, { ...LE, recebimento })).d
+  ok((await comRec(REC)).recebimento.pix === 'pix@condominio.test' && /^enc:v1:/.test((await ChargeLocal.collection.findOne({ nome: 'Entrada' })).recebimento), 'dados de recebimento: legíveis na tela e cifrados no banco')
+  ok((await comRec({ ...REC, banco: '001' })).codigo === 'CONTA_INCOMPLETA' && (await comRec({ ...REC, pix: '' })).codigo === 'SEM_DESTINO' && (await comRec({ ...REC, favorecido: '' })).codigo === 'SEM_FAVORECIDO', 'conta incompleta, sem destino ou sem favorecido: recusada')
+  ok((await comRec(undefined)).recebimento?.pix === 'pix@condominio.test' && (await comRec({})).recebimento === null, 'pedido sem o campo não apaga; campo vazio limpa')
+  await comRec(REC)
+  ok(!(await textoDoPdf((await api(adm3, 'GET', `/locais/${le._id}/mes/2026-12/previa?tipo=cliente`)).d)).includes('pix@') && (await api(dir, 'GET', '/locais')).s === 403, 'dados de recebimento fora do relatório e de quem não tem acesso')
   const lEnel = (await api(adm3, 'POST', '/locais', { ...LOCAL, nome: 'Enel', estacao: 'Enel', distribuidora: 'Enel', uc: '11110000' })).d
   const contaEnel = await pdfDe([...ENEL, 'CNPJ: 07.047.251/0001-70 - CGF: 1', 'CPF/CNPJ: 11.222.333/0001-81 INSC EST: ISENTO'])
   ok(lEnel.titular_documento === null && (await mandar(adm3, [['e.pdf', contaEnel]])).d.itens[0].situacao === 'gravado', 'conta da Enel gravada')

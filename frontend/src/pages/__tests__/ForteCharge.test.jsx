@@ -76,6 +76,13 @@ describe('Forte Charge', () => {
     expect((await screen.findByRole('link', { name: /site da Cosern/ })).getAttribute('href')).toBe('https://agenciavirtual.neoenergia.com/')
     expect(screen.getByRole('button', { name: 'Copiar CPF ou CNPJ' }).textContent).toContain('11222333000181')
   })
+  it('mostra para onde transferir, ou avisa que falta', async () => {
+    servidor(mes({ local: { ...LOCAL, recebimento: { favorecido: 'Condomínio Teste', documento: '', pix: 'pix@condominio.test', banco: '', agencia: '', conta: '' } } }))
+    const { unmount } = render(<ForteCharge />)
+    expect((await screen.findByRole('button', { name: 'Copiar Chave Pix' })).textContent).toContain('pix@condominio.test')
+    unmount(); servidor(mes()); render(<ForteCharge />)
+    expect(await screen.findByText(/Falta a chave Pix ou a conta/)).toBeTruthy()
+  })
   it('sem locais, orienta a cadastrar o primeiro', async () => {
     servidor(null, [])
     render(<ForteCharge />)

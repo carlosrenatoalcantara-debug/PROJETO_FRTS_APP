@@ -8,6 +8,8 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
   const [f, setF] = useState(() => ({ nome: '', endereco: '', estacao: '', distribuidora: '', uc: '', codigo_cliente: '', ...(local ?? {}), titular_documento: local?.titular_documento ?? '' }))
   const [vig, setVig] = useState(() => (local?.vigencias ?? [{ desde: `${new Date().getFullYear()}-01`, aliquota_pct: 6, gestao_pct: 3 }])
     .map((v) => ({ desde: v.desde, aliquota: paraCampo(v.aliquota_pct), gestao: paraCampo(v.gestao_pct), desconto: v.desconto_credito_pct == null ? '' : paraCampo(v.desconto_credito_pct) })))
+  const [rec, setRec] = useState(() => ({ favorecido: '', documento: '', pix: '', banco: '', agencia: '', conta: '', ...(local?.recebimento ?? {}) }))
+  const campoRec = (k, rotulo, extra) => <Input rotulo={rotulo} aria-label={rotulo} value={rec[k]} onChange={(e) => setRec({ ...rec, [k]: e.target.value })} {...extra} />
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const mudar = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -22,7 +24,7 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
     setSalvando(true)
     try {
       const { nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento } = f
-      await onSalvar({ nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento, vigencias })
+      await onSalvar({ nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento, recebimento: rec, vigencias })
     } catch (err) { setErro(err.message); setSalvando(false) }
   }
 
@@ -37,6 +39,18 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
         <Input rotulo="Outro código da conta" aria-label="Outro código da conta" helpText="Conta contrato ou número do cliente, se houver" value={f.codigo_cliente} onChange={mudar('codigo_cliente')} />
         <Input rotulo="Endereço" aria-label="Endereço" className="md:col-span-2" value={f.endereco} onChange={mudar('endereco')} />
       </div>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-slate-700">Conta para receber a restituição</legend>
+        <p className="text-xs text-slate-500">Chave Pix ou conta bancária do condomínio.</p>
+        <div className="grid gap-3 md:grid-cols-3">
+          {campoRec('favorecido', 'Favorecido')}
+          {campoRec('documento', 'CPF ou CNPJ do favorecido')}
+          {campoRec('pix', 'Chave Pix')}
+          {campoRec('banco', 'Banco')}
+          {campoRec('agencia', 'Agência')}
+          {campoRec('conta', 'Conta com dígito')}
+        </div>
+      </fieldset>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-slate-700">Percentuais por período</legend>
         {vig.map((v, i) => (

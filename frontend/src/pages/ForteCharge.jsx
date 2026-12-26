@@ -7,6 +7,7 @@ import FormLocal from '../components/charge/FormLocal'
 import Entrada from '../components/charge/Entrada'
 import ImportarRecargas from '../components/charge/ImportarRecargas'
 import Acessos from '../components/charge/Acessos'
+import Copiar from '../components/charge/Copiar'
 import ContaDeLuz from '../components/charge/ContaDeLuz'
 import { campo, dataHora, mesBr, numero, reais } from '../components/charge/formato'
 import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
@@ -73,6 +74,17 @@ function Recargas({ m, podeEditar, onMudou }) {
   )
 }
 
+function DadosDePagamento({ r }) {
+  if (!r) return <p className="text-sm text-amber-800">Falta a chave Pix ou a conta do condomínio. Preencha em Editar local.</p>
+  const dados = [['Favorecido', r.favorecido], ['CPF ou CNPJ', r.documento], ['Chave Pix', r.pix], ['Banco', r.banco], ['Agência', r.agencia], ['Conta', r.conta]].filter(([, v]) => v)
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+      <p className="text-sm font-semibold text-slate-900">Pagar para</p>
+      <div className="flex flex-wrap gap-x-8 gap-y-2">{dados.map(([k, v]) => <Copiar key={k} rotulo={k} valor={v} />)}</div>
+    </div>
+  )
+}
+
 function Fechamento({ m, podeEditar, onMudou }) {
   const [justificativa, setJustificativa] = useState('')
   const [motivo, setMotivo] = useState('')
@@ -113,6 +125,8 @@ function Fechamento({ m, podeEditar, onMudou }) {
           {c.tarifa?.creditos > 0 && <p className="text-sm text-slate-600">{c.tarifa.desconto_credito_pct > 0 ? `Com ${reais(c.tarifa.creditos_pagos)} pagos pelos créditos solares (${reais(c.tarifa.creditos)} menos ${numero(c.tarifa.desconto_credito_pct, 2)}%)` : `Sem descontar ${reais(c.tarifa.creditos)} de crédito solar`}</p>}
         </div>
       </div>
+
+      <DadosDePagamento r={m.local.recebimento} />
 
       {m.pendencias.length > 0 && (
         <ul className="space-y-1 text-sm">

@@ -33,6 +33,8 @@ const localSchema = new Schema({
   // Para baixar a conta no site da concessionária. O documento é gravado cifrado.
   codigo_cliente:    { type: String, default: '', trim: true, maxlength: 40 },
   titular_documento: { type: String, default: null, set: cifrar },
+  // Para onde vai a restituição (Pix ou conta bancária): JSON cifrado inteiro.
+  recebimento: { type: String, default: null, set: cifrar },
   // Mudança de alíquota ou comissão vale a partir de um mês; mês fechado não muda.
   vigencias: {
     type: [new Schema({
