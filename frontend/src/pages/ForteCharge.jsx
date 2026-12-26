@@ -212,10 +212,11 @@ export default function ForteCharge() {
   }
 
   async function aposEntrada(itens) {
+    // A conta pode ter completado o cadastro: sem recarregar, salvar o formulário apagaria o CNPJ.
+    setForm(null); await carregarLocais()
     const feitos = itens.filter((i) => i.situacao === 'gravado' && i.local && i.mes)
     const alvo = feitos.find((i) => i.local._id === localId && i.mes === mes) ?? feitos.find((i) => i.tipo === 'recargas') ?? feitos[0]
-    if (!alvo) return
-    if (alvo.local._id === localId && alvo.mes === mes) await carregarMes()
+    if (!alvo || (alvo.local._id === localId && alvo.mes === mes)) await carregarMes()
     else { setLocalId(alvo.local._id); setMes(alvo.mes) }
   }
 

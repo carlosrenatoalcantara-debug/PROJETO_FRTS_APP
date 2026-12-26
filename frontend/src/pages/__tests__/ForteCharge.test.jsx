@@ -69,6 +69,7 @@ describe('Forte Charge', () => {
     expect(await screen.findByText(/Conta de luz, R\$ 2.413,30/)).toBeTruthy()
     expect(screen.getByText('Não é conta.')).toBeTruthy()
     expect(chamadas.find((c) => c.url.endsWith('/entrada')).corpo.getAll('arquivos')).toHaveLength(2)
+    await waitFor(() => expect(chamadas.filter((c) => c.url.endsWith('/locais'))).toHaveLength(2))   // cadastro recarregado
   })
   it('sem a conta do mês, leva ao site da concessionária com os dados para copiar', async () => {
     servidor(mes({ estimado: true, local: { ...LOCAL, titular_documento: '11222333000181' } }))
