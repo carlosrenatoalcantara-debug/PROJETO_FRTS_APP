@@ -17,7 +17,7 @@ const JANELA_DIAS = 16                // para trás do último dia fechado; alé
 const COLETA_ATRASADA_MS = 36 * HORA  // a coleta é diária: passou disso, uma falhou
 const FABRICANTES = { DEYE_DIRECT: 'Deye', GROWATT_DIRECT: 'Growatt' }
 const FORA_DE_USO = new Set(['substituido', 'desativado'])
-const PARADOS = new Set(['sem_dados', 'sem_gerar', 'nunca_leu'])
+const PARADOS = new Set(['sem_dados', 'sem_gerar'])   // quem nunca enviou dado não parou: vai em `sem_leitura`
 const arredondar = (v) => Math.round(v * 1000) / 1000
 
 /** Último dia encerrado (com a folga do conector) no instante dado. */
@@ -143,6 +143,7 @@ export async function geracaoDoMes(empresa, { mes, agora = new Date() } = {}) {
     for (const [d, v] of dias) { const x = (u.dias[d] ??= { kwh: 0, lidos: 0 }); x.kwh += v; x.lidos++ }
     u.equipamentos.push({
       id: String(a._id), serie: a.numero_serie, tipo: a.tipo, fabricante, estado,
+      serie_da_conta: String(a.chave_origem ?? '').startsWith(PREFIXO_VINCULO),   // veio do fabricante, não foi digitada
       dia_kwh: doDia, mes_kwh: total == null ? null : arredondar(total), ultima_leitura: leitura, ultima_geracao: energia,
     })
   }
@@ -153,6 +154,7 @@ export async function geracaoDoMes(empresa, { mes, agora = new Date() } = {}) {
     mes_kwh: u.mes_kwh == null ? null : arredondar(u.mes_kwh),
     dias: Object.fromEntries(Object.entries(u.dias).map(([d, x]) => [d, { ...x, kwh: arredondar(x.kwh) }])),
     parados: u.equipamentos.filter((e) => PARADOS.has(e.estado)).length,
+    sem_leitura: u.equipamentos.filter((e) => e.estado === 'nunca_leu').length,
     equipamentos: u.equipamentos.sort((x, y) => x.serie.localeCompare(y.serie)),
   })).sort((x, y) => (x.cliente ?? '~').localeCompare(y.cliente ?? '~', 'pt-BR') || (x.usina ?? '').localeCompare(y.usina ?? '', 'pt-BR'))
 

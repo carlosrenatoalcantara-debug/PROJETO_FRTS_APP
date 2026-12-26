@@ -16,9 +16,12 @@ const POR_VEZ = 50
 const entrada = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-400'
 const somar = (lista, campo) => lista.reduce((s, x) => (x[campo] == null ? s : (s ?? 0) + x[campo]), null)
 
+const temProblema = (u) => u.parados > 0 || u.sem_leitura > 0
+
 function resumoDaLinha(u) {
   const total = u.equipamentos.length
   if (u.parados) return total === 1 ? situacao(u.equipamentos[0]) : `${u.parados} de ${total} inversores parados`
+  if (u.sem_leitura) return total === 1 ? situacao(u.equipamentos[0]) : `${u.sem_leitura} de ${total} inversores sem leitura`
   const estados = new Set(u.equipamentos.map((e) => e.estado))
   if (estados.has('ok')) return 'Gerando'
   return situacao(u.equipamentos[0])
@@ -49,8 +52,8 @@ function Linha({ u, dados, aberta, alternar }) {
         </span>
         <span className="text-sm tabular-nums text-slate-900 md:text-right"><span className="text-xs text-slate-500 md:hidden">Dia </span>{kwh(u.dia_kwh)}</span>
         <span className="text-sm tabular-nums text-slate-900 md:text-right"><span className="text-xs text-slate-500 md:hidden">Mês </span>{kwh(u.mes_kwh)}</span>
-        <span className={`col-span-2 flex items-center gap-1.5 text-sm md:col-span-1 ${u.parados ? 'text-red-700' : 'text-slate-600'}`}>
-          {u.parados > 0 && <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />}{resumoDaLinha(u)}
+        <span className={`col-span-2 flex items-center gap-1.5 text-sm md:col-span-1 ${u.parados ? 'text-red-700' : u.sem_leitura ? 'text-amber-800' : 'text-slate-600'}`}>
+          {temProblema(u) && <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />}{resumoDaLinha(u)}
         </span>
       </button>
       {aberta && (
@@ -84,7 +87,7 @@ export default function Monitoramento() {
   const [erro, setErro] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [por, setPor] = useState('usina')
-  const [soParadas, setSoParadas] = useState(false)
+  const [soProblemas, setSoProblemas] = useState(false)
   const [busca, setBusca] = useState('')
   const [abertas, setAbertas] = useState({})
   const [limite, setLimite] = useState(POR_VEZ)
@@ -100,10 +103,11 @@ export default function Monitoramento() {
   useEffect(() => { carregar(mes) }, [carregar, mes])
 
   const linhas = useMemo(() => (por === 'cliente' ? porCliente(dados?.usinas ?? []) : dados?.usinas ?? []), [dados, por])
-  const filtradas = linhas.filter((u) => (!soParadas || u.parados > 0)
+  const filtradas = linhas.filter((u) => (!soProblemas || temProblema(u))
     && semAcento(`${u.cliente} ${(u.usinas ?? [u.usina]).join(' ')} ${u.fabricantes.join(' ')} ${u.equipamentos.map((e) => e.serie).join(' ')}`).includes(semAcento(busca.trim())))
   const usinas = dados?.usinas ?? []
   const comParada = usinas.filter((u) => u.parados > 0).length
+  const semLeitura = usinas.filter((u) => u.sem_leitura > 0).length
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
@@ -120,7 +124,7 @@ export default function Monitoramento() {
           <input className={`${entrada} mt-1 block w-full`} placeholder="Cliente, usina ou série" value={busca} onChange={(e) => { setBusca(e.target.value); setLimite(POR_VEZ) }} />
         </label>
         <label className="flex items-center gap-2 py-2 text-sm text-slate-700">
-          <input type="checkbox" checked={soParadas} onChange={(e) => { setSoParadas(e.target.checked); setLimite(POR_VEZ) }} />Só com parada
+          <input type="checkbox" checked={soProblemas} onChange={(e) => { setSoProblemas(e.target.checked); setLimite(POR_VEZ) }} />Só com problema
         </label>
       </div>
 
@@ -148,6 +152,7 @@ export default function Monitoramento() {
             <Numero rotulo={`Energia em ${mesBr(dados.mes)}`} valor={kwh(somar(usinas, 'mes_kwh'))} />
             <Numero rotulo="Usinas acompanhadas" valor={usinas.length} />
             <Numero rotulo="Usinas com inversor parado" valor={comParada} alerta={comParada > 0} />
+            {semLeitura > 0 && <Numero rotulo="Usinas com inversor sem leitura" valor={semLeitura} />}
           </div>
           <Card>
             <div className="hidden grid-cols-[minmax(0,2fr)_8rem_8rem_minmax(0,1.3fr)] gap-x-4 border-b border-slate-200 px-4 py-2 text-xs font-medium text-slate-500 md:grid">
@@ -157,7 +162,7 @@ export default function Monitoramento() {
               {filtradas.slice(0, limite).map((u) => (
                 <Linha key={u.id} u={u} dados={dados} aberta={Boolean(abertas[u.id])} alternar={() => setAbertas((s) => ({ ...s, [u.id]: !s[u.id] }))} />
               ))}
-              {!filtradas.length && <li className="px-4 py-4 text-sm text-slate-500">{soParadas && !busca.trim() ? 'Nenhuma usina com inversor parado.' : 'Nada encontrado com esse filtro.'}</li>}
+              {!filtradas.length && <li className="px-4 py-4 text-sm text-slate-500">{soProblemas && !busca.trim() ? 'Nenhuma usina parada ou sem leitura.' : 'Nada encontrado com esse filtro.'}</li>}
             </ul>
           </Card>
           {filtradas.length > limite && <Button variante="secundario" onClick={() => setLimite((n) => n + POR_VEZ)}>Mostrar mais ({filtradas.length - limite})</Button>}

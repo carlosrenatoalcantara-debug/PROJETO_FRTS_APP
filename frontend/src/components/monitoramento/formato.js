@@ -12,7 +12,7 @@ export function situacao(e) {
     case 'ok': return 'Gerando'
     case 'sem_gerar': return e.ultima_geracao ? `Sem gerar; última geração em ${diaBr(e.ultima_geracao)}` : 'Envia dados, mas nunca gerou'
     case 'sem_dados': return `Sem dados desde ${diaBr(e.ultima_leitura)}`
-    case 'nunca_leu': return 'Nenhuma leitura recebida'
+    case 'nunca_leu': return e.serie_da_conta ? 'Nenhuma leitura recebida; confira no portal' : 'Sem leitura; confira o número de série'
     case 'aguardando': return 'Aguardando a primeira coleta'
     case 'sem_conexao': return 'Conta do fabricante desconectada'
     case 'fora_de_uso': return 'Fora de uso'
@@ -32,7 +32,7 @@ export function porCliente(usinas) {
     for (const [d, x] of Object.entries(u.dias)) dias[d] = { kwh: (dias[d]?.kwh ?? 0) + x.kwh, lidos: (dias[d]?.lidos ?? 0) + x.lidos }
     grupos.set(k, {
       ...g, dias, usinas: [...g.usinas, u.usina], dia_kwh: soma(g.dia_kwh, u.dia_kwh), mes_kwh: soma(g.mes_kwh, u.mes_kwh),
-      parados: g.parados + u.parados, equipamentos: [...g.equipamentos, ...u.equipamentos],
+      parados: g.parados + u.parados, sem_leitura: g.sem_leitura + u.sem_leitura, equipamentos: [...g.equipamentos, ...u.equipamentos],
       fabricantes: [...new Set([...g.fabricantes, ...u.fabricantes])],
     })
   }

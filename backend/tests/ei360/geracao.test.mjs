@@ -82,7 +82,8 @@ test('paradas: dois dias fechados sem energia; um dia só não conta', async () 
     OK: ['ok', '2026-12-25'], UMDIA: ['ok', '2026-12-24'], ZERO: ['sem_gerar', '2026-12-23'], SUMIU: ['sem_dados', '2026-12-23'],
     ANTIGO: ['sem_dados', '2026-05-21'], NUNCA: ['nunca_leu', null], NOVO: ['aguardando', null],
   })
-  assert.equal(u.parados, 4)
+  assert.deepEqual([u.parados, u.sem_leitura], [3, 1])   // nunca lido não é parada
+  assert.equal(u.equipamentos.every((e) => e.serie_da_conta), true)
 })
 
 test('coleta atrasada avisa e não transforma todo mundo em parada', async () => {
@@ -106,6 +107,7 @@ test('equipamento de projeto usa o nome e o cliente do projeto; outra marca não
   await ler(obra, '2026-12-25', 4)
   const r = await pedir()
   assert.deepEqual(r.usinas.map((u) => [u.cliente, u.usina, u.equipamentos.map((e) => e.serie)]), [['Beto Fictício', 'Projeto Fictício', ['P1']]])
+  assert.equal(r.usinas[0].equipamentos[0].serie_da_conta, false)
 })
 
 test('não mostra dado de outra empresa; mês inválido ou futuro é recusado', async () => {

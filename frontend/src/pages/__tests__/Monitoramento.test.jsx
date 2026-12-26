@@ -8,7 +8,7 @@ import Monitoramento from '../Monitoramento'
 import { topoDoEixo } from '../../components/monitoramento/GeracaoDiaria'
 
 const inv = (serie, estado = 'ok', extra = {}) => ({ id: serie, serie, tipo: 'inversor', fabricante: 'Deye', estado, dia_kwh: 5, mes_kwh: 50, ultima_leitura: '2026-12-25', ultima_geracao: '2026-12-25', ...extra })
-const usina = (id, cliente_id, cliente, extra = {}) => ({ id, cliente_id, cliente, usina: `Usina ${id}`, fabricantes: ['Deye'], dia_kwh: 10, mes_kwh: 100.5, parados: 0, dias: { '2026-12-24': { kwh: 4, lidos: 1 }, '2026-12-25': { kwh: 10, lidos: 2 } }, equipamentos: [inv(`${id}-1`), inv(`${id}-2`)], ...extra })
+const usina = (id, cliente_id, cliente, extra = {}) => ({ id, cliente_id, cliente, usina: `Usina ${id}`, fabricantes: ['Deye'], dia_kwh: 10, mes_kwh: 100.5, parados: 0, sem_leitura: 0, dias: { '2026-12-24': { kwh: 4, lidos: 1 }, '2026-12-25': { kwh: 10, lidos: 2 } }, equipamentos: [inv(`${id}-1`), inv(`${id}-2`)], ...extra })
 const dados = {
   mes: '2026-12', dia: '2026-12-25', ultimo_dia: '2026-12-25', contas: [{ fabricante: 'Deye', ultima_coleta: '2026-12-26T10:30:00Z', erro: null, atrasada: false }],
   usinas: [usina('A', 'c1', 'Ana Fictícia'), usina('B', 'c1', 'Ana Fictícia'),
@@ -26,6 +26,13 @@ describe('Monitoramento', () => {
     expect(c.textContent).toContain('—')
     expect(c.textContent).toContain('Sem dados desde 10/12/2026')
     expect(screen.getByText('Usinas com inversor parado').nextSibling.textContent).toBe('1')
+  })
+  it('nunca lido não é parada: pede para conferir a série', async () => {
+    await abrir({ ...dados, usinas: [usina('N', 'c3', 'Caio Fictício', { dia_kwh: null, mes_kwh: null, dias: {}, sem_leitura: 1, equipamentos: [inv('N-1', 'nunca_leu', { serie_da_conta: false })] })] })
+    expect(screen.getByText('Usinas com inversor parado').nextSibling.textContent).toBe('0')
+    expect(screen.getByText('Usinas com inversor sem leitura').nextSibling.textContent).toBe('1')
+    fireEvent.click(screen.getByLabelText('Só com problema'))
+    expect(screen.getByText('Sem leitura; confira o número de série')).toBeTruthy()
   })
   it('agrupa por cliente somando as usinas', async () => {
     await abrir()
@@ -46,9 +53,9 @@ describe('Monitoramento', () => {
   })
   it('filtra paradas e procura por série', async () => {
     await abrir()
-    fireEvent.click(screen.getByLabelText('Só com parada'))
+    fireEvent.click(screen.getByLabelText('Só com problema'))
     expect(screen.queryByText('Ana Fictícia')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Só com parada'))
+    fireEvent.click(screen.getByLabelText('Só com problema'))
     fireEvent.change(screen.getByLabelText('Procurar'), { target: { value: 'b-2' } })
     expect(screen.getAllByText('Ana Fictícia')).toHaveLength(1)
     expect(screen.getByText(/Usina B/)).toBeTruthy()
