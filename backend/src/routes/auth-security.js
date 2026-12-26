@@ -8,6 +8,7 @@ import mongoose from 'mongoose'
 import { JWTService, AuditLogger, ValidationService } from '../security/index.js'
 import { createRateLimiter, authenticateToken } from '../security/auth-middleware.js'
 import User from '../models/User.js'
+import { SessaoRevogada } from '../models/SessaoRevogada.js'
 import { hashToken, gerarToken, enviarEmail } from '../services/mailService.js'
 import { templateReset } from '../services/emailTemplates.js'
 import { urlPublica } from '../config/origens.js'
@@ -190,6 +191,10 @@ router.post('/refresh', async (req, res) => {
       if (!u || u.ativo === false) {
         return res.status(401).json({ success: false, error: 'Usuário inativo', code: 'USER_INACTIVE' })
       }
+      // Sessão encerrada pelo Sair não renova.
+      if (await SessaoRevogada.exists({ hash: hashToken(refreshToken) })) {
+        return res.status(401).json({ success: false, error: 'Sessão encerrada', code: 'SESSION_REVOKED' })
+      }
     }
 
     // ✅ Gerar novo access token
@@ -233,22 +238,31 @@ router.get('/verify', authenticateToken, (req, res) => {
 })
 
 /**
- * POST /auth/logout
- * Logout (invalidar token - implementação futura com blacklist)
+ * POST /auth/logout — { refreshToken }
+ * Encerra ESTA sessão no servidor: o refresh token deixa de renovar. Quem prova
+ * a posse é o próprio refresh token (assinatura conferida), e não o access
+ * token, que costuma já ter vencido na hora de sair. O access token emitido
+ * vale até o fim dos seus 15 minutos. Outros aparelhos seguem conectados.
  */
-router.post('/logout', authenticateToken, (req, res) => {
-  // TODO: Adicionar token a blacklist no Redis/MongoDB
-  auditLogger.logAuthSuccess({
-    userId: req.user.sub,
-    email: req.user.email,
-    method: 'logout',
-    ip: ipDoCliente(req),
-  })
-
-  res.json({
-    success: true,
-    message: 'Logout realizado com sucesso',
-  })
+router.post('/logout', async (req, res) => {
+  let sessao
+  try {
+    sessao = jwtService.verifyRefreshToken(req.body?.refreshToken)
+  } catch {
+    // Vencido, ausente ou inválido: já não renova nada.
+    return res.json({ success: true, message: 'Sessão já encerrada' })
+  }
+  try {
+    const hash = hashToken(req.body.refreshToken)
+    await SessaoRevogada.updateOne({ hash }, { $setOnInsert: { hash, expira_em: new Date(sessao.exp * 1000) } }, { upsert: true })
+  } catch (error) {
+    if (error?.code !== 11000) {   // 11000 = dois cliques em Sair ao mesmo tempo
+      console.error('[AUTH] Logout:', error.message)
+      return res.status(503).json({ success: false, error: 'Não foi possível encerrar a sessão no servidor', code: 'LOGOUT_FAILED' })
+    }
+  }
+  auditLogger.logAuthSuccess({ userId: sessao.sub, email: sessao.email, method: 'logout', ip: ipDoCliente(req) })
+  return res.json({ success: true, message: 'Logout realizado com sucesso' })
 })
 
 /**

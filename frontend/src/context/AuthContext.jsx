@@ -73,6 +73,17 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    // Encerra a sessão também no servidor. Sair não espera a resposta: sem rede,
+    // o navegador sai do mesmo jeito.
+    const refreshToken = localStorage.getItem('refreshToken')
+    if (refreshToken) {
+      Promise.resolve(fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        keepalive: true,
+      })).catch(() => {})
+    }
     localStorage.removeItem('accessToken')
     localStorage.removeItem('refreshToken')
     setToken(null)

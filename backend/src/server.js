@@ -126,6 +126,7 @@ import rotasProposta     from './routes/proposta.js'
 // import rotasFatura       from './routes/fatura.js'
 import rotasBeneficiarias from './routes/beneficiarias.js'
 import rotasAuth         from './routes/auth.js'
+import { corpoPorSessao } from './middleware/corpoPorSessao.js'
 import rotasCalculadora, { corpoCalculadora } from './routes/calculadora.js'
 // import rotasCarregadoresEV from './routes/carregadoresEV.js'
 // import rotasParecerAcesso from './routes/pareceracesso.js'
@@ -169,14 +170,15 @@ app.use(cors(corsOptions))
 // 🔐 Security headers (Helmet.js, HSTS, CSP, etc)
 setupSecurityHeaders(app)
 
-// Aumentar limite de payload para aceitar PDFs grandes (até 50MB)
 // /api/calculadora é pública: corpo de até 10 KB, lido antes do parser de 50 MB.
 app.use('/api/calculadora', corpoCalculadora)
-app.use(express.json({ limit: '50mb' }))
-app.use(express.urlencoded({ limit: '50mb', extended: true }))
 
 // 🔑 S7.2.1: decodifica usuário (JWT) de forma não-bloqueante → req.auth
+// Antes do corpo: só o cabeçalho é lido, e o limite de tamanho depende da sessão.
 app.use(decodificarUsuario)
+
+// Corpo até 50 MB (PDFs) com sessão; 1 MB sem sessão.
+app.use(corpoPorSessao())
 
 // 📋 Audit logging for all requests (já enriquecido com req.auth quando presente)
 app.use(auditLogger)

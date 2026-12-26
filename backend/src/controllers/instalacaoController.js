@@ -8,6 +8,9 @@
  */
 
 import mongoose from 'mongoose'
+import { Instalacao } from '../models/Instalacao.js'
+import { ProjetoFV } from '../models/ProjetoFV.js'
+import { aplicarEscopo, carimbarTenant } from '../dominio/tenancy/index.js'
 import { InstalacaoService, ErroValidacaoInstalacao } from '../services/InstalacaoService.js'
 
 function exigirMongo(res) {
@@ -26,11 +29,31 @@ function idValido(id, res) {
   return true
 }
 
+/**
+ * A instalação é da organização de quem pede? As antigas, sem `empresa_id`, são
+ * reconhecidas pelo projeto da organização que aponta para elas. Quem não é
+ * dono recebe 404, igual a um id inexistente.
+ */
+async function instalacaoDaOrganizacao(req) {
+  const _id = req.params.id
+  if (await Instalacao.exists(aplicarEscopo({ _id }, req, { contexto: 'instalacao' }))) return true
+  if (!(await Instalacao.exists({ _id, empresa_id: null }))) return false
+  return !!(await ProjetoFV.exists(aplicarEscopo({ instalacao_ref: _id }, req, { contexto: 'instalacao.legada' })))
+}
+
+const NAO_ENCONTRADA = { erro: 'Instalação não encontrada' }
+
+/** O dono vem do token; o corpo não escolhe nem troca a organização. */
+function semDono(corpo) {
+  const { empresa_id: _dono, ...resto } = corpo || {}
+  return resto
+}
+
 /** POST /api/instalacoes */
 export const criarInstalacao = async (req, res) => {
   if (!exigirMongo(res)) return
   try {
-    const doc = await InstalacaoService.criar(req.body || {})
+    const doc = await InstalacaoService.criar(carimbarTenant(semDono(req.body), req, { contexto: 'instalacao.criar' }))
     return res.status(201).json({ sucesso: true, item: doc })
   } catch (err) {
     if (err instanceof ErroValidacaoInstalacao) {
@@ -46,6 +69,7 @@ export const buscarInstalacao = async (req, res) => {
   if (!exigirMongo(res)) return
   if (!idValido(req.params.id, res)) return
   try {
+    if (!(await instalacaoDaOrganizacao(req))) return res.status(404).json(NAO_ENCONTRADA)
     const doc = await InstalacaoService.buscar(req.params.id)
     if (!doc) return res.status(404).json({ erro: 'Instalação não encontrada' })
     return res.json({ sucesso: true, item: doc })
@@ -59,7 +83,8 @@ export const atualizarInstalacao = async (req, res) => {
   if (!exigirMongo(res)) return
   if (!idValido(req.params.id, res)) return
   try {
-    const doc = await InstalacaoService.atualizar(req.params.id, req.body || {})
+    if (!(await instalacaoDaOrganizacao(req))) return res.status(404).json(NAO_ENCONTRADA)
+    const doc = await InstalacaoService.atualizar(req.params.id, semDono(req.body))
     if (!doc) return res.status(404).json({ erro: 'Instalação não encontrada' })
     return res.json({ sucesso: true, item: doc })
   } catch (err) {
@@ -75,6 +100,7 @@ export const excluirInstalacao = async (req, res) => {
   if (!exigirMongo(res)) return
   if (!idValido(req.params.id, res)) return
   try {
+    if (!(await instalacaoDaOrganizacao(req))) return res.status(404).json(NAO_ENCONTRADA)
     const doc = await InstalacaoService.excluir(req.params.id)
     if (!doc) return res.status(404).json({ erro: 'Instalação não encontrada' })
     return res.json({ sucesso: true, removido: doc._id })

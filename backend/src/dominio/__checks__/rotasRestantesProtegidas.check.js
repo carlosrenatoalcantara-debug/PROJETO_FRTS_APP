@@ -206,7 +206,9 @@ const PERFIS = ['administrador', 'diretor', 'engenheiro', 'tecnico', 'comercial'
   const entra = await chamar('POST', '/api/auth/login', { body: { email: 'cris@x.test', password: 'Senha-Certa-123!' }, ip: '10.0.3.1' })
   ok(entra.status === 200, 'login certo depois de 3 erros: entra, e zera a contagem da conta')
 
-  // Refresh: conta desativada não renova.
+  // Refresh: conta desativada não renova. (Sem banco: nenhuma sessão encerrada; o Sair é coberto por segurancaEtapa3.check.js.)
+  const { SessaoRevogada } = await import('../../models/SessaoRevogada.js')
+  SessaoRevogada.exists = async () => null
   const refresh = entra.json?.refreshToken
   const r1 = await chamar('POST', '/api/auth/refresh', { body: { refreshToken: refresh } })
   contas.get('cris@x.test').ativo = false

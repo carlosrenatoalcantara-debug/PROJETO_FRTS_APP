@@ -51,8 +51,8 @@ ok(indice("'/api/upload'") === -1 && !existsSync(path.join(SRC, 'routes/upload.j
 ok(!existsSync(path.join(SRC, 'routes/authv2.js')) && !existsSync(path.join(SRC, 'controllers/authController.js')),
   'arquivos do authv2 removidos')
 const corpoCalc = indice("app.use('/api/calculadora', corpoCalculadora)")
-ok(corpoCalc >= 0 && corpoCalc < indice("app.use(express.json({ limit: '50mb' }))"),
-  'server.js: corpo da calculadora (10 KB) lido antes do parser de 50 MB')
+ok(corpoCalc >= 0 && corpoCalc < indice('app.use(corpoPorSessao())'),
+  'server.js: corpo da calculadora (10 KB) lido antes do parser geral')
 ok(/app\.use\('\/api\/calculadora',\s*(?:ocultarErroInterno,\s*)?rotasCalculadora\)/.test(linhas.find((l) => ativa(l) && l.includes('rotasCalculadora)')) ?? ''),
   'server.js: /api/calculadora continua pública (sem login)')
 
