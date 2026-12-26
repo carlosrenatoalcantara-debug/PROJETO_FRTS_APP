@@ -13,4 +13,6 @@ export const removerConexao = (fabricante) => pedir(`/${fabricante}`, { method: 
 /** Equipamentos das contas conectadas, com o cliente de cada um ou uma sugestão. */
 export const buscarEquipamentos = (atualizar) => pedir(`/equipamentos${atualizar ? '?atualizar=1' : ''}`)
 export const vincularEquipamentos = (itens) => pedir('/equipamentos/vincular', { method: 'POST', body: JSON.stringify({ itens }) })
+/** Energia já coletada, por cliente e usina. Sem `mes`, o servidor usa o do último dia fechado. */
+export const buscarGeracao = (mes) => pedir(`/geracao${mes ? `?mes=${mes}` : ''}`)
 export const coletarAgora = (fabricante) => pedir(`/${fabricante}/coletar`, { method: 'POST' })

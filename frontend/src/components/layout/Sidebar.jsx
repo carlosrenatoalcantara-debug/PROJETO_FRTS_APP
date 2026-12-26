@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Users, Sun, Zap, Settings,
   ChevronLeft, ChevronRight, TrendingUp, Briefcase,
-  Package, ChevronDown, BarChart3, Shield, Cable, PlugZap,
+  Package, ChevronDown, BarChart3, Shield, Cable, PlugZap, Activity,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useEmpresa } from '../../contexts/EmpresaContext'
@@ -21,6 +21,7 @@ const itensMenu = [
     { rotulo: 'Fotovoltaico (legado)', caminho: '/projetos-fv', modulo: 'fv' },
     { rotulo: 'Elétrico-Veicular', caminho: '/projetos-ev', modulo: 'ev' },
   ]},
+  { rotulo: 'Monitoramento', caminho: '/monitoramento', icone: Activity, modulo: 'fv.engenharia' },
   { rotulo: 'Forte Charge',  caminho: '/forte-charge',  icone: PlugZap, modulo: 'charge' },
   { rotulo: 'Equipamentos',  icone: Package, modulo: 'catalogo', submenu: [
     { rotulo: 'Módulos',     caminho: '/equipamentos/modulos', modulo: 'catalogo' },

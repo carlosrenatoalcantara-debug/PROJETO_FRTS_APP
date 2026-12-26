@@ -7,6 +7,7 @@ import { createGrowattConnector } from '../ei360/growatt/growattConnector.js'
 import { ErroConexaoEi360 } from '../services/ei360ConexaoService.js'
 import { servicoDeye } from '../services/ei360DeyeService.js'
 import { servicoGrowatt } from '../services/ei360GrowattService.js'
+import { geracaoDoMes } from '../services/ei360GeracaoService.js'
 import { equipamentosParaVincular, esquecerContas, vincular } from '../services/ei360VinculoService.js'
 import { catalogWithConnectorStatus, ei360ConnectorRegistry } from '../ei360/connectorRegistry.js'
 
@@ -68,6 +69,11 @@ for (const [caminho, servico] of [['/deye', servicoDeye], ['/growatt', servicoGr
     res.status(202).json({ sucesso: true })
   }))
 }
+
+// Energia já coletada, por cliente e usina: para quem vê a engenharia.
+router.get('/geracao', tratar(async (req, res) => {
+  res.json(await geracaoDoMes(req.auth.empresa_id, { mes: req.query.mes }))
+}))
 
 // Mostra nomes de clientes e grava cadastro: os dois lados só para quem administra.
 router.get('/equipamentos', ADMINISTRA, tratar(async (req, res) => {
