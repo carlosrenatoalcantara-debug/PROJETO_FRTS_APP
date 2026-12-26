@@ -33,12 +33,19 @@ function Campo({ rotulo, children }) {
   )
 }
 
-export default function CartaoProposta({ proposta }) {
-  const [detalhe, setDetalhe] = useState(null)
-  const [erro, setErro] = useState(null)
+/**
+ * `lote` (opcional): quando a lista já buscou o detalhe de todas as propostas
+ * numa chamada (`listarOpcoesLote`), vem `{ detalhe, erro }` e o cartão não
+ * pede nada. Sem `lote`, o cartão busca o próprio grupo, como antes.
+ */
+export default function CartaoProposta({ proposta, lote }) {
+  const [proprio, setDetalhe] = useState(null)
+  const [erroProprio, setErro] = useState(null)
+  const detalhe = lote ? lote.detalhe : proprio
+  const erro = lote ? lote.erro : erroProprio
 
   // Uma chamada por proposta, a partir de qualquer irmã — todas enxergam o grupo.
-  const primeira = proposta.opcoes[0]?._id
+  const primeira = lote ? null : proposta.opcoes[0]?._id
   useEffect(() => {
     let vivo = true
     if (!primeira) return undefined

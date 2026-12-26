@@ -93,6 +93,10 @@ function enriquecer(p) {
   return obj
 }
 
+/** Campos da lista resumida (`GET /api/projetos-fv?resumo=1`). */
+const CAMPOS_RESUMO_LISTA = 'nome status tipo_projeto clienteId proposta_grupo_id opcao_numero opcao_rotulo '
+  + 'proposta_aceite.aceita dimensionamento.potencia_kwp excluido arquivado_em motivo_arquivamento createdAt'
+
 export const listarProjetosFV = async (req, res) => {
   try {
     let projetos
@@ -106,6 +110,16 @@ export const listarProjetosFV = async (req, res) => {
     if (!incluirExcluidos) filtro.excluido = { $ne: true }
     if (!incluirArquivados) filtro.status = { $ne: 'arquivado' }
 
+    // 2026-12-26 — `?resumo=1`: só o que a lista mostra. O documento inteiro
+    // (fatura lida, governança, equipamentos, cliente com CPF/CNPJ e endereço…)
+    // dava ~4 MB para 600 projetos; o resumo dá ~100 KB e não expõe dado pessoal.
+    const resumo = ['1', 'true'].includes(String(req?.query?.resumo || '').toLowerCase())
+    if (mongoose.connection.readyState === 1 && resumo) {
+      const lista = await ProjetoFV.find(filtro).select(CAMPOS_RESUMO_LISTA)
+        .populate('clienteId', 'nome').sort({ createdAt: -1 }).lean()
+      const enxutos = lista.map((p) => ({ ...p, status_display: derivarStatusSeguro(p) }))
+      return res.json(enxutos)
+    }
     if (mongoose.connection.readyState === 1) {
       projetos = await ProjetoFV.find(filtro).populate('clienteId').sort({ createdAt: -1 })
     } else {
@@ -2652,12 +2666,113 @@ export const criarOpcaoFV = async (req, res) => {
   }
 }
 
+/** Campos de cada opção lidos por `/:id/opcoes` e `/opcoes-lote`. */
+const CAMPOS_OPCAO = 'nome tipo_projeto opcao_numero opcao_rotulo proposta_aceite status '
+        + 'dimensionamento.potencia_kwp dimensionamento.num_paineis dimensionamento.geracao_mensal_kwh '
+        + 'equipamentos.inversor equipamentos.paineis equipamentos.estrutura '
+        + 'arranjos.topologia arranjos.paineis arranjos.inversores arranjos.otimizadores '
+        + 'arranjos.configuracao_eletrica.micros engenharia_eletrica.arranjo.mppts' + ' proposta_grupo_id'
+
+/**
+ * Detalha as opções de UM grupo (orçamento, Baseline, Gate, kit). `opcoes` são
+ * todas as irmãs não excluídas do grupo, já no escopo da organização.
+ */
+async function _detalharOpcoes(opcoes, req) {
+  /**
+   * FV-UX-033 (item 8) — orçamento, Baseline e Gate de CADA opção.
+   *
+   * Vem daqui, e não da listagem de projetos, por dois motivos: este endpoint
+   * já é o leitor canônico do grupo, e enriquecer `GET /api/projetos-fv`
+   * cobraria estas três consultas de TODO projeto, inclusive os que não são
+   * opção. Nenhum estado novo é derivado — cada campo é lido de quem já o
+   * possui, e o Gate é a MESMA decisão que bloqueia no domínio.
+   */
+  const { BaselineService } = await import('../services/BaselineService.js')
+  const tenant = tenantDoReq(req)
+  const detalhados = await Promise.all(opcoes.map(async (o) => {
+    const filtro = { projeto_ref: o._id, empresa_id: tenant }
+    // Baseline e Gate numa leitura só (antes a Baseline era lida duas vezes).
+    // As irmãs já estão aqui: o estado da opção sai delas, sem o Gate
+    // reler o projeto e o grupo do banco para cada opção.
+    const opcao = estadoDaOpcao(o, opcoes)
+    const [orc, g] = await Promise.all([
+      OrcamentoService.vigenteDoProjeto(filtro).catch(() => null),
+      BaselineService.avaliarGates(['engenharia'], filtro, { opcao }).catch(() => null),
+    ])
+    const baseline = g?.baseline ?? null
+    const gEng = g?.fases?.engenharia ?? null
+    const composicao = composicaoDoProjeto(o)
+    // ── F14-3C · topologia resolvida pelo ADAPTER ──────────────────────────
+    //
+    // Antes, aqui:
+    //
+    //   const arranjo = (o.arranjos ?? [])[0] ?? null
+    //   const topologia = arranjo?.configuracao_eletrica?.micros?.length ? 'micro'
+    //     : (arranjo?.topologia ?? (o.engenharia_eletrica?.arranjo?.mppts?.length ? 'string' : null))
+    //
+    // Era a MESMA expressão de `EnvioPropostaService`, copiada — e o fato de
+    // existir duas vezes é o que fazia a regra divergir sozinha. Migrado na
+    // F14-3B lá, aqui agora; a precedência vive no adapter desde a F14-3A:
+    //   micros[] > arranjo.topologia > LEGADO atribuível > ausência.
+    //
+    // `topologiaProjeto.efetiva` deriva de TODOS os arranjos. Unânime entre os
+    // conhecidos devolve o valor; classificações diferentes devolvem `null`,
+    // em vez de mostrar a do primeiro como se fosse a do sistema.
+    //
+    // O `.select()` acima NÃO foi ampliado: o rótulo não depende de
+    // `arranjos.id` nem de `arranjos.tipo`, e este retorno faz `{ ...o }` —
+    // campo a mais no `select` viraria campo a mais na resposta.
+    const topologia = arranjosCanonicos(o).topologiaProjeto.efetiva
+    return {
+      ...o,
+      topologia,
+      // FV-UX-038 (D1): a quantidade e a pluralidade vêm da composição
+      // canônica, não de `equipamentos.inversor` — que é objeto único e não
+      // persiste `quantidade`. `inversor` continua na resposta como resumo
+      // legível; quem precisa da verdade usa `inversores[]`.
+      inversores: composicao.inversores,
+      otimizadores: composicao.otimizadores,
+      // Resumo do kit nos cartões de opção (Proposta e Orçamento).
+      modulos: composicao.modulos.map((m) => ({
+        marca: m.marca, modelo: m.modelo, quantidade: m.quantidade, potencia_w: m.potencia_w,
+      })),
+      inversor: composicao.inversores.length === 1
+        ? composicao.inversores[0].modelo
+        : (composicao.inversores.length > 1
+          ? `${composicao.inversores.length} modelos`
+          : null),
+      estrutura: o.equipamentos?.estrutura?.tipo ?? null,
+      // 2026-12-01: kWp e geração do KIT (não da necessidade) e quanto ele
+      // atende da potência necessária, que é a mesma para o grupo.
+      kit: resumoEnergeticoDoKit({ modulos: composicao.modulos, dimensionamento: o.dimensionamento }),
+      // FV-UX-035: `orc.totais` nunca existiu — totais são derivados a cada
+      // leitura (INV-58), e este read devolvia `null` desde a FV-UX-033.
+      orcamento: orc ? { estado: orc.estado, numero: orc.numero, versao: orc.versao,
+        total_venda_r: totaisDeItens(orc.itens).total_venda_r } : null,
+      baseline: baseline ? { hash: baseline.hash, congelado_em: baseline.congelado_em } : null,
+      gate: gEng ? { liberado: gEng.liberado, motivo: gEng.motivo ?? null } : null,
+    }
+  }))
+  return detalhados
+}
+
+function _respostaDoGrupo(grupoId, detalhados) {
+  return {
+    sucesso: true,
+    proposta_grupo_id: grupoId,
+    opcoes: detalhados,
+    aceita: detalhados.find((o) => o.proposta_aceite?.aceita) ?? null,
+  }
+}
+
 /** GET /api/projetos-fv/:id/opcoes — as irmãs do grupo, na ordem. */
 export const listarOpcoesFV = async (req, res) => {
   try {
     if (!_exigirMongo(res)) return
+    // Só o grupo: o documento inteiro do projeto não é usado aqui.
     const base = await ProjetoFV.findOne(
-      aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' })).lean()
+      aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV' }))
+      .select('proposta_grupo_id').lean()
     if (!base) return res.status(404).json({ mensagem: 'Projeto não encontrado' })
     if (!base.proposta_grupo_id) {
       return res.json({ sucesso: true, proposta_grupo_id: null, opcoes: [], aceita: null })
@@ -2665,94 +2780,51 @@ export const listarOpcoesFV = async (req, res) => {
     const opcoes = await ProjetoFV.find(
       aplicarEscopo({ proposta_grupo_id: base.proposta_grupo_id, excluido: { $ne: true } },
         req, { contexto: 'projetoFV.opcoes' }))
-      .select('nome tipo_projeto opcao_numero opcao_rotulo proposta_aceite status '
-        + 'dimensionamento.potencia_kwp dimensionamento.num_paineis dimensionamento.geracao_mensal_kwh '
-        + 'equipamentos.inversor equipamentos.paineis equipamentos.estrutura '
-        + 'arranjos.topologia arranjos.paineis arranjos.inversores arranjos.otimizadores '
-        + 'arranjos.configuracao_eletrica.micros engenharia_eletrica.arranjo.mppts')
+      .select(CAMPOS_OPCAO)
       .sort({ opcao_numero: 1 }).lean()
-
-    /**
-     * FV-UX-033 (item 8) — orçamento, Baseline e Gate de CADA opção.
-     *
-     * Vem daqui, e não da listagem de projetos, por dois motivos: este endpoint
-     * já é o leitor canônico do grupo, e enriquecer `GET /api/projetos-fv`
-     * cobraria estas três consultas de TODO projeto, inclusive os que não são
-     * opção. Nenhum estado novo é derivado — cada campo é lido de quem já o
-     * possui, e o Gate é a MESMA decisão que bloqueia no domínio.
-     */
-    const { BaselineService } = await import('../services/BaselineService.js')
-    const tenant = tenantDoReq(req)
-    const detalhados = await Promise.all(opcoes.map(async (o) => {
-      const filtro = { projeto_ref: o._id, empresa_id: tenant }
-      // Baseline e Gate numa leitura só (antes a Baseline era lida duas vezes).
-      const [orc, g] = await Promise.all([
-        OrcamentoService.vigenteDoProjeto(filtro).catch(() => null),
-        BaselineService.avaliarGates(['engenharia'], filtro).catch(() => null),
-      ])
-      const baseline = g?.baseline ?? null
-      const gEng = g?.fases?.engenharia ?? null
-      const composicao = composicaoDoProjeto(o)
-      // ── F14-3C · topologia resolvida pelo ADAPTER ──────────────────────────
-      //
-      // Antes, aqui:
-      //
-      //   const arranjo = (o.arranjos ?? [])[0] ?? null
-      //   const topologia = arranjo?.configuracao_eletrica?.micros?.length ? 'micro'
-      //     : (arranjo?.topologia ?? (o.engenharia_eletrica?.arranjo?.mppts?.length ? 'string' : null))
-      //
-      // Era a MESMA expressão de `EnvioPropostaService`, copiada — e o fato de
-      // existir duas vezes é o que fazia a regra divergir sozinha. Migrado na
-      // F14-3B lá, aqui agora; a precedência vive no adapter desde a F14-3A:
-      //   micros[] > arranjo.topologia > LEGADO atribuível > ausência.
-      //
-      // `topologiaProjeto.efetiva` deriva de TODOS os arranjos. Unânime entre os
-      // conhecidos devolve o valor; classificações diferentes devolvem `null`,
-      // em vez de mostrar a do primeiro como se fosse a do sistema.
-      //
-      // O `.select()` acima NÃO foi ampliado: o rótulo não depende de
-      // `arranjos.id` nem de `arranjos.tipo`, e este retorno faz `{ ...o }` —
-      // campo a mais no `select` viraria campo a mais na resposta.
-      const topologia = arranjosCanonicos(o).topologiaProjeto.efetiva
-      return {
-        ...o,
-        topologia,
-        // FV-UX-038 (D1): a quantidade e a pluralidade vêm da composição
-        // canônica, não de `equipamentos.inversor` — que é objeto único e não
-        // persiste `quantidade`. `inversor` continua na resposta como resumo
-        // legível; quem precisa da verdade usa `inversores[]`.
-        inversores: composicao.inversores,
-        otimizadores: composicao.otimizadores,
-        // Resumo do kit nos cartões de opção (Proposta e Orçamento).
-        modulos: composicao.modulos.map((m) => ({
-          marca: m.marca, modelo: m.modelo, quantidade: m.quantidade, potencia_w: m.potencia_w,
-        })),
-        inversor: composicao.inversores.length === 1
-          ? composicao.inversores[0].modelo
-          : (composicao.inversores.length > 1
-            ? `${composicao.inversores.length} modelos`
-            : null),
-        estrutura: o.equipamentos?.estrutura?.tipo ?? null,
-        // 2026-12-01: kWp e geração do KIT (não da necessidade) e quanto ele
-        // atende da potência necessária, que é a mesma para o grupo.
-        kit: resumoEnergeticoDoKit({ modulos: composicao.modulos, dimensionamento: o.dimensionamento }),
-        // FV-UX-035: `orc.totais` nunca existiu — totais são derivados a cada
-        // leitura (INV-58), e este read devolvia `null` desde a FV-UX-033.
-        orcamento: orc ? { estado: orc.estado, numero: orc.numero, versao: orc.versao,
-          total_venda_r: totaisDeItens(orc.itens).total_venda_r } : null,
-        baseline: baseline ? { hash: baseline.hash, congelado_em: baseline.congelado_em } : null,
-        gate: gEng ? { liberado: gEng.liberado, motivo: gEng.motivo ?? null } : null,
-      }
-    }))
-
-    res.json({
-      sucesso: true,
-      proposta_grupo_id: base.proposta_grupo_id,
-      opcoes: detalhados,
-      aceita: detalhados.find((o) => o.proposta_aceite?.aceita) ?? null,
-    })
+    res.json(_respostaDoGrupo(base.proposta_grupo_id, await _detalharOpcoes(opcoes, req)))
   } catch (err) {
     console.error('❌ Erro ao listar opções FV:', err)
+    res.status(500).json({ erro: err.message })
+  }
+}
+
+/**
+ * GET /api/projetos-fv/opcoes-lote?grupos=g1,g2 — 2026-12-26.
+ *
+ * A lista de projetos pedia `/:id/opcoes` uma vez por proposta (13+ chamadas).
+ * Aqui é uma chamada, com uma consulta para as opções de todos os grupos; cada
+ * grupo sai no MESMO formato de `/:id/opcoes`. Grupo sem opção no escopo da
+ * organização simplesmente não aparece.
+ */
+const MAX_GRUPOS_LOTE = 100
+export const listarOpcoesLoteFV = async (req, res) => {
+  try {
+    if (!_exigirMongo(res)) return
+    const grupos = [...new Set(String(req.query?.grupos || '').split(',').map((g) => g.trim())
+      .filter((g) => mongoose.Types.ObjectId.isValid(g)))]
+    if (grupos.length > MAX_GRUPOS_LOTE) {
+      return res.status(400).json({ erro: `No máximo ${MAX_GRUPOS_LOTE} grupos por chamada.` })
+    }
+    if (grupos.length === 0) return res.json({ sucesso: true, grupos: {} })
+    const todas = await ProjetoFV.find(
+      aplicarEscopo({ proposta_grupo_id: { $in: grupos }, excluido: { $ne: true } },
+        req, { contexto: 'projetoFV.opcoesLote' }))
+      .select(CAMPOS_OPCAO)
+      .sort({ opcao_numero: 1 }).lean()
+    const porGrupo = new Map()
+    for (const o of todas) {
+      const g = String(o.proposta_grupo_id)
+      if (!porGrupo.has(g)) porGrupo.set(g, [])
+      porGrupo.get(g).push(o)
+    }
+    const saida = {}
+    await Promise.all([...porGrupo].map(async ([g, opcoes]) => {
+      saida[g] = _respostaDoGrupo(g, await _detalharOpcoes(opcoes, req))
+    }))
+    res.json({ sucesso: true, grupos: saida })
+  } catch (err) {
+    console.error('❌ Erro ao listar opções FV em lote:', err)
     res.status(500).json({ erro: err.message })
   }
 }

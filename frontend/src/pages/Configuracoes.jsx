@@ -67,7 +67,9 @@ function lerArquivoBase64(file) {
 
 // ─── S7.1: Configuração institucional (Empresa + RT + Identidade Visual) ───────
 function ConfiguracaoEmpresa() {
-  const { empresa, carregado, erroCarga, salvarEmpresa, salvarBranding, salvarUploads } = useEmpresa()
+  const { empresa, carregado, erroCarga, salvarEmpresa, salvarBranding, salvarUploads, garantirUploads } = useEmpresa()
+  // Os arquivos (assinatura, carimbo…) não vêm na leitura comum: esta tela os mostra.
+  useEffect(() => { if (carregado) garantirUploads?.().catch(() => {}) }, [carregado, garantirUploads])
   const doEstado = (e) => ({
     razaoSocial: e.razaoSocial || '', nomeFantasia: e.nomeFantasia || e.nomeEmpresa || '',
     cnpj: e.cnpj || '', ie: e.ie || '', endereco: e.endereco || '',

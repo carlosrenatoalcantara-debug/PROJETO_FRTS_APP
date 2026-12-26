@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { financeiroDaPolitica } from '../fv/politicaComercial'
 
@@ -215,7 +215,8 @@ export function EmpresaProvider({ children }) {
     if (!token) { setCarregado(false); return }
     let vivo = true
     setErroCarga(null)
-    fetch('/api/empresa')
+    // Leve: arquivos pesados (assinatura, carimbo…) vêm só via garantirUploads().
+    fetch('/api/empresa?leve=1')
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
@@ -320,6 +321,24 @@ export function EmpresaProvider({ children }) {
     return aplicar(prev => ({ uploads: { ...PADRAO_EMPRESA.uploads, ...prev.uploads, ...dados } }), ['uploads'])
   }
 
+  /**
+   * Arquivos de `uploads` completos, para quem os USA (Configurações, snapshot
+   * do responsável técnico). A leitura comum traz só o marcador ARQUIVO_OMITIDO.
+   */
+  const uploadsEmVoo = useRef(null)
+  const garantirUploads = useCallback(() => {
+    if (!uploadsEmVoo.current) {
+      uploadsEmVoo.current = fetch('/api/empresa/uploads')
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+        .then((d) => {
+          setEmpresa((prev) => ({ ...prev, uploads: { ...PADRAO_EMPRESA.uploads, ...prev.uploads, ...(d?.uploads ?? {}) } }))
+          return true
+        })
+        .catch((e) => { uploadsEmVoo.current = null; throw e })
+    }
+    return uploadsEmVoo.current
+  }, [])
+
   // S8.3.2 — salva o array de contas bancárias (substitui inteiro; remover conta é explícito)
   function salvarDadosBancarios(contas) {
     return aplicar(() => ({ dadosBancarios: Array.isArray(contas) ? contas : [] }), ['dados_bancarios'], { permitirLimpar: true })
@@ -332,7 +351,7 @@ export function EmpresaProvider({ children }) {
   }
 
   return (
-    <EmpresaCtx.Provider value={{ empresa, carregado, erroCarga, salvar, salvarRT, aplicarPoliticaFv, salvarEmpresa, salvarBranding, salvarUploads, salvarDadosBancarios, resetar }}>
+    <EmpresaCtx.Provider value={{ empresa, carregado, erroCarga, salvar, salvarRT, aplicarPoliticaFv, salvarEmpresa, salvarBranding, salvarUploads, garantirUploads, salvarDadosBancarios, resetar }}>
       {children}
     </EmpresaCtx.Provider>
   )

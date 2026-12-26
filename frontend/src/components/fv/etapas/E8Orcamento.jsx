@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
 import { Download, Save, CheckCircle, XCircle, Sun, Zap, Layers, BarChart2, ArrowRight, Cloud, FileText, GitBranch, MessageCircle, Mail, Copy, Package, Plus, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useProjetoFV } from '../../../contexts/ProjetoFVContext'
@@ -71,7 +71,9 @@ function CardEquipSelecionado({ icone: Icone, titulo, item, qtd, precoUnitario, 
 export default function E8Orcamento() {
   const navigate = useNavigate()
   const { state, dispatch, anterior, resetar } = useProjetoFV()
-  const { empresa } = useEmpresa()
+  const { empresa, garantirUploads } = useEmpresa()
+  // O snapshot do RT leva assinatura e carimbo, que não vêm na leitura comum.
+  useEffect(() => { garantirUploads?.().catch(() => {}) }, [garantirUploads])
 
   const {
     dadosCliente, dadosConsumo, localizacao,

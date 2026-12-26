@@ -1,9 +1,11 @@
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ProjetosProvider, useProjetos } from '../providers/ProjetosProvider'
 import FormNovoProjeto from '../componentes/FormNovoProjeto'
 import { badgeDe, paraDisplay } from '@fortesolar/fv-shared/estados/ciclo-vida'
 import CartaoProposta from '../componentes/CartaoProposta'
 import { agruparPropostas, resumoDaListagem } from '../propostas'
+import { listarOpcoesLote } from '../api/agregadosFvApi'
 
 /**
  * ListaProjetos — entrada principal do módulo FV — FV-UX-011.
@@ -22,11 +24,25 @@ import { agruparPropostas, resumoDaListagem } from '../propostas'
 function Conteudo() {
   const { lista, total, carregando, erro } = useProjetos()
   const navegar = useNavigate()
+  const entradas = useMemo(() => agruparPropostas(lista), [lista])
+
+  // Detalhe de TODAS as propostas numa chamada (antes: uma por cartão).
+  const grupos = entradas.filter((e) => e.tipo === 'proposta').map((e) => e.proposta_grupo_id).join(',')
+  const [lote, setLote] = useState({ dados: null, erro: null })
+  useEffect(() => {
+    let vivo = true
+    setLote({ dados: null, erro: null })
+    if (!grupos) return undefined
+    listarOpcoesLote(grupos.split(','))
+      .then((r) => vivo && setLote({ dados: r?.grupos ?? {}, erro: null }))
+      .catch((e) => vivo && setLote({ dados: null, erro: e.message }))
+    return () => { vivo = false }
+  }, [grupos])
+  const loteDe = (g) => ({ detalhe: lote.dados?.[g] ?? null, erro: lote.erro })
 
   if (carregando) return <p className="p-6 text-sm text-slate-500">Carregando projetos…</p>
   if (erro) return <p className="p-6 text-sm text-red-600">Erro ao carregar: {erro}</p>
 
-  const entradas = agruparPropostas(lista)
   const resumo = resumoDaListagem(entradas)
 
   return (
@@ -51,7 +67,7 @@ function Conteudo() {
       ) : (
         <ul className="mt-4 space-y-3">
           {entradas.map((e) => {
-            if (e.tipo === 'proposta') return <CartaoProposta key={e.chave} proposta={e} />
+            if (e.tipo === 'proposta') return <CartaoProposta key={e.chave} proposta={e} lote={loteDe(e.proposta_grupo_id)} />
             // Projeto que não é opção: exatamente o cartão de sempre.
             const p = e.projeto
             const badge = badgeDe(paraDisplay(p.status))

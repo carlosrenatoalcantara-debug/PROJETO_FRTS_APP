@@ -96,11 +96,13 @@ export const BaselineService = {
    * os mesmos documentos para cada fase (3 fases = 3× as mesmas consultas).
    * @returns {{ baseline: object|null, opcao: object|null, fases: Object<string, object> }}
    */
-  async avaliarGates(fases, filtroProjeto) {
+  async avaliarGates(fases, filtroProjeto, pre = {}) {
     const precisaContrato = fases.includes(FASE_OBRA)
+    // `pre.opcao`: estado da opção já calculado por quem tem as irmãs em mãos
+    // (mesma função `estadoDaOpcao`); evita reler projeto e grupo.
     const [baseline, opcao, contrato] = await Promise.all([
       BaselineRepository.acharPorProjeto(filtroProjeto),
-      _opcaoDoProjeto(filtroProjeto),
+      'opcao' in pre ? pre.opcao : _opcaoDoProjeto(filtroProjeto),
       precisaContrato ? _contratoDoProjeto(filtroProjeto) : null,
     ])
     const resultado = {}

@@ -49,7 +49,9 @@ export function buscarProjeto(projetoId) {
 }
 
 export function listarProjetos() {
-  return obterJson('/api/projetos-fv', 'listarProjetos')
+  // Só os campos da lista (2026-12-26): o documento inteiro de cada projeto
+  // pesava ~4 MB e levava dados pessoais do cliente que a lista não mostra.
+  return obterJson('/api/projetos-fv?resumo=1', 'listarProjetos')
 }
 
 /**
@@ -453,6 +455,16 @@ export function listarOpcoes(projetoId) {
     .finally(() => opcoesEmVoo.delete(chave))
   opcoesEmVoo.set(chave, p)
   return p
+}
+
+/**
+ * Detalhe (orçamento, Baseline, Gate, kit) de VÁRIAS propostas numa chamada:
+ * `{ grupos: { [proposta_grupo_id]: <mesmo formato de listarOpcoes> } }`.
+ */
+export function listarOpcoesLote(grupos) {
+  const ids = [...new Set((grupos ?? []).map(String))]
+  if (ids.length === 0) return Promise.resolve({ grupos: {} })
+  return obterJson(`/api/projetos-fv/opcoes-lote?grupos=${ids.map(encodeURIComponent).join(',')}`, 'listarOpcoesLote')
 }
 
 /**

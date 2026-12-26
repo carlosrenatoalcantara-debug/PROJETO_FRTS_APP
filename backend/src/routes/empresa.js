@@ -48,10 +48,43 @@ async function auditarEmpresa(req, acao, detalhe) {
   } catch { /* silencioso */ }
 }
 
-router.get('/', async (_req, res) => {
+/**
+ * 2026-12-26 — arquivos pesados fora da leitura comum. `GET /?leve=1` (o que
+ * toda tela usa) troca cada arquivo de `uploads` maior que 1 KB por este
+ * marcador; quem precisa do arquivo (Configurações, snapshot do RT) pede
+ * `GET /uploads`. A assinatura (~216 KB) ia para toda tela de todo usuário.
+ * O PUT nunca grava o marcador por cima do arquivo real.
+ */
+export const ARQUIVO_OMITIDO = '__arquivo_omitido__'
+const LIMITE_LEVE = 1024
+function uploadsLeves(uploads) {
+  const saida = {}
+  for (const [k, v] of Object.entries(uploads ?? {})) {
+    saida[k] = typeof v === 'string' && v.length > LIMITE_LEVE ? ARQUIVO_OMITIDO : v
+  }
+  return saida
+}
+
+router.get('/uploads', async (_req, res) => {
+  try {
+    if (!_dbOk(res)) return
+    const doc = await EmpresaConfig.findOne({ chave: 'default' }).select('uploads').lean()
+    res.json({ sucesso: true, uploads: doc?.uploads ?? {} })
+  } catch (err) {
+    console.error('[empresa] GET uploads:', err)
+    res.status(500).json({ erro: err.message })
+  }
+})
+
+router.get('/', async (req, res) => {
   try {
     if (!_dbOk(res)) return
     const doc = await obterSingleton()
+    if (['1', 'true'].includes(String(req.query?.leve || ''))) {
+      const leve = doc.toObject()
+      leve.uploads = uploadsLeves(leve.uploads)
+      return res.json({ sucesso: true, config: leve })
+    }
     res.json({ sucesso: true, config: doc })
   } catch (err) {
     console.error('[empresa] GET:', err)
@@ -105,6 +138,7 @@ router.put('/', async (req, res) => {
       if (req.body[g] && typeof req.body[g] === 'object') {
         for (const [k, v] of Object.entries(req.body[g])) {
           const antes = atual?.[g]?.[k]
+          if (v === ARQUIVO_OMITIDO) continue   // marcador da leitura leve: nunca sobrescreve o arquivo
           if (PROTEGIDOS.includes(g) && !permitirLimpar && vazio(v) && !vazio(antes)) { ignorados.push(`${g}.${k}`); continue }
           $set[`${g}.${k}`] = v
         }

@@ -157,6 +157,8 @@ export function construirSnapshotEmpresa(empresa) {
  * Congela a identificação do responsável técnico (CREA/CFT, modalidade) —
  * rastreabilidade de quem respondeu tecnicamente pela proposta congelada.
  */
+const arquivoReal = (v) => (v && v !== '__arquivo_omitido__' ? v : null)
+
 export function construirSnapshotTecnicoIdentificacao(empresa) {
   const rt = empresa?.responsavelTecnico
   if (!rt) return null
@@ -170,8 +172,9 @@ export function construirSnapshotTecnicoIdentificacao(empresa) {
     cargo: rt.cargo ?? null,
     telefone: rt.telefone ?? null,
     email: rt.email ?? null,
-    assinatura: empresa?.uploads?.assinatura ?? null,
-    carimbo: empresa?.uploads?.carimbo ?? null,
+    // O marcador da leitura leve nunca entra no snapshot como se fosse o arquivo.
+    assinatura: arquivoReal(empresa?.uploads?.assinatura),
+    carimbo: arquivoReal(empresa?.uploads?.carimbo),
   }
   snap.hash = hashTecnico(snap)
   return snap

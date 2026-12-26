@@ -48,6 +48,7 @@ import {
   registrarConexaoFV,
   removerConexaoFV,
   listarOpcoesFV,
+  listarOpcoesLoteFV,
   aceitarOpcaoDaProposta,
   cancelarAceiteDaProposta,
   totaisProjetoFV,             // P1-MULTIINVERSOR (FASE 4)
@@ -103,6 +104,7 @@ router.post('/:id/conta',          anexarContaProjetoFV)
 
 // ── S3.5: Governança técnica (snapshots, revisões, divergência) ─────────────
 // FV-DOM-032 — opções concorrentes da MESMA proposta comercial.
+router.get('/opcoes-lote',             listarOpcoesLoteFV)   // 2026-12-26: lista de projetos, uma chamada
 router.get('/:id/opcoes',              listarOpcoesFV)
 router.post('/:id/opcoes',             criarOpcaoFV)
 router.post('/:id/opcoes/grupo',       garantirGrupoDaOpcao)   // 2026-12-05: opção única vira "Opção 01"
