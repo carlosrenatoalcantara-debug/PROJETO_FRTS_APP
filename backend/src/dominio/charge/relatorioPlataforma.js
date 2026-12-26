@@ -75,10 +75,11 @@ export function lerPdfResultados(texto) {
   }
   for (const tot of totais) {
     const l = recargas.filter((r) => r.estacao === tot.estacao)
+    // Cada linha vem arredondada: a soma pode fugir do total oficial em até meio centavo por recarga.
     const folga = 0.005 * l.length + 0.005
-    const bate = l.length === tot.recargas && Math.abs(somar(l.map((r) => r.bruto)) - tot.bruto) < 0.005
+    const bate = l.length === tot.recargas
       && Math.abs(somar(l.map((r) => r.kwh), 3) - tot.kwh) <= folga
-      && ['taxa', 'repasse', 'gestao'].every((c) => Math.abs(somar(l.map((r) => r[c])) - tot[c]) <= folga)
+      && ['bruto', 'cupons', 'taxa', 'repasse', 'gestao'].every((c) => Math.abs(somar(l.map((r) => r[c])) - tot[c]) <= folga)
     if (!bate) throw new ErroArquivo(`Os totais do PDF não batem com as recargas de "${tot.estacao}". Nada foi importado.`, 'TOTAIS_DIVERGENTES')
   }
   return { periodo: { de: diaIso(periodo[1]), ate: diaIso(periodo[2]) }, recargas, totais }

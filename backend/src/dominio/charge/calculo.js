@@ -57,7 +57,7 @@ export function totaisDasRecargas(recargas, importacoes = []) {
   const ids = recargas.map((r) => r.sessao_id).sort().join('|')
   const oficial = recargas.length
     ? importacoes.find((i) => i.totais && [...(i.sessoes ?? [])].sort().join('|') === ids
-      && Math.abs(i.totais.bruto - linhas.bruto) < 0.005 && Math.abs(i.totais.kwh - linhas.kwh) <= 0.005 * recargas.length + 1e-6)
+      && Math.abs(i.totais.bruto - linhas.bruto) <= 0.005 * recargas.length + 1e-6 && Math.abs(i.totais.kwh - linhas.kwh) <= 0.005 * recargas.length + 1e-6)
     : null
   if (!oficial) return { ...linhas, kwh_linhas: linhas.kwh, origem: 'soma das recargas' }
   return { ...linhas, ...oficial.totais, recargas: recargas.length, kwh_linhas: linhas.kwh, origem: 'total do relatório da plataforma' }
