@@ -21,12 +21,16 @@ const SEV_CONFIG = {
 
 const ORIGEM_LABEL = { rt: 'RT', catalogo: 'Catálogo', documento: 'Documento', projeto: 'Projeto', fatura: 'Fatura', homologacao: 'Homologação', garantia: 'Garantia' }
 
+/** Quantos alertas a tela traz por vez (o total aparece sempre). */
+const POR_VEZ = 100
+
 export default function AlertCenter() {
   const nav = useNavigate()
   const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState(null)
   const [filtros, setFiltros] = useState({ severidade: 'todos', origem: 'todos', status: 'aberto', q: '' })
+  const [limite, setLimite] = useState(POR_VEZ)
   const [acaoModal, setAcaoModal] = useState(null)  // { alerta, tipo: 'resolver|arquivar|reabrir' }
   const [msg, setMsg] = useState(null)
 
@@ -38,13 +42,14 @@ export default function AlertCenter() {
       if (filtros.origem !== 'todos') params.set('origem', filtros.origem)
       if (filtros.status) params.set('status', filtros.status)
       if (filtros.q) params.set('q', filtros.q)
+      params.set('limite', String(limite))
       const r = await fetch(`/api/alertcenter?${params}`)
       const d = await r.json()
       if (!d.sucesso) throw new Error(d.erro || 'Erro ao carregar')
       setDados(d)
     } catch (e) { setErro(e.message) }
     finally { setCarregando(false) }
-  }, [filtros])
+  }, [filtros, limite])
 
   useEffect(() => { carregar() }, [carregar])
 
@@ -214,6 +219,15 @@ export default function AlertCenter() {
               )
             })}
           </ul>
+          {(dados?.itens || []).length < (dados?.total ?? 0) && (
+            <div className="border-t border-slate-100 px-4 py-3 text-center text-sm text-slate-600">
+              Mostrando {dados.itens.length} de {dados.total}.{' '}
+              <button onClick={() => setLimite(l => l + POR_VEZ)} disabled={carregando}
+                className="font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">
+                Mostrar mais
+              </button>
+            </div>
+          )}
         </CardBody>
       </Card>
 

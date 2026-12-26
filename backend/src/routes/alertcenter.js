@@ -26,6 +26,7 @@ import { agregarAlertas, calcularKPIs, filtrarAlertas, SEVERIDADES, ORIGENS } fr
 import { diagnosticarFicha } from '../utils/catalogo/fichaTecnicaMap.js'
 import { gerarChecklist } from '../utils/homologacao/homologacaoAssistida.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
+import { aplicarEscopo, exigirTenant } from '../dominio/tenancy/index.js'
 
 const router = Router()
 
@@ -42,6 +43,31 @@ const CACHE_TTL_MS = 60_000
 // M-4: cache POR ORGANIZAÇÃO. Um cache global vazaria alertas entre tenants.
 const _cache = new Map()   // empresa_id → { em, alertas }
 
+/**
+ * Só os campos que os detectores, o checklist e a ficha leem. Sem isto a
+ * página carregava projetos, faturas e fichas inteiros para olhar meia dúzia
+ * de campos. Detector novo que leia outro campo precisa acrescentá-lo aqui —
+ * `alertasEnxutos.check.js` compara o resultado com o dos documentos completos.
+ */
+export const CAMPOS_ALERTA = Object.freeze({
+  tecnicos: 'nome ativo validade_carteira_profissional',
+  equipamentos: 'tipo fabricante modelo especificacoes garantia_produto certificacao createdAt updatedAt '
+    + 'aprovacao_tecnica.status aprovacao_tecnica.motivo datasheet_original.hash '
+    + 'documentos_tecnicos.tipo documentos_tecnicos.nome',
+  documentos: 'tipo nome validade hash hash_sha256 storage_path updatedAt',
+  projetos: 'nome status status_display excluido tecnico_principal_id tecnico_id legacy legacy_motivos '
+    + 'necessita_revisao congelamento createdAt updatedAt '
+    + 'equipamentos.paineis._id equipamentos.paineis.equipamento_id '
+    + 'equipamentos.inversor._id equipamentos.inversor.equipamento_id '
+    + 'governanca.freeze_status governanca.comercial.workflow_status governanca.congelado_em '
+    + 'governanca.snapshot_responsavel_tecnico governanca.snapshot_empresa.concessionaria '
+    + 'homologacao.status homologacao.status_homologacao homologacao.concessionaria '
+    + 'homologacao.checklist_documentos homologacao.folha.pedido_comercial',
+  faturas: 'origem.tipo origem.arquivo_nome unidade_consumidora.numero_uc flags historico_consumo '
+    + 'grupo_a.demanda_contratada alertas createdAt',
+  beneficiarias: 'projetoId ativa tipoRateio valor',
+})
+
 async function obterTodosAlertas(req, { forcarRefresh = false } = {}) {
   const _tenant = String(exigirTenant(req, 'alertcenter'))
   const agora = Date.now()
@@ -49,25 +75,34 @@ async function obterTodosAlertas(req, { forcarRefresh = false } = {}) {
   if (!forcarRefresh && _c?.alertas && (agora - _c.em) < CACHE_TTL_MS) {
     return _c.alertas
   }
+  const alertas = await calcularAlertas(req)
+  _cache.set(_tenant, { em: agora, alertas })
+  return alertas
+}
+
+/** Lê as fontes e roda os detectores. `campos` só muda no teste de equivalência. */
+export async function calcularAlertas(req, campos = CAMPOS_ALERTA) {
   // Buscas paralelas em todas as fontes
   const [tecnicos, equipamentos, documentos, projetos, faturas, ativosGarantia] = await Promise.all([
-    Tecnico.find(aplicarEscopo({}, req, { contexto: 'alert' })).lean(),
-    Equipamento.find({}).lean(),
-    DocumentoTecnico.find(aplicarEscopo({}, req, { contexto: 'alert' })).lean().catch(() => []),
-    ProjetoFV.find(aplicarEscopo({}, req, { contexto: 'alert' })).lean(),
-    FaturaEnergia.find(aplicarEscopo({}, req, { contexto: 'alert' })).lean().catch(() => []),
+    Tecnico.find(aplicarEscopo({}, req, { contexto: 'alert' }), campos.tecnicos).lean(),
+    Equipamento.find({}, campos.equipamentos).lean(),
+    DocumentoTecnico.find(aplicarEscopo({}, req, { contexto: 'alert' }), campos.documentos).lean().catch(() => []),
+    ProjetoFV.find(aplicarEscopo({ excluido: { $ne: true } }, req, { contexto: 'alert' }), campos.projetos).lean(),
+    FaturaEnergia.find(aplicarEscopo({}, req, { contexto: 'alert' }), campos.faturas).lean().catch(() => []),
     // P5-GARANTIA-SIMPLES-01 — apenas ativos com garantia_fim preenchida
     AtivoEquipamento.find(aplicarEscopo({ garantia_fim: { $ne: null }, status: { $nin: ['substituido', 'desativado'] } }, req, { contexto: 'alert' }), 'fabricante modelo qr_code garantia_fim status').lean().catch(() => []),
   ])
 
   // Beneficiárias agrupadas por projeto (uma query, hash em memória)
-  const benefs = await UnidadeBeneficiaria.find(aplicarEscopo({}, req, { contexto: 'alert' })).lean().catch(() => [])
+  const benefs = await UnidadeBeneficiaria.find(aplicarEscopo({}, req, { contexto: 'alert' }), campos.beneficiarias).lean().catch(() => [])
   const beneficiariasPorProjeto = new Map()
   for (const b of benefs) {
     const k = String(b.projetoId)
     if (!beneficiariasPorProjeto.has(k)) beneficiariasPorProjeto.set(k, [])
     beneficiariasPorProjeto.get(k).push(b)
   }
+
+  const equipamentoPorId = new Map(equipamentos.map((e) => [String(e._id), e]))
 
   // S9.0 — Checklist de homologação por projeto (limita a projetos não-arquivados para perf)
   const checklistsPorProjeto = new Map()
@@ -78,7 +113,7 @@ async function obterTodosAlertas(req, { forcarRefresh = false } = {}) {
     for (const e of (p?.equipamentos?.paineis || [])) if (e?._id || e?.equipamento_id) ids.push(e._id || e.equipamento_id)
     if (p?.equipamentos?.inversor?._id) ids.push(p.equipamentos.inversor._id)
     if (p?.equipamentos?.inversor?.equipamento_id) ids.push(p.equipamentos.inversor.equipamento_id)
-    const eqs = ids.length ? equipamentos.filter(e => ids.some(id => String(id) === String(e._id))) : []
+    const eqs = [...new Set(ids.map(String))].map((id) => equipamentoPorId.get(id)).filter(Boolean)
     const benefs = beneficiariasPorProjeto.get(String(p._id)) || []
     try {
       const cl = gerarChecklist({ projeto: p, equipamentos: eqs, beneficiarias: benefs, concessionaria: p?.homologacao?.concessionaria })
@@ -86,17 +121,17 @@ async function obterTodosAlertas(req, { forcarRefresh = false } = {}) {
     } catch { /* tolera projetos com shape antigo */ }
   }
 
-  const alertas = agregarAlertas({
+  return agregarAlertas({
     tecnicos, equipamentos, documentos, projetos, beneficiariasPorProjeto, faturas,
     checklistsPorProjeto, diagnosticarFicha, ativos: ativosGarantia,
   })
-  _cache.set(_tenant, { em: agora, alertas })
-  return alertas
 }
 
-async function obterStatusMap(alertIds, req) {
-  if (!alertIds.length) return new Map()
-  const docs = await AlertaStatus.find(aplicarEscopo({ alert_id: { $in: alertIds } }, req, { contexto: 'alert.status' })).lean()
+// Só existem registros dos alertas que alguém resolveu/arquivou: ler esses é mais
+// barato do que mandar ao banco a lista de todos os alertas.
+async function obterStatusMap(req) {
+  const docs = await AlertaStatus.find(aplicarEscopo({}, req, { contexto: 'alert.status' }),
+    'alert_id status resolvido_em observacao').lean()
   const m = new Map()
   for (const d of docs) m.set(d.alert_id, d)
   return m
@@ -120,7 +155,7 @@ router.get('/', async (req, res) => {
   try {
     if (!_dbOk(res)) return
     const alertas = await obterTodosAlertas(req, { forcarRefresh: req.query.refresh === '1' })
-    const statusMap = await obterStatusMap(alertas.map(a => a.id), req)
+    const statusMap = await obterStatusMap(req)
     const filtrados = filtrarAlertas(alertas, {
       severidade: req.query.severidade,
       origem: req.query.origem,
@@ -128,15 +163,21 @@ router.get('/', async (req, res) => {
       status: req.query.status || 'aberto',
       texto: req.query.q,
     }, statusMap)
+    // Mais grave primeiro: com a lista por partes, o crítico não pode ficar no fim.
+    const peso = (a) => SEVERIDADES.indexOf(a.severidade)
+    filtrados.sort((a, b) => peso(b) - peso(a))
+    // `limite` opcional: a tela mostra por partes; `total` é sempre o total real.
+    const limite = Number.parseInt(req.query.limite, 10)
+    const pagina = limite > 0 ? filtrados.slice(0, limite) : filtrados
     // Anexa estado em cada item
-    const itens = filtrados.map(a => ({
+    const itens = pagina.map(a => ({
       ...a,
       status: statusMap.get(a.id)?.status || 'aberto',
       resolvido_em: statusMap.get(a.id)?.resolvido_em || null,
       observacao: statusMap.get(a.id)?.observacao || null,
     }))
     const kpis = calcularKPIs(alertas, statusMap)
-    res.json({ sucesso: true, total: itens.length, total_geral: alertas.length, kpis, itens })
+    res.json({ sucesso: true, total: filtrados.length, total_geral: alertas.length, kpis, itens })
   } catch (err) {
     console.error('[alertcenter] GET:', err)
     res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
@@ -148,7 +189,7 @@ router.get('/kpis', async (req, res) => {
   try {
     if (!_dbOk(res)) return
     const alertas = await obterTodosAlertas(req)
-    const statusMap = await obterStatusMap(alertas.map(a => a.id), req)
+    const statusMap = await obterStatusMap(req)
     res.json({ sucesso: true, kpis: calcularKPIs(alertas, statusMap) })
   } catch (err) { res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo }) }
 })

@@ -330,3 +330,11 @@ EquipamentoSchema.post('updateOne', reprojetarAposUpdate)
 EquipamentoSchema.post('updateMany', reprojetarAposUpdate)
 
 export const Equipamento = mongoose.model('Equipamento', EquipamentoSchema)
+
+/**
+ * Campos do equipamento que as telas do projeto FV leem (frontend/src/fv).
+ * `specs_canonicas` vai só para o aviso de divergência do cadastro — nenhum
+ * cálculo a usa (fontesDerivadasF10.check.js).
+ */
+export const CAMPOS_ENGENHARIA = 'tipo subtipo fabricante modelo especificacoes specs_canonicas '
+  + 'utilizavel_em_projeto bloqueio_engenharia'

@@ -102,7 +102,8 @@ export function listarEnderecosDoCliente(clienteId) {
  *
  * `GET /api/equipamentos/engenharia` é a API oficial do catálogo desde a S8.1:
  * já filtra por tipo, já exclui o que está bloqueado para projeto
- * (`utilizavel_em_projeto`) e devolve o documento do `Equipamento` como está.
+ * (`utilizavel_em_projeto`). Com `resumo=1` devolve só os campos que estas telas
+ * leem; tela nova que precise de outro campo o acrescenta em `CAMPOS_ENGENHARIA`.
  * Nenhum endpoint novo — e nenhuma especificação é copiada para outro lugar.
  *
  * @param {'modulo'|'inversor'} tipo
@@ -120,7 +121,7 @@ export function listarCatalogo(tipo) {
   const agora = Date.now()
   const hit = _cacheCatalogo.get(tipo)
   if (hit && agora - hit.em < CATALOGO_TTL_MS) return hit.promessa
-  const promessa = obterJson(`/api/equipamentos/engenharia?tipo=${encodeURIComponent(tipo)}`, 'listarCatalogo')
+  const promessa = obterJson(`/api/equipamentos/engenharia?tipo=${encodeURIComponent(tipo)}&resumo=1`, 'listarCatalogo')
   promessa.catch(() => { if (_cacheCatalogo.get(tipo)?.promessa === promessa) _cacheCatalogo.delete(tipo) })
   _cacheCatalogo.set(tipo, { promessa, em: agora })
   return promessa

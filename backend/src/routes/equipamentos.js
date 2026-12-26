@@ -52,7 +52,7 @@ router.get('/engenharia', async (req, res) => {
   try {
     const mongoose = (await import('mongoose')).default
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ erro: 'DB_OFFLINE' })
-    const { Equipamento } = await import('../models/Equipamento.js')
+    const { Equipamento, CAMPOS_ENGENHARIA } = await import('../models/Equipamento.js')
     const incluirBloqueados = req.query.incluir_bloqueados === 'true'
     const tipoFiltro = req.query.tipo || null
 
@@ -66,7 +66,10 @@ router.get('/engenharia', async (req, res) => {
     let equipamentos = []
     if (tipoFiltro !== 'carregador_ev') {
       if (!tipoFiltro) filtro.tipo = { $ne: 'carregador_ev' }
-      equipamentos = await Equipamento.find(filtro)
+      // `resumo=1`: só o que a montagem do projeto lê. Histórico, proveniência e
+      // texto da ficha são da tela do Catálogo e respondiam por 80% do tamanho.
+      const campos = req.query.resumo === '1' ? CAMPOS_ENGENHARIA : undefined
+      equipamentos = await Equipamento.find(filtro, campos)
         .sort({ fabricante: 1, 'especificacoes.potencia': 1 })
         .lean()
     }

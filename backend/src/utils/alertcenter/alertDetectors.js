@@ -190,8 +190,10 @@ export function detectarAlertasDocumentos(documentos, hoje = new Date()) {
       }
     }
 
-    // Físico ausente: documento referenciado mas storage_path/hash null
-    if (!d.hash && !d.conteudo_base64 && !d.storage_path) {
+    // Físico ausente: documento referenciado mas storage_path/hash null.
+    // O modelo DocumentoTecnico grava `hash_sha256`; sem ele aqui, todo
+    // documento guardado aparecia como ausente.
+    if (!d.hash && !d.hash_sha256 && !d.conteudo_base64 && !d.storage_path) {
       alertas.push({
         id: _id('doc_ausente', d._id),
         origem: 'documento', severidade: 'erro',
