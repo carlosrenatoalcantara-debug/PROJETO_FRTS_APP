@@ -155,10 +155,10 @@ describe('S9.0 — validarDocumentos', () => {
     expect(v.bloqueantes).toBeGreaterThan(0)
   })
 
-  it('detecta IEC 62116 ausente em Neoenergia', () => {
+  it('com INMETRO, a falta de IEC 62116 não é pendência', () => {
     const semIec = { ...inversorOk, certificacao: { inmetro: { numero: 'X' }, normas_iec: [] } }
     const v = validarDocumentos({ projeto: {}, equipamentos: [semIec], concessionaria: 'COSERN' })
-    expect(v.pendencias.some(p => p.tipo === 'iec_62116_ausente')).toBe(true)
+    expect(v.bloqueantes).toBe(0)
   })
 
   it('detecta documento vencido', () => {
@@ -212,7 +212,7 @@ describe('S9.0 — detectarAlertasHomologacao (AlertCenter)', () => {
   })
 
   it('certificação ausente gera alerta ERRO', () => {
-    const projetos = [{ _id: 'p2', nome: 'Sem cert' }]
+    const projetos = [{ _id: 'p2', nome: 'Sem cert', proposta_aceite: { aceita: true } }]
     const checklistsPorProjeto = new Map([['p2', {
       resumo: { ok: 3, total: 5, erros: 1, pendentes: 0, apto_para_envio: false, status_atual: 'em_preparacao', status_sugerido: 'pendente_engenharia' },
       itens: [{ chave: 'cert_inversor_inmetro', titulo: 'Inv. com INMETRO', status: 'erro', detalhe: '1 sem INMETRO' }],

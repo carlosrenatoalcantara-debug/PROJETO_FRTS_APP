@@ -5,6 +5,7 @@ import Button from '../ui/Button'
 import CamposAgrupados from './CamposAgrupados'
 import PainelFichaFabricante from './PainelFichaFabricante'
 import PdfNoOneDrive from './PdfNoOneDrive'
+import CertificadosEquipamento from './CertificadosEquipamento'
 import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos, errosDeCampos, STATUS } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { ehMicroinversor } from '@fortesolar/fv-shared/inversores/dicionario'
@@ -32,7 +33,7 @@ async function baixarFicha(id, formato) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
-export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
+export default function EdicaoInversor({ inversor, onClose, onSalvar, onMudou }) {
   const [form, setForm] = useState({ ...inversor })
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState(null)
@@ -105,6 +106,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar }) {
               <button type="button" className="underline" onClick={() => baixarFicha(inversor._id, 'json')}>baixar JSON</button>
             </p>
           )}
+          {inversor?._id && <CertificadosEquipamento equipamento={inversor} onMudou={onMudou} />}
           <CamposAgrupados tipo="inversor" campos={campos} marcador={marcador}
             aoMudar={(c, v) => setForm((f) => ({ ...f, especificacoes: aplicarCampo(f.especificacoes, c, v) }))} />
         </div>

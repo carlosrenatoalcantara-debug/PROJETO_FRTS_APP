@@ -6,6 +6,7 @@ import CamposAgrupados from './CamposAgrupados'
 import BuscaWebFicha from './BuscaWebFicha'
 import PainelFichaFabricante from './PainelFichaFabricante'
 import PdfNoOneDrive from './PdfNoOneDrive'
+import CertificadosEquipamento from './CertificadosEquipamento'
 import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos, errosDeCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { cadastrosDaLeitura, motivoDaFalha } from '../../utils/leituraFicha'
@@ -51,7 +52,7 @@ function statusLabel(item) {
 
 // ── Componente principal ──────────────────────────────────────────────────────
 
-export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
+export default function ModalNovoModulo({ modulo, onClose, onSalvar, onMudou }) {
   const [modo, setModo] = useState('lote')          // 'lote' | 'manual'
   const [arrastando, setArrastando] = useState(false)
   const [fila, setFila] = useState([])              // itens da fila de processamento
@@ -437,6 +438,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar }) {
                 }} />
               {avisoFicha && <p role="status" className="text-sm text-emerald-700">{avisoFicha}</p>}
               <PdfNoOneDrive fichaPdf={modulo?.ficha_pdf} />
+              <CertificadosEquipamento equipamento={modulo} onMudou={onMudou} />
             </div>
           )}
 

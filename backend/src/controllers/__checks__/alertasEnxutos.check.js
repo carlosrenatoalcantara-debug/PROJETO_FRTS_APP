@@ -34,11 +34,13 @@ const peso = 'x'.repeat(20000)
 // Inserção direta: reproduz o que há no banco, inclusive campos antigos fora do modelo.
 const col = (m) => mongoose.model(m).collection
 
-const inv = id(), mod = id(), bloq = id(), pend = id()
+const inv = id(), tri = id(), mod = id(), bloq = id(), pend = id()
 await col('Equipamento').insertMany([
   { _id: inv, tipo: 'inversor', fabricante: 'Marca A', modelo: 'I-5', especificacoes: { potencia_kw: 5, fases: 1, mppts: 2, tensao_max_entrada: 600, tensao_mppt_min: 80, tensao_mppt_max: 550, corrente_max_por_mppt: 16, corrente_isc_max: 20, eficiencia: 97 }, specs_canonicas: { potencia_kw: 5 },
     aprovacao_tecnica: { status: 'aprovado' }, certificacao: { inmetro: { numero: '123/2024' }, normas_iec: [{ norma: 'IEC 62116' }] },
     documentos_tecnicos: [{ tipo: 'datasheet', nome: 'ficha', conteudo_base64: peso }], fonte_dados: { potencia_kw: { fonte: 'pdf', texto: peso } }, ativo: true, utilizavel_em_projeto: true, ...carimbo },
+  { _id: tri, tipo: 'inversor', fabricante: 'Marca T', modelo: 'T-20', especificacoes: { potencia_kw: 20, fases: 3, certificacoes: 'IEC 62109, IEC 62116' },
+    aprovacao_tecnica: { status: 'aprovado' }, ficha_pdf: { caminho: 'Forte Solar/x.pdf' }, certificados: [{ tipo: 'iec', norma: 'IEC 62116', pdf: { caminho: peso } }], ativo: true, utilizavel_em_projeto: false, ...carimbo },
   { _id: mod, tipo: 'modulo', fabricante: 'Marca B', modelo: 'M-600', especificacoes: { potencia_wp: 600, voc: 50, isc: 14, vmpp: 42, imp: 13, garantia_produto: 12 },
     aprovacao_tecnica: { status: 'aprovado' }, datasheet_original: { hash: 'abc', conteudo_base64: peso }, ficha_fabricante: { texto: peso }, ativo: true, utilizavel_em_projeto: true, ...carimbo },
   { _id: bloq, tipo: 'inversor', fabricante: 'Marca C', modelo: 'I-9', especificacoes: {}, aprovacao_tecnica: { status: 'bloqueado', motivo: 'sem ficha' }, ativo: true, utilizavel_em_projeto: false, ...carimbo },
@@ -58,14 +60,16 @@ await col('DocumentoTecnico').insertMany([
 ])
 const p1 = id(), p2 = id(), p3 = id(), p4 = id(), p5 = id()
 await col('ProjetoFV').insertMany([
-  { _id: p1, nome: 'P1 sem RT', empresa_id, status: 'rascunho', fatura_extracao: { texto: peso }, equipamentos: { paineis: [{ equipamento_id: mod, modelo: 'M-600' }], inversor: { equipamento_id: inv } },
+  { _id: p1, nome: 'P1 sem RT', empresa_id, status: 'rascunho', proposta_aceite: { aceita: true, assinatura: peso }, fatura_extracao: { texto: peso }, equipamentos: { paineis: [{ equipamento_id: mod, modelo: 'M-600' }], inversor: { equipamento_id: inv } },
     homologacao: { concessionaria: 'COSERN', checklist_documentos: { art: true }, folha: { pedido_comercial: { em: em(-2), por: 'x', motivo: 'CPF', itens: ['cpf'] } } }, ...carimbo },
   { _id: p2, nome: 'P2 congelado', empresa_id, tecnico_principal_id: id(), governanca: { freeze_status: 'CONGELADO', congelado_em: em(-8), snapshot_financeiro: { texto: peso } }, equipamentos: { paineis: [{ _id: mod }], inversor: { _id: bloq } },
     homologacao: { status_homologacao: 'em_preparacao' }, ...carimbo },
   { _id: p3, nome: 'P3 legado', empresa_id, tecnico_id: id(), legacy: true, legacy_motivos: ['importado'], governanca: { comercial: { workflow_status: 'ASSINADO' }, snapshot_responsavel_tecnico: { nome: 'RT' }, snapshot_empresa: { concessionaria: 'COSERN', logo: peso } }, ...carimbo },
   { _id: p4, nome: 'P4 excluido', empresa_id, excluido: true, ...carimbo },
   { _id: p5, nome: 'P5 arquivado', empresa_id, status_display: 'ARQUIVADO', ...carimbo },
-  { nome: 'PROJETO DA OUTRA', empresa_id: outra, ...carimbo },
+  { nome: 'P6 rascunho', empresa_id, status: 'rascunho', equipamentos: { paineis: [{ equipamento_id: mod }], inversor: { equipamento_id: tri } }, ...carimbo },
+  { nome: 'P7 trifasico', empresa_id, tecnico_id: id(), proposta_aceite: { aceita: true }, equipamentos: { paineis: [], inversor: { equipamento_id: tri } }, ...carimbo },
+  { nome: 'PROJETO DA OUTRA', empresa_id: outra, proposta_aceite: { aceita: true }, ...carimbo },
 ])
 await col('UnidadeBeneficiaria').insertMany([
   { projetoId: p1, tipoRateio: 'percentual', valor: 60, titular: 'T', empresa_id },
@@ -85,13 +89,15 @@ const enxuto = await calcularAlertas(reqDe(empresa_id))
 const completo = await calcularAlertas(reqDe(empresa_id), {})
 ok(enxuto.length > 15 && JSON.stringify(enxuto) === JSON.stringify(completo), `${enxuto.length} alertas idênticos aos da leitura completa`)
 const tipos = new Set(enxuto.map((a) => a.id.split(':')[0]))
-const esperados = ['rt_vencido', 'rt_30d', 'rt_90d', 'cat_bloqueado', 'cat_pendente', 'cat_sem_datasheet', 'cat_sem_cert', 'cat_incompleto',
+const esperados = ['rt_vencido', 'rt_30d', 'rt_90d', 'cat_bloqueado', 'cat_pendente', 'cat_sem_datasheet', 'cat_incompleto',
   'doc_vencido', 'doc_ausente', 'proj_sem_rt', 'proj_legacy', 'proj_sem_snap_rt', 'proj_rateio', 'fat_ocr', 'fat_hist', 'fat_demanda', 'fat_int',
-  'homolog_pedido_comercial', 'homolog_cert', 'homolog_pendente']
+  'homolog_pedido_comercial', 'homolog_cert', 'homolog_cert_confirmar', 'homolog_pendente']
 const semCobertura = esperados.filter((t) => !tipos.has(t))
 ok(semCobertura.length === 0, `todos os tipos de alerta exercitados${semCobertura.length ? ` — faltou ${semCobertura}` : ''}`)
 ok(enxuto.filter((a) => a.id.startsWith('doc_ausente')).length === 1, 'documento guardado (hash_sha256) não aparece mais como ausente')
 ok(!enxuto.some((a) => a.titulo.includes('P4')), 'projeto excluído não gera alerta')
+ok(!enxuto.some((a) => /P6/.test(a.titulo) && /sem_rt|homolog_cert/.test(a.id)), 'rascunho não é cobrado de RT nem de certificação')
+ok(!enxuto.some((a) => a.id === `cat_sem_datasheet:${tri}`), 'ficha no OneDrive conta como datasheet')
 // O teste só vale se tirar um campo de fato mudar o resultado.
 const semCampo = await calcularAlertas(reqDe(empresa_id), { ...CAMPOS_ALERTA, projetos: CAMPOS_ALERTA.projetos.replace('governanca.freeze_status ', '') })
 ok(JSON.stringify(semCampo) !== JSON.stringify(completo), 'a comparação acusa campo que falte')

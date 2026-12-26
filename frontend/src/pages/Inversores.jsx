@@ -515,6 +515,7 @@ export default function Inversores() {
           inversor={inversorEditar}
           onClose={() => setModalAberto(false)}
           onSalvar={handleSalvar}
+          onMudou={carregarInversores}
         />
       )}
     </div>

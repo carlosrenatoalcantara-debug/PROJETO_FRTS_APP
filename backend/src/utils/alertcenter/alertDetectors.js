@@ -1,4 +1,5 @@
 import { projetoEstaCongelado } from '@fortesolar/fv-shared/estados/congelamento'
+import { temFichaTecnica } from '../../dominio/catalogo/certificacao.js'
 /**
  * alertDetectors.js — Sprint 8.8
  *
@@ -16,6 +17,12 @@ export const SEVERIDADES = ['info', 'aviso', 'erro', 'critico']
 export const ORIGENS = ['rt', 'catalogo', 'documento', 'projeto', 'fatura', 'homologacao', 'garantia']
 
 const DIA_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Projeto vendido: proposta aceita (ou contrato já congelado, nos antigos).
+ * RT e certificação só são cobrados daqui em diante — rascunho não precisa deles.
+ */
+export const projetoVendido = (p) => p?.proposta_aceite?.aceita === true || projetoEstaCongelado(p)
 
 function _id(prefixo, ...partes) {
   return `${prefixo}:${partes.filter(Boolean).join(':')}`
@@ -118,7 +125,7 @@ export function detectarAlertasCatalogo(equipamentos, diagnosticadores = {}) {
     }
 
     // Sem datasheet
-    const temDatasheet = (Array.isArray(eq.documentos_tecnicos) && eq.documentos_tecnicos.some(d => String(d?.tipo || '').toLowerCase() === 'datasheet')) || !!eq.datasheet_original?.hash
+    const temDatasheet = temFichaTecnica(eq)
     if (!temDatasheet) {
       alertas.push({
         id: _id('cat_sem_datasheet', eq._id),
@@ -127,22 +134,6 @@ export function detectarAlertasCatalogo(equipamentos, diagnosticadores = {}) {
         descricao: 'Equipamento sem datasheet original anexado.',
         data: (eq.updatedAt || new Date()).toString(),
         acao_recomendada: 'Anexar datasheet PDF.',
-        link: `/catalogo?eq=${eq._id}`,
-        contexto: { equipamento_id: eq._id },
-      })
-    }
-
-    // Sem certificação (apenas inversores/módulos relevantes)
-    const certs = eq.certificacao || {}
-    const semCert = !certs.inmetro?.numero && (!Array.isArray(certs.normas_iec) || certs.normas_iec.length === 0)
-    if (semCert && ['inversor', 'modulo'].includes(eq.tipo)) {
-      alertas.push({
-        id: _id('cat_sem_cert', eq._id),
-        origem: 'catalogo', severidade: 'aviso',
-        titulo: `${eq.fabricante || '?'} ${eq.modelo || '?'} sem certificação`,
-        descricao: 'Sem INMETRO nem normas IEC declaradas.',
-        data: (eq.updatedAt || new Date()).toString(),
-        acao_recomendada: 'Cadastrar certificações em Ficha Técnica.',
         link: `/catalogo?eq=${eq._id}`,
         contexto: { equipamento_id: eq._id },
       })
@@ -229,7 +220,7 @@ export function detectarAlertasProjetos(projetos, beneficiariasPorProjeto = new 
     const status = p.status_display || p.status
 
     // Sem RT
-    if (!p.tecnico_principal_id && !p.tecnico_id) {
+    if (projetoVendido(p) && !p.tecnico_principal_id && !p.tecnico_id) {
       alertas.push({
         id: _id('proj_sem_rt', p._id),
         origem: 'projeto', severidade: 'aviso',
@@ -387,6 +378,21 @@ export function detectarAlertasHomologacao(projetos, checklistsPorProjeto = new 
     if (!cl) continue
     const { resumo, itens } = cl
 
+    // Certificação ausente, ou a confirmar com a concessionária (vale também para o apto)
+    const certs = projetoVendido(p) ? (itens || []).filter(i => i.chave?.startsWith('cert_') && (i.status === 'erro' || i.confirmar)) : []
+    for (const c of certs) {
+      alertas.push({
+        id: _id(c.confirmar ? 'homolog_cert_confirmar' : 'homolog_cert', p._id, c.chave),
+        origem: 'homologacao', severidade: c.confirmar ? 'info' : 'erro',
+        titulo: `${c.titulo} (${p.nome || p._id})`,
+        descricao: c.detalhe,
+        data: (p.updatedAt || new Date()).toString(),
+        acao_recomendada: c.confirmar ? 'Confirmar com a concessionária antes de enviar.' : 'Cadastrar o certificado no equipamento ou substituir.',
+        link: `/projetos-fv/${p._id}?tab=homologacao`,
+        contexto: { projeto_id: p._id, chave: c.chave },
+      })
+    }
+
     // Apto à homologação (info motivacional)
     if (resumo.apto_para_envio && resumo.status_atual !== 'homologado') {
       alertas.push({
@@ -400,21 +406,6 @@ export function detectarAlertasHomologacao(projetos, checklistsPorProjeto = new 
         contexto: { projeto_id: p._id },
       })
       continue
-    }
-
-    // Pendência: alguma certificação obrigatória ausente
-    const certs = (itens || []).filter(i => i.chave?.startsWith('cert_') && i.status === 'erro')
-    for (const c of certs) {
-      alertas.push({
-        id: _id('homolog_cert', p._id, c.chave),
-        origem: 'homologacao', severidade: 'erro',
-        titulo: `${c.titulo} (${p.nome || p._id})`,
-        descricao: c.detalhe,
-        data: (p.updatedAt || new Date()).toString(),
-        acao_recomendada: 'Adicionar certificação ao equipamento ou substituir.',
-        link: `/projetos-fv/${p._id}?tab=homologacao`,
-        contexto: { projeto_id: p._id, chave: c.chave },
-      })
     }
 
     // Pendência: documento obrigatório ausente

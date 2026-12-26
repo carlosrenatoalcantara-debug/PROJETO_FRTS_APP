@@ -11,6 +11,7 @@ import {
 } from '../controllers/equipamentosController.js'
 import { buscarFichaDoEquipamento, baixarFichaTexto, listarRepetidos } from '../controllers/fichaFabricanteController.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
+import * as certificados from '../controllers/certificadosController.js'
 
 const router = Router()
 const upload = multer({ storage: multer.memoryStorage() })
@@ -130,6 +131,10 @@ router.put('/:id', atualizarEquipamento)
 // AE (modo web): lê a ficha do fabricante e PROPÕE campos — não grava.
 router.post('/:id/ficha', uploadDatasheet('pdf'), buscarFichaDoEquipamento)
 router.get('/:id/ficha.:formato(md|json)', baixarFichaTexto)
+// Certificados INMETRO/IEC (PDF segue para o OneDrive pelo programa do escritório).
+router.get('/:id/certificados', certificados.listar)
+router.post('/:id/certificados', uploadDatasheet('pdf'), certificados.adicionar)
+router.delete('/:id/certificados/:certId', certificados.remover)
 router.delete('/:id', excluirEquipamento)
 router.post('/datasheet/extrair', upload.single('pdf'), extrairDatasheet)
 

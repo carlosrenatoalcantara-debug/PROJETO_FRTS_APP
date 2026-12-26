@@ -14,6 +14,7 @@
  */
 import { obterRegras } from './concessionariaProvider.js'
 import { projetoEstaCongelado } from '@fortesolar/fv-shared/estados/congelamento'
+import { avaliarCertificacao, lerCertificacoes, temFichaTecnica } from '../../dominio/catalogo/certificacao.js'
 
 // ── Statuses do ciclo de homologação ────────────────────────────────────────
 export const STATUS_HOMOLOGACAO = [
@@ -40,19 +41,8 @@ export function labelStatus(s) { return LABELS_STATUS[s] || s }
 
 // ── Helpers internos ────────────────────────────────────────────────────────
 const _norm = (s) => String(s ?? '').toLowerCase().trim()
-const _temDatasheet = (eq) => Boolean(
-  (Array.isArray(eq?.documentos_tecnicos) && eq.documentos_tecnicos.some(d => _norm(d?.tipo) === 'datasheet')) ||
-  eq?.datasheet_original?.hash
-)
+const _temDatasheet = temFichaTecnica
 const _aprovado = (eq) => (eq?.aprovacao_tecnica?.status || 'aprovado') === 'aprovado'
-
-function _temCert(eq, normaId) {
-  if (!eq?.certificacao) return false
-  const inm = eq.certificacao?.inmetro?.numero
-  if (normaId === 'inmetro' && inm) return true
-  const iec = Array.isArray(eq.certificacao?.normas_iec) ? eq.certificacao.normas_iec : []
-  return iec.some(n => _norm(n?.norma || n).includes(normaId.replace('iec_', 'iec ').replace('_', ' ')))
-}
 
 function _rateioOk(beneficiarias) {
   const ativas = (beneficiarias || []).filter(b => b.ativa !== false && b.tipoRateio === 'percentual')
@@ -130,22 +120,24 @@ export function gerarChecklist({ projeto = {}, equipamentos = [], beneficiarias 
   })
 
   // 5) Certificações por norma (segundo a concessionária)
-  const certPorTipo = regras?.normas_obrigatorias || {}
-  for (const [tipo, normas] of Object.entries(certPorTipo)) {
-    const equipsTipo = ativos.filter(e => e.tipo === tipo)
-    if (equipsTipo.length === 0) continue
-    for (const norma of normas) {
-      const semNorma = equipsTipo.filter(e => !_temCert(e, norma))
-      itens.push({
-        chave: `cert_${tipo}_${norma}`,
-        titulo: `${tipo === 'modulo' ? 'Módulos' : 'Inversores'} com ${norma.toUpperCase().replace('_', ' ')}`,
-        severidade: 'erro',
-        status: semNorma.length === 0 ? 'ok' : 'erro',
-        detalhe: semNorma.length === 0
-          ? `Todos os ${tipo === 'modulo' ? 'módulos' : 'inversores'} têm ${norma}.`
-          : `${semNorma.length} ${tipo}(s) sem ${norma}: ${semNorma.map(e => `${e.fabricante} ${e.modelo}`).slice(0, 2).join(', ')}`,
-      })
-    }
+  // A regra do que basta (INMETRO × IEC, por fase) está em dominio/catalogo/certificacao.js.
+  for (const tipo of ['modulo', 'inversor']) {
+    const avaliados = ativos.filter(e => e.tipo === tipo).map(e => ({ e, av: avaliarCertificacao(e) }))
+    if (!avaliados.length) continue
+    const plural = tipo === 'modulo' ? 'módulos' : 'inversores'
+    const listar = (l) => [...new Set(l.map(({ e, av }) => `${e.fabricante} ${e.modelo}: ${av.motivo}`))].slice(0, 3).join(' · ')
+    const faltam = avaliados.filter(({ av }) => av.situacao === 'falta')
+    const confirmar = avaliados.filter(({ av }) => av.situacao === 'confirmar')
+    itens.push({
+      chave: `cert_${tipo}_inmetro`,
+      titulo: `Certificação dos ${plural}`,
+      severidade: 'erro',
+      status: faltam.length === 0 ? 'ok' : 'erro',
+      confirmar: faltam.length === 0 && confirmar.length > 0,
+      detalhe: faltam.length ? listar(faltam)
+        : confirmar.length ? listar(confirmar)
+          : `Todos os ${plural} têm a certificação exigida.`,
+    })
   }
 
   // 6) Beneficiárias / rateio (só se houver UCs cadastradas)
@@ -228,9 +220,8 @@ export function gerarChecklist({ projeto = {}, equipamentos = [], beneficiarias 
  * Detecta pendências nos documentos do projeto/equipamentos.
  * Retorna lista de pendências classificadas.
  */
-export function validarDocumentos({ projeto = {}, equipamentos = [], hoje = new Date(), concessionaria = null } = {}) {
+export function validarDocumentos({ projeto = {}, equipamentos = [], hoje = new Date() } = {}) {
   const pendencias = []
-  const regras = obterRegras(concessionaria || projeto?.governanca?.snapshot_empresa?.concessionaria)
 
   for (const eq of equipamentos) {
     if (!eq) continue
@@ -243,27 +234,15 @@ export function validarDocumentos({ projeto = {}, equipamentos = [], hoje = new 
         descricao: 'Datasheet do equipamento não está anexado.',
       })
     }
-    // INMETRO obrigatório
-    const normas = regras?.normas_obrigatorias?.[eq.tipo] || []
-    if (normas.includes('inmetro') && !_temCert(eq, 'inmetro')) {
+    // Certificação (INMETRO × IEC, por fase)
+    const cert = avaliarCertificacao(eq, hoje)
+    if (cert.situacao === 'falta' || cert.situacao === 'confirmar') {
       pendencias.push({
-        tipo: 'inmetro_ausente',
-        severidade: 'erro',
+        tipo: cert.situacao === 'falta' ? 'inmetro_ausente' : 'inmetro_confirmar',
+        severidade: cert.situacao === 'falta' ? 'erro' : 'aviso',
         equipamento: `${eq.fabricante} ${eq.modelo}`,
-        descricao: 'INMETRO obrigatório para esta concessionária.',
+        descricao: cert.motivo,
       })
-    }
-    // Outras IEC obrigatórias
-    for (const n of normas) {
-      if (n === 'inmetro') continue
-      if (!_temCert(eq, n)) {
-        pendencias.push({
-          tipo: `${n}_ausente`,
-          severidade: 'erro',
-          equipamento: `${eq.fabricante} ${eq.modelo}`,
-          descricao: `Norma ${n.toUpperCase().replace('_', ' ')} obrigatória ausente.`,
-        })
-      }
     }
     // Documentos vencidos
     for (const d of (eq.documentos_tecnicos || [])) {
@@ -320,8 +299,8 @@ export function montarPacoteDocumental({ projeto = {}, cliente = null, equipamen
       tem_datasheet: _temDatasheet(eq),
       datasheet_ref: eq.datasheet_original?.hash || (eq.documentos_tecnicos || []).find(d => _norm(d?.tipo) === 'datasheet')?._id || null,
       certificacoes: {
-        inmetro: eq.certificacao?.inmetro?.numero || null,
-        normas_iec: (eq.certificacao?.normas_iec || []).map(n => n.norma || n).filter(Boolean),
+        inmetro: lerCertificacoes(eq).inmetro,
+        normas_iec: lerCertificacoes(eq).iec,
       },
     })),
     beneficiarias: (beneficiarias || []).map(b => ({

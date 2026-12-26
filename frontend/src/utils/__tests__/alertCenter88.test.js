@@ -65,11 +65,11 @@ describe('S8.8 — alertas de catálogo', () => {
     expect(blq.severidade).toBe('erro')
   })
 
-  // 8) Sem certificação (inversor/módulo) → aviso
-  it('inversor sem INMETRO nem IEC → aviso', () => {
+  // 8) Certificação é cobrada no projeto vendido, não no catálogo inteiro
+  it('inversor sem certificação não gera alerta de catálogo', () => {
     const eq = { _id: 'e3', tipo: 'inversor', fabricante: 'X', modelo: 'Y', datasheet_original: { hash: 'a' }, certificacao: {} }
     const alertas = detectarAlertasCatalogo([eq])
-    expect(alertas.some(a => a.id.startsWith('cat_sem_cert'))).toBe(true)
+    expect(alertas.some(a => a.id.startsWith('cat_sem_cert'))).toBe(false)
   })
 
   // 9) Completude < 80% → info (se diagnosticador fornecido)
@@ -101,10 +101,11 @@ describe('S8.8 — alertas documentais', () => {
 
 describe('S8.8 — alertas de projetos', () => {
   // 12) Projeto sem RT → aviso
-  it('projeto sem RT → aviso', () => {
-    const projetos = [{ _id: 'p1', nome: 'Projeto X' }]
+  it('projeto vendido sem RT → aviso; rascunho não', () => {
+    const projetos = [{ _id: 'p1', nome: 'Projeto X', proposta_aceite: { aceita: true } }, { _id: 'p0', nome: 'Rascunho' }]
     const alertas = detectarAlertasProjetos(projetos)
     expect(alertas.some(a => a.id === 'proj_sem_rt:p1' && a.severidade === 'aviso')).toBe(true)
+    expect(alertas.some(a => a.id === 'proj_sem_rt:p0')).toBe(false)
   })
 
   // 13) Projeto legacy
@@ -171,7 +172,7 @@ describe('S8.8 — agregador, KPIs e filtros', () => {
     const ag = agregarAlertas({
       tecnicos: [{ _id: 'rt1', nome: 'Vencido', ativo: true, validade_carteira_profissional: dias(-10) }],
       equipamentos: [{ _id: 'e1', tipo: 'inversor', fabricante: 'X', modelo: 'Y', aprovacao_tecnica: { status: 'pendente' } }],
-      projetos: [{ _id: 'p1', nome: 'Sem RT' }],
+      projetos: [{ _id: 'p1', nome: 'Sem RT', proposta_aceite: { aceita: true } }],
       faturas: [{ _id: 'f1', origem: { tipo: 'PDF' }, unidade_consumidora: {} }],
       hoje: HOJE,
     })

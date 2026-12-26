@@ -515,6 +515,7 @@ export default function Modulos() {
           modulo={moduloEditar}
           onClose={() => setModalAberto(false)}
           onSalvar={handleSalvar}
+          onMudou={carregarModulos}
         />
       )}
     </div>

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { obterCamposEditaveis } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { useProjeto } from '../../providers/ProjetoProvider'
 import EdicaoInversor from '../../../components/equipamentos/EdicaoInversor'
+import { reidratarEquipamento } from '../../../services/catalogoEngenhariaApi'
 import { avisoDeFase, fasesDoInversor, ligacaoDoMicro } from '../../catalogo'
 import { linkEdicaoCatalogo } from '../../../utils/linkEdicaoCatalogo'
 
@@ -218,7 +219,8 @@ export default function EtapaMicroinversores({ catalogoInversores, arranjoPrinci
         onClick={(e) => {
           if (!equipamento || !aoAtualizarCatalogo || e.ctrlKey || e.metaKey || e.shiftKey) return
           e.preventDefault()
-          setCorrigindo(equipamento)
+          // O catálogo do projeto é resumido; a edição mostra ficha, PDF e certificados.
+          reidratarEquipamento(equipamento._id).then((completo) => setCorrigindo(completo ?? equipamento))
         }}
         className="underline hover:text-slate-900"
       >

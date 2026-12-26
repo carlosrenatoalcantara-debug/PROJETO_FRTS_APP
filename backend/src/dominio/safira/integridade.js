@@ -93,6 +93,11 @@ export function planoUnificacao(manter, remover) {
   for (const k of CAMPOS_RAIZ) {
     if (vazioRaiz(k, manter[k]) && !vazioRaiz(k, remover[k])) { raiz[k] = remover[k]; preenchidos.push(k) }
   }
+  // Certificados somam: o que só o removido tem passa para o que fica.
+  const chaveCert = (c) => [c?.tipo, c?.norma, c?.numero].map((x) => x ?? '').join('|')
+  const seus = new Set((manter.certificados ?? []).map(chaveCert))
+  const vindos = (remover.certificados ?? []).filter((c) => !seus.has(chaveCert(c)))
+  if (vindos.length) { raiz.certificados = [...(manter.certificados ?? []), ...vindos]; preenchidos.push('certificados') }
   const fabricante = fabricanteAusente(manter.fabricante) && !fabricanteAusente(remover.fabricante) ? remover.fabricante : null
   if (fabricante) preenchidos.push('fabricante')
   return { especificacoes: a, raiz, preenchidos, conflitos, fabricante }

@@ -53,10 +53,12 @@ export const CAMPOS_ALERTA = Object.freeze({
   tecnicos: 'nome ativo validade_carteira_profissional',
   equipamentos: 'tipo fabricante modelo especificacoes garantia_produto certificacao createdAt updatedAt '
     + 'aprovacao_tecnica.status aprovacao_tecnica.motivo datasheet_original.hash '
-    + 'documentos_tecnicos.tipo documentos_tecnicos.nome',
+    + 'documentos_tecnicos.tipo documentos_tecnicos.nome '
+    + 'datasheet_url ficha_pdf.caminho ficha_fabricante.formato '
+    + 'certificados.tipo certificados.norma certificados.numero certificados.validade',
   documentos: 'tipo nome validade hash hash_sha256 storage_path updatedAt',
   projetos: 'nome status status_display excluido tecnico_principal_id tecnico_id legacy legacy_motivos '
-    + 'necessita_revisao congelamento createdAt updatedAt '
+    + 'necessita_revisao congelamento proposta_aceite.aceita createdAt updatedAt '
     + 'equipamentos.paineis._id equipamentos.paineis.equipamento_id '
     + 'equipamentos.inversor._id equipamentos.inversor.equipamento_id '
     + 'governanca.freeze_status governanca.comercial.workflow_status governanca.congelado_em '
