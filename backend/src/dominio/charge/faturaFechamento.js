@@ -26,8 +26,8 @@ export function categoriaDoItem(descricao) {
   if (/consum|fornecida|tusd|\bte\b/.test(d)) return 'energia'
   return 'outros'
 }
-/** Encargos e créditos solares não entram no valor do kWh (decisões do dono, 25/12/2026). */
-export const FORA_DO_CALCULO = Object.freeze(['multa', 'juros', 'parcelamento', 'injetada'])
+/** Encargos não entram no valor do kWh (decisão do dono, 25/12/2026). */
+export const FORA_DO_CALCULO = Object.freeze(['multa', 'juros', 'parcelamento'])
 export const CATEGORIAS_ITEM = Object.freeze(['energia', 'injetada', 'bandeira', 'iluminacao', 'compensacao', 'multa', 'juros', 'parcelamento', 'outros'])
 
 function lerItens(linhas) {

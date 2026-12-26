@@ -1,10 +1,9 @@
 /**
  * Forte Charge — cálculo do mês do condomínio (regras do dono, 25/12/2026).
  *
- *   valor do kWh = (total da fatura − multas, juros e parcelamentos + custo dos créditos
- *                  de energia solar abatidos) ÷ kWh faturados. O custo do crédito é o valor
- *                  abatido menos o desconto com que o condomínio compra (custo real);
- *                  sem desconto cadastrado, vale o valor cheio.
+ *   valor do kWh = valor pago em reais ÷ kWh faturados (decisão do dono, 26/12/2026: conta simples,
+ *                  sem percentual). Valor pago = total da conta − multas, juros e parcelamentos
+ *                  + o que o condomínio pagou à parte pelos créditos solares, em reais, se houver.
  *   restituição  = kWh carregados × valor do kWh
  *   Simples      = alíquota × repasse (recargas − taxa da plataforma − gestão),
  *                  SEM abater a restituição
@@ -17,22 +16,22 @@ export const CASAS_TARIFA = 6
 
 const ENCARGOS = ['multa', 'juros', 'parcelamento']
 
-export function valorDoKwh(fatura, desconto_credito_pct = null) {
+export function valorDoKwh(fatura) {
   if (!fatura) return null
   const total = Number(fatura.total)
   const kwh = Number(fatura.kwh_faturado)
   if (!Number.isFinite(total) || !Number.isFinite(kwh) || kwh <= 0) return null
-  const fora = (fatura.itens ?? []).filter((i) => i.fora_do_calculo)
+  const itens = fatura.itens ?? []
+  // O crédito solar já está abatido no total: é o que se deixou de pagar, nunca volta para a conta.
+  const fora = itens.filter((i) => i.fora_do_calculo && i.categoria !== 'injetada')
   const excluido = somar(fora.map((i) => i.valor))
-  const de = (teste) => somar(fora.filter((i) => teste(i.categoria)).map((i) => i.valor))
-  const encargos = de((c) => ENCARGOS.includes(c))
-  const creditos = arred(-de((c) => c === 'injetada'))
-  const outros = de((c) => c !== 'injetada' && !ENCARGOS.includes(c))
-  const pct = creditos > 0 && Number.isFinite(desconto_credito_pct) ? desconto_credito_pct : null
-  const creditos_pagos = pct === null ? creditos : arred(creditos * (1 - pct / 100))
-  const base = arred(total - excluido - creditos + creditos_pagos)
+  const encargos = somar(fora.filter((i) => ENCARGOS.includes(i.categoria)).map((i) => i.valor))
+  const creditos = arred(-somar(itens.filter((i) => i.categoria === 'injetada').map((i) => i.valor)))
+  // null = ainda não disseram se o condomínio paga por esses créditos.
+  const creditos_pagos = creditos > 0 && Number.isFinite(fatura.creditos_pagos) ? fatura.creditos_pagos : null
+  const base = arred(total - excluido + (creditos_pagos ?? 0))
   if (base <= 0) return null
-  return { total, excluido, encargos, creditos, desconto_credito_pct: pct, creditos_pagos, outros, base, kwh_faturado: kwh, valor_kwh: arred(base / kwh, CASAS_TARIFA) }
+  return { total, excluido, encargos, outros: arred(excluido - encargos), creditos, creditos_pagos, base, kwh_faturado: kwh, valor_kwh: arred(base / kwh, CASAS_TARIFA) }
 }
 
 /** Alíquota que vale no mês: a última vigência que começou até ele. */
@@ -63,8 +62,8 @@ export function totaisDasRecargas(recargas, importacoes = []) {
   return { ...linhas, ...oficial.totais, recargas: recargas.length, kwh_linhas: linhas.kwh, origem: 'total do relatório da plataforma' }
 }
 
-export function calcularMes({ totais, fatura, aliquota_pct, desconto_credito_pct }) {
-  const kwh = valorDoKwh(fatura, desconto_credito_pct)
+export function calcularMes({ totais, fatura, aliquota_pct }) {
+  const kwh = valorDoKwh(fatura)
   const restituicao = kwh ? arred(totais.kwh * kwh.valor_kwh) : null
   const simples = Number.isFinite(aliquota_pct) ? arred(totais.repasse * aliquota_pct / 100) : null
   const resultado = restituicao === null || simples === null ? null : arred(totais.repasse - restituicao - simples)

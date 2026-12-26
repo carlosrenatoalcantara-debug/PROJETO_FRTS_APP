@@ -95,14 +95,15 @@ ok(cos.soma_confere && cos.total === 2413.3 && cos.kwh_faturado === 2290 && cos.
 ok(valorDoKwh(cos).valor_kwh === 1.053843, 'Cosern: valor do kWh 1,0538')
 const enel = lerFaturaFechamento(ENEL.join('\n'))
 ok(enel.soma_confere && enel.total === 5820.79 && enel.kwh_faturado === 6296 && enel.referencia === '2026-11' && enel.avisos.length === 0, 'Enel: total e 6.296 kWh')
-ok(valorDoKwh(enel).creditos === 35.43 && valorDoKwh(enel).valor_kwh === 0.930149, 'Enel: crédito solar não reduz o valor do kWh')
+ok(valorDoKwh(enel).creditos === 35.43 && valorDoKwh(enel).valor_kwh === 0.924522, 'Enel: valor pago ÷ consumo')
 const solar = lerFaturaFechamento(['Companhia Energética do Ceará', '11/2026', '11110000 / 22220000 R$ 1.911,81', 'Itens de Fatura Unid.', 'Ajuste Financeiro A Crédito 142,50- 0,00 0,00', 'CIP ILUM PUB PREF MUNICIPAL 359,76 0,00',
   'Energia Ativa Fornecida TE kWh 8.351 0,27389 2.287,22 48,85', 'Energia Atv Inj TE oUC 09/2026 mPT GD1 kWh 8.348 0,27387- 2.287,13- 48,82-', 'Energia Atv Inj TUSD oUC 10/2026 mPT GD2 kWh 8.348 0,42461- 3.544,61- 94,61-',
   'Energia Ativa Fornecida TUSD kWh 8.351 0,62736 5.239,07 111,89', 'Subtotal Faturamento 1.694,55', 'NOV26 8351.00 29 LID'].join('\n'))
-ok(solar.soma_confere && solar.kwh_faturado === 8351 && valorDoKwh(solar).creditos === 5831.74 && valorDoKwh(solar).valor_kwh === 0.92726, 'conta quase toda abatida por crédito solar: kWh 0,9273 e não 0,2289')
-const real = valorDoKwh(solar, 20)
-ok(real.creditos_pagos === 4665.39 && real.base === 6577.2 && real.valor_kwh === 0.787594, 'desconto de 20% na compra do crédito: custo real, kWh 0,7876')
-ok(valorDoKwh(solar, 0).valor_kwh === 0.92726 && valorDoKwh(cos, 20).valor_kwh === 1.053843, 'desconto 0 = valor cheio; conta sem crédito não muda')
+ok(solar.soma_confere && solar.kwh_faturado === 8351 && valorDoKwh(solar).creditos === 5831.74 && valorDoKwh(solar).valor_kwh === 0.228932 && valorDoKwh(solar).creditos_pagos === null, 'crédito solar: só o que foi pago na conta, 1.911,81 ÷ 8.351')
+const real = valorDoKwh({ ...solar, creditos_pagos: 4665.39 })
+ok(real.base === 6577.2 && real.valor_kwh === 0.787594, 'créditos pagos à parte entram em reais: 6.577,20 ÷ 8.351')
+ok(valorDoKwh({ ...solar, creditos_pagos: 0 }).creditos_pagos === 0 && valorDoKwh({ ...cos, creditos_pagos: 50 }).valor_kwh === 1.053843, 'zero é resposta; conta sem crédito ignora o campo')
+ok(valorDoKwh({ ...solar, itens: solar.itens.map((x) => ({ ...x, fora_do_calculo: x.categoria === 'injetada' })) }).valor_kwh === 0.228932, 'conta gravada na regra antiga: mesmo resultado')
 const atraso = lerFaturaFechamento(COSERN(['Multa 11/2026 40,00', 'Juros de Mora 11/2026 5,50', 'Parcelamento 3/10 100,00'], '2.558,80').join('\n'))
 ok(atraso.soma_confere && valorDoKwh(atraso).encargos === 145.5 && valorDoKwh(atraso).valor_kwh === 1.053843, 'multa, juros e parcelamento não mudam o valor do kWh')
 ok(lerFaturaFechamento(COSERN([], '2.500,00').join('\n')).soma_confere === false, 'itens que não somam o total: não confere')
@@ -265,6 +266,21 @@ try {
   ok(preenchido.titular_documento === '11222333000181' && preenchido.codigo_cliente === '22220000', 'CNPJ e segundo código da conta completam o cadastro')
   await api(adm3, 'PUT', `/locais/${lEnel._id}`, { ...preenchido, titular_documento: '529.982.247-25' }); await mandar(adm3, [['e.pdf', contaEnel]], lEnel._id)
   ok((await api(adm3, 'GET', '/locais')).d.itens.find((x) => x._id === lEnel._id).titular_documento === '52998224725', 'o que a pessoa digitou não é trocado pela conta')
+  secao('pasta do condomínio')
+  const pastaDe = async (t, id) => (await api(t, 'GET', '/pastas')).d.itens.find((x) => x.local_id === String(id))
+  const doLe = await pastaDe(adm3, le._id); const doEnel = await pastaDe(adm3, lEnel._id)
+  const caminhos = (x) => x.arquivos.map((a) => a.caminho.join('/'))
+  ok(caminhos(doLe).includes('Contas de energia/2026/12-2026.pdf') && caminhos(doLe).some((x) => x === 'Relatórios/2026/12-2026 - revisão 1.pdf'), 'conta e relatório em ano e mês-ano')
+  ok(doEnel.arquivos.filter((a) => a.tipo === 'conta').length === 1 && !doEnel.arquivos.some((a) => doLe.arquivos.some((b) => b._id === a._id)), 'cada condomínio só com os próprios arquivos, sem repetir a conta reenviada')
+  const doc = (arq, nome, tipo = 'documento', ref = '') => { const f = new FormData(); f.append('tipo', tipo); f.append('referencia', ref); f.append('arquivo', new Blob([arq]), nome); return f }
+  const rota = `/locais/${le._id}/documentos`
+  const c1 = await api(adm3, 'POST', rota, doc('%PDF-1', 'Contrato: síndico?.pdf')); await api(adm3, 'POST', rota, doc('%PDF-2', 'Contrato: síndico?.pdf'))
+  ok(c1.s === 201 && (await pastaDe(adm3, le._id)).arquivos.filter((a) => a.tipo === 'documento').map((a) => a.caminho.at(-1)).sort().join('|') === 'Contrato síndico (2).pdf|Contrato síndico.pdf', 'nome aceito pelo Windows e sem sobrescrever o de mesmo nome')
+  ok((await api(adm3, 'POST', rota, doc('%PDF-1', 'outro.pdf'))).d.ja_estava === true, 'mesmo conteúdo não entra duas vezes')
+  ok((await api(adm3, 'POST', rota, doc('MZ', 'x.exe'))).s === 400 && (await api(adm3, 'POST', rota, doc('oi', 'x.pdf'))).s === 400 && (await api(adm3, 'POST', rota, doc('%PDF-3', 'c.pdf', 'conta', '2026-13'))).s === 400, 'formato, PDF falso e mês inválido: recusados')
+  ok((await api(outro, 'POST', rota, doc('%PDF-9', 'x.pdf'))).s === 404 && (await api(outro, 'GET', `/documentos/${c1.d._id}`)).s === 404 && (await api(outro, 'DELETE', `/documentos/${c1.d._id}`)).s === 404 && (await api(dir, 'GET', '/pastas')).s === 403, 'outra empresa e quem não tem acesso não veem, abrem nem apagam')
+  ok(Buffer.from((await api(adm3, 'GET', `/documentos/${c1.d._id}`)).d).toString() === '%PDF-1' && (await api(adm3, 'DELETE', `/documentos/${c1.d._id}`)).s === 200 && (await api(adm3, 'GET', `/documentos/${c1.d._id}`)).s === 404, 'abre e exclui')
+
   // Recargas do mês cheio, kWh da última conta disponível.
   const E4 = new mongoose.Types.ObjectId(); const adm4 = tok(await pessoa('quatro', 'administrador', E4))
   const lr = (await api(adm4, 'POST', '/locais', { ...LE, nome: 'Leitura' })).d
@@ -344,19 +360,16 @@ try {
   const mista = { ...lida, total: 1953.3, itens: [...lida.itens, { descricao: 'Multa', valor: 40, categoria: 'multa', fora_do_calculo: true }, { descricao: 'Crédito', valor: -500, categoria: 'injetada', fora_do_calculo: true }] }
   await api(adm, 'PUT', `/locais/${l._id}/fatura`, mista)
   const tm = (await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=cliente`)).d)).replace(/\s+/g, ' ')
-  ok(tm.includes('- multas, juros e parcelamentos R$ 40,00 + créditos de energia solar abatidos R$ 500,00 = R$ 2.413,30') && tm.includes('283,74'), 'relatório mostra encargo e crédito solar separados')
+  ok(tm.includes('- multas, juros e parcelamentos R$ 40,00 = R$ 1.913,30'), 'relatório: valor pago sem a multa')
 
-  // Sem o desconto cadastrado, a conta com crédito não fecha; com ele, vale o custo real.
-  const semDesc = (await api(adm, 'GET', mesUrl)).d
-  ok(semDesc.pendencias.some((p) => p.codigo === 'SEM_DESCONTO_CREDITO' && p.bloqueia), 'crédito solar sem desconto informado: bloqueia')
-  const vigente = { desde: '2026-01', aliquota_pct: 6, gestao_pct: 3 }
-  ok((await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ ...vigente, desconto_credito_pct: 120 }] })).s === 400, 'desconto acima de 100%: recusado')
-  await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ ...vigente, desconto_credito_pct: 20 }] })
-  const comDesc = (await api(adm, 'GET', mesUrl)).d
-  ok(!comDesc.pendencias.some((p) => p.codigo === 'SEM_DESCONTO_CREDITO') && comDesc.calculo.tarifa.base === 2313.3, 'com desconto de 20%: base usa os R$ 400 pagos')
+  const semValor = (await api(adm, 'GET', mesUrl)).d
+  ok(semValor.pendencias.some((p) => p.codigo === 'CREDITO_SOLAR' && !p.bloqueia && p.texto.includes('500,00')), 'crédito solar sem dizer se é pago à parte: avisa')
+  ok((await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...mista, creditos_pagos: -1 })).s === 400, 'valor negativo: recusado')
+  await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...mista, creditos_pagos: 400 })
+  const comValor = (await api(adm, 'GET', mesUrl)).d
+  ok(!comValor.pendencias.some((p) => p.codigo === 'CREDITO_SOLAR') && comValor.calculo.tarifa.base === 2313.3, 'com R$ 400 pagos à parte: entram na conta')
   const td = (await textoDoPdf((await api(adm, 'GET', `${mesUrl}/previa?tipo=cliente`)).d)).replace(/\s+/g, ' ')
-  ok(td.includes('pagos pelo condomínio (R$ 500,00 com 20% de desconto) R$ 400,00 = R$ 2.313,30'), 'relatório do condomínio mostra o desconto')
-  await api(adm, 'PUT', `/locais/${l._id}`, { ...LOCAL, vigencias: [{ ...vigente, desconto_credito_pct: 0 }] })
+  ok(td.includes('+ pago à parte pelos créditos de energia solar R$ 400,00 = R$ 2.313,30'), 'relatório do condomínio mostra o que foi pago')
 
   // Término que chega depois, no CSV seguinte, e complemento à mão.
   await ChargeRecarga.updateOne({ sessao_id: String(LINHAS[0].id) }, { $set: { fim: null, contato: null } })

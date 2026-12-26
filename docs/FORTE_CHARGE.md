@@ -4,14 +4,14 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 
 ## Regras
 
-- Valor do kWh = (total da conta − multas, juros e parcelamentos + custo dos créditos de energia solar) ÷ kWh faturados, com 6 casas.
-- Custo dos créditos = valor abatido na conta − desconto com que o condomínio compra (cadastrado no local, por período). Conta com crédito e sem desconto informado não fecha; use 0 quando não houver.
+- Valor do kWh = valor pago em reais ÷ kWh faturados, com 6 casas. Valor pago = total da conta − multas, juros e parcelamentos + o que o condomínio pagou à parte pelos créditos solares, em reais (campo da conta).
+- Conta com crédito solar e sem esse campo preenchido gera aviso; 0 quando o condomínio não paga à parte.
 - Restituição = kWh carregados × valor do kWh.
 - Simples = alíquota × repasse (recargas − taxa da plataforma − comissão), sem abater a restituição.
 - A recarga pertence ao mês em que começou (horário de Fortaleza). O mês vai de 01 a 30/31.
 - O valor do kWh vem da **última conta disponível** do condomínio, mesmo que a leitura pegue parte de dois meses: a de referência mais nova, até a do mês seguinte ao das recargas. Mês fechado fica com a conta usada no fechamento. Conta com mais de um mês de atraso gera aviso.
 - Tudo é por condomínio: arquivo ou recarga de outro não é gravado nem mostrado.
-- Alíquota, comissão e desconto dos créditos têm mês de início.
+- Alíquota e comissão têm mês de início.
 
 ## Fluxo
 
@@ -22,8 +22,12 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 **Baixar a conta de luz**: o sistema abre o site da concessionária e deixa CPF/CNPJ (gravado cifrado) e unidade prontos para copiar. O CNPJ é preenchido pela conta da Enel; a da Cosern vem mascarada e precisa ser digitado. Login e verificação humana ficam com a pessoa: a Enel bloqueia navegador automatizado e a Neoenergia usa reCAPTCHA, então não há robô no servidor.
 
 1. **Importar** o CSV (telefone e término) e o PDF de resultados (início, taxa, comissão) do Clube Charger. A prévia não grava. Só casa quando há uma única possibilidade; o resto vira pendência.
-2. **Conta de luz** (Cosern ou Enel): os itens são lidos do PDF e a pessoa confirma. A soma precisa bater com o total e a unidade consumidora com a do local. O arquivo não é guardado.
+2. **Conta de luz** (Cosern ou Enel): os itens são lidos do PDF e a pessoa confirma. A soma precisa bater com o total e a unidade consumidora com a do local. O PDF vai para a pasta do condomínio.
 3. **Fechar**: grava uma fotografia imutável. Correção gera nova revisão com motivo. Avisos em aberto exigem justificativa.
+
+**Pasta do condomínio** (`chargePasta.js`): `Contas de energia/<ano>/<mm-aaaa>.pdf`, `Relatórios/<ano>/<mm-aaaa> - revisão N.pdf` (só o do condomínio, gerado do fechamento) e `Documentos/`. O CSV e o PDF do Clube Charger não são guardados: trazem recargas de vários condomínios e telefones.
+
+**Cópia no OneDrive** (`onedrive.js`): o servidor não alcança o OneDrive. O Edge ou Chrome grava na pasta que a pessoa escolheu uma vez, com a pasta de todos os condomínios. Só acrescenta: nunca altera nem apaga.
 
 O local guarda para onde vai a restituição (Pix ou conta bancária, JSON cifrado). Aparece no fechamento para copiar; não entra nos relatórios. O sistema não faz a transferência.
 

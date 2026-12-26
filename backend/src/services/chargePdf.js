@@ -25,9 +25,8 @@ const telefone = (v) => { const m = String(v ?? '').match(/^\+?55(\d{2})(\d{4,5}
 
 /** " - multas ... R$ x + créditos ... R$ y": cada parcela que muda a base do kWh. */
 const parcelas = (k) => [
-  [k.encargos ?? k.excluido, 'multas, juros e parcelamentos'], [-(k.creditos_pagos ?? k.creditos ?? 0), k.desconto_credito_pct > 0
-    ? `créditos de energia solar pagos pelo condomínio (${brl(k.creditos)} com ${String(k.desconto_credito_pct).replace('.', ',')}% de desconto)`
-    : 'créditos de energia solar abatidos'], [k.outros ?? 0, 'outros itens fora do cálculo'],
+  [k.encargos ?? k.excluido, 'multas, juros e parcelamentos'], [k.outros ?? 0, 'outros itens fora do cálculo'],
+  [-(k.creditos_pagos ?? 0), 'pago à parte pelos créditos de energia solar'],
 ].filter(([v]) => v).map(([v, r]) => ` ${v > 0 ? '-' : '+'} ${r} ${brl(Math.abs(v))}`).join('')
 
 function lerLogo(logo) {
@@ -149,7 +148,7 @@ function desenhar(doc, d, interno, emissor) {
     if (!k) { doc.text('A conta de luz ainda não foi confirmada, por isso não há valor a restituir.', M, doc.y, { width: W }); return }
     const linhas = [
       `Conta de luz (última disponível): ${f.distribuidora}, UC ${f.uc}, referência ${f.referencia.split('-').reverse().join('/')}${f.leitura_anterior ? `, leitura de ${dia(f.leitura_anterior)} a ${dia(f.leitura_atual)}` : ''}.`,
-      k.excluido ? `Total da conta ${brl(k.total)}${parcelas(k)} = ${brl(k.base)}.` : `Total da conta: ${brl(k.total)}.`,
+      k.base !== k.total ? `Total da conta ${brl(k.total)}${parcelas(k)} = ${brl(k.base)}.` : `Total da conta: ${brl(k.total)}.`,
       `Valor do kWh: ${brl(k.base)} ÷ ${k.kwh_faturado.toLocaleString('pt-BR')} kWh = R$ ${casas(k.valor_kwh, 6)}.`,
       `Restituição: ${kwh(t.kwh, 3)} kWh × R$ ${casas(k.valor_kwh, 6)} = ${brl(c.restituicao)}.`,
     ]

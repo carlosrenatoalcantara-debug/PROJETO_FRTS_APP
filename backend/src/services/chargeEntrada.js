@@ -10,6 +10,7 @@ import { ChargeFatura, ChargeLocal } from '../models/Charge.js'
 import { cifrar } from '../security/cifraCampo.js'
 import { lerFaturaFechamento } from '../dominio/charge/faturaFechamento.js'
 import { ErroArquivo } from '../dominio/charge/relatorioPlataforma.js'
+import { guardarDocumento } from './chargePasta.js'
 import { confirmarFatura, ErroCharge, importar, sha, textoDoPdf, ucConfere } from './chargeService.js'
 
 const ehPdf = (b) => b.subarray(0, 5).toString('latin1') === '%PDF-'
@@ -35,12 +36,17 @@ async function receberConta(empresa, aqui, locais, { nome, buffer, texto }, usua
   if (!f.referencia || !f.soma_confere || !(f.kwh_faturado > 0) || f.avisos.length) return conferir(f.avisos.join(' ') || 'Não li todos os valores.')
   const hash = sha(buffer)
   const atual = await ChargeFatura.findOne({ empresa_id: empresa, local_id: local._id, referencia: f.referencia }).lean()
+  /** O PDF vai para a pasta do condomínio; se não couber, a conta vale assim mesmo e a pessoa fica sabendo. */
+  const guardar = async () => {
+    try { await guardarDocumento({ empresa, local_id: local._id, tipo: 'conta', referencia: f.referencia, nome: 'conta.pdf', buffer, usuario }); return '' } catch (e) { return ` O PDF não foi guardado: ${deRegra(e)}` }
+  }
   if (atual) {
     const igual = atual.arquivo_hash === hash || (atual.total === f.total && atual.kwh_faturado === f.kwh_faturado)
-    return igual ? { ...base, local, situacao: 'ja_estava', texto: 'Esta conta já estava gravada.' } : conferir('O mês já tem outra conta gravada. Para trocar, use Enviar conta em PDF.')
+    return igual ? { ...base, local, situacao: 'ja_estava', texto: `Esta conta já estava gravada.${await guardar()}` } : conferir('O mês já tem outra conta gravada. Para trocar, use Enviar conta em PDF.')
   }
   await confirmarFatura(empresa, local._id, { ...f, uc: donos[0].uc, arquivo_hash: hash }, usuario, { automatica: true })
-  return { ...base, local, situacao: 'gravado', total: f.total, kwh: f.kwh_faturado }
+  const falha = await guardar()
+  return { ...base, local, situacao: 'gravado', total: f.total, kwh: f.kwh_faturado, ...(falha ? { texto: `Conta gravada.${falha}` } : {}) }
 }
 
 async function receberRelatorio(empresa, aqui, { nome, buffer }, csvs, usuario) {

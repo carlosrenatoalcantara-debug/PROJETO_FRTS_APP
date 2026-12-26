@@ -5,6 +5,7 @@ import Card, { CardBody, CardHeader } from '../components/ui/Card'
 import Input from '../components/ui/Input'
 import FormLocal from '../components/charge/FormLocal'
 import Entrada from '../components/charge/Entrada'
+import Pasta from '../components/charge/Pasta'
 import ImportarRecargas from '../components/charge/ImportarRecargas'
 import Acessos from '../components/charge/Acessos'
 import Copiar from '../components/charge/Copiar'
@@ -120,9 +121,9 @@ function Fechamento({ m, podeEditar, onMudou }) {
           <p className="text-sm text-slate-700">Valor a restituir ao condomínio</p>
           <p className="text-2xl font-bold text-slate-900">{reais(c.restituicao)}</p>
           {c.tarifa && <p className="mt-2 text-sm text-slate-600">{numero(t.kwh, 3)} kWh × R$ {numero(c.tarifa.valor_kwh, 6)}</p>}
-          {c.tarifa && <p className="text-sm text-slate-600">kWh: {reais(c.tarifa.base)} ÷ {numero(c.tarifa.kwh_faturado, 0)}</p>}
+          {c.tarifa && <p className="text-sm text-slate-600">kWh: {reais(c.tarifa.base)} pagos ÷ {numero(c.tarifa.kwh_faturado, 0)}</p>}
           {c.tarifa?.encargos > 0 && <p className="text-sm text-slate-600">Sem {reais(c.tarifa.encargos)} de multa, juros e parcelamento</p>}
-          {c.tarifa?.creditos > 0 && <p className="text-sm text-slate-600">{c.tarifa.desconto_credito_pct > 0 ? `Com ${reais(c.tarifa.creditos_pagos)} pagos pelos créditos solares (${reais(c.tarifa.creditos)} menos ${numero(c.tarifa.desconto_credito_pct, 2)}%)` : `Sem descontar ${reais(c.tarifa.creditos)} de crédito solar`}</p>}
+          {c.tarifa?.creditos_pagos > 0 && <p className="text-sm text-slate-600">Com {reais(c.tarifa.creditos_pagos)} pagos à parte pelos créditos solares</p>}
         </div>
       </div>
 
@@ -266,6 +267,7 @@ export default function ForteCharge() {
           <Secao titulo="Fechamento"><Fechamento m={m} podeEditar={podeEditar} onMudou={carregarMes} /></Secao>
         </div>
       )}
+      {local && <Secao titulo={`Pasta de ${local.nome}`}><Pasta key={local._id} local={local} versao={m} podeEditar={podeEditar} /></Secao>}
       {administra && locais.length > 0 && <Secao titulo="Acesso dos síndicos"><Acessos locais={locais} /></Secao>}
     </div>
   )

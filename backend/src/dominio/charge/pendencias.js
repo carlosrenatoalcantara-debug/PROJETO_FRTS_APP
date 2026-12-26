@@ -40,8 +40,8 @@ export function pendenciasDoMes({ local, mes, recargas, importacoes, fatura, cal
   if (!importacoes.length) add('SEM_IMPORTACAO', 'Importe o CSV e o PDF do Clube Charger deste mês.', true)
   if (!fatura) add('SEM_FATURA', 'Falta a conta de luz. Carregue a última disponível.', true)
   if (fatura && fatura.referencia < mesAnterior(mes)) add('CONTA_ANTIGA', `O valor do kWh vem da conta de ${br(fatura.referencia)}. Confira se já não há uma mais nova.`)
-  if (calculo.tarifa?.creditos > 0 && calculo.tarifa.desconto_credito_pct === null) {
-    add('SEM_DESCONTO_CREDITO', 'A conta tem crédito solar. Informe no local o desconto com que o condomínio compra os créditos (0 se não houver).', true)
+  if (calculo.tarifa?.creditos > 0 && calculo.tarifa.creditos_pagos === null) {
+    add('CREDITO_SOLAR', `A conta teve R$ ${calculo.tarifa.creditos.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} abatidos por crédito solar. Se o condomínio paga à parte por eles, informe o valor em Corrigir valores; se não paga, informe 0.`)
   }
   if (calculo.simples === null) add('SEM_ALIQUOTA', 'Não há alíquota do Simples cadastrada para este mês.', true)
 

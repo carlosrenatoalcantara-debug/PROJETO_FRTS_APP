@@ -6,6 +6,7 @@ import { Router } from 'express'
 import multer from 'multer'
 import * as S from '../services/chargeService.js'
 import { receberArquivos } from '../services/chargeEntrada.js'
+import * as D from '../services/chargePasta.js'
 import * as P from '../services/chargePortalService.js'
 import { protegerBloco } from '../middleware/rbacMiddleware.js'
 import { renderizarRelatorioCharge } from '../services/chargePdf.js'
@@ -59,6 +60,18 @@ router.post('/locais/:id/fatura/ler', receber(['fatura']), tratar(async (req, re
 router.put('/locais/:id/fatura', tratar(async (req, res, emp, usuario) => {
   await S.confirmarFatura(emp, req.params.id, req.body, usuario); res.json({ sucesso: true })
 }))
+
+// ── Pasta de cada condomínio ──
+router.get('/pastas', tratar(async (_q, res, emp) => res.json({ itens: await D.listarPastas(emp) })))
+router.post('/locais/:id/documentos', comLimite(upload.single('arquivo')), tratar(async (req, res, emp, usuario) => {
+  if (!req.file) throw new S.ErroCharge(400, 'FALTA_ARQUIVO', 'Envie o arquivo.')
+  res.status(201).json(await D.guardarDocumento({ empresa: emp, local_id: req.params.id, tipo: req.body?.tipo, referencia: req.body?.referencia || null, nome: Buffer.from(req.file.originalname, 'latin1').toString('utf8'), buffer: req.file.buffer, usuario }))
+}))
+router.get('/documentos/:id', tratar(async (req, res, emp) => {
+  const d = await D.abrirDocumento(emp, req.params.id)
+  res.set({ 'Content-Type': d.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(d.arquivo)}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }).send(d.conteudo)
+}))
+router.delete('/documentos/:id', tratar(async (req, res, emp) => { await D.excluirDocumento(emp, req.params.id); res.json({ sucesso: true }) }))
 
 router.get('/locais/:id/mes/:mes', tratar(async (req, res, emp) => res.json(await S.montarMes(emp, req.params.id, req.params.mes))))
 router.post('/locais/:id/mes/:mes/fechar', tratar(async (req, res, emp, usuario) => {

@@ -50,8 +50,8 @@ function dadosDoLocal(corpo) {
   if (!Array.isArray(vigencias) || !vigencias.length) throw new ErroCharge(400, 'SEM_VIGENCIA', 'Informe a alíquota e a comissão, com o mês de início.')
   const vig = vigencias.map((v) => {
     const pct = (x) => (typeof x === 'number' && x >= 0 && x <= 100)
-    if (!MES_VALIDO.test(v?.desde ?? '') || !pct(v.aliquota_pct) || !pct(v.gestao_pct) || (v.desconto_credito_pct != null && !pct(v.desconto_credito_pct))) throw new ErroCharge(400, 'VIGENCIA_INVALIDA', 'Vigência com mês ou percentual inválido.')
-    return { desde: v.desde, aliquota_pct: v.aliquota_pct, gestao_pct: v.gestao_pct, desconto_credito_pct: v.desconto_credito_pct ?? null }
+    if (!MES_VALIDO.test(v?.desde ?? '') || !pct(v.aliquota_pct) || !pct(v.gestao_pct)) throw new ErroCharge(400, 'VIGENCIA_INVALIDA', 'Vigência com mês ou percentual inválido.')
+    return { desde: v.desde, aliquota_pct: v.aliquota_pct, gestao_pct: v.gestao_pct }
   })
   if (new Set(vig.map((v) => v.desde)).size !== vig.length) throw new ErroCharge(400, 'VIGENCIA_REPETIDA', 'Há duas vigências no mesmo mês.')
   return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), estacao: estacao.trim(), estacao_chave: chaveEstacao(estacao),
@@ -73,7 +73,7 @@ export async function atualizarLocal(empresa, id, corpo) {
   if (!l) throw new ErroCharge(404, 'LOCAL_NAO_ENCONTRADO', 'Local não encontrado.')
   return mostrarLocal(l)
 }
-async function localDaEmpresa(empresa, id) {
+export async function localDaEmpresa(empresa, id) {
   const l = await ChargeLocal.findOne({ _id: id, empresa_id: empresa }).lean()
   if (!l) throw new ErroCharge(404, 'LOCAL_NAO_ENCONTRADO', 'Local não encontrado.')
   return l
@@ -184,6 +184,7 @@ export async function confirmarFatura(empresa, localId, c, usuario, { automatica
   if (!ucConfere(local, [c.uc])) throw new ErroCharge(422, 'UC_DIVERGENTE', 'A unidade consumidora da conta não é a deste local.')
   const num = (v) => typeof v === 'number' && Number.isFinite(v)
   if (!num(c.total) || c.total <= 0 || !num(c.kwh_faturado) || c.kwh_faturado <= 0) throw new ErroCharge(400, 'VALORES_INVALIDOS', 'Informe o total da conta e os kWh faturados.')
+  if (c.creditos_pagos != null && (!num(c.creditos_pagos) || c.creditos_pagos < 0)) throw new ErroCharge(400, 'VALORES_INVALIDOS', 'Confira o valor pago pelos créditos solares.')
   if (!Array.isArray(c.itens) || !c.itens.length || c.itens.length > 60) throw new ErroCharge(400, 'SEM_ITENS', 'Informe os itens da conta.')
   const itens = c.itens.map((i) => {
     if (typeof i?.descricao !== 'string' || !i.descricao.trim() || !num(i.valor)) throw new ErroCharge(400, 'ITEM_INVALIDO', 'Há item da conta sem descrição ou valor.')
@@ -195,7 +196,7 @@ export async function confirmarFatura(empresa, localId, c, usuario, { automatica
   return ChargeFatura.findOneAndUpdate({ empresa_id: empresa, local_id: local._id, referencia: c.referencia }, { $set: {
     distribuidora: String(c.distribuidora || local.distribuidora || '').slice(0, 80), uc: local.uc, leitura_anterior: dia(c.leitura_anterior), leitura_atual: dia(c.leitura_atual),
     total: c.total, kwh_faturado: c.kwh_faturado, itens, arquivo_hash: typeof c.arquivo_hash === 'string' ? c.arquivo_hash.slice(0, 64) : null,
-    automatica, confirmada_por: usuario, confirmada_em: new Date(),
+    creditos_pagos: c.creditos_pagos ?? null, automatica, confirmada_por: usuario, confirmada_em: new Date(),
   } }, { upsert: true, returnDocument: 'after', runValidators: true })
 }
 
@@ -203,7 +204,7 @@ export async function confirmarFatura(empresa, localId, c, usuario, { automatica
 const limparRecarga = (r) => ({ _id: r._id, sessao_id: r.sessao_id, inicio: r.inicio, fim: r.fim, cliente_nome: r.cliente_nome, contato: decifrar(r.contato),
   conector: r.conector, origem: r.origem, ...Object.fromEntries(VALORES.map((c) => [c, r[c]])) })
 const limparFatura = (f) => f && ({ referencia: f.referencia, distribuidora: f.distribuidora, uc: f.uc, leitura_anterior: f.leitura_anterior, leitura_atual: f.leitura_atual,
-  total: f.total, kwh_faturado: f.kwh_faturado, itens: f.itens, arquivo_hash: f.arquivo_hash, automatica: !!f.automatica, confirmada_por: f.confirmada_por, confirmada_em: f.confirmada_em })
+  total: f.total, kwh_faturado: f.kwh_faturado, itens: f.itens, creditos_pagos: f.creditos_pagos ?? null, arquivo_hash: f.arquivo_hash, automatica: !!f.automatica, confirmada_por: f.confirmada_por, confirmada_em: f.confirmada_em })
 
 const mesSeguinte = (mes) => new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 1)).toISOString().slice(0, 7)
 
@@ -224,7 +225,7 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
   const usada = contas.find((x) => x.referencia === doFechamento) ?? contas[0] ?? null
   const totais = totaisDasRecargas(recargas, importacoes)
   const vigente = vigenteNoMes(local.vigencias, mes)
-  const calculo = calcularMes({ totais, fatura: usada, aliquota_pct: vigente?.aliquota_pct, desconto_credito_pct: vigente?.desconto_credito_pct })
+  const calculo = calcularMes({ totais, fatura: usada, aliquota_pct: vigente?.aliquota_pct })
   const pendencias = pendenciasDoMes({ local, mes, recargas, importacoes, fatura: usada, calculo, hoje })
   const ultimo = fechamentos[0]
   // Período que os relatórios cobrem dentro do mês: vai escrito no PDF.

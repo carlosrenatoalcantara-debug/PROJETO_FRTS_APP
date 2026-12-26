@@ -4,8 +4,9 @@
  * ChargeLocal       condomínio + estação da plataforma + unidade consumidora
  * ChargeRecarga     uma recarga (o nº da plataforma impede duplicar)
  * ChargeImportacao  par CSV + PDF recebido: totais oficiais e o que só veio no CSV
- * ChargeFatura      itens CONFERIDOS da conta de luz de um mês (o arquivo não é guardado)
+ * ChargeFatura      itens CONFERIDOS da conta de luz de um mês
  * ChargeFechamento  fotografia do mês; nunca é alterada, correção gera nova revisão
+ * ChargeDocumento   contas em PDF e documentos do condomínio (chargePasta.js)
  *
  * ChargeAcesso      login do síndico: separado dos usuários da equipe
  *
@@ -41,8 +42,6 @@ const localSchema = new Schema({
       desde: mes,
       aliquota_pct: { type: Number, required: true, min: 0, max: 100 },
       gestao_pct:   { type: Number, required: true, min: 0, max: 100 },
-      // Desconto com que o condomínio compra os créditos solares; null = não informado.
-      desconto_credito_pct: { type: Number, default: null, min: 0, max: 100 },
     }, { _id: false })],
     validate: [(v) => v.length > 0 && new Set(v.map((x) => x.desde)).size === v.length, 'Informe ao menos uma vigência, sem repetir o mês.'],
   },
@@ -89,6 +88,8 @@ const faturaSchema = new Schema({
     descricao: { type: String, required: true, maxlength: 160 }, unidade: { type: String, default: null }, quantidade: { type: Number, default: null },
     valor: { type: Number, required: true }, categoria: { type: String, required: true }, fora_do_calculo: { type: Boolean, default: false },
   }, { _id: false })],
+  // Pago à parte pelos créditos solares desta conta, em reais; null = não informado.
+  creditos_pagos: { type: Number, default: null, min: 0 },
   arquivo_hash: { type: String, default: null },
   automatica: { type: Boolean, default: false },   // gravada pela entrada automática
   confirmada_por: { type: String, default: null }, confirmada_em: { type: Date, required: true },
@@ -113,6 +114,18 @@ fechamentoSchema.pre(['updateOne', 'findOneAndUpdate', 'updateMany', 'replaceOne
 })
 fechamentoSchema.pre('save', function () { if (!this.isNew) throw new Error('Fechamento é imutável.') })
 
+const documentoSchema = new Schema({
+  empresa_id, local_id,
+  tipo: { type: String, enum: ['conta', 'documento'], required: true },
+  referencia: { type: String, default: null, match: MES_VALIDO },
+  arquivo: { type: String, required: true, maxlength: 130 },   // nome na pasta; não muda depois
+  mime: { type: String, required: true }, tamanho: { type: Number, required: true },
+  hash: { type: String, required: true }, conteudo: { type: Buffer, required: true },
+  por: { type: String, default: null },
+}, opcoes('charge_documentos'))
+documentoSchema.index({ local_id: 1, hash: 1 }, { unique: true })
+documentoSchema.index({ local_id: 1, tipo: 1, arquivo: 1 }, { unique: true })
+
 const acessoSchema = new Schema({
   empresa_id,
   local_ids: { type: [Id], ref: 'ChargeLocal', required: true },
@@ -131,4 +144,5 @@ export const ChargeRecarga = modelo('ChargeRecarga', recargaSchema)
 export const ChargeImportacao = modelo('ChargeImportacao', importacaoSchema)
 export const ChargeFatura = modelo('ChargeFatura', faturaSchema)
 export const ChargeFechamento = modelo('ChargeFechamento', fechamentoSchema)
+export const ChargeDocumento = modelo('ChargeDocumento', documentoSchema)
 export const ChargeAcesso = modelo('ChargeAcesso', acessoSchema)
