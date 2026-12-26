@@ -21,11 +21,12 @@ process.env.ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex')
 
 const { arred, numeroBr, dataHoraFortaleza, mesLocal } = await import('../charge/util.js')
 const { totaisDasRecargas, valorDoKwh, vigenteNoMes } = await import('../charge/calculo.js')
+const { documentoValido } = await import('../charge/documento.js')
 const { lerFaturaFechamento } = await import('../charge/faturaFechamento.js')
 const { casar, lerCsvRecargas, lerPdfResultados } = await import('../charge/relatorioPlataforma.js')
 const { primeiroDiaSemRelatorio } = await import('../charge/pendencias.js')
 const { fecharMes, montarMes, textoDoPdf } = await import('../../services/chargeService.js')
-const { ChargeAcesso, ChargeFechamento, ChargeRecarga } = await import('../../models/Charge.js')
+const { ChargeAcesso, ChargeFechamento, ChargeLocal, ChargeRecarga } = await import('../../models/Charge.js')
 const { default: User } = await import('../../models/User.js')
 const { default: rotas } = await import('../../routes/charge.js')
 const freios = await import('../../routes/chargePortal.js')
@@ -217,6 +218,42 @@ try {
   ok(imutavel, 'fechamento não se edita')
   ok((await api(outro, 'GET', `/fechamentos/${f1._id}/pdf`)).s === 404 && (await api(outro, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25' })).s === 404, 'outra empresa não abre nem paga o fechamento')
   ok((await api(adm, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25', referencia: 'Pix' })).s === 200, 'registra o pagamento')
+
+  // ── Entrada única ──
+  {
+  secao('entrada única')
+  const mandar = (t, arqs) => { const f = new FormData(); for (const [nome, b] of arqs) f.append('arquivos', new Blob([b]), nome); return api(t, 'POST', '/entrada', f) }
+  const LE = { ...LOCAL, nome: 'Entrada', estacao: ESTACAO, uc: '1.111.222.333-44', titular_documento: '11.222.333/0001-81', codigo_cliente: '7001' }
+  ok((await api(dir, 'POST', '/entrada', new FormData())).s === 403 && (await api(null, 'POST', '/entrada', new FormData())).s === 401 && (await mandar(adm, [])).s === 400, 'entrada: exige acesso e arquivo')
+  const semLocal = (await mandar(outro, [['r.pdf', pdf], ['r.csv', csv], ['c.pdf', await pdfDe(COSERN())]])).d.itens
+  ok(semLocal.length === 2 && semLocal.every((i) => i.situacao === 'conferir') && await ChargeRecarga.countDocuments() === 26, 'sem local cadastrado: nada é gravado')
+  const E3 = new mongoose.Types.ObjectId(); const adm3 = tok(await pessoa('novo', 'administrador', E3))
+  const le = (await api(adm3, 'POST', '/locais', LE)).d
+  ok(le.titular_documento === '11222333000181' && (await ChargeLocal.collection.findOne({ nome: 'Entrada' })).titular_documento.startsWith('enc:v1:'), 'CNPJ volta legível e fica cifrado no banco')
+  ok((await api(adm3, 'PUT', `/locais/${le._id}`, { ...LE, titular_documento: '11.222.333/0001-82' })).d.codigo === 'DOCUMENTO_INVALIDO', 'CNPJ com dígito errado: recusado')
+  ok(['529.982.247-25', '12.ABC.345/01DE-35'].every(documentoValido) && [null, '', '111.111.111-11', '529.982.247-26', '123'].every((x) => documentoValido(x) === null), 'CPF e CNPJ alfanumérico conferidos pelos dígitos')
+  const mista = (await mandar(adm3, [['conta.pdf', await pdfDe(COSERN())], ['r.csv', csv], ['foto.png', Buffer.from('x')], ['relatório.pdf', pdf]])).d.itens
+  const item = (n) => mista.find((i) => i.arquivo === n)
+  ok(item('relatório.pdf')?.situacao === 'gravado' && item('relatório.pdf').recargas === 26 && item('conta.pdf').situacao === 'gravado' && item('foto.png').situacao === 'erro', 'reconhece cada arquivo em qualquer ordem; um ruim não impede os outros')
+  const me = (await api(adm3, 'GET', `/locais/${le._id}/mes/2026-12`)).d
+  ok(me.fatura.automatica && me.calculo.restituicao === 283.74 && me.fechamentos.length === 0, 'mesmo resultado do caminho manual, marcado como automático e sem fechar')
+  await fecharMes(E3, le._id, '2026-12', { justificativa: 'recorte de teste' }, 'adm3', depois)
+  ok(!/11222333000181|titular/.test(JSON.stringify((await ChargeFechamento.findOne({ empresa_id: E3 }).lean()).registro)), 'CNPJ do titular não vai para o fechamento nem para o relatório')
+  ok((await mandar(adm3, [['conta.pdf', await pdfDe(COSERN())], ['r.csv', csv], ['r.pdf', pdf]])).d.itens.every((i) => i.situacao === 'ja_estava'), 'mandar de novo não duplica')
+  ok((await mandar(adm3, [['c.pdf', await pdfDe(COSERN(['Multa 11/2026 40,00'], '2.453,30'))]])).d.itens[0].situacao === 'conferir' && (await api(adm3, 'GET', `/locais/${le._id}/mes/2026-12`)).d.fatura.total === 2413.3, 'outra conta no mesmo mês: não troca sozinha')
+  ok((await mandar(adm3, [['c.pdf', await pdfDe(COSERN([], '2.500,00'))]])).d.itens[0].situacao === 'conferir', 'soma que não bate: não grava')
+  const outras = LINHAS.map((r, i) => (i ? r : { ...r, taxa: r.taxa + 0.03 }))
+  ok((await mandar(adm3, [['r.csv', csv], ['r.pdf', await pdfDe(linhasPdf(outras))]])).d.itens[0].situacao === 'conferir', 'recarga já gravada com outro valor: não altera sozinha')
+  const lEnel = (await api(adm3, 'POST', '/locais', { ...LOCAL, nome: 'Enel', estacao: 'Enel', distribuidora: 'Enel', uc: '11110000' })).d
+  const contaEnel = await pdfDe([...ENEL, 'CNPJ: 07.047.251/0001-70 - CGF: 1', 'CPF/CNPJ: 11.222.333/0001-81 INSC EST: ISENTO'])
+  ok(lEnel.titular_documento === null && (await mandar(adm3, [['e.pdf', contaEnel]])).d.itens[0].situacao === 'gravado', 'conta da Enel gravada')
+  const preenchido = (await api(adm3, 'GET', '/locais')).d.itens.find((x) => x._id === lEnel._id)
+  ok(preenchido.titular_documento === '11222333000181' && preenchido.codigo_cliente === '22220000', 'CNPJ e segundo código da conta completam o cadastro')
+  await api(adm3, 'PUT', `/locais/${lEnel._id}`, { ...preenchido, titular_documento: '529.982.247-25' }); await mandar(adm3, [['e.pdf', contaEnel]])
+  ok((await api(adm3, 'GET', '/locais')).d.itens.find((x) => x._id === lEnel._id).titular_documento === '52998224725', 'o que a pessoa digitou não é trocado pela conta')
+  ok((await mandar(adm3, [['r.pdf', pdf]])).d.itens[0].texto.includes('CSV') && (await mandar(adm3, [['r.csv', csv]])).d.itens[0].texto.includes('PDF'), 'arquivo sem o par: diz qual falta')
+
+  }
 
   // ── Acesso do síndico ──
   secao('acesso do síndico')

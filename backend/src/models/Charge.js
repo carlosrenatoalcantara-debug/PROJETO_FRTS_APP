@@ -30,6 +30,9 @@ const localSchema = new Schema({
   estacao_chave: { type: String, required: true },
   distribuidora: { type: String, default: '', trim: true, maxlength: 80 },
   uc:            { type: String, required: true, trim: true, maxlength: 40 },
+  // Para baixar a conta no site da concessionária. O documento é gravado cifrado.
+  codigo_cliente:    { type: String, default: '', trim: true, maxlength: 40 },
+  titular_documento: { type: String, default: null, set: cifrar },
   // Mudança de alíquota ou comissão vale a partir de um mês; mês fechado não muda.
   vigencias: {
     type: [new Schema({
@@ -85,6 +88,7 @@ const faturaSchema = new Schema({
     valor: { type: Number, required: true }, categoria: { type: String, required: true }, fora_do_calculo: { type: Boolean, default: false },
   }, { _id: false })],
   arquivo_hash: { type: String, default: null },
+  automatica: { type: Boolean, default: false },   // gravada pela entrada automática
   confirmada_por: { type: String, default: null }, confirmada_em: { type: Date, required: true },
 }, opcoes('charge_faturas'))
 faturaSchema.index({ local_id: 1, referencia: 1 }, { unique: true })

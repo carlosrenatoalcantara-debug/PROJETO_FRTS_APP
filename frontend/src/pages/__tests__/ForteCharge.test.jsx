@@ -58,6 +58,24 @@ describe('Forte Charge', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar conta' }))
     await waitFor(() => { const c = chamadas.find((x) => x.metodo === 'PUT'); expect(JSON.parse(c.corpo).itens[1]).toMatchObject({ valor: 100, fora_do_calculo: true }) })
   })
+  it('manda todos os arquivos juntos e mostra o que aconteceu com cada um', async () => {
+    const padrao = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, op) => (String(url).endsWith('/entrada')
+      ? (chamadas.push({ url, corpo: op.body }), { ok: true, status: 200, json: async () => ({ itens: [
+        { arquivo: 'c.pdf', tipo: 'conta', mes: '2026-12', local: { _id: 'l1', nome: 'Condomínio Teste' }, situacao: 'gravado', total: 2413.3, kwh: 2290 },
+        { arquivo: 'x.pdf', tipo: 'desconhecido', situacao: 'erro', texto: 'Não é conta.' }] }) }) : padrao(url, op))))
+    render(<ForteCharge />)
+    fireEvent.change(await screen.findByLabelText('Arquivos do mês'), { target: { files: [new File(['a'], 'c.pdf'), new File(['b'], 'x.pdf')] } })
+    expect(await screen.findByText(/Conta de luz, R\$ 2.413,30/)).toBeTruthy()
+    expect(screen.getByText('Não é conta.')).toBeTruthy()
+    expect(chamadas.find((c) => c.url.endsWith('/entrada')).corpo.getAll('arquivos')).toHaveLength(2)
+  })
+  it('sem a conta do mês, leva ao site da concessionária com os dados para copiar', async () => {
+    servidor(mes({ estimado: true, local: { ...LOCAL, titular_documento: '11222333000181' } }))
+    render(<ForteCharge />)
+    expect((await screen.findByRole('link', { name: /site da Cosern/ })).getAttribute('href')).toBe('https://agenciavirtual.neoenergia.com/')
+    expect(screen.getByRole('button', { name: 'Copiar CPF ou CNPJ' }).textContent).toContain('11222333000181')
+  })
   it('sem locais, orienta a cadastrar o primeiro', async () => {
     servidor(null, [])
     render(<ForteCharge />)

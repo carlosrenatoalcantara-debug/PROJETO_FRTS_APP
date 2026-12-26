@@ -5,7 +5,7 @@ import { lerNumero, paraCampo } from './formato'
 
 /** Cadastro do local. Alíquota e comissão valem a partir do mês informado. */
 export default function FormLocal({ local, onSalvar, onCancelar }) {
-  const [f, setF] = useState(() => ({ nome: '', endereco: '', estacao: '', distribuidora: '', uc: '', ...(local ?? {}) }))
+  const [f, setF] = useState(() => ({ nome: '', endereco: '', estacao: '', distribuidora: '', uc: '', codigo_cliente: '', ...(local ?? {}), titular_documento: local?.titular_documento ?? '' }))
   const [vig, setVig] = useState(() => (local?.vigencias ?? [{ desde: `${new Date().getFullYear()}-01`, aliquota_pct: 6, gestao_pct: 3 }])
     .map((v) => ({ desde: v.desde, aliquota: paraCampo(v.aliquota_pct), gestao: paraCampo(v.gestao_pct), desconto: v.desconto_credito_pct == null ? '' : paraCampo(v.desconto_credito_pct) })))
   const [erro, setErro] = useState('')
@@ -21,8 +21,8 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
     if (vigencias.some((v) => !v.desde || v.aliquota_pct === null || v.gestao_pct === null)) { setErro('Preencha mês, alíquota e comissão.'); return }
     setSalvando(true)
     try {
-      const { nome, endereco, estacao, distribuidora, uc } = f
-      await onSalvar({ nome, endereco, estacao, distribuidora, uc, vigencias })
+      const { nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento } = f
+      await onSalvar({ nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento, vigencias })
     } catch (err) { setErro(err.message); setSalvando(false) }
   }
 
@@ -33,6 +33,8 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
         <Input rotulo="Estação" aria-label="Estação" helpText="Igual ao painel do Clube Charger" value={f.estacao} onChange={mudar('estacao')} required />
         <Input rotulo="Unidade consumidora" aria-label="Unidade consumidora" value={f.uc} onChange={mudar('uc')} required />
         <Input rotulo="Concessionária" aria-label="Concessionária" value={f.distribuidora} onChange={mudar('distribuidora')} />
+        <Input rotulo="CPF ou CNPJ do titular da conta" aria-label="CPF ou CNPJ do titular da conta" helpText="Para baixar a conta no site da concessionária" value={f.titular_documento} onChange={mudar('titular_documento')} />
+        <Input rotulo="Outro código da conta" aria-label="Outro código da conta" helpText="Conta contrato ou número do cliente, se houver" value={f.codigo_cliente} onChange={mudar('codigo_cliente')} />
         <Input rotulo="Endereço" aria-label="Endereço" className="md:col-span-2" value={f.endereco} onChange={mudar('endereco')} />
       </div>
       <fieldset className="space-y-2">

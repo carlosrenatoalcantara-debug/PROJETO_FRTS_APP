@@ -1,0 +1,86 @@
+/**
+ * chargeEntrada.js — Forte Charge: entrada única de arquivos. Reconhece cada um pelo CONTEÚDO
+ * (CSV e PDF do Clube Charger, conta de luz) e grava sozinha só o que não deixa dúvida:
+ *   recargas — estação cadastrada, totais que batem e nenhuma já gravada com outro valor;
+ *   conta    — unidade de um único local, soma igual ao total, sem aviso e mês ainda sem conta.
+ * O resto volta como "conferir". Fechar o mês continua sendo decisão de uma pessoa.
+ */
+import { ChargeFatura, ChargeLocal } from '../models/Charge.js'
+import { cifrar } from '../security/cifraCampo.js'
+import { lerFaturaFechamento } from '../dominio/charge/faturaFechamento.js'
+import { ErroArquivo } from '../dominio/charge/relatorioPlataforma.js'
+import { confirmarFatura, ErroCharge, importar, sha, textoDoPdf, ucConfere } from './chargeService.js'
+
+const ehPdf = (b) => b.subarray(0, 5).toString('latin1') === '%PDF-'
+const deRegra = (e) => { if (e instanceof ErroCharge || e instanceof ErroArquivo) return e.message; throw e }
+
+/** CNPJ e segundo código que vêm na conta preenchem o cadastro, sem trocar o que já está lá. */
+async function completarCadastro(id, f) {
+  const outro = f.uc[1]
+  if (f.titular_documento) await ChargeLocal.updateOne({ _id: id, titular_documento: null }, { $set: { titular_documento: cifrar(f.titular_documento) } })
+  if (outro) await ChargeLocal.updateOne({ _id: id, codigo_cliente: { $in: ['', null] }, uc: { $ne: outro } }, { $set: { codigo_cliente: outro } })
+}
+
+async function receberConta(empresa, locais, { nome, buffer, texto }, usuario) {
+  const f = lerFaturaFechamento(texto)
+  if (!f.distribuidora) return { arquivo: nome, tipo: 'desconhecido', situacao: 'erro', texto: 'Não é conta da Cosern ou da Enel nem relatório do Clube Charger.' }
+  const base = { arquivo: nome, tipo: 'conta', mes: f.referencia }
+  const donos = locais.filter((l) => ucConfere(l, f.uc))
+  if (donos.length !== 1) return { ...base, situacao: 'conferir', texto: donos.length ? 'Mais de um local usa esta unidade consumidora.' : `Nenhum local cadastrado com a unidade consumidora ${f.uc[0] ?? '(não lida)'}.` }
+  const local = { _id: donos[0]._id, nome: donos[0].nome }
+  await completarCadastro(local._id, f)
+  const conferir = (motivo) => ({ ...base, local, situacao: 'conferir', texto: motivo })
+  if (!f.referencia || !f.soma_confere || !(f.kwh_faturado > 0) || f.avisos.length) return conferir(f.avisos.join(' ') || 'Não li todos os valores.')
+  const hash = sha(buffer)
+  const atual = await ChargeFatura.findOne({ empresa_id: empresa, local_id: local._id, referencia: f.referencia }).lean()
+  if (atual) {
+    const igual = atual.arquivo_hash === hash || (atual.total === f.total && atual.kwh_faturado === f.kwh_faturado)
+    return igual ? { ...base, local, situacao: 'ja_estava', texto: 'Esta conta já estava gravada.' } : conferir('O mês já tem outra conta gravada. Para trocar, use Enviar conta em PDF.')
+  }
+  await confirmarFatura(empresa, local._id, { ...f, uc: donos[0].uc, arquivo_hash: hash }, usuario, { automatica: true })
+  return { ...base, local, situacao: 'gravado', total: f.total, kwh: f.kwh_faturado }
+}
+
+async function receberRelatorio(empresa, { nome, buffer }, csvs, usuario) {
+  const base = { arquivo: nome, tipo: 'recargas' }
+  if (csvs.length !== 1) return [{ ...base, situacao: 'conferir', texto: csvs.length ? 'Envie só um CSV por vez.' : 'Falta o CSV de recargas, que traz telefone e término.' }]
+  const dados = { empresa, csv: csvs[0].buffer, pdf: buffer, usuario }
+  const previa = await importar(dados)
+  const mes = previa.periodo.de.slice(0, 7)
+  const conhecidas = previa.estacoes.filter((e) => e.local)
+  const mudou = conhecidas.some((e) => e.alteradas)
+  const novas = conhecidas.some((e) => e.novas)
+  if (conhecidas.length && !mudou) await importar({ ...dados, gravar: true })
+  return previa.estacoes.map((e) => ({
+    ...base, mes, local: e.local, recargas: e.totais.recargas, kwh: e.totais.kwh, sem_termino: e.sem_termino.length,
+    ...(!e.local ? { situacao: 'conferir', texto: `Estação "${e.estacao}" não cadastrada.` }
+      : mudou ? { situacao: 'conferir', texto: 'Há recarga já gravada com outro valor. Nada foi alterado.' }
+        : { situacao: novas ? 'gravado' : 'ja_estava' }),
+  }))
+}
+
+/** Um arquivo com problema não impede os outros. */
+export async function receberArquivos({ empresa, arquivos, usuario }) {
+  if (!arquivos?.length) throw new ErroCharge(400, 'FALTA_ARQUIVO', 'Envie ao menos um arquivo.')
+  const locais = await ChargeLocal.find({ empresa_id: empresa, ativo: { $ne: false } }).select('nome uc').lean()
+  const [csvs, relatorios, contas, itens] = [[], [], [], []]
+  for (const { nome, buffer } of arquivos) {
+    try {
+      if (!ehPdf(buffer)) {
+        if (/\.csv$/i.test(nome)) csvs.push({ nome, buffer })
+        else itens.push({ arquivo: nome, tipo: 'desconhecido', situacao: 'erro', texto: 'Envie PDF ou CSV.' })
+        continue
+      }
+      const texto = await textoDoPdf(buffer)
+      ;(/Detalhamento das recargas/.test(texto) ? relatorios : contas).push({ nome, buffer, texto })
+    } catch (e) { itens.push({ arquivo: nome, tipo: 'desconhecido', situacao: 'erro', texto: deRegra(e) }) }
+  }
+  for (const r of relatorios) {
+    try { itens.push(...await receberRelatorio(empresa, r, csvs, usuario)) } catch (e) { itens.push({ arquivo: r.nome, tipo: 'recargas', situacao: 'erro', texto: deRegra(e) }) }
+  }
+  if (!relatorios.length) for (const c of csvs) itens.push({ arquivo: c.nome, tipo: 'recargas', situacao: 'conferir', texto: 'Falta o PDF de resultados, que traz início e valores.' })
+  for (const c of contas) {
+    try { itens.push(await receberConta(empresa, locais, c, usuario)) } catch (e) { itens.push({ arquivo: c.nome, tipo: 'conta', situacao: 'erro', texto: deRegra(e) }) }
+  }
+  return { itens }
+}

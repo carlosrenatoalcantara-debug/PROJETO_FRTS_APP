@@ -4,6 +4,7 @@ import Button from '../components/ui/Button'
 import Card, { CardBody, CardHeader } from '../components/ui/Card'
 import Input from '../components/ui/Input'
 import FormLocal from '../components/charge/FormLocal'
+import Entrada from '../components/charge/Entrada'
 import ImportarRecargas from '../components/charge/ImportarRecargas'
 import Acessos from '../components/charge/Acessos'
 import ContaDeLuz from '../components/charge/ContaDeLuz'
@@ -196,6 +197,14 @@ export default function ForteCharge() {
     else { setLocalId(e.local._id); setMes(novoMes) }
   }
 
+  async function aposEntrada(itens) {
+    const feitos = itens.filter((i) => i.situacao === 'gravado' && i.local && i.mes)
+    const alvo = feitos.find((i) => i.local._id === localId && i.mes === mes) ?? feitos.find((i) => i.tipo === 'recargas') ?? feitos[0]
+    if (!alvo) return
+    if (alvo.local._id === localId && alvo.mes === mes) await carregarMes()
+    else { setLocalId(alvo.local._id); setMes(alvo.mes) }
+  }
+
   if (!locais) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
@@ -220,7 +229,15 @@ export default function ForteCharge() {
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       {!locais.length && !form && !erro && <p className="text-sm text-slate-600">Cadastre o primeiro condomínio para importar as recargas.</p>}
       {form && <Secao titulo={form === 'novo' ? 'Novo local' : 'Editar local'}><FormLocal key={form._id ?? 'novo'} local={form === 'novo' ? null : form} onSalvar={salvarLocal} onCancelar={() => setForm(null)} /></Secao>}
-      {locais.length > 0 && podeEditar && <Secao titulo="Importar recargas"><ImportarRecargas onGravado={aposImportar} /></Secao>}
+      {locais.length > 0 && podeEditar && (
+        <Secao titulo="Carregar arquivos">
+          <Entrada onFeito={aposEntrada} />
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-medium text-primary-700">Conferir recargas antes de gravar</summary>
+            <div className="mt-3"><ImportarRecargas onGravado={aposImportar} /></div>
+          </details>
+        </Secao>
+      )}
       {m && (
         <div key={`${m.local._id}-${m.mes}`} className="space-y-4">
           <Secao titulo="Conta de luz"><ContaDeLuz local={m.local} mes={m.mes} fatura={m.fatura} estimado={m.estimado} podeEditar={podeEditar} onConfirmada={(ref) => (ref === mes ? carregarMes() : setMes(ref))} /></Secao>

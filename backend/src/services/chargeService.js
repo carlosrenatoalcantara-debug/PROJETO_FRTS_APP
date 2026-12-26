@@ -9,12 +9,13 @@ import { calcularMes, totaisDasRecargas, vigenteNoMes } from '../dominio/charge/
 import { CATEGORIAS_ITEM, lerFaturaFechamento, somaConfere } from '../dominio/charge/faturaFechamento.js'
 import { pendenciasDoMes, soNoCsvPendentes } from '../dominio/charge/pendencias.js'
 import { casar, chaveEstacao, ErroArquivo, lerCsvRecargas, lerPdfResultados } from '../dominio/charge/relatorioPlataforma.js'
+import { documentoValido } from '../dominio/charge/documento.js'
 import { diaLocal, mesLocal, MES_VALIDO, ultimoDiaDoMes } from '../dominio/charge/util.js'
 
 export class ErroCharge extends Error {
   constructor(status, codigo, mensagem, extra = {}) { super(mensagem); Object.assign(this, { status, codigo, extra }) }
 }
-const sha = (...partes) => { const h = crypto.createHash('sha256'); partes.forEach((p) => h.update(p)); return h.digest('hex') }
+export const sha = (...partes) => { const h = crypto.createHash('sha256'); partes.forEach((p) => h.update(p)); return h.digest('hex') }
 const digitos = (s) => String(s ?? '').replace(/\D/g, '')
 
 /** Texto do PDF. Import tardio: o pdf-parse precisa dos polyfills que o server.js instala antes. */
@@ -26,11 +27,13 @@ export async function textoDoPdf(buffer) {
 
 // ── Locais ──────────────────────────────────────────────────────────────────
 function dadosDoLocal(corpo) {
-  const { nome, endereco, estacao, distribuidora, uc, vigencias, ativo } = corpo ?? {}
+  const { nome, endereco, estacao, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente } = corpo ?? {}
   for (const [rotulo, v] of [['nome', nome], ['estação', estacao], ['unidade consumidora', uc]]) {
     if (typeof v !== 'string' || !v.trim()) throw new ErroCharge(400, 'CAMPO_OBRIGATORIO', `Informe: ${rotulo}.`)
   }
   if (digitos(uc).length < 5) throw new ErroCharge(400, 'UC_INVALIDA', 'Unidade consumidora inválida.')
+  const documento = String(titular_documento ?? '').trim() ? documentoValido(titular_documento) : null
+  if (String(titular_documento ?? '').trim() && !documento) throw new ErroCharge(400, 'DOCUMENTO_INVALIDO', 'CPF ou CNPJ do titular inválido.')
   if (!Array.isArray(vigencias) || !vigencias.length) throw new ErroCharge(400, 'SEM_VIGENCIA', 'Informe a alíquota e a comissão, com o mês de início.')
   const vig = vigencias.map((v) => {
     const pct = (x) => (typeof x === 'number' && x >= 0 && x <= 100)
@@ -39,16 +42,17 @@ function dadosDoLocal(corpo) {
   })
   if (new Set(vig.map((v) => v.desde)).size !== vig.length) throw new ErroCharge(400, 'VIGENCIA_REPETIDA', 'Há duas vigências no mesmo mês.')
   return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), estacao: estacao.trim(), estacao_chave: chaveEstacao(estacao),
-    distribuidora: String(distribuidora ?? '').trim(), uc: uc.trim(), vigencias: vig.sort((a, b) => a.desde.localeCompare(b.desde)), ativo: ativo !== false }
+    distribuidora: String(distribuidora ?? '').trim(), uc: uc.trim(), codigo_cliente: String(codigo_cliente ?? '').trim(), titular_documento: cifrar(documento), vigencias: vig.sort((a, b) => a.desde.localeCompare(b.desde)), ativo: ativo !== false }
 }
 const estacaoRepetida = (e) => { if (e?.code === 11000) throw new ErroCharge(409, 'ESTACAO_REPETIDA', 'Já existe um local com esta estação.'); throw e }
 
-export const listarLocais = (empresa) => ChargeLocal.find({ empresa_id: empresa }).sort({ nome: 1 }).lean()
-export const criarLocal = (empresa, corpo) => ChargeLocal.create({ ...dadosDoLocal(corpo), empresa_id: empresa }).catch(estacaoRepetida)
+const mostrarLocal = (l) => ({ ...l, titular_documento: decifrar(l.titular_documento ?? null) })
+export const listarLocais = async (empresa) => (await ChargeLocal.find({ empresa_id: empresa }).sort({ nome: 1 }).lean()).map(mostrarLocal)
+export const criarLocal = async (empresa, corpo) => mostrarLocal((await ChargeLocal.create({ ...dadosDoLocal(corpo), empresa_id: empresa }).catch(estacaoRepetida)).toObject())
 export async function atualizarLocal(empresa, id, corpo) {
-  const l = await ChargeLocal.findOneAndUpdate({ _id: id, empresa_id: empresa }, { $set: dadosDoLocal(corpo) }, { returnDocument: 'after', runValidators: true }).catch(estacaoRepetida)
+  const l = await ChargeLocal.findOneAndUpdate({ _id: id, empresa_id: empresa }, { $set: dadosDoLocal(corpo) }, { returnDocument: 'after', runValidators: true }).lean().catch(estacaoRepetida)
   if (!l) throw new ErroCharge(404, 'LOCAL_NAO_ENCONTRADO', 'Local não encontrado.')
-  return l
+  return mostrarLocal(l)
 }
 async function localDaEmpresa(empresa, id) {
   const l = await ChargeLocal.findOne({ _id: id, empresa_id: empresa }).lean()
@@ -143,7 +147,7 @@ export async function complementarRecarga(empresa, id, { fim, contato }, usuario
 }
 
 // ── Conta de luz ────────────────────────────────────────────────────────────
-const ucConfere = (local, ucs) => { const alvo = digitos(local.uc); return ucs.map(digitos).some((u) => u.length >= 5 && (u === alvo)) }
+export const ucConfere = (local, ucs) => { const alvo = digitos(local.uc); return ucs.map(digitos).some((u) => u.length >= 5 && (u === alvo)) }
 
 export async function lerFatura(empresa, localId, buffer) {
   const local = await localDaEmpresa(empresa, localId)
@@ -153,7 +157,7 @@ export async function lerFatura(empresa, localId, buffer) {
   return { ...f, uc: confere ? local.uc : (f.uc[0] ?? ''), uc_confere: confere, arquivo_hash: sha(buffer) }
 }
 
-export async function confirmarFatura(empresa, localId, c, usuario) {
+export async function confirmarFatura(empresa, localId, c, usuario, { automatica = false } = {}) {
   const local = await localDaEmpresa(empresa, localId)
   if (!MES_VALIDO.test(c?.referencia ?? '')) throw new ErroCharge(400, 'REFERENCIA_INVALIDA', 'Informe o mês de referência da conta.')
   if (!ucConfere(local, [c.uc])) throw new ErroCharge(422, 'UC_DIVERGENTE', 'A unidade consumidora da conta não é a deste local.')
@@ -170,7 +174,7 @@ export async function confirmarFatura(empresa, localId, c, usuario) {
   return ChargeFatura.findOneAndUpdate({ empresa_id: empresa, local_id: local._id, referencia: c.referencia }, { $set: {
     distribuidora: String(c.distribuidora || local.distribuidora || '').slice(0, 80), uc: local.uc, leitura_anterior: dia(c.leitura_anterior), leitura_atual: dia(c.leitura_atual),
     total: c.total, kwh_faturado: c.kwh_faturado, itens, arquivo_hash: typeof c.arquivo_hash === 'string' ? c.arquivo_hash.slice(0, 64) : null,
-    confirmada_por: usuario, confirmada_em: new Date(),
+    automatica, confirmada_por: usuario, confirmada_em: new Date(),
   } }, { upsert: true, returnDocument: 'after', runValidators: true })
 }
 
@@ -178,7 +182,7 @@ export async function confirmarFatura(empresa, localId, c, usuario) {
 const limparRecarga = (r) => ({ _id: r._id, sessao_id: r.sessao_id, inicio: r.inicio, fim: r.fim, cliente_nome: r.cliente_nome, contato: decifrar(r.contato),
   conector: r.conector, origem: r.origem, ...Object.fromEntries(VALORES.map((c) => [c, r[c]])) })
 const limparFatura = (f) => f && ({ referencia: f.referencia, distribuidora: f.distribuidora, uc: f.uc, leitura_anterior: f.leitura_anterior, leitura_atual: f.leitura_atual,
-  total: f.total, kwh_faturado: f.kwh_faturado, itens: f.itens, arquivo_hash: f.arquivo_hash, confirmada_por: f.confirmada_por, confirmada_em: f.confirmada_em })
+  total: f.total, kwh_faturado: f.kwh_faturado, itens: f.itens, arquivo_hash: f.arquivo_hash, automatica: !!f.automatica, confirmada_por: f.confirmada_por, confirmada_em: f.confirmada_em })
 
 export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {}) {
   if (!MES_VALIDO.test(mes ?? '')) throw new ErroCharge(400, 'MES_INVALIDO', 'Mês inválido.')
@@ -204,7 +208,7 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
     ate: [ultimoDiaDoMes(mes), importacoes.map((i) => i.ate).sort().at(-1)].sort()[0],
   } : null
   return {
-    local, mes, periodo, recargas, so_no_csv: soNoCsvPendentes(mes, importacoes, recargas), fatura: limparFatura(usada), estimado: !doMes, calculo, pendencias,
+    local: mostrarLocal(local), mes, periodo, recargas, so_no_csv: soNoCsvPendentes(mes, importacoes, recargas), fatura: limparFatura(usada), estimado: !doMes, calculo, pendencias,
     fechamentos: fechamentos.map((f) => ({ _id: f._id, revisao: f.revisao, motivo: f.motivo, fechado_por: f.fechado_por, fechado_em: f.fechado_em, pagamento: f.pagamento,
       restituicao: f.registro.calculo.restituicao, resultado: f.registro.calculo.resultado })),
     mudou_depois_de_fechar: !!ultimo && ['restituicao', 'simples', 'resultado'].some((k) => ultimo.registro.calculo[k] !== calculo[k]),

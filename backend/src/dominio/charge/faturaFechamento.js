@@ -5,6 +5,7 @@
  * histórico. Aqui interessa a fatura do mês: itens, total e kWh faturados. O que não
  * for lido volta null e a pessoa preenche; nada é estimado.
  */
+import { documentoValido } from './documento.js'
 import { arred, diaIso, numeroBr, semAcento, somar } from './util.js'
 
 const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ']
@@ -63,7 +64,7 @@ export function lerFaturaFechamento(texto) {
   const linhas = t.split('\n')
   const enel = /\benel\b|companhia energetica do ceara/i.test(plano)
   const cosern = /cosern|companhia energetica do rio grande do norte/i.test(plano)
-  const saida = { distribuidora: enel ? 'Enel Ceará' : cosern ? 'Cosern' : null, uc: [], referencia: null, leitura_anterior: null,
+  const saida = { distribuidora: enel ? 'Enel Ceará' : cosern ? 'Cosern' : null, uc: [], titular_documento: null, referencia: null, leitura_anterior: null,
     leitura_atual: null, itens: [], total: null, kwh_faturado: null, soma_confere: false, avisos: [] }
   if (!saida.distribuidora) { saida.avisos.push('Não reconheci a concessionária. Preencha os valores da conta.'); return saida }
 
@@ -80,6 +81,8 @@ export function lerFaturaFechamento(texto) {
     ref = plano.match(/^\s*(\d{2})\/(\d{4})\s*$/m)
     const ucs = plano.match(/^\s*(\d{5,12})\s*\/\s*(\d{5,12})\s+R\$\s*([\d.]+,\d{2})/m)
     if (ucs) { saida.uc = [ucs[1], ucs[2]]; total = [null, ucs[3]] }
+    // Com "INSC EST" ao lado é o do cliente; o da própria Enel vem sem. A Cosern só mostra mascarado.
+    saida.titular_documento = documentoValido(plano.match(/CPF\/CNPJ:\s*([A-Z\d./-]{11,18})\s+INSC/i)?.[1])
     leituras = plano.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+\d{1,2}\s+\d{2}\/\d{2}\/\d{4}/)
     const ini = linhas.findIndex((l) => /^Itens de Fatura/i.test(l.trim()))
     const fim = linhas.findIndex((l, i) => i > ini && /^\s*Subtotal/i.test(l))

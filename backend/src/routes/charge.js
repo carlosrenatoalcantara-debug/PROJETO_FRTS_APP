@@ -5,6 +5,7 @@
 import { Router } from 'express'
 import multer from 'multer'
 import * as S from '../services/chargeService.js'
+import { receberArquivos } from '../services/chargeEntrada.js'
 import * as P from '../services/chargePortalService.js'
 import { protegerBloco } from '../middleware/rbacMiddleware.js'
 import { renderizarRelatorioCharge } from '../services/chargePdf.js'
@@ -14,11 +15,13 @@ import { Empresa } from '../models/Empresa.js'
 const router = Router()
 const LIMITE_MB = 10
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITE_MB * 1024 * 1024, files: 2 } })
-const receber = (campos) => (req, res, next) => upload.fields(campos.map((name) => ({ name, maxCount: 1 })))(req, res, (err) => {
+const variosArquivos = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITE_MB * 1024 * 1024, files: 12 } })
+const comLimite = (ler) => (req, res, next) => ler(req, res, (err) => {
   if (!err) return next()
   const grande = err.code === 'LIMIT_FILE_SIZE'
   return res.status(grande ? 413 : 400).json({ erro: grande ? `Arquivo maior que ${LIMITE_MB} MB.` : 'Envio inválido.', codigo: 'ENVIO_INVALIDO' })
 })
+const receber = (campos) => comLimite(upload.fields(campos.map((name) => ({ name, maxCount: 1 }))))
 const arquivo = (req, campo) => {
   const f = req.files?.[campo]?.[0]
   if (!f) throw new S.ErroCharge(400, 'FALTA_ARQUIVO', `Envie o arquivo ${campo.toUpperCase()}.`)
@@ -40,6 +43,11 @@ router.get('/locais', tratar(async (_q, res, emp) => res.json({ itens: await S.l
 router.post('/locais', tratar(async (req, res, emp) => res.status(201).json(await S.criarLocal(emp, req.body))))
 router.put('/locais/:id', tratar(async (req, res, emp) => res.json(await S.atualizarLocal(emp, req.params.id, req.body))))
 
+router.post('/entrada', comLimite(variosArquivos.array('arquivos', 12)), tratar(async (req, res, emp, usuario) => {
+  // O multer entrega o nome em latin1.
+  const arquivos = (req.files ?? []).map((f) => ({ nome: Buffer.from(f.originalname, 'latin1').toString('utf8'), buffer: f.buffer }))
+  res.json(await receberArquivos({ empresa: emp, arquivos, usuario }))
+}))
 router.post('/importar', receber(['csv', 'pdf']), tratar(async (req, res, emp, usuario) => {
   res.json(await S.importar({ empresa: emp, csv: arquivo(req, 'csv'), pdf: arquivo(req, 'pdf'), usuario, gravar: req.body?.gravar === 'sim' }))
 }))

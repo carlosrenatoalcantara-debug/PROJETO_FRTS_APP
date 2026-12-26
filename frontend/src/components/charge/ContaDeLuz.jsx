@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
 import { chargeApi } from '../../services/chargeApi'
+import BuscarConta from './BuscarConta'
 import { campo, lerNumero, mesBr, numero, paraCampo, reais } from './formato'
 
 const CATEGORIAS = { energia: 'Energia', injetada: 'Crédito solar', bandeira: 'Bandeira', iluminacao: 'Iluminação pública', compensacao: 'Compensação', multa: 'Multa', juros: 'Juros', parcelamento: 'Parcelamento', outros: 'Outros' }
@@ -45,7 +46,7 @@ export default function ContaDeLuz({ local, mes, fatura, estimado, podeEditar, o
   if (!f) {
     return (
       <div className="space-y-3">
-        {fatura && !estimado && <p className="text-sm text-slate-700">Conta de {mesBr(fatura.referencia)} confirmada: <strong>{reais(fatura.total)}</strong>, {numero(fatura.kwh_faturado, 0)} kWh.</p>}
+        {fatura && !estimado && <p className="text-sm text-slate-700">Conta de {mesBr(fatura.referencia)} {fatura.automatica ? 'gravada' : 'confirmada'}: <strong>{reais(fatura.total)}</strong>, {numero(fatura.kwh_faturado, 0)} kWh.{fatura.automatica && ' Lida do PDF: compare com a conta antes de fechar.'}</p>}
         {estimado && <p className="text-sm text-amber-800">{fatura ? `Falta a conta de ${mesBr(mes)}. O valor abaixo usa a de ${mesBr(fatura.referencia)} como estimativa.` : `Falta a conta de ${mesBr(mes)}.`}</p>}
         {podeEditar && (
           <div className="flex flex-wrap gap-2">
@@ -54,6 +55,7 @@ export default function ContaDeLuz({ local, mes, fatura, estimado, podeEditar, o
             <Button variante="fantasma" onClick={() => setF(editavel(estimado ? null : fatura, mes, local))}>{fatura && !estimado ? 'Corrigir valores' : 'Digitar valores'}</Button>
           </div>
         )}
+        {podeEditar && estimado && <BuscarConta local={local} mes={mes} />}
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       </div>
     )

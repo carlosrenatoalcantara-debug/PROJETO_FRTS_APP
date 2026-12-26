@@ -16,6 +16,7 @@ export const chargeApi = {
   locais: () => json('/locais').then((d) => d.itens),
   salvarLocal: (id, dados) => enviar(id ? `/locais/${id}` : '/locais', id ? 'PUT' : 'POST', dados),
   importar: (csv, pdf, gravar) => json('/importar', { method: 'POST', body: formulario({ csv, pdf, gravar: gravar ? 'sim' : 'nao' }) }),
+  entrada: (arquivos) => { const f = new FormData(); for (const a of arquivos) f.append('arquivos', a, a.name); return json('/entrada', { method: 'POST', body: f }).then((d) => d.itens) },
   mes: (local, mes) => json(`/locais/${local}/mes/${mes}`),
   lerFatura: (local, fatura) => json(`/locais/${local}/fatura/ler`, { method: 'POST', body: formulario({ fatura }) }),
   confirmarFatura: (local, dados) => enviar(`/locais/${local}/fatura`, 'PUT', dados),
