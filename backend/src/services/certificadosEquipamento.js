@@ -1,6 +1,7 @@
 /**
  * Certificados INMETRO/IEC do equipamento (2026-12-26).
  *
+ * O certificado É um documento técnico (`documentos_tecnicos`, tipo inmetro/iec).
  * O cadastro guarda os dados e o link; o PDF vai para a fila e o programa do
  * escritório o leva ao OneDrive (o servidor não alcança a pasta). Um certificado
  * de família entra em vários modelos de uma vez, com um PDF só.
@@ -11,7 +12,7 @@ import { Equipamento } from '../models/Equipamento.js'
 import { CertificadoPdfPendente } from '../models/CertificadoPdfPendente.js'
 import { FichaPdfPendente } from '../models/FichaPdfPendente.js'
 import { LIMITE_FILA_BYTES, LIMITE_PDF_BYTES } from './fichasPdfPendentes.js'
-import { lerCertificacoes, normasNoTexto } from '../dominio/catalogo/certificacao.js'
+import { certificadosDe, lerCertificacoes, normasNoTexto } from '../dominio/catalogo/certificacao.js'
 
 export class ErroCertificado extends Error {
   constructor(status, codigo, mensagem) { super(mensagem); this.status = status; this.codigo = codigo }
@@ -69,9 +70,11 @@ async function enfileirar(arquivo) {
   return sha256
 }
 
-async function carregar(id, campos = 'tipo fabricante modelo especificacoes.certificacoes certificacao certificados') {
+const SEM_ARQUIVO = '-documentos_tecnicos.conteudo_base64'
+
+async function carregar(id) {
   if (!mongoose.Types.ObjectId.isValid(id)) recusar('ID_INVALIDO', 'Equipamento inválido.')
-  const eq = await Equipamento.findById(id, campos).lean()
+  const eq = await Equipamento.findById(id).select(SEM_ARQUIVO).lean()
   if (!eq) recusar('NAO_ENCONTRADO', 'Equipamento não encontrado.', 404)
   return eq
 }
@@ -79,7 +82,7 @@ async function carregar(id, campos = 'tipo fabricante modelo especificacoes.cert
 export async function listarCertificados(id) {
   const eq = await carregar(id)
   const declaradas = lerCertificacoes({ especificacoes: eq.especificacoes, certificacao: eq.certificacao })
-  return { certificados: eq.certificados ?? [], declarado_na_ficha: { inmetro: declaradas.inmetro, iec: declaradas.iec } }
+  return { certificados: certificadosDe(eq), declarado_na_ficha: { inmetro: declaradas.inmetro, iec: declaradas.iec } }
 }
 
 const mesmo = (a, b) => a.tipo === b.tipo && (a.numero ?? null) === (b.numero ?? null) && (a.norma ?? null) === (b.norma ?? null)
@@ -90,32 +93,33 @@ export async function adicionarCertificado(id, dados, { arquivo = null, outrosId
   const cert = validarCertificado(dados, !!arquivo)
   const extras = [...new Set(outrosIds.map(String))].filter((x) => x !== String(id))
   if (extras.length > 60 || extras.some((x) => !mongoose.Types.ObjectId.isValid(x))) recusar('ID_INVALIDO', 'Lista de modelos inválida.')
-  const outros = extras.length ? await Equipamento.find({ _id: { $in: extras } }, 'tipo fabricante certificados').lean() : []
+  const outros = extras.length ? await Equipamento.find({ _id: { $in: extras } }).select(SEM_ARQUIVO).lean() : []
   // Certificado é do fabricante: não deixa ir parar em equipamento de outro tipo ou marca.
   const igual = (v) => String(v ?? '').trim().toLowerCase()
   if (outros.length !== extras.length || outros.some((o) => o.tipo !== principal.tipo || igual(o.fabricante) !== igual(principal.fabricante))) {
     recusar('MODELO_DE_OUTRA_MARCA', 'Os outros modelos precisam ser do mesmo tipo e fabricante.')
   }
-  const alvos = [principal, ...outros].filter((e) => !(e.certificados ?? []).some((c) => mesmo(c, cert)))
+  const alvos = [principal, ...outros].filter((e) => !certificadosDe(e).some((c) => mesmo(c, cert)))
   if (!alvos.length) recusar('JA_EXISTE', 'Este certificado já está cadastrado.', 409)
 
   const sha256 = arquivo ? await enfileirar(arquivo) : null
   const novo = {
-    ...cert, criado_em: new Date(), criado_por: por,
+    ...cert, nome: cert.tipo === 'inmetro' ? `INMETRO ${cert.numero}` : cert.norma,
+    hash: sha256, origem: 'cadastro', data_upload: new Date(), criado_por: por,
     pdf: null, pdf_pendente: sha256 ? { sha256, nome: curto(arquivo.originalname, 200) } : null,
   }
   // Uma operação por cadastro: cada um recebe o seu próprio _id de certificado.
-  for (const e of alvos) await Equipamento.updateOne({ _id: e._id }, { $push: { certificados: { ...novo, _id: new mongoose.Types.ObjectId() } } })
+  for (const e of alvos) await Equipamento.updateOne({ _id: e._id }, { $push: { documentos_tecnicos: { ...novo, _id: new mongoose.Types.ObjectId() } } })
   return { gravados: alvos.length, ja_tinham: outros.length + 1 - alvos.length }
 }
 
 /** Tira do cadastro. O arquivo que já está no OneDrive não é apagado. */
 export async function removerCertificado(id, certId) {
   const eq = await carregar(id)
-  const cert = (eq.certificados ?? []).find((c) => String(c._id) === String(certId))
+  const cert = certificadosDe(eq).find((c) => String(c._id) === String(certId))
   if (!cert) recusar('NAO_ENCONTRADO', 'Certificado não encontrado.', 404)
-  await Equipamento.updateOne({ _id: eq._id }, { $pull: { certificados: { _id: cert._id } } })
+  await Equipamento.updateOne({ _id: eq._id }, { $pull: { documentos_tecnicos: { _id: cert._id } } })
   const sha = cert.pdf_pendente?.sha256
-  if (sha && !(await Equipamento.exists({ 'certificados.pdf_pendente.sha256': sha }))) await CertificadoPdfPendente.deleteOne({ sha256: sha })
+  if (sha && !(await Equipamento.exists({ 'documentos_tecnicos.pdf_pendente.sha256': sha }))) await CertificadoPdfPendente.deleteOne({ sha256: sha })
   return { removido: true }
 }

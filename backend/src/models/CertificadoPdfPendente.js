@@ -5,7 +5,7 @@ import mongoose from 'mongoose'
  *
  * Coleção separada das fichas de propósito: o programa das fichas trata tudo o
  * que está na fila dele como datasheet. O destino vem do cadastro que cita este
- * sha256 em `certificados[].pdf_pendente` — quem grava é salvar-certificados.mjs.
+ * sha256 em `documentos_tecnicos[].pdf_pendente` — quem grava é salvar-certificados.mjs.
  */
 const CertificadoPdfPendenteSchema = new mongoose.Schema({
   sha256: { type: String, required: true, unique: true },

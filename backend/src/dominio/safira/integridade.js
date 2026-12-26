@@ -11,6 +11,7 @@
  *    pela do que fica (campos de referência conhecidos, em qualquer nível).
  */
 import { chaveFabricante, fabricanteAusente } from '../equipamento/identidade.js'
+import { certificadosDe } from '../catalogo/certificacao.js'
 
 const presente = (v) => v !== null && v !== undefined && !(typeof v === 'string' && !v.trim())
   && !(Array.isArray(v) && !v.length) && !(typeof v === 'number' && !Number.isFinite(v))
@@ -94,10 +95,10 @@ export function planoUnificacao(manter, remover) {
     if (vazioRaiz(k, manter[k]) && !vazioRaiz(k, remover[k])) { raiz[k] = remover[k]; preenchidos.push(k) }
   }
   // Certificados somam: o que só o removido tem passa para o que fica.
-  const chaveCert = (c) => [c?.tipo, c?.norma, c?.numero].map((x) => x ?? '').join('|')
-  const seus = new Set((manter.certificados ?? []).map(chaveCert))
-  const vindos = (remover.certificados ?? []).filter((c) => !seus.has(chaveCert(c)))
-  if (vindos.length) { raiz.certificados = [...(manter.certificados ?? []), ...vindos]; preenchidos.push('certificados') }
+  const chaveCert = (c) => [c?.tipo, c?.norma, c?.numero, c?.norma || c?.numero ? '' : c?.hash].map((x) => x ?? '').join('|')
+  const seus = new Set(certificadosDe(manter).map(chaveCert))
+  const vindos = certificadosDe(remover).filter((c) => !seus.has(chaveCert(c)))
+  if (vindos.length) { raiz.documentos_tecnicos = [...(manter.documentos_tecnicos ?? []), ...vindos]; preenchidos.push('certificados') }
   const fabricante = fabricanteAusente(manter.fabricante) && !fabricanteAusente(remover.fabricante) ? remover.fabricante : null
   if (fabricante) preenchidos.push('fabricante')
   return { especificacoes: a, raiz, preenchidos, conflitos, fabricante }

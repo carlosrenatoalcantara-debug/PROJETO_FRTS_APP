@@ -1,4 +1,5 @@
 import { montarPayloadEngenharia } from './engineeringPresentation.js'
+import { certificacoesDocumentadas } from '../dominio/catalogo/certificacao.js'
 import { documentoDeResponsabilidade, registroDoRT } from '@fortesolar/fv-shared/projeto/responsabilidade-tecnica'
 
 // ── P1-PARECER-ENGINEERING-WIRE-01 — helpers do fluxo de documentos ──────────
@@ -33,7 +34,6 @@ function _resolverInversor(snapshot = {}, equipamentos = []) {
     fases: _pick(esp, ['fases', 'fases_saida']) ?? _pick(snapshot, ['fases']),
     tipo: _pick(esp, ['tipo_topologia']) ?? _pick(snapshot, ['tipo']),
     garantia: _pick(eq, ['garantia_produto']) ?? _pick(snapshot, ['garantia']),
-    certificacao: eq?.certificacao || null,
     _esp: esp,
   }
 }
@@ -51,7 +51,6 @@ function _resolverPainel(snapshot = {}, equipamentos = []) {
     eficiencia: _pick(esp, ['eficiencia']) ?? _pick(snapshot, ['eficiencia']),
     garantia_produto: _pick(esp, ['garantia_produto']) ?? _pick(snapshot, ['garantia_produto']),
     garantia_performance: _pick(esp, ['garantia_performance']) ?? _pick(snapshot, ['garantia_performance']),
-    certificacao: eq?.certificacao || null,
   }
 }
 /** FASE 3 — campos do inversor servidos por fallback conservador. */
@@ -67,13 +66,10 @@ function _engenhariaInversor(inv) {
 function _secaoCertificacoes(...eqs) {
   const linhas = []
   for (const eq of eqs.filter(Boolean)) {
-    const c = eq.certificacao || {}
+    const c = certificacoesDocumentadas(eq)
     const nome = `${eq.marca || ''} ${eq.modelo || ''}`.trim() || 'equipamento'
-    if (c.inmetro?.numero) linhas.push(`  ✓ INMETRO ${c.inmetro.numero} — ${nome}`)
-    for (const n of (Array.isArray(c.normas_iec) ? c.normas_iec : [])) {
-      const norma = n?.norma || n
-      if (norma) linhas.push(`  ✓ ${norma} — ${nome}`)
-    }
+    if (c.inmetro) linhas.push(`  ✓ INMETRO ${c.inmetro} — ${nome}`)
+    for (const norma of c.iec) linhas.push(`  ✓ ${norma} — ${nome}`)
   }
   return linhas.length ? linhas.join('\n') : '  (Certificações a validar no checklist de homologação assistida)'
 }
@@ -430,7 +426,7 @@ Lado AC:
 
 10.1 CERTIFICAÇÕES DOS EQUIPAMENTOS (catálogo)
 ────────────────────────────────────────────────────────────────────────────
-${_secaoCertificacoes({ ...inversor, marca: inversor.marca, modelo: inversor.modelo, certificacao: eqInv?.certificacao }, { marca: painel.marca, modelo: painel.modelo, certificacao: eqMod?.certificacao })}
+${_secaoCertificacoes({ ...eqInv, marca: inversor.marca, modelo: inversor.modelo }, { ...eqMod, marca: painel.marca, modelo: painel.modelo })}
 
 11. CARACTERIZAÇÃO DO PROJETO
 ────────────────────────────────────────────────────────────────────────────

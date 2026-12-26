@@ -200,6 +200,17 @@ const EquipamentoSchema = new mongoose.Schema(
       tamanho_final:    { type: Number, default: null },
       reducao_pct:      { type: Number, default: null },
       dpi_final:        { type: Number, default: null },
+      // Certificado INMETRO/IEC (2026-12-26): os documentos de tipo 'inmetro' e 'iec'
+      // são O lugar do certificado. Leitura única: dominio/catalogo/certificacao.js.
+      // O que o fabricante só DECLARA na ficha fica em `especificacoes.certificacoes`.
+      norma:        { type: String, default: null },   // 'IEC 62116' (só iec)
+      numero:       { type: String, default: null },
+      laboratorio:  { type: String, default: null },
+      url:          { type: String, default: null },
+      pdf:          { type: mongoose.Schema.Types.Mixed, default: null }, // { caminho, sha256, tamanho_bytes, origem, salvo_em }
+      pdf_pendente: { type: mongoose.Schema.Types.Mixed, default: null }, // { sha256, nome } até ir ao OneDrive
+      falha_link:   { type: mongoose.Schema.Types.Mixed, default: null }, // { em, motivo } quando o link não baixa
+      criado_por:   { type: String, default: null },
     }], default: [] },
     // Certificação inteligente (INMETRO p/ pequenos; IEC p/ maiores/trifásicos)
     certificacao: {
@@ -211,23 +222,6 @@ const EquipamentoSchema = new mongoose.Schema(
       // normas internacionais identificadas: [{ norma, laboratorio, validade, modelos }]
       normas_iec: { type: mongoose.Schema.Types.Mixed, default: [] },
     },
-
-    // Certificados com documento (2026-12-26): registro INMETRO ou IEC, com link e/ou
-    // PDF no OneDrive. O que o fabricante só DECLARA na ficha fica em
-    // `especificacoes.certificacoes`. Leitura única: dominio/catalogo/certificacao.js.
-    certificados: { type: [{
-      tipo:         { type: String, enum: ['inmetro', 'iec'], required: true },
-      norma:        { type: String, default: null },   // 'IEC 62116' (só iec)
-      numero:       { type: String, default: null },
-      laboratorio:  { type: String, default: null },
-      validade:     { type: Date,   default: null },
-      url:          { type: String, default: null },
-      pdf:          { type: mongoose.Schema.Types.Mixed, default: null }, // { caminho, sha256, tamanho_bytes, origem, salvo_em }
-      pdf_pendente: { type: mongoose.Schema.Types.Mixed, default: null }, // { sha256, nome } até ir ao OneDrive
-      falha_link:   { type: mongoose.Schema.Types.Mixed, default: null }, // { em, motivo } quando o link não baixa
-      criado_em:    { type: Date,   default: Date.now },
-      criado_por:   { type: String, default: null },
-    }], default: [] },
 
     // P5-GARANTIA-SIMPLES-01 — contato de suporte do fabricante (todos opcionais, aditivo)
     suporte: {

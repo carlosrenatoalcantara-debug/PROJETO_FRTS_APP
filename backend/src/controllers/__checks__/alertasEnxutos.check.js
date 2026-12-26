@@ -40,7 +40,7 @@ await col('Equipamento').insertMany([
     aprovacao_tecnica: { status: 'aprovado' }, certificacao: { inmetro: { numero: '123/2024' }, normas_iec: [{ norma: 'IEC 62116' }] },
     documentos_tecnicos: [{ tipo: 'datasheet', nome: 'ficha', conteudo_base64: peso }], fonte_dados: { potencia_kw: { fonte: 'pdf', texto: peso } }, ativo: true, utilizavel_em_projeto: true, ...carimbo },
   { _id: tri, tipo: 'inversor', fabricante: 'Marca T', modelo: 'T-20', especificacoes: { potencia_kw: 20, fases: 3, certificacoes: 'IEC 62109, IEC 62116' },
-    aprovacao_tecnica: { status: 'aprovado' }, ficha_pdf: { caminho: 'Forte Solar/x.pdf' }, certificados: [{ tipo: 'iec', norma: 'IEC 62116', pdf: { caminho: peso } }], ativo: true, utilizavel_em_projeto: false, ...carimbo },
+    aprovacao_tecnica: { status: 'aprovado' }, ficha_pdf: { caminho: 'Forte Solar/x.pdf' }, documentos_tecnicos: [{ tipo: 'iec', norma: 'IEC 62116', pdf: { caminho: peso } }], ativo: true, utilizavel_em_projeto: false, ...carimbo },
   { _id: mod, tipo: 'modulo', fabricante: 'Marca B', modelo: 'M-600', especificacoes: { potencia_wp: 600, voc: 50, isc: 14, vmpp: 42, imp: 13, garantia_produto: 12 },
     aprovacao_tecnica: { status: 'aprovado' }, datasheet_original: { hash: 'abc', conteudo_base64: peso }, ficha_fabricante: { texto: peso }, ativo: true, utilizavel_em_projeto: true, ...carimbo },
   { _id: bloq, tipo: 'inversor', fabricante: 'Marca C', modelo: 'I-9', especificacoes: {}, aprovacao_tecnica: { status: 'bloqueado', motivo: 'sem ficha' }, ativo: true, utilizavel_em_projeto: false, ...carimbo },

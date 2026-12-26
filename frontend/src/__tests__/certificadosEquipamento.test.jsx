@@ -45,7 +45,7 @@ describe('CertificadosEquipamento (2026-12-26)', () => {
     lista = [{ _id: 'c1', tipo: 'inmetro', numero: '014713/2024' }]
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const onMudou = vi.fn()
-    render(<CertificadosEquipamento equipamento={{ ...eq, certificados: lista }} onMudou={onMudou} />)
+    render(<CertificadosEquipamento equipamento={{ ...eq, documentos_tecnicos: [{ _id: 'ds', tipo: 'datasheet', nome: 'ficha.pdf' }, ...lista] }} onMudou={onMudou} />)
     fireEvent.click(await screen.findByLabelText('Retirar INMETRO'))
     expect(chamadas.some(([m]) => m === 'DELETE')).toBe(false)
     confirmar.mockReturnValue(true)

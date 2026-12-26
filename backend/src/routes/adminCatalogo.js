@@ -38,6 +38,7 @@ import {
 } from '../services/bulkOperationsService.js'
 import { BulkOperationLog } from '../models/BulkOperationLog.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
+import { certificacoesDocumentadas } from '../dominio/catalogo/certificacao.js'
 
 // S8.2: status documental do equipamento (COMPLETO/PENDENTE/INCOMPLETO)
 export function statusDocumental(eq) {
@@ -45,8 +46,9 @@ export function statusDocumental(eq) {
   const tem = (t) => docs.some(d => d.tipo === t)
   const temDatasheet = tem('datasheet') || !!eq?.datasheet_original?.hash
   if (eq?.tipo === 'inversor') {
-    const inmetro = !!eq?.certificacao?.inmetro?.numero || tem('inmetro')
-    const iec = (Array.isArray(eq?.certificacao?.normas_iec) && eq.certificacao.normas_iec.length > 0) || tem('iec')
+    const c = certificacoesDocumentadas(eq)
+    const inmetro = !!c.inmetro
+    const iec = c.iec.length > 0
     if (temDatasheet && (inmetro || iec)) return 'COMPLETO'
     if (temDatasheet || inmetro || iec) return 'PENDENTE'
     return 'INCOMPLETO'
@@ -63,8 +65,9 @@ export function obterDocumentosHomologacao(eq) {
       completo: tem('datasheet').length > 0 }
   }
   if (eq?.tipo === 'inversor') {
-    const inmetro = eq?.certificacao?.inmetro?.numero || tem('inmetro').length > 0
-    const iec = (Array.isArray(eq?.certificacao?.normas_iec) && eq.certificacao.normas_iec.length > 0) || tem('iec').length > 0
+    const c = certificacoesDocumentadas(eq)
+    const inmetro = c.inmetro || false
+    const iec = c.iec.length > 0
     return { tipo: 'inversor', exigidos: ['datasheet', 'inmetro OU certificados IEC'],
       presentes: { datasheet: tem('datasheet'), inmetro, iec },
       completo: tem('datasheet').length > 0 && (inmetro || iec) }
@@ -836,7 +839,8 @@ router.get('/health-check', async (req, res) => {
   try {
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ sucesso: false, erro: 'DB_OFFLINE' })
     const eqs = await Equipamento.find({ ativo: { $ne: false } })
-      .select('tipo utilizavel_em_projeto bloqueio_engenharia certificacao').lean()
+      .select('tipo utilizavel_em_projeto bloqueio_engenharia certificacao '
+        + 'documentos_tecnicos.tipo documentos_tecnicos.nome documentos_tecnicos.norma documentos_tecnicos.numero documentos_tecnicos.validade').lean()
     const total = eqs.length
     const liberados = eqs.filter(e => e.utilizavel_em_projeto !== false).length
     const bloqueados = total - liberados
@@ -844,8 +848,8 @@ router.get('/health-check', async (req, res) => {
     const motivos = {}
     for (const e of eqs) {
       for (const m of (e.bloqueio_engenharia || [])) motivos[m] = (motivos[m] || 0) + 1
-      if (e.tipo === 'inversor' && !e.certificacao?.inmetro?.numero &&
-          !(Array.isArray(e.certificacao?.normas_iec) && e.certificacao.normas_iec.length))
+      const cert = e.tipo === 'inversor' ? certificacoesDocumentadas(e) : null
+      if (cert && !cert.inmetro && !cert.iec.length)
         motivos['Sem INMETRO/IEC'] = (motivos['Sem INMETRO/IEC'] || 0) + 1
     }
     res.json({ sucesso: true, total, liberados_engenharia: liberados, bloqueados, motivos })
@@ -1309,6 +1313,7 @@ router.get('/stats', async (req, res) => {
       $or: [
         { 'certificacao.inmetro.numero': { $ne: null } },
         { 'certificacao.normas_iec.0': { $exists: true } },
+        { 'documentos_tecnicos.tipo': { $in: ['inmetro', 'iec'] } },
       ],
     })
 

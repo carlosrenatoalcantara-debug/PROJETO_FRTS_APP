@@ -7,9 +7,9 @@
  * inversores até 75 kW sem separar por fase, então trifásico até 75 kW só com
  * IEC fica aceito, com o lembrete de confirmar com a concessionária.
  *
- * Três lugares guardam certificação, e os três contam:
- *   - `certificados[]`: documento anexado ou com link;
- *   - `certificacao`: campo próprio (preenchido à mão);
+ * Ninguém lê os campos direto: tudo passa por aqui. O que conta:
+ *   - `documentos_tecnicos[]` de tipo inmetro/iec: o certificado (documento ou link);
+ *   - `certificacao`: campo antigo, preenchido à mão no painel do catálogo;
  *   - `especificacoes.certificacoes`: o que o fabricante DECLARA na ficha.
  */
 import { valorCampo } from '@fortesolar/fv-shared/inversores/dicionario'
@@ -28,6 +28,10 @@ export function normasNoTexto(valor) {
   return unicos([...iec, ...nbr])
 }
 
+/** Os certificados do cadastro: documentos técnicos de tipo inmetro ou iec. */
+export const certificadosDe = (eq) => (Array.isArray(eq?.documentos_tecnicos) ? eq.documentos_tecnicos : [])
+  .filter((d) => ['inmetro', 'iec'].includes(String(d?.tipo ?? '').toLowerCase()))
+
 const vencido = (validade, hoje) => {
   if (!validade) return false
   const v = new Date(validade)
@@ -39,11 +43,13 @@ export function lerCertificacoes(eq, hoje = new Date()) {
   const esp = eq?.especificacoes ?? {}
   const declarado = [esp.certificacoes, esp.certificacao, esp.registro_inmetro].map(texto).join(' ; ')
   const inmetro = []; const iec = []; const vencidos = []
-  for (const c of Array.isArray(eq?.certificados) ? eq.certificados : []) {
-    const rotulo = c?.tipo === 'inmetro' ? `INMETRO ${c.numero ?? ''}`.trim() : (c?.norma ?? 'IEC')
-    if (vencido(c?.validade, hoje)) { vencidos.push(rotulo); continue }
-    if (c?.tipo === 'inmetro') inmetro.push(c.numero)
-    else iec.push(...normasNoTexto(c?.norma))
+  for (const c of certificadosDe(eq)) {
+    const ehInmetro = String(c.tipo).toLowerCase() === 'inmetro'
+    const rotulo = ehInmetro ? `INMETRO ${c.numero ?? ''}`.trim() : (c.norma ?? c.nome ?? 'IEC')
+    if (vencido(c.validade, hoje)) { vencidos.push(rotulo); continue }
+    // Documento enviado sem número ou norma: tenta o nome do arquivo; se não, vale o anexo.
+    if (ehInmetro) inmetro.push(c.numero || (texto(c.nome).match(RE_REGISTRO_INMETRO)?.[0] ?? '(documento anexado)'))
+    else { const n = normasNoTexto(c.norma || `IEC ${c.nome ?? ''}`); iec.push(...(n.length ? n : ['IEC (documento anexado)'])) }
   }
   const proprio = eq?.certificacao?.inmetro
   if (proprio?.numero) (vencido(proprio.validade, hoje) ? vencidos : inmetro).push(String(proprio.numero))
@@ -55,6 +61,9 @@ export function lerCertificacoes(eq, hoje = new Date()) {
   iec.push(...normasNoTexto(declarado))
   return { inmetro: unicos(inmetro)[0] ?? null, iec: unicos(iec), vencidos: unicos(vencidos) }
 }
+
+/** Só o que tem documento ou registro no cadastro, sem o que a ficha apenas declara. */
+export const certificacoesDocumentadas = (eq, hoje = new Date()) => lerCertificacoes({ ...eq, especificacoes: null }, hoje)
 
 function fasesDe(eq) {
   const v = valorCampo(eq?.especificacoes, 'fases')

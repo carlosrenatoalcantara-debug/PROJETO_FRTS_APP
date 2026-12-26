@@ -21,7 +21,7 @@ const data = (v) => new Date(v).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
 
 export default function CertificadosEquipamento({ equipamento, onMudou }) {
   const base = `/api/equipamentos/${equipamento._id}/certificados`
-  const [certificados, setCertificados] = useState(equipamento.certificados ?? [])
+  const [certificados, setCertificados] = useState(() => (equipamento.documentos_tecnicos ?? []).filter((d) => ['inmetro', 'iec'].includes(d.tipo)))
   const [erro, setErro] = useState(null)
   const [aviso, setAviso] = useState(null)
   const [form, setForm] = useState(null)       // null = fechado
@@ -85,7 +85,7 @@ export default function CertificadosEquipamento({ equipamento, onMudou }) {
           <li key={c._id} className="flex items-start justify-between gap-2 text-sm">
             <div className="min-w-0 space-y-0.5">
               <p className="text-slate-800">
-                <strong>{c.tipo === 'inmetro' ? 'INMETRO' : c.norma}</strong>{c.numero && ` ${c.numero}`}
+                <strong>{c.tipo === 'inmetro' ? 'INMETRO' : (c.norma ?? c.nome ?? 'IEC')}</strong>{c.numero && ` ${c.numero}`}
                 {c.laboratorio && ` · ${c.laboratorio}`}
                 {c.validade && (new Date(c.validade) < new Date()
                   ? <span className="text-red-600"> · vencido em {data(c.validade)}</span> : ` · válido até ${data(c.validade)}`)}
@@ -95,7 +95,7 @@ export default function CertificadosEquipamento({ equipamento, onMudou }) {
               {!c.pdf && c.url && <p className="text-xs"><a className="underline" href={c.url} target="_blank" rel="noreferrer">abrir link do certificado</a></p>}
               {!c.pdf && c.falha_link && <p className="text-xs text-amber-700">O link não baixou ({c.falha_link.motivo}). Anexe o PDF.</p>}
             </div>
-            <button type="button" aria-label={`Retirar ${c.tipo === 'inmetro' ? 'INMETRO' : c.norma}`} disabled={ocupado}
+            <button type="button" aria-label={`Retirar ${c.tipo === 'inmetro' ? 'INMETRO' : (c.norma ?? c.nome ?? 'IEC')}`} disabled={ocupado}
               className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-red-600" onClick={() => remover(c)}><Trash2 size={15} /></button>
           </li>
         ))}

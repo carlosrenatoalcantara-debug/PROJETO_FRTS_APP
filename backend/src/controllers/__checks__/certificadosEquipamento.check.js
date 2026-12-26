@@ -18,6 +18,9 @@ import { CertificadoPdfPendente } from '../../models/CertificadoPdfPendente.js'
 import { FichaPdfPendente } from '../../models/FichaPdfPendente.js'
 import { Equipamento } from '../../models/Equipamento.js'
 import rotas from '../../routes/equipamentos.js'
+import { obterDocumentosHomologacao, statusDocumental } from '../../routes/adminCatalogo.js'
+import { gerarMemorialDescritivo } from '../../services/memorialDescritivoService.js'
+import { diagnosticarFicha, montarFichaTecnica } from '../../utils/catalogo/fichaTecnicaMap.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c) falhas++ }
@@ -36,7 +39,7 @@ ok(sit(inv(3, '')) === 'falta', 'trifásico sem nada: falta')
 ok(avaliarCertificacao(inv(null, 'IEC 62116')).motivo.includes('número de fases'), 'sem fases: pede o dado, não presume')
 ok(sit({ tipo: 'modulo', especificacoes: { certificacoes: 'IEC 61215,IEC 61730' } }) === 'falta', 'módulo só com IEC: falta INMETRO')
 ok(sit({ tipo: 'bateria' }) === 'nao_se_aplica', 'outros tipos não são cobrados')
-const venc = inv(1, '', 5, { certificados: [{ tipo: 'inmetro', numero: '000001/2020', validade: new Date('2021-01-01') }] })
+const venc = inv(1, '', 5, { documentos_tecnicos: [{ tipo: 'inmetro', numero: '000001/2020', validade: new Date('2021-01-01') }] })
 ok(sit(venc) === 'falta' && avaliarCertificacao(venc).motivo.includes('vencido'), 'certificado vencido não vale, e o motivo diz')
 
 secao('2 · leitura das fichas')
@@ -69,7 +72,7 @@ secao('3 · gravar e retirar')
 let r = await enviar(a._id, { tipo: 'inmetro', numero: '014713/2024', outros_ids: JSON.stringify([b._id]) }, '%PDF-1.7 um')
 ok(r.st === 201 && r.d.gravados === 2, 'certificado de família entra em 2 modelos')
 const docs = await Equipamento.find({ _id: { $in: [a._id, b._id] } }).lean()
-ok(new Set(docs.map((d) => String(d.certificados[0]._id))).size === 2, 'cada cadastro tem o seu id de certificado')
+ok(new Set(docs.map((d) => String(d.documentos_tecnicos[0]._id))).size === 2, 'cada cadastro tem o seu id de certificado')
 ok(docs.every((d) => sit(d) === 'ok'), 'e os dois passam a atender a regra')
 ok(await CertificadoPdfPendente.countDocuments() === 1 && await FichaPdfPendente.countDocuments() === 0, 'um PDF só na fila própria; a fila das fichas não é tocada')
 r = await enviar(a._id, { tipo: 'inmetro', numero: '014713/2024', outros_ids: JSON.stringify([c._id]) })
@@ -85,8 +88,20 @@ for (const [campos, pdf, cod] of [
 ]) { const x = await enviar(a._id, campos, pdf); ok(x.st === 400 && x.d.codigo === cod, `recusa ${cod}`) }
 ok((await enviar(new mongoose.Types.ObjectId(), { tipo: 'inmetro', numero: '2' })).st === 404, 'equipamento inexistente: 404')
 
+secao('3b · o mesmo certificado aparece para todos os leitores')
+const lido = await Equipamento.findById(b._id).lean()
+ok(statusDocumental(lido) === 'PENDENTE' && obterDocumentosHomologacao(lido).presentes.inmetro === '014713/2024', 'painel do catálogo vê o INMETRO')
+ok(diagnosticarFicha(lido).sem_certificacao === false
+  && montarFichaTecnica(lido).grupos.find((g) => g.titulo === 'Certificações').campos.some((x) => x.tipo === 'inmetro' && /014713\/2024/.test(x.valor)), 'ficha técnica do Catálogo mostra o número')
+const memorial = (eqs) => JSON.stringify(gerarMemorialDescritivo({ nome: 'x' }, {}, { equipamentos: eqs }))
+ok(/INMETRO 014713\/2024/.test(memorial([lido])), 'memorial descritivo traz o INMETRO')
+ok(!/✓ IEC 62109/.test(memorial([inv(3, 'IEC 62109')])), 'memorial não dá como certificado o que a ficha só declara')
+ok(!/000001\/2020/.test(memorial([venc])), 'nem o que venceu')
+ok(/INMETRO 9 /.test(memorial([inv(1, '', 5, { certificacao: { inmetro: { numero: '9' } } })])), 'campo antigo continua valendo')
+ok(sit(inv(1, '', 5, { documentos_tecnicos: [{ tipo: 'inmetro', nome: 'registro.pdf', hash: 'h' }] })) === 'ok', 'documento INMETRO enviado pela ficha técnica também conta')
+
 secao('4 · salvar o cadastro e retirar')
-await pedir(url(a._id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fabricante: 'Marca A', modelo: 'A-5', especificacoes: { fases: 1, potencia_kw: 5, certificacoes: 'IEC 62109' }, certificados: [] }) })
+await pedir(url(a._id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fabricante: 'Marca A', modelo: 'A-5', especificacoes: { fases: 1, potencia_kw: 5, certificacoes: 'IEC 62109' }, documentos_tecnicos: [] }) })
 let l = (await pedir(url(a._id, '/certificados'))).d
 ok(l.certificados.length === 2 && l.declarado_na_ficha.iec.join() === 'IEC 62109', 'Salvar com tela antiga mantém os 2 certificados; a declaração da ficha aparece à parte')
 await pedir(url(a._id, `/certificados/${l.certificados[0]._id}`), { method: 'DELETE' })
@@ -96,8 +111,8 @@ await pedir(url(b._id, `/certificados/${lb.certificados[0]._id}`), { method: 'DE
 ok(await CertificadoPdfPendente.countDocuments() === 0, 'sem ninguém usando, sai da fila')
 l = (await pedir(url(a._id, '/certificados'))).d
 ok(l.certificados.length === 1 && l.certificados[0].norma === 'IEC 62116', 'o outro certificado continua')
-const u = planoUnificacao({ _id: '1', certificados: [{ tipo: 'inmetro', numero: 'x' }] }, { _id: '2', certificados: [{ tipo: 'inmetro', numero: 'x' }, { tipo: 'iec', norma: 'IEC 62116' }] })
-ok(u.raiz.certificados.length === 2, 'unificar cadastros soma os certificados sem repetir')
+const u = planoUnificacao({ _id: '1', documentos_tecnicos: [{ tipo: 'datasheet' }, { tipo: 'inmetro', numero: 'x' }] }, { _id: '2', documentos_tecnicos: [{ tipo: 'manual' }, { tipo: 'inmetro', numero: 'x' }, { tipo: 'iec', norma: 'IEC 62116' }] })
+ok(u.raiz.documentos_tecnicos.map((d) => d.tipo).join() === 'datasheet,inmetro,iec', 'unificar cadastros soma os certificados sem repetir')
 
 srv.close(); await mongoose.disconnect(); await mongod.stop()
 console.log(falhas ? `\n✗ ${falhas} falha(s)` : '\n✓ tudo certo')
