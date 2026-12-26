@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Button from '../ui/Button'
 import { chargeApi } from '../../services/chargeApi'
-import { dataHora, mesBr, numero, reais } from './formato'
+import { dataHora, diaBr, numero, reais } from './formato'
 
 function Arquivo({ rotulo, ajuda, aceita, arquivo, onArquivo }) {
   return (
@@ -14,7 +14,7 @@ function Arquivo({ rotulo, ajuda, aceita, arquivo, onArquivo }) {
 }
 
 /** Prévia primeiro; só grava depois que a pessoa confirma. */
-export default function ImportarRecargas({ onGravado }) {
+export default function ImportarRecargas({ local, onGravado }) {
   const [csv, setCsv] = useState(null)
   const [pdf, setPdf] = useState(null)
   const [previa, setPrevia] = useState(null)
@@ -25,7 +25,7 @@ export default function ImportarRecargas({ onGravado }) {
   async function enviar(gravar) {
     setOcupado(true); setErro('')
     try {
-      const r = await chargeApi.importar(csv, pdf, gravar)
+      const r = await chargeApi.importar(local._id, csv, pdf, gravar)
       setPrevia(r)
       if (gravar) { setCsv(null); setPdf(null); await onGravado(r) }
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
@@ -43,6 +43,7 @@ export default function ImportarRecargas({ onGravado }) {
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       {previa && (
         <div className="space-y-3">
+          {!previa.estacoes.length && <p className="text-sm text-amber-800">O relatório não tem recargas de {local.nome}.</p>}
           {previa.estacoes.map((e) => (
             <div key={e.estacao} className="rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
               <p className="font-semibold text-slate-900">{e.local?.nome ?? e.estacao}</p>
@@ -59,7 +60,7 @@ export default function ImportarRecargas({ onGravado }) {
           ))}
           {previa.estacoes_so_no_csv.length > 0 && <p className="text-sm text-slate-600">Só no CSV, sem PDF: {previa.estacoes_so_no_csv.join(', ')}.</p>}
           {previa.gravado
-            ? <p role="status" className="text-sm font-medium text-emerald-700">Recargas de {mesBr(previa.periodo.de.slice(0, 7))} gravadas.</p>
+            ? <p role="status" className="text-sm font-medium text-emerald-700">Recargas de {diaBr(previa.periodo.de)} a {diaBr(previa.periodo.ate)} gravadas.</p>
             : <Button onClick={() => enviar(true)} carregando={ocupado} disabled={!cadastradas || ocupado}>Gravar recargas</Button>}
         </div>
       )}

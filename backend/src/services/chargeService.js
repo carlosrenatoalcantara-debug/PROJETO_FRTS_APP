@@ -82,9 +82,11 @@ async function localDaEmpresa(empresa, id) {
 // ── Importação ──────────────────────────────────────────────────────────────
 const VALORES = ['kwh', 'bruto', 'cupons', 'taxa', 'gestao', 'repasse']
 
-/** Lê os dois arquivos e devolve a prévia; só grava com `gravar`. */
-export async function importar({ empresa, csv, pdf, usuario = null, gravar = false }) {
+/** Lê os dois arquivos e devolve a prévia; só grava com `gravar`. Com `local_id`, os outros condomínios do arquivo são ignorados. */
+export async function importar({ empresa, csv, pdf, local_id = null, usuario = null, gravar = false }) {
+  const soEste = local_id ? await localDaEmpresa(empresa, local_id) : null
   const doPdf = lerPdfResultados(await textoDoPdf(pdf))
+  if (soEste) doPdf.totais = doPdf.totais.filter((t) => chaveEstacao(t.estacao) === soEste.estacao_chave)
   const doCsv = lerCsvRecargas(new TextDecoder('utf-8').decode(csv))
   const locais = await ChargeLocal.find({ empresa_id: empresa }).lean()
   const estacoes = []
@@ -134,7 +136,7 @@ export async function importar({ empresa, csv, pdf, usuario = null, gravar = fal
     operacoes.push({ importacao: { local_id: local._id, sessoes: [...noPdf], totais, so_no_csv: soNoCsv } })
   }
   const comPdf = new Set(doPdf.totais.map((t) => chaveEstacao(t.estacao)))
-  const soCsv = [...new Set(doCsv.filter((l) => !comPdf.has(chaveEstacao(l.estacao))).map((l) => l.estacao))]
+  const soCsv = soEste ? [] : [...new Set(doCsv.filter((l) => !comPdf.has(chaveEstacao(l.estacao))).map((l) => l.estacao))]
   const resposta = { periodo: doPdf.periodo, estacoes, estacoes_so_no_csv: soCsv, gravado: false }
   if (!gravar) return resposta
   if (!estacoes.some((e) => e.local)) throw new ErroCharge(422, 'NENHUM_LOCAL', 'Nenhuma estação destes arquivos está cadastrada em Locais.')
@@ -203,23 +205,27 @@ const limparRecarga = (r) => ({ _id: r._id, sessao_id: r.sessao_id, inicio: r.in
 const limparFatura = (f) => f && ({ referencia: f.referencia, distribuidora: f.distribuidora, uc: f.uc, leitura_anterior: f.leitura_anterior, leitura_atual: f.leitura_atual,
   total: f.total, kwh_faturado: f.kwh_faturado, itens: f.itens, arquivo_hash: f.arquivo_hash, automatica: !!f.automatica, confirmada_por: f.confirmada_por, confirmada_em: f.confirmada_em })
 
+const mesSeguinte = (mes) => new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 1)).toISOString().slice(0, 7)
+
 export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {}) {
   if (!MES_VALIDO.test(mes ?? '')) throw new ErroCharge(400, 'MES_INVALIDO', 'Mês inválido.')
   const local = await localDaEmpresa(empresa, localId)
   const base = { empresa_id: empresa, local_id: local._id }
-  const [brutas, importacoes, doMes, anterior, fechamentos] = await Promise.all([
+  const [brutas, importacoes, contas, fechamentos] = await Promise.all([
     ChargeRecarga.find({ ...base, mes }).sort({ inicio: 1, sessao_id: 1 }).lean(),
     ChargeImportacao.find({ ...base, de: { $lte: `${mes}-31` }, ate: { $gte: `${mes}-01` } }).lean(),
-    ChargeFatura.findOne({ ...base, referencia: mes }).lean(),
-    ChargeFatura.findOne({ ...base, referencia: { $lt: mes } }).sort({ referencia: -1 }).lean(),
+    ChargeFatura.find({ ...base, referencia: { $lte: mesSeguinte(mes) } }).sort({ referencia: -1 }).lean(),
     ChargeFechamento.find({ ...base, mes }).sort({ revisao: -1 }).lean(),
   ])
   const recargas = brutas.map(limparRecarga)
-  const usada = doMes ?? anterior
+  // Recargas de 01 a 30/31; o valor do kWh vem da última conta disponível (decisão do dono, 26/12/2026).
+  // Vai até a referência seguinte: ela pega o fim do mês. Mês fechado continua com a conta do fechamento.
+  const doFechamento = fechamentos[0]?.registro.fatura?.referencia
+  const usada = contas.find((x) => x.referencia === doFechamento) ?? contas[0] ?? null
   const totais = totaisDasRecargas(recargas, importacoes)
   const vigente = vigenteNoMes(local.vigencias, mes)
   const calculo = calcularMes({ totais, fatura: usada, aliquota_pct: vigente?.aliquota_pct, desconto_credito_pct: vigente?.desconto_credito_pct })
-  const pendencias = pendenciasDoMes({ local, mes, recargas, importacoes, fatura: doMes, calculo, hoje })
+  const pendencias = pendenciasDoMes({ local, mes, recargas, importacoes, fatura: usada, calculo, hoje })
   const ultimo = fechamentos[0]
   // Período que os relatórios cobrem dentro do mês: vai escrito no PDF.
   const periodo = importacoes.length ? {
@@ -227,7 +233,7 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
     ate: [ultimoDiaDoMes(mes), importacoes.map((i) => i.ate).sort().at(-1)].sort()[0],
   } : null
   return {
-    local: mostrarLocal(local), mes, periodo, recargas, so_no_csv: soNoCsvPendentes(mes, importacoes, recargas), fatura: limparFatura(usada), estimado: !doMes, calculo, pendencias,
+    local: mostrarLocal(local), mes, periodo, recargas, so_no_csv: soNoCsvPendentes(mes, importacoes, recargas), fatura: limparFatura(usada), calculo, pendencias,
     fechamentos: fechamentos.map((f) => ({ _id: f._id, revisao: f.revisao, motivo: f.motivo, fechado_por: f.fechado_por, fechado_em: f.fechado_em, pagamento: f.pagamento,
       restituicao: f.registro.calculo.restituicao, resultado: f.registro.calculo.resultado })),
     mudou_depois_de_fechar: !!ultimo && ['restituicao', 'simples', 'resultado'].some((k) => ultimo.registro.calculo[k] !== calculo[k]),
@@ -238,7 +244,7 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
 function registroDoMes(m, { aceite = null } = {}) {
   return {
     local: { nome: m.local.nome, endereco: m.local.endereco, estacao: m.local.estacao, uc: m.local.uc },
-    mes: m.mes, periodo: m.periodo, estimado: m.estimado, recargas: m.recargas.map(({ _id, ...r }) => r), fatura: m.fatura, calculo: m.calculo,
+    mes: m.mes, periodo: m.periodo, recargas: m.recargas.map(({ _id, ...r }) => r), fatura: m.fatura, calculo: m.calculo,
     pendencias: m.pendencias, aceite,
   }
 }

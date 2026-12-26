@@ -8,12 +8,14 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 - Custo dos créditos = valor abatido na conta − desconto com que o condomínio compra (cadastrado no local, por período). Conta com crédito e sem desconto informado não fecha; use 0 quando não houver.
 - Restituição = kWh carregados × valor do kWh.
 - Simples = alíquota × repasse (recargas − taxa da plataforma − comissão), sem abater a restituição.
-- A recarga pertence ao mês em que começou (horário de Fortaleza). A conta usada é a que tem o mês como referência.
+- A recarga pertence ao mês em que começou (horário de Fortaleza). O mês vai de 01 a 30/31.
+- O valor do kWh vem da **última conta disponível** do condomínio, mesmo que a leitura pegue parte de dois meses: a de referência mais nova, até a do mês seguinte ao das recargas. Mês fechado fica com a conta usada no fechamento. Conta com mais de um mês de atraso gera aviso.
+- Tudo é por condomínio: arquivo ou recarga de outro não é gravado nem mostrado.
 - Alíquota, comissão e desconto dos créditos têm mês de início.
 
 ## Fluxo
 
-**Entrada única** (`POST /entrada`, `chargeEntrada.js`): recebe até 12 arquivos juntos, reconhece cada um pelo conteúdo e grava sozinha só o que não deixa dúvida (estação ou UC cadastrada, totais batendo, nada já gravado com outro valor). O resto volta como "conferir". Conta gravada assim fica marcada `automatica`. Fechar o mês continua manual.
+**Entrada única** (`POST /entrada`, `chargeEntrada.js`): recebe até 12 arquivos de um condomínio (`local_id`), reconhece cada um pelo conteúdo e grava sozinha só o que não deixa dúvida (estação ou UC cadastrada, totais batendo, nada já gravado com outro valor). O resto volta como "conferir". Conta gravada assim fica marcada `automatica`. Fechar o mês continua manual.
 
 **Buscar no Clube Charger** (favorito, `frontend/public/charge/coletor.js`): na sessão da pessoa no painel, baixa o CSV e o PDF `operator_overview` do mês escolhido e devolve à aba do Forte Charge que abriu o painel; dali segue pela entrada única. Em mês corrente o PDF vai até ontem.
 

@@ -46,10 +46,10 @@ router.put('/locais/:id', tratar(async (req, res, emp) => res.json(await S.atual
 router.post('/entrada', comLimite(variosArquivos.array('arquivos', 12)), tratar(async (req, res, emp, usuario) => {
   // O multer entrega o nome em latin1.
   const arquivos = (req.files ?? []).map((f) => ({ nome: Buffer.from(f.originalname, 'latin1').toString('utf8'), buffer: f.buffer }))
-  res.json(await receberArquivos({ empresa: emp, arquivos, usuario }))
+  res.json(await receberArquivos({ empresa: emp, local_id: req.body?.local_id, arquivos, usuario }))
 }))
 router.post('/importar', receber(['csv', 'pdf']), tratar(async (req, res, emp, usuario) => {
-  res.json(await S.importar({ empresa: emp, csv: arquivo(req, 'csv'), pdf: arquivo(req, 'pdf'), usuario, gravar: req.body?.gravar === 'sim' }))
+  res.json(await S.importar({ empresa: emp, csv: arquivo(req, 'csv'), pdf: arquivo(req, 'pdf'), local_id: req.body?.local_id || null, usuario, gravar: req.body?.gravar === 'sim' }))
 }))
 router.put('/recargas/:id', tratar(async (req, res, emp, usuario) => {
   await S.complementarRecarga(emp, req.params.id, req.body ?? {}, usuario); res.json({ sucesso: true })

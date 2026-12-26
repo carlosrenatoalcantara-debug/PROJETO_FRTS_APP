@@ -2,6 +2,7 @@ export const numero = (v, casas = 2) => (v === null || v === undefined ? '—' :
 export const reais = (v) => (v === null || v === undefined ? '—' : `${v < 0 ? '− ' : ''}R$ ${numero(Math.abs(v))}`)
 export const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—')
 export const mesBr = (m) => (m ? m.split('-').reverse().join('/') : '—')
+export const diaBr = (d) => (d ? d.split('-').reverse().join('/') : '—')
 /** "1.234,56" ou "1234.56" → número; vazio ou inválido → null. */
 export function lerNumero(texto) {
   const t = String(texto ?? '').trim()

@@ -4,9 +4,9 @@ import ForteCharge from '../ForteCharge'
 import { lerNumero } from '../../components/charge/formato'
 
 const LOCAL = { _id: 'l1', nome: 'Condomínio Teste', estacao: 'X', uc: '11122233', distribuidora: 'Cosern', vigencias: [{ desde: '2026-01', aliquota_pct: 6, gestao_pct: 3 }] }
-const FATURA = { referencia: '2026-12', distribuidora: 'Cosern', uc: '11122233', total: 2413.3, kwh_faturado: 2290, itens: [{ descricao: 'Consumo', valor: 2413.3, categoria: 'energia', fora_do_calculo: false }] }
+const FATURA = { referencia: '2026-12', leitura_anterior: '2026-11-05', leitura_atual: '2026-12-08', distribuidora: 'Cosern', uc: '11122233', total: 2413.3, kwh_faturado: 2290, itens: [{ descricao: 'Consumo', valor: 2413.3, categoria: 'energia', fora_do_calculo: false }] }
 const mes = (extra = {}) => ({
-  local: LOCAL, mes: '2026-12', so_no_csv: [], fatura: FATURA, estimado: false, pendencias: [], fechamentos: [], mudou_depois_de_fechar: false,
+  local: LOCAL, mes: '2026-12', so_no_csv: [], fatura: FATURA, pendencias: [], fechamentos: [], mudou_depois_de_fechar: false,
   recargas: [{ _id: 'r1', cliente_nome: 'Ana Teste', contato: '+5584900000001', inicio: '2026-12-02T12:00:00Z', fim: '2026-12-02T13:00:00Z', kwh: 269.24, bruto: 481.95 }],
   calculo: { totais: { recargas: 26, kwh: 269.244, bruto: 481.95, cupons: 0, taxa: 28.61, gestao: 14.46, repasse: 438.88 }, tarifa: { base: 2413.3, kwh_faturado: 2290, valor_kwh: 1.053843, excluido: 0 }, restituicao: 283.74, aliquota_pct: 6, simples: 26.33, resultado: 128.81 },
   ...extra,
@@ -29,10 +29,10 @@ describe('Forte Charge', () => {
     expect(await screen.findByText('R$ 283,74')).toBeTruthy()
     for (const v of ['− R$ 28,61', '− R$ 14,46', 'R$ 438,88', '− R$ 26,33', 'R$ 128,81']) expect(screen.getByText(v)).toBeTruthy()
   })
-  it('sem a conta do mês, avisa que é estimativa e não deixa fechar', async () => {
-    servidor(mes({ estimado: true, pendencias: [{ codigo: 'SEM_FATURA', texto: 'Falta confirmar a conta.', bloqueia: true }] }))
+  it('sem conta de luz, avisa e não deixa fechar', async () => {
+    servidor(mes({ fatura: null, pendencias: [{ codigo: 'SEM_FATURA', texto: 'Falta a conta.', bloqueia: true }] }))
     render(<ForteCharge />)
-    expect(await screen.findByText('Valor estimado a restituir')).toBeTruthy()
+    expect(await screen.findByText(/Falta a conta de luz/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Fechar mês' }).disabled).toBe(true)
   })
   it('fecha só depois da confirmação e envia a justificativa', async () => {
@@ -65,14 +65,15 @@ describe('Forte Charge', () => {
         { arquivo: 'c.pdf', tipo: 'conta', mes: '2026-12', local: { _id: 'l1', nome: 'Condomínio Teste' }, situacao: 'gravado', total: 2413.3, kwh: 2290 },
         { arquivo: 'x.pdf', tipo: 'desconhecido', situacao: 'erro', texto: 'Não é conta.' }] }) }) : padrao(url, op))))
     render(<ForteCharge />)
-    fireEvent.change(await screen.findByLabelText('Arquivos do mês'), { target: { files: [new File(['a'], 'c.pdf'), new File(['b'], 'x.pdf')] } })
+    fireEvent.change(await screen.findByLabelText('Arquivos do condomínio'), { target: { files: [new File(['a'], 'c.pdf'), new File(['b'], 'x.pdf')] } })
     expect(await screen.findByText(/Conta de luz, R\$ 2.413,30/)).toBeTruthy()
     expect(screen.getByText('Não é conta.')).toBeTruthy()
     expect(chamadas.find((c) => c.url.endsWith('/entrada')).corpo.getAll('arquivos')).toHaveLength(2)
+    expect(chamadas.find((c) => c.url.endsWith('/entrada')).corpo.get('local_id')).toBe('l1')
     await waitFor(() => expect(chamadas.filter((c) => c.url.endsWith('/locais'))).toHaveLength(2))   // cadastro recarregado
   })
   it('sem a conta do mês, leva ao site da concessionária com os dados para copiar', async () => {
-    servidor(mes({ estimado: true, local: { ...LOCAL, titular_documento: '11222333000181' } }))
+    servidor(mes({ fatura: { ...FATURA, referencia: '2026-11' }, local: { ...LOCAL, titular_documento: '11222333000181' } }))
     render(<ForteCharge />)
     expect((await screen.findByRole('link', { name: /site da Cosern/ })).getAttribute('href')).toBe('https://agenciavirtual.neoenergia.com/')
     expect(screen.getByRole('button', { name: 'Copiar CPF ou CNPJ' }).textContent).toContain('11222333000181')
@@ -83,6 +84,15 @@ describe('Forte Charge', () => {
     expect((await screen.findByRole('button', { name: 'Copiar Chave Pix' })).textContent).toContain('pix@condominio.test')
     unmount(); servidor(mes()); render(<ForteCharge />)
     expect(await screen.findByText(/Falta a chave Pix ou a conta/)).toBeTruthy()
+  })
+  it('mostra de qual conta vem o kWh e abre cada condomínio separado', async () => {
+    servidor(mes(), [LOCAL, { ...LOCAL, _id: 'l2', nome: 'Outro Prédio' }])
+    render(<ForteCharge />)
+    expect(await screen.findByText(/última conta disponível, de 12\/2026/)).toBeTruthy()
+    expect(screen.getByText(/leitura de 05\/11\/2026 a 08\/12\/2026/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Outro Prédio' }))
+    await waitFor(() => expect(chamadas.some((x) => x.url.includes('/locais/l2/mes/'))).toBe(true))
+    expect(await screen.findByText(/Solte aqui os arquivos de Outro Prédio/)).toBeTruthy()
   })
   it('sem locais, orienta a cadastrar o primeiro', async () => {
     servidor(null, [])

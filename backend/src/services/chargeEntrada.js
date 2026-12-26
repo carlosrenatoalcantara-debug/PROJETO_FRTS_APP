@@ -3,6 +3,7 @@
  * (CSV e PDF do Clube Charger, conta de luz) e grava sozinha só o que não deixa dúvida:
  *   recargas — estação cadastrada, totais que batem e nenhuma já gravada com outro valor;
  *   conta    — unidade de um único local, soma igual ao total, sem aviso e mês ainda sem conta.
+ * Tudo dentro de UM condomínio: arquivo ou recarga de outro não é gravado nem mostrado.
  * O resto volta como "conferir". Fechar o mês continua sendo decisão de uma pessoa.
  */
 import { ChargeFatura, ChargeLocal } from '../models/Charge.js'
@@ -21,12 +22,13 @@ async function completarCadastro(id, f) {
   if (outro) await ChargeLocal.updateOne({ _id: id, codigo_cliente: { $in: ['', null] }, uc: { $ne: outro } }, { $set: { codigo_cliente: outro } })
 }
 
-async function receberConta(empresa, locais, { nome, buffer, texto }, usuario) {
+async function receberConta(empresa, aqui, locais, { nome, buffer, texto }, usuario) {
   const f = lerFaturaFechamento(texto)
   if (!f.distribuidora) return { arquivo: nome, tipo: 'desconhecido', situacao: 'erro', texto: 'Não é conta da Cosern ou da Enel nem relatório do Clube Charger.' }
   const base = { arquivo: nome, tipo: 'conta', mes: f.referencia }
   const donos = locais.filter((l) => ucConfere(l, f.uc))
   if (donos.length !== 1) return { ...base, situacao: 'conferir', texto: donos.length ? 'Mais de um local usa esta unidade consumidora.' : `Nenhum local cadastrado com a unidade consumidora ${f.uc[0] ?? '(não lida)'}.` }
+  if (String(donos[0]._id) !== String(aqui._id)) return { ...base, situacao: 'conferir', texto: `Esta conta é de ${donos[0].nome}. Abra esse condomínio para carregar.` }
   const local = { _id: donos[0]._id, nome: donos[0].nome }
   await completarCadastro(local._id, f)
   const conferir = (motivo) => ({ ...base, local, situacao: 'conferir', texto: motivo })
@@ -41,18 +43,18 @@ async function receberConta(empresa, locais, { nome, buffer, texto }, usuario) {
   return { ...base, local, situacao: 'gravado', total: f.total, kwh: f.kwh_faturado }
 }
 
-async function receberRelatorio(empresa, { nome, buffer }, csvs, usuario) {
+async function receberRelatorio(empresa, aqui, { nome, buffer }, csvs, usuario) {
   const base = { arquivo: nome, tipo: 'recargas' }
   if (csvs.length !== 1) return [{ ...base, situacao: 'conferir', texto: csvs.length ? 'Envie só um CSV por vez.' : 'Falta o CSV de recargas, que traz telefone e término.' }]
-  const dados = { empresa, csv: csvs[0].buffer, pdf: buffer, usuario }
+  const dados = { empresa, local_id: aqui._id, csv: csvs[0].buffer, pdf: buffer, usuario }
   const previa = await importar(dados)
-  const mes = previa.periodo.de.slice(0, 7)
+  if (!previa.estacoes.length) return [{ ...base, situacao: 'conferir', texto: `O relatório não tem recargas de ${aqui.nome}.` }]
   const conhecidas = previa.estacoes.filter((e) => e.local)
   const mudou = conhecidas.some((e) => e.alteradas)
   const novas = conhecidas.some((e) => e.novas)
   if (conhecidas.length && !mudou) await importar({ ...dados, gravar: true })
   return previa.estacoes.map((e) => ({
-    ...base, mes, local: e.local, recargas: e.totais.recargas, kwh: e.totais.kwh, sem_termino: e.sem_termino.length,
+    ...base, periodo: previa.periodo, local: e.local, recargas: e.totais.recargas, kwh: e.totais.kwh, sem_termino: e.sem_termino.length,
     ...(!e.local ? { situacao: 'conferir', texto: `Estação "${e.estacao}" não cadastrada.` }
       : mudou ? { situacao: 'conferir', texto: 'Há recarga já gravada com outro valor. Nada foi alterado.' }
         : { situacao: novas ? 'gravado' : 'ja_estava' }),
@@ -60,9 +62,11 @@ async function receberRelatorio(empresa, { nome, buffer }, csvs, usuario) {
 }
 
 /** Um arquivo com problema não impede os outros. */
-export async function receberArquivos({ empresa, arquivos, usuario }) {
+export async function receberArquivos({ empresa, local_id, arquivos, usuario }) {
   if (!arquivos?.length) throw new ErroCharge(400, 'FALTA_ARQUIVO', 'Envie ao menos um arquivo.')
   const locais = await ChargeLocal.find({ empresa_id: empresa, ativo: { $ne: false } }).select('nome uc').lean()
+  const aqui = locais.find((l) => String(l._id) === String(local_id ?? ''))
+  if (!aqui) throw new ErroCharge(404, 'LOCAL_NAO_ENCONTRADO', 'Escolha o condomínio.')
   const [csvs, relatorios, contas, itens] = [[], [], [], []]
   for (const { nome, buffer } of arquivos) {
     try {
@@ -76,11 +80,11 @@ export async function receberArquivos({ empresa, arquivos, usuario }) {
     } catch (e) { itens.push({ arquivo: nome, tipo: 'desconhecido', situacao: 'erro', texto: deRegra(e) }) }
   }
   for (const r of relatorios) {
-    try { itens.push(...await receberRelatorio(empresa, r, csvs, usuario)) } catch (e) { itens.push({ arquivo: r.nome, tipo: 'recargas', situacao: 'erro', texto: deRegra(e) }) }
+    try { itens.push(...await receberRelatorio(empresa, aqui, r, csvs, usuario)) } catch (e) { itens.push({ arquivo: r.nome, tipo: 'recargas', situacao: 'erro', texto: deRegra(e) }) }
   }
   if (!relatorios.length) for (const c of csvs) itens.push({ arquivo: c.nome, tipo: 'recargas', situacao: 'conferir', texto: 'Falta o PDF de resultados, que traz início e valores.' })
   for (const c of contas) {
-    try { itens.push(await receberConta(empresa, locais, c, usuario)) } catch (e) { itens.push({ arquivo: c.nome, tipo: 'conta', situacao: 'erro', texto: deRegra(e) }) }
+    try { itens.push(await receberConta(empresa, aqui, locais, c, usuario)) } catch (e) { itens.push({ arquivo: c.nome, tipo: 'conta', situacao: 'erro', texto: deRegra(e) }) }
   }
   return { itens }
 }

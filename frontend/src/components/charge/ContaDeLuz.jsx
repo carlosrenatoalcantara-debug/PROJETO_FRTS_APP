@@ -4,7 +4,7 @@ import Button from '../ui/Button'
 import Input from '../ui/Input'
 import { chargeApi } from '../../services/chargeApi'
 import BuscarConta from './BuscarConta'
-import { campo, lerNumero, mesBr, numero, paraCampo, reais } from './formato'
+import { campo, diaBr, lerNumero, mesBr, numero, paraCampo, reais } from './formato'
 
 const CATEGORIAS = { energia: 'Energia', injetada: 'Crédito solar', bandeira: 'Bandeira', iluminacao: 'Iluminação pública', compensacao: 'Compensação', multa: 'Multa', juros: 'Juros', parcelamento: 'Parcelamento', outros: 'Outros' }
 const FORA = ['multa', 'juros', 'parcelamento', 'injetada']
@@ -16,7 +16,7 @@ const editavel = (f, mes, local) => ({
 })
 
 /** Lê a conta, mostra cada item e só usa depois que a pessoa confirma. */
-export default function ContaDeLuz({ local, mes, fatura, estimado, podeEditar, onConfirmada }) {
+export default function ContaDeLuz({ local, mes, fatura, podeEditar, onConfirmada }) {
   const [f, setF] = useState(null)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
@@ -43,19 +43,20 @@ export default function ContaDeLuz({ local, mes, fatura, estimado, podeEditar, o
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
   }
 
+  const falta = !fatura || fatura.referencia < mes
   if (!f) {
     return (
       <div className="space-y-3">
-        {fatura && !estimado && <p className="text-sm text-slate-700">Conta de {mesBr(fatura.referencia)} {fatura.automatica ? 'gravada' : 'confirmada'}: <strong>{reais(fatura.total)}</strong>, {numero(fatura.kwh_faturado, 0)} kWh.{fatura.automatica && ' Lida do PDF: compare com a conta antes de fechar.'}</p>}
-        {estimado && <p className="text-sm text-amber-800">{fatura ? `Falta a conta de ${mesBr(mes)}. O valor abaixo usa a de ${mesBr(fatura.referencia)} como estimativa.` : `Falta a conta de ${mesBr(mes)}.`}</p>}
+        {fatura && <p className="text-sm text-slate-700">O valor do kWh vem da última conta disponível, de {mesBr(fatura.referencia)}: <strong>{reais(fatura.total)}</strong>, {numero(fatura.kwh_faturado, 0)} kWh{fatura.leitura_anterior && fatura.leitura_atual ? `, leitura de ${diaBr(fatura.leitura_anterior)} a ${diaBr(fatura.leitura_atual)}` : ''}.{fatura.automatica && ' Lida do PDF: compare com a conta antes de fechar.'}</p>}
+        {!fatura && <p className="text-sm text-amber-800">Falta a conta de luz. Carregue a última disponível.</p>}
         {podeEditar && (
           <div className="flex flex-wrap gap-2">
             <input ref={entrada} type="file" accept=".pdf" aria-label="Conta de luz (PDF)" className="sr-only" onChange={(e) => ler(e.target.files[0])} />
             <Button variante="secundario" carregando={ocupado} onClick={() => entrada.current.click()}>Enviar conta em PDF</Button>
-            <Button variante="fantasma" onClick={() => setF(editavel(estimado ? null : fatura, mes, local))}>{fatura && !estimado ? 'Corrigir valores' : 'Digitar valores'}</Button>
+            <Button variante="fantasma" onClick={() => setF(editavel(fatura, mes, local))}>{fatura ? 'Corrigir valores' : 'Digitar valores'}</Button>
           </div>
         )}
-        {podeEditar && estimado && <BuscarConta local={local} mes={mes} />}
+        {podeEditar && falta && <BuscarConta local={local} mes={mes} />}
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       </div>
     )

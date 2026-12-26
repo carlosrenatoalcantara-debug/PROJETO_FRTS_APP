@@ -112,12 +112,12 @@ function Fechamento({ m, podeEditar, onMudou }) {
           <Linha rotulo="Taxa do Clube Charger" valor={reais(-t.taxa)} />
           <Linha rotulo="Comissão do gestor" valor={reais(-t.gestao)} />
           <Linha rotulo="Repasse recebido" valor={reais(t.repasse)} forte />
-          <Linha rotulo={`Energia a restituir${m.estimado ? ' (estimativa)' : ''}`} valor={c.restituicao === null ? '—' : reais(-c.restituicao)} />
+          <Linha rotulo="Energia a restituir" valor={c.restituicao === null ? '—' : reais(-c.restituicao)} />
           <Linha rotulo={`Simples${c.aliquota_pct === null ? '' : ` (${numero(c.aliquota_pct, 2).replace(/,?0+$/, '')}% do repasse)`}`} valor={c.simples === null ? '—' : reais(-c.simples)} />
           <Linha rotulo="Resultado" valor={reais(c.resultado)} forte />
         </div>
         <div className="rounded-lg bg-primary-50 p-4">
-          <p className="text-sm text-slate-700">{m.estimado ? 'Valor estimado a restituir' : 'Valor a restituir ao condomínio'}</p>
+          <p className="text-sm text-slate-700">Valor a restituir ao condomínio</p>
           <p className="text-2xl font-bold text-slate-900">{reais(c.restituicao)}</p>
           {c.tarifa && <p className="mt-2 text-sm text-slate-600">{numero(t.kwh, 3)} kWh × R$ {numero(c.tarifa.valor_kwh, 6)}</p>}
           {c.tarifa && <p className="text-sm text-slate-600">kWh: {reais(c.tarifa.base)} ÷ {numero(c.tarifa.kwh_faturado, 0)}</p>}
@@ -189,7 +189,8 @@ export default function ForteCharge() {
   const carregarLocais = useCallback(async (escolher) => {
     try {
       const l = await chargeApi.locais()
-      setLocais(l); setLocalId((atual) => escolher ?? (atual || l[0]?._id || ''))
+      setLocais(l)
+      setLocalId((atual) => escolher ?? (atual || l[0]?._id || ''))
     } catch (e) { setErro(e.message); setLocais([]) }
   }, [])
   const carregarMes = useCallback(async () => {
@@ -204,39 +205,38 @@ export default function ForteCharge() {
     const l = await chargeApi.salvarLocal(form === 'novo' ? null : form._id, dados)
     setForm(null); await carregarLocais(l._id); await carregarMes()
   }
-  async function aposImportar(r) {
-    const e = r.estacoes.find((x) => x.local?._id === localId) ?? r.estacoes.find((x) => x.local)
-    const novoMes = r.periodo.de.slice(0, 7)
-    if (e.local._id === localId && novoMes === mes) await carregarMes()
-    else { setLocalId(e.local._id); setMes(novoMes) }
+  function abrirLocal(l) {
+    if (!l || l._id === localId) return
+    setForm(null); setLocalId(l._id)
   }
-
-  async function aposEntrada(itens) {
+  async function aposEntrada() {
     // A conta pode ter completado o cadastro: sem recarregar, salvar o formulário apagaria o CNPJ.
-    setForm(null); await carregarLocais()
-    const feitos = itens.filter((i) => i.situacao === 'gravado' && i.local && i.mes)
-    const alvo = feitos.find((i) => i.local._id === localId && i.mes === mes) ?? feitos.find((i) => i.tipo === 'recargas') ?? feitos[0]
-    if (!alvo || (alvo.local._id === localId && alvo.mes === mes)) await carregarMes()
-    else { setLocalId(alvo.local._id); setMes(alvo.mes) }
+    setForm(null); await carregarLocais(); await carregarMes()
   }
 
+  const local = locais?.find((l) => l._id === localId) ?? null
   if (!locais) return <p className="p-6 text-sm text-slate-500">Carregando…</p>
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
+      {locais.length > 0 && (
+        <nav aria-label="Condomínios" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          {locais.map((l) => (
+            <button key={l._id} type="button" aria-current={l._id === localId ? 'page' : undefined} onClick={() => abrirLocal(l)}
+              className={`rounded-lg px-3 py-2 text-sm font-medium ${l._id === localId ? 'bg-primary-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l.nome}</button>
+          ))}
+        </nav>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         {locais.length > 0 && (
           <>
-            <label className="min-w-0 text-sm font-medium text-slate-700 sm:min-w-[220px]">Local
-              <select className={`${campo} mt-1`} value={localId} onChange={(e) => setLocalId(e.target.value)}>{locais.map((l) => <option key={l._id} value={l._id}>{l.nome}</option>)}</select>
-            </label>
-            <label className="text-sm font-medium text-slate-700">Mês
+            <label className="text-sm font-medium text-slate-700">Mês das recargas
               <input type="month" className={`${campo} mt-1`} value={mes} onChange={(e) => setMes(e.target.value)} />
             </label>
           </>
         )}
         {podeEditar && !form && (
           <div className="flex flex-wrap gap-2">
-            {localId && <Button variante="secundario" icone={Settings2} onClick={() => setForm(locais.find((l) => l._id === localId))}>Editar local</Button>}
+            {localId && <Button variante="secundario" icone={Settings2} onClick={() => setForm(local)}>Editar local</Button>}
             <Button variante={locais.length ? 'secundario' : 'primario'} icone={Plus} onClick={() => setForm('novo')}>Novo local</Button>
           </div>
         )}
@@ -244,18 +244,24 @@ export default function ForteCharge() {
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       {!locais.length && !form && !erro && <p className="text-sm text-slate-600">Cadastre o primeiro condomínio para importar as recargas.</p>}
       {form && <Secao titulo={form === 'novo' ? 'Novo local' : 'Editar local'}><FormLocal key={form._id ?? 'novo'} local={form === 'novo' ? null : form} onSalvar={salvarLocal} onCancelar={() => setForm(null)} /></Secao>}
-      {locais.length > 0 && podeEditar && (
+      {m && (
+        <div key={`${m.local._id}-${m.mes}`} className="space-y-4">
+          <Secao titulo="Conta de luz"><ContaDeLuz local={m.local} mes={m.mes} fatura={m.fatura} podeEditar={podeEditar} onConfirmada={carregarMes} /></Secao>
+        </div>
+      )}
+      {local && podeEditar && (
         <Secao titulo="Carregar arquivos">
-          <Entrada mes={mes} onFeito={aposEntrada} />
-          <details className="mt-4 text-sm">
-            <summary className="cursor-pointer font-medium text-primary-700">Conferir recargas antes de gravar</summary>
-            <div className="mt-3"><ImportarRecargas onGravado={aposImportar} /></div>
-          </details>
+          <div key={local._id}>
+            <Entrada local={local} mes={mes} onFeito={aposEntrada} />
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer font-medium text-primary-700">Conferir recargas antes de gravar</summary>
+              <div className="mt-3"><ImportarRecargas local={local} onGravado={carregarMes} /></div>
+            </details>
+          </div>
         </Secao>
       )}
       {m && (
-        <div key={`${m.local._id}-${m.mes}`} className="space-y-4">
-          <Secao titulo="Conta de luz"><ContaDeLuz local={m.local} mes={m.mes} fatura={m.fatura} estimado={m.estimado} podeEditar={podeEditar} onConfirmada={(ref) => (ref === mes ? carregarMes() : setMes(ref))} /></Secao>
+        <div key={`f-${m.local._id}-${m.mes}`} className="space-y-4">
           <Secao titulo={`Recargas de ${mesBr(m.mes)}`}><Recargas m={m} podeEditar={podeEditar} onMudou={carregarMes} /></Secao>
           <Secao titulo="Fechamento"><Fechamento m={m} podeEditar={podeEditar} onMudou={carregarMes} /></Secao>
         </div>

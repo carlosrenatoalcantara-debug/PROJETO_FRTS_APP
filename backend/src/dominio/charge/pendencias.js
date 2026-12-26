@@ -7,6 +7,8 @@ import { arred, diaLocal, ultimoDiaDoMes } from './util.js'
 
 const proximoDia = (dia) => new Date(Date.parse(`${dia}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)
 
+const mesAnterior = (mes) => new Date(Date.parse(`${mes}-01T00:00:00Z`) - 86400000).toISOString().slice(0, 7)
+
 /** Primeiro dia do mês que nenhum relatório importado cobre; null se cobre tudo. */
 export function primeiroDiaSemRelatorio(mes, importacoes) {
   let dia = `${mes}-01`
@@ -36,7 +38,8 @@ export function pendenciasDoMes({ local, mes, recargas, importacoes, fatura, cal
   const br = (d) => d.split('-').reverse().join('/')
 
   if (!importacoes.length) add('SEM_IMPORTACAO', 'Importe o CSV e o PDF do Clube Charger deste mês.', true)
-  if (!fatura) add('SEM_FATURA', 'Falta confirmar a conta de luz deste mês. O valor é só uma estimativa.', true)
+  if (!fatura) add('SEM_FATURA', 'Falta a conta de luz. Carregue a última disponível.', true)
+  if (fatura && fatura.referencia < mesAnterior(mes)) add('CONTA_ANTIGA', `O valor do kWh vem da conta de ${br(fatura.referencia)}. Confira se já não há uma mais nova.`)
   if (calculo.tarifa?.creditos > 0 && calculo.tarifa.desconto_credito_pct === null) {
     add('SEM_DESCONTO_CREDITO', 'A conta tem crédito solar. Informe no local o desconto com que o condomínio compra os créditos (0 se não houver).', true)
   }

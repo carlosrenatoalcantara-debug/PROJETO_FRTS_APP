@@ -177,7 +177,7 @@ try {
   ok((await api(adm, 'POST', '/importar', form({ pdf: Buffer.from('nada'), csv }))).s === 400, 'arquivo que não é PDF: recusado')
 
   let m = (await api(adm, 'GET', mesUrl)).d
-  ok(m.fatura === null && m.calculo.restituicao === null && m.estimado, 'sem conta de luz: sem valor inventado')
+  ok(m.fatura === null && m.calculo.restituicao === null, 'sem conta de luz: sem valor inventado')
   ok(m.so_no_csv.length === 1 && m.pendencias.some((p) => p.codigo === 'SO_NO_CSV'), 'a recarga de 24/12 aparece como pendência')
   ok(m.recargas[0].contato === FONES[LINHAS.at(-1).n] && m.recargas.every((r) => r.fim), 'contato e término na tela')
   ok((await api(adm, 'POST', `${mesUrl}/fechar`, { justificativa: 'teste de fechamento' })).d.codigo === 'FECHAMENTO_BLOQUEADO', 'sem conta de luz não fecha')
@@ -186,9 +186,12 @@ try {
   ok(lida.uc_confere === true && lida.soma_confere && lida.kwh_faturado === 2290, 'lê a conta enviada em PDF')
   ok((await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, uc: '999999' })).s === 422, 'conta de outra UC: recusada')
   ok((await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, total: 2000 })).s === 422, 'total que não bate: recusado')
+  await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, referencia: '2026-10' })
+  const antiga = (await api(adm, 'GET', mesUrl)).d
+  ok(antiga.calculo.restituicao === 283.74 && antiga.pendencias.some((p) => p.codigo === 'CONTA_ANTIGA' && !p.bloqueia), 'só há conta antiga: usa, e avisa')
   await api(adm, 'PUT', `/locais/${l._id}/fatura`, { ...lida, referencia: '2026-11' })
   m = (await api(adm, 'GET', mesUrl)).d
-  ok(m.estimado && m.calculo.restituicao === 283.74 && m.pendencias.some((p) => p.codigo === 'SEM_FATURA' && p.bloqueia), 'com a conta anterior: só estimativa, não fecha')
+  ok(m.fatura.referencia === '2026-11' && !m.pendencias.some((p) => ['SEM_FATURA', 'CONTA_ANTIGA'].includes(p.codigo)), 'recargas de dezembro com a conta de novembro, a última disponível: pode fechar')
   await api(adm, 'PUT', `/locais/${l._id}/fatura`, lida)
   m = (await api(adm, 'GET', mesUrl)).d
   const c = m.calculo
@@ -222,13 +225,15 @@ try {
   // ── Entrada única ──
   {
   secao('entrada única')
-  const mandar = (t, arqs) => { const f = new FormData(); for (const [nome, b] of arqs) f.append('arquivos', new Blob([b]), nome); return api(t, 'POST', '/entrada', f) }
+  let emLocal
+  const mandar = (t, arqs, local = emLocal) => { const f = new FormData(); if (local) f.append('local_id', local); for (const [nome, b] of arqs) f.append('arquivos', new Blob([b]), nome); return api(t, 'POST', '/entrada', f) }
   const LE = { ...LOCAL, nome: 'Entrada', estacao: ESTACAO, uc: '1.111.222.333-44', titular_documento: '11.222.333/0001-81', codigo_cliente: '7001' }
   ok((await api(dir, 'POST', '/entrada', new FormData())).s === 403 && (await api(null, 'POST', '/entrada', new FormData())).s === 401 && (await mandar(adm, [])).s === 400, 'entrada: exige acesso e arquivo')
-  const semLocal = (await mandar(outro, [['r.pdf', pdf], ['r.csv', csv], ['c.pdf', await pdfDe(COSERN())]])).d.itens
-  ok(semLocal.length === 2 && semLocal.every((i) => i.situacao === 'conferir') && await ChargeRecarga.countDocuments() === 26, 'sem local cadastrado: nada é gravado')
+  const semLocal = await mandar(outro, [['r.pdf', pdf], ['r.csv', csv]])
+  ok(semLocal.s === 404 && (await mandar(outro, [['r.pdf', pdf], ['r.csv', csv]], l._id)).s === 404 && await ChargeRecarga.countDocuments() === 26, 'sem condomínio escolhido, ou de outra empresa: nada é gravado')
   const E3 = new mongoose.Types.ObjectId(); const adm3 = tok(await pessoa('novo', 'administrador', E3))
   const le = (await api(adm3, 'POST', '/locais', LE)).d
+  emLocal = le._id
   ok(le.titular_documento === '11222333000181' && (await ChargeLocal.collection.findOne({ nome: 'Entrada' })).titular_documento.startsWith('enc:v1:'), 'CNPJ volta legível e fica cifrado no banco')
   ok((await api(adm3, 'PUT', `/locais/${le._id}`, { ...LE, titular_documento: '11.222.333/0001-82' })).d.codigo === 'DOCUMENTO_INVALIDO', 'CNPJ com dígito errado: recusado')
   ok(['529.982.247-25', '12.ABC.345/01DE-35'].every(documentoValido) && [null, '', '111.111.111-11', '529.982.247-26', '123'].every((x) => documentoValido(x) === null), 'CPF e CNPJ alfanumérico conferidos pelos dígitos')
@@ -253,11 +258,26 @@ try {
   ok(!(await textoDoPdf((await api(adm3, 'GET', `/locais/${le._id}/mes/2026-12/previa?tipo=cliente`)).d)).includes('pix@') && (await api(dir, 'GET', '/locais')).s === 403, 'dados de recebimento fora do relatório e de quem não tem acesso')
   const lEnel = (await api(adm3, 'POST', '/locais', { ...LOCAL, nome: 'Enel', estacao: 'Enel', distribuidora: 'Enel', uc: '11110000' })).d
   const contaEnel = await pdfDe([...ENEL, 'CNPJ: 07.047.251/0001-70 - CGF: 1', 'CPF/CNPJ: 11.222.333/0001-81 INSC EST: ISENTO'])
-  ok(lEnel.titular_documento === null && (await mandar(adm3, [['e.pdf', contaEnel]])).d.itens[0].situacao === 'gravado', 'conta da Enel gravada')
+  ok(lEnel.titular_documento === null && (await mandar(adm3, [['e.pdf', contaEnel]])).d.itens[0].situacao === 'conferir' && (await mandar(adm3, [['e.pdf', contaEnel]], lEnel._id)).d.itens[0].situacao === 'gravado', 'conta de outro condomínio não entra; no certo, entra')
+  const alheio = (await mandar(adm3, [['r.pdf', pdf], ['r.csv', csv]], lEnel._id)).d.itens
+  ok(alheio.length === 1 && alheio[0].situacao === 'conferir' && !JSON.stringify(alheio).includes('ESTACAO TESTE') && await ChargeRecarga.countDocuments({ local_id: lEnel._id }) === 0, 'recargas de outro condomínio não entram nem aparecem')
   const preenchido = (await api(adm3, 'GET', '/locais')).d.itens.find((x) => x._id === lEnel._id)
   ok(preenchido.titular_documento === '11222333000181' && preenchido.codigo_cliente === '22220000', 'CNPJ e segundo código da conta completam o cadastro')
-  await api(adm3, 'PUT', `/locais/${lEnel._id}`, { ...preenchido, titular_documento: '529.982.247-25' }); await mandar(adm3, [['e.pdf', contaEnel]])
+  await api(adm3, 'PUT', `/locais/${lEnel._id}`, { ...preenchido, titular_documento: '529.982.247-25' }); await mandar(adm3, [['e.pdf', contaEnel]], lEnel._id)
   ok((await api(adm3, 'GET', '/locais')).d.itens.find((x) => x._id === lEnel._id).titular_documento === '52998224725', 'o que a pessoa digitou não é trocado pela conta')
+  // Recargas do mês cheio, kWh da última conta disponível.
+  const E4 = new mongoose.Types.ObjectId(); const adm4 = tok(await pessoa('quatro', 'administrador', E4))
+  const lr = (await api(adm4, 'POST', '/locais', { ...LE, nome: 'Leitura' })).d
+  await mandar(adm4, [['c.pdf', await pdfDe(COSERN())], ['r.pdf', pdf], ['r.csv', csv]], lr._id)
+  const ver = async (x) => (await api(adm4, 'GET', `/locais/${lr._id}/mes/${x}`)).d
+  const dezR = await ver('2026-12')
+  ok(dezR.recargas.length === 26 && dezR.fatura.referencia === '2026-12', 'conta lida de 05/11 a 08/12: entram as recargas do mês inteiro')
+  ok((await ver('2026-11')).fatura.referencia === '2026-12' && (await ver('2026-10')).fatura === null, 'novembro usa a conta 12/2026, que já saiu; outubro não usa conta de dois meses depois')
+  await fecharMes(E4, lr._id, '2026-12', { justificativa: 'recorte de teste' }, 'adm4', depois)
+  const nova = { ...dezR.fatura, referencia: '2027-01', total: 4580, itens: [{ descricao: 'Consumo', valor: 4580, categoria: 'energia', fora_do_calculo: false }] }
+  ok((await api(adm4, 'PUT', `/locais/${lr._id}/fatura`, nova)).s === 200, 'conta de janeiro chega depois do fechamento')
+  const depoisDaNova = await ver('2026-12')
+  ok(depoisDaNova.fatura.referencia === '2026-12' && !depoisDaNova.mudou_depois_de_fechar && (await ver('2027-01')).fatura.referencia === '2027-01', 'mês fechado não muda de conta; o seguinte já usa a nova')
   ok((await mandar(adm3, [['r.pdf', pdf]])).d.itens[0].texto.includes('CSV') && (await mandar(adm3, [['r.csv', csv]])).d.itens[0].texto.includes('PDF'), 'arquivo sem o par: diz qual falta')
 
   }

@@ -52,7 +52,6 @@ function desenhar(doc, d, interno, emissor) {
   const W = doc.page.width - 2 * M
   const limite = () => doc.page.height - 60
   const c = d.calculo; const t = c.totais
-  const provisorio = d.previa || d.estimado
 
   const logo = lerLogo(emissor.logo)
   if (logo) { try { doc.image(logo, M, M - 8, { fit: [110, 36] }) } catch { /* logo inválida: segue sem */ } }
@@ -66,9 +65,9 @@ function desenhar(doc, d, interno, emissor) {
     .text(interno ? 'Resultado das recargas' : 'Histórico de cargas', M, M + 44)
   doc.font('Helvetica').fontSize(10).fillColor(COR.texto).text(limpar(`${d.local.nome} · ${mesPorExtenso(d.mes)}${d.periodo ? ` · recargas iniciadas de ${dia(d.periodo.de)} a ${dia(d.periodo.ate)}` : ''}`), M, doc.y + 2, { width: W })
   doc.fontSize(8.5).fillColor(COR.suave).text(limpar([d.local.endereco, `UC ${d.local.uc}`, `Estação ${d.local.estacao}`].filter(Boolean).join(' · ')), M, doc.y + 3, { width: W })
-  if (provisorio) {
+  if (d.previa) {
     doc.moveDown(0.5).font('Helvetica-Bold').fontSize(9).fillColor(COR.alerta)
-      .text(d.estimado ? `PRÉVIA COM VALOR ESTIMADO${d.fatura ? ` pela conta de ${d.fatura.referencia.split('-').reverse().join('/')}` : ''}. Não usar para pagamento.` : 'PRÉVIA. O mês ainda não foi fechado.', M, doc.y, { width: W })
+      .text(d.fatura ? 'PRÉVIA. O mês ainda não foi fechado.' : 'PRÉVIA SEM A CONTA DE LUZ. Não usar para pagamento.', M, doc.y, { width: W })
   }
   doc.moveDown(0.8)
 
@@ -149,7 +148,7 @@ function desenhar(doc, d, interno, emissor) {
     doc.font('Helvetica').fontSize(9).fillColor(COR.texto)
     if (!k) { doc.text('A conta de luz ainda não foi confirmada, por isso não há valor a restituir.', M, doc.y, { width: W }); return }
     const linhas = [
-      `Conta de luz: ${f.distribuidora}, UC ${f.uc}, referência ${f.referencia.split('-').reverse().join('/')}${f.leitura_anterior ? `, leitura de ${dia(f.leitura_anterior)} a ${dia(f.leitura_atual)}` : ''}.`,
+      `Conta de luz (última disponível): ${f.distribuidora}, UC ${f.uc}, referência ${f.referencia.split('-').reverse().join('/')}${f.leitura_anterior ? `, leitura de ${dia(f.leitura_anterior)} a ${dia(f.leitura_atual)}` : ''}.`,
       k.excluido ? `Total da conta ${brl(k.total)}${parcelas(k)} = ${brl(k.base)}.` : `Total da conta: ${brl(k.total)}.`,
       `Valor do kWh: ${brl(k.base)} ÷ ${k.kwh_faturado.toLocaleString('pt-BR')} kWh = R$ ${casas(k.valor_kwh, 6)}.`,
       `Restituição: ${kwh(t.kwh, 3)} kWh × R$ ${casas(k.valor_kwh, 6)} = ${brl(c.restituicao)}.`,
@@ -159,7 +158,7 @@ function desenhar(doc, d, interno, emissor) {
     if (Math.abs(t.kwh - t.kwh_linhas) > 0.0005) doc.fontSize(7.5).fillColor(COR.suave).text(`O total de ${kwh(t.kwh, 3)} kWh é o informado pela plataforma; as linhas acima são arredondadas em duas casas.`, M, doc.y + 3, { width: W })
     const y = doc.y + 8
     doc.roundedRect(M, y, W, 36, 3).fill(COR.verde)
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(10).text(d.estimado ? 'Valor estimado a restituir ao condomínio' : 'Valor a restituir ao condomínio', M + 12, y + 13, { width: W - 150, lineBreak: false })
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(10).text('Valor a restituir ao condomínio', M + 12, y + 13, { width: W - 150, lineBreak: false })
     doc.fontSize(15).text(brl(c.restituicao), M + W - 152, y + 10, { width: 140, align: 'right', lineBreak: false })
     doc.x = M; doc.y = y + 40
   }
