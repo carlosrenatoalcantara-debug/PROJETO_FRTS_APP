@@ -5,6 +5,7 @@ import Card, { CardBody, CardHeader } from '../components/ui/Card'
 import Input from '../components/ui/Input'
 import FormLocal from '../components/charge/FormLocal'
 import ImportarRecargas from '../components/charge/ImportarRecargas'
+import Acessos from '../components/charge/Acessos'
 import ContaDeLuz from '../components/charge/ContaDeLuz'
 import { campo, dataHora, mesBr, numero, reais } from '../components/charge/formato'
 import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
@@ -161,6 +162,7 @@ function Fechamento({ m, podeEditar, onMudou }) {
 export default function ForteCharge() {
   const { pode } = usePermissao()
   const podeEditar = pode('charge', 'editar')
+  const administra = pode('charge', 'administrar')
   const [locais, setLocais] = useState(null)
   const [localId, setLocalId] = useState('')
   const [mes, setMes] = useState(mesAnterior)
@@ -226,6 +228,7 @@ export default function ForteCharge() {
           <Secao titulo="Fechamento"><Fechamento m={m} podeEditar={podeEditar} onMudou={carregarMes} /></Secao>
         </div>
       )}
+      {administra && locais.length > 0 && <Secao titulo="Acesso dos síndicos"><Acessos locais={locais} /></Secao>}
     </div>
   )
 }

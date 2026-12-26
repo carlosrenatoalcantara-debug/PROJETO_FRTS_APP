@@ -39,6 +39,7 @@ const CAMINHOS_PUBLICOS = [
   '/api/auth/login',
   '/api/auth/reset',
   '/api/auth/redefinir',
+  '/api/charge-portal',   // área do síndico: sessão própria, nunca a da equipe
 ]
 
 /**

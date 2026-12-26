@@ -87,6 +87,7 @@ import rotasGestao from './routes/gestao.js'
 import rotasAtivos from './routes/ativos.js'   // P1-ASSET-CORE-01
 import rotasEi360 from './routes/ei360.js'   // EI360-01 foundation
 import rotasCharge from './routes/charge.js'   // Forte Charge — carregadores
+import rotasChargePortal from './routes/chargePortal.js'   // Forte Charge — carregadores
 import rotasPainel from './routes/painel.js'
 import rotasAlertCenter from './routes/alertcenter.js'   // S8.8
 import rotasCatalogoDiagnostico from './routes/catalogoDiagnostico.js'  // CAT-P0-UNIFY
@@ -272,6 +273,7 @@ app.use('/api/gestao',       GESTAO, exigirOrganizacao, rotasGestao)    // S7.2
 app.use('/api/ativos',       protegerBloco('fv.engenharia'), exigirOrganizacao, rotasAtivos)    // P1-ASSET-CORE-01 — Gêmeo Digital
 app.use('/api/ei360',        protegerBloco('fv.engenharia'), exigirOrganizacao, rotasEi360)  // EI360-01 — módulo nativo, tenant-scoped
 app.use('/api/charge',       protegerBloco('charge'), exigirOrganizacao, rotasCharge)   // Forte Charge — prestação de contas dos carregadores
+app.use('/api/charge-portal', ocultarErroInterno, rotasChargePortal)   // Forte Charge — síndico, com sessão própria (fora do login da equipe)
 app.use('/api/painel',       PAINEL, exigirOrganizacao, rotasPainel)    // S7.3 — painel executivo, health, auditoria
 app.use('/api/alertcenter',  PAINEL_FV, exigirOrganizacao, rotasAlertCenter)  // S8.8 — AlertCenter unificado
 app.use('/api/catalogo',     (req, res, next) => (req.path === '/flags' ? next() : QUALQUER_AREA(req, res, next)), rotasCatalogoDiagnostico)  // flags: liga/desliga de tela, lidas antes do login  // CAT-P0-UNIFY — diagnóstico (read-only)

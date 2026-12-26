@@ -7,6 +7,8 @@
  * ChargeFatura      itens CONFERIDOS da conta de luz de um mês (o arquivo não é guardado)
  * ChargeFechamento  fotografia do mês; nunca é alterada, correção gera nova revisão
  *
+ * ChargeAcesso      login do síndico: separado dos usuários da equipe
+ *
  * O telefone do motorista é gravado cifrado (security/cifraCampo.js).
  */
 import mongoose from 'mongoose'
@@ -105,9 +107,22 @@ fechamentoSchema.pre(['updateOne', 'findOneAndUpdate', 'updateMany', 'replaceOne
 })
 fechamentoSchema.pre('save', function () { if (!this.isNew) throw new Error('Fechamento é imutável.') })
 
+const acessoSchema = new Schema({
+  empresa_id,
+  local_ids: { type: [Id], ref: 'ChargeLocal', required: true },
+  nome:  { type: String, required: true, trim: true, maxlength: 120 },
+  email: { type: String, required: true, lowercase: true, trim: true, maxlength: 200, unique: true },
+  senha_hash: { type: String, default: null },          // null até usar o convite
+  convite_hash: { type: String, default: null }, convite_expira: { type: Date, default: null },
+  versao: { type: Number, default: 0 },                 // muda = sessões abertas caem
+  ativo: { type: Boolean, default: true },
+  ultimo_acesso: { type: Date, default: null }, criado_por: { type: String, default: null },
+}, opcoes('charge_acessos'))
+
 const modelo = (nome, schema) => mongoose.models[nome] || mongoose.model(nome, schema)
 export const ChargeLocal = modelo('ChargeLocal', localSchema)
 export const ChargeRecarga = modelo('ChargeRecarga', recargaSchema)
 export const ChargeImportacao = modelo('ChargeImportacao', importacaoSchema)
 export const ChargeFatura = modelo('ChargeFatura', faturaSchema)
 export const ChargeFechamento = modelo('ChargeFechamento', fechamentoSchema)
+export const ChargeAcesso = modelo('ChargeAcesso', acessoSchema)

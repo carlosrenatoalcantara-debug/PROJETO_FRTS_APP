@@ -5,6 +5,8 @@
 import { Router } from 'express'
 import multer from 'multer'
 import * as S from '../services/chargeService.js'
+import * as P from '../services/chargePortalService.js'
+import { protegerBloco } from '../middleware/rbacMiddleware.js'
 import { renderizarRelatorioCharge } from '../services/chargePdf.js'
 import { ErroArquivo } from '../dominio/charge/relatorioPlataforma.js'
 import { Empresa } from '../models/Empresa.js'
@@ -58,14 +60,21 @@ router.put('/fechamentos/:id/pagamento', tratar(async (req, res, emp, usuario) =
   await S.registrarPagamento(emp, req.params.id, req.body ?? {}, usuario); res.json({ sucesso: true })
 }))
 
-async function enviarPdf(req, res, emp, dados) {
-  const tipo = req.query.tipo === 'interno' ? 'interno' : 'cliente'
+// ── Acesso dos síndicos: dá entrada a gente de fora, então só quem administra o bloco ──
+const ADMINISTRA = protegerBloco('charge', { acao: 'administrar' })
+router.get('/acessos', ADMINISTRA, tratar(async (_q, res, emp) => res.json({ itens: await P.listarAcessos(emp) })))
+router.post('/acessos', ADMINISTRA, tratar(async (req, res, emp, usuario) => res.status(201).set('Cache-Control', 'no-store').json(await P.criarAcesso(emp, req.body, usuario))))
+router.put('/acessos/:id', ADMINISTRA, tratar(async (req, res, emp) => res.json(await P.atualizarAcesso(emp, req.params.id, req.body))))
+router.post('/acessos/:id/link', ADMINISTRA, tratar(async (req, res, emp) => res.set('Cache-Control', 'no-store').json(await P.gerarLink(emp, req.params.id))))
+
+const tipoPedido = (req) => (req.query.tipo === 'interno' ? 'interno' : 'cliente')
+export async function enviarPdf(res, emp, dados, tipo) {
   const empresa = await Empresa.findById(emp).lean()
   const pdf = await renderizarRelatorioCharge(dados, { tipo, emissor: { nome: empresa?.empresa_config?.razaoSocial || empresa?.empresa_config?.nomeFantasia || empresa?.nome || 'Forte Solar', logo: empresa?.branding?.logo ?? null } })
   const nome = `forte-charge-${dados.mes}-${tipo}${dados.previa ? '-previa' : `-rev${dados.revisao}`}.pdf`
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${nome}"`, 'Cache-Control': 'no-store' }).send(pdf)
 }
-router.get('/fechamentos/:id/pdf', tratar(async (req, res, emp) => enviarPdf(req, res, emp, await S.dadosDoPdfFechado(emp, req.params.id))))
-router.get('/locais/:id/mes/:mes/previa', tratar(async (req, res, emp) => enviarPdf(req, res, emp, await S.dadosDoPdfPrevia(emp, req.params.id, req.params.mes))))
+router.get('/fechamentos/:id/pdf', tratar(async (req, res, emp) => enviarPdf(res, emp, await S.dadosDoPdfFechado(emp, req.params.id), tipoPedido(req))))
+router.get('/locais/:id/mes/:mes/previa', tratar(async (req, res, emp) => enviarPdf(res, emp, await S.dadosDoPdfPrevia(emp, req.params.id, req.params.mes), tipoPedido(req))))
 
 export default router

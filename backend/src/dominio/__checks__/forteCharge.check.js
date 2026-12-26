@@ -25,9 +25,10 @@ const { lerFaturaFechamento } = await import('../charge/faturaFechamento.js')
 const { casar, lerCsvRecargas, lerPdfResultados } = await import('../charge/relatorioPlataforma.js')
 const { primeiroDiaSemRelatorio } = await import('../charge/pendencias.js')
 const { fecharMes, montarMes, textoDoPdf } = await import('../../services/chargeService.js')
-const { ChargeFechamento, ChargeRecarga } = await import('../../models/Charge.js')
+const { ChargeAcesso, ChargeFechamento, ChargeRecarga } = await import('../../models/Charge.js')
 const { default: User } = await import('../../models/User.js')
 const { default: rotas } = await import('../../routes/charge.js')
+const freios = await import('../../routes/chargePortal.js')
 const { decodificarUsuario, exigirOrganizacao, protegerBloco } = await import('../../middleware/rbacMiddleware.js')
 const { default: JWTService } = await import('../../security/jwt.js')
 
@@ -132,13 +133,13 @@ const mongo = await MongoMemoryServer.create()
 let servidor
 try {
   await mongoose.connect(mongo.getUri())
-  await Promise.all(['ChargeLocal', 'ChargeRecarga', 'ChargeImportacao', 'ChargeFatura', 'ChargeFechamento'].map((m) => mongoose.model(m).init()))
+  await Promise.all(['ChargeLocal', 'ChargeRecarga', 'ChargeImportacao', 'ChargeFatura', 'ChargeFechamento', 'ChargeAcesso'].map((m) => mongoose.model(m).init()))
   const [E1, E2] = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()]
   const pessoa = (nome, perfil, empresa_id) => User.create({ nome, email: `${nome}@check.test`, perfil, empresa_id, ativo: true, senha_hash: 'x'.repeat(60) })
   const jwt = new JWTService()
   const tok = (u) => jwt.generateTokenPair({ id: String(u._id), email: u.email, role: u.perfil, empresa_id: String(u.empresa_id) }).accessToken
   const [adm, dir, vis, outro] = (await Promise.all([pessoa('adm', 'administrador', E1), pessoa('dir', 'diretor', E1), pessoa('vis', 'visualizador', E1), pessoa('outro', 'administrador', E2)])).map(tok)
-  const app = express(); app.use(express.json()); app.use(decodificarUsuario); app.use('/api/charge', protegerBloco('charge'), exigirOrganizacao, rotas)
+  const app = express(); app.use(express.json()); app.use(decodificarUsuario); app.use('/api/charge', protegerBloco('charge'), exigirOrganizacao, rotas); app.use('/api/charge-portal', freios.default)
   servidor = http.createServer(app); await new Promise((r) => servidor.listen(0, '127.0.0.1', r))
   const url = `http://127.0.0.1:${servidor.address().port}/api/charge`
   const api = async (t, metodo, rota, corpo) => {
@@ -213,6 +214,64 @@ try {
   ok(imutavel, 'fechamento não se edita')
   ok((await api(outro, 'GET', `/fechamentos/${f1._id}/pdf`)).s === 404 && (await api(outro, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25' })).s === 404, 'outra empresa não abre nem paga o fechamento')
   ok((await api(adm, 'PUT', `/fechamentos/${f1._id}/pagamento`, { data: '2026-12-25', referencia: 'Pix' })).s === 200, 'registra o pagamento')
+
+  // ── Acesso do síndico ──
+  secao('acesso do síndico')
+  const portalUrl = url.replace(/charge$/, 'charge-portal')
+  const portal = async (rota, { t, corpo } = {}) => {
+    const r = await fetch(portalUrl + rota, { method: corpo ? 'POST' : 'GET', headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(corpo ? { 'Content-Type': 'application/json' } : {}) }, body: corpo && JSON.stringify(corpo) })
+    return { s: r.status, d: (r.headers.get('content-type') ?? '').includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()) }
+  }
+  const SENHA = 'Sindico-Teste-1'; const zerar = () => { for (const x of ['a@sindico.test', 'b@sindico.test', '']) freios.falhasPorConta.limpar(x) }
+  const lB = (await api(adm, 'POST', '/locais', { ...LOCAL, nome: 'Outro Condomínio', estacao: 'Outra estação' })).d
+  const lE2 = (await api(outro, 'POST', '/locais', { ...LOCAL, nome: 'Outra empresa', estacao: 'Terceira' })).d
+  const sind = { nome: 'Síndico A', email: 'A@sindico.test', local_ids: [l._id] }
+  for (const [t, quem] of [[null, 'sem login'], [dir, 'diretor'], [vis, 'visualizador']]) ok([401, 403].includes((await api(t, 'POST', '/acessos', sind)).s), `${quem}: não cria acesso`)
+  const editor = tok(await User.create({ nome: 'ed', email: 'ed@check.test', perfil: 'visualizador', empresa_id: E1, ativo: true, senha_hash: 'x'.repeat(60), permissoes_blocos: { charge: 'editar' } }))
+  ok((await api(editor, 'GET', '/locais')).s === 200 && (await api(editor, 'GET', '/acessos')).s === 403 && (await api(editor, 'POST', '/acessos', sind)).s === 403, 'quem só edita o Forte Charge não gerencia acessos')
+  ok((await api(adm, 'POST', '/acessos', { ...sind, local_ids: [lE2._id] })).s === 400 && (await api(adm, 'POST', '/acessos', { ...sind, local_ids: [] })).s === 400, 'local de outra empresa ou nenhum: recusado')
+  const novo = (await api(adm, 'POST', '/acessos', sind)).d
+  const conv = novo.link.split('#')[1]
+  const cru = await ChargeAcesso.findById(novo.acesso._id).lean()
+  ok(/\/condominio\/senha#[0-9a-f]{64}$/.test(novo.link) && !JSON.stringify(cru).includes(conv) && !JSON.stringify((await api(adm, 'GET', '/acessos')).d).includes('hash'), 'banco guarda só o resumo do link; a lista não o mostra')
+  ok((await api(adm, 'POST', '/acessos', sind)).s === 409, 'e-mail repetido: recusado')
+  ok((await portal('/entrar', { corpo: { email: 'a@sindico.test', senha: '' } })).s === 401, 'sem senha criada não entra')
+  ok((await portal('/senha', { corpo: { token: conv, senha: 'fraca' } })).s === 400, 'senha fraca: recusada')
+  const duas = await Promise.all([1, 2].map(() => portal('/senha', { corpo: { token: conv, senha: SENHA } })))
+  ok(duas.map((x) => x.s).sort().join() === '200,400', 'o link serve uma única vez, mesmo em pedidos simultâneos')
+  const entra = async (email = 'a@sindico.test', senha = SENHA) => portal('/entrar', { corpo: { email, senha } })
+  const tA = (await entra()).d.token
+  const lista = (await portal('/relatorios', { t: tA })).d
+  const ultima = (await ChargeFechamento.find({ local_id: l._id, mes: '2026-12' }).sort({ revisao: -1 }).lean())
+  ok(lista.itens.length === 1 && lista.itens[0].revisao === ultima[0].revisao && lista.locais.length === 1, 'vê só o próprio condomínio e só a revisão que vale')
+  ok(!/simples|resultado|repasse|bruto|taxa|gestao|motivo|cliente|contato/i.test(JSON.stringify(lista)), 'a lista não traz receita, taxas, resultado nem motoristas')
+  const pdfS = await portal(`/relatorios/${ultima[0]._id}/pdf?tipo=interno`, { t: tA })
+  const txtS = await textoDoPdf(pdfS.d)
+  ok(pdfS.s === 200 && txtS.includes('Valor a restituir ao condomínio') && !/Simples|Repasse|Resultado|Comissão/.test(txtS), 'pedir o relatório interno devolve o do condomínio')
+  ok(ultima.length > 1 && (await portal(`/relatorios/${ultima.at(-1)._id}/pdf`, { t: tA })).s === 404, 'revisão antiga não é entregue')
+  const criarB = (await api(adm, 'POST', '/acessos', { nome: 'B', email: 'b@sindico.test', local_ids: [lB._id] })).d
+  await portal('/senha', { corpo: { token: criarB.link.split('#')[1], senha: SENHA } })
+  const tB = (await entra('b@sindico.test')).d.token
+  ok((await portal(`/relatorios/${ultima[0]._id}/pdf`, { t: tB })).s === 404 && (await portal('/relatorios', { t: tB })).d.itens.length === 0, 'síndico de outro condomínio não vê nem baixa')
+  ok((await portal('/relatorios/abc/pdf', { t: tA })).s === 404 && (await portal('/relatorios')).s === 401, 'id inválido 404; sem sessão 401')
+  ok((await portal('/relatorios', { t: adm })).s === 401 && (await api(tA, 'GET', '/locais')).s === 401 && (await api(tA, 'GET', `/fechamentos/${ultima[0]._id}/pdf?tipo=interno`)).s === 401, 'token da equipe não vale no portal, nem o do síndico na equipe')
+  ok((await portal('/entrar', { corpo: { email: { $ne: null }, senha: { $ne: null } } })).s === 401, 'consulta disfarçada no login: recusada')
+  ok((await api(outro, 'PUT', `/acessos/${novo.acesso._id}`, { ...sind, local_ids: [lE2._id] })).s === 404 && (await api(outro, 'POST', `/acessos/${novo.acesso._id}/link`)).s === 404 && (await api(outro, 'GET', '/acessos')).d.itens.length === 0, 'outra empresa não vê nem muda o acesso')
+  await api(adm, 'PUT', `/acessos/${novo.acesso._id}`, { ...sind, local_ids: [lB._id] })
+  ok((await portal(`/relatorios/${ultima[0]._id}/pdf`, { t: tA })).s === 404, 'trocar o condomínio vale na sessão já aberta')
+  const link2 = (await api(adm, 'POST', `/acessos/${novo.acesso._id}/link`)).d.link.split('#')[1]
+  ok((await portal('/relatorios', { t: tA })).s === 200, 'gerar link não derruba quem está usando')
+  await portal('/senha', { corpo: { token: link2, senha: `${SENHA}x` } })
+  ok((await portal('/relatorios', { t: tA })).s === 401 && (await entra()).s === 401, 'senha nova derruba a sessão e a senha antigas')
+  const tA2 = (await entra('a@sindico.test', `${SENHA}x`)).d.token
+  const link3 = (await api(adm, 'POST', `/acessos/${novo.acesso._id}/link`)).d.link.split('#')[1]
+  await api(adm, 'PUT', `/acessos/${novo.acesso._id}`, { ...sind, ativo: false })
+  ok((await portal('/relatorios', { t: tA2 })).s === 401 && (await entra('a@sindico.test', `${SENHA}x`)).s === 401 && (await portal('/senha', { corpo: { token: link3, senha: SENHA } })).s === 400, 'desativado: sessão, senha e link param de valer')
+  await ChargeAcesso.updateOne({ _id: criarB.acesso._id }, { $set: { convite_expira: new Date(Date.now() - 1000), convite_hash: cru.convite_hash } })
+  ok((await portal('/senha', { corpo: { token: conv, senha: SENHA } })).s === 400, 'link vencido: recusado')
+  zerar(); for (let i = 0; i < 5; i++) await entra('b@sindico.test', 'errada')
+  ok((await entra('b@sindico.test')).s === 429, 'cinco senhas erradas travam a conta por alguns minutos')
+  secao('mês, continuação')
 
   // Conta com encargo e crédito solar: cada parcela aparece com o próprio nome.
   const mista = { ...lida, total: 1953.3, itens: [...lida.itens, { descricao: 'Multa', valor: 40, categoria: 'multa', fora_do_calculo: true }, { descricao: 'Crédito', valor: -500, categoria: 'injetada', fora_do_calculo: true }] }

@@ -22,6 +22,10 @@ export const chargeApi = {
   complementar: (recarga, dados) => enviar(`/recargas/${recarga}`, 'PUT', dados),
   fechar: (local, mes, dados) => enviar(`/locais/${local}/mes/${mes}/fechar`, 'POST', dados),
   pagar: (fechamento, dados) => enviar(`/fechamentos/${fechamento}/pagamento`, 'PUT', dados),
+  acessos: () => json('/acessos').then((d) => d.itens),
+  criarAcesso: (dados) => enviar('/acessos', 'POST', dados),
+  salvarAcesso: (id, dados) => enviar(`/acessos/${id}`, 'PUT', dados),
+  linkAcesso: (id) => enviar(`/acessos/${id}/link`, 'POST', {}),
   async baixarPdf({ fechamento, local, mes, tipo }) {
     const res = await pedir(fechamento ? `/fechamentos/${fechamento}/pdf?tipo=${tipo}` : `/locais/${local}/mes/${mes}/previa?tipo=${tipo}`)
     const url = URL.createObjectURL(await res.blob())

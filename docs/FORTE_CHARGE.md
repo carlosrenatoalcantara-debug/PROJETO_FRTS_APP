@@ -19,10 +19,14 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 
 O relatório do condomínio não mostra receita, taxas, imposto nem resultado. Telefones são gravados cifrados.
 
+## Acesso do síndico
+
+Página `/condominio`, API `/api/charge-portal`. Conta em `charge_acessos`, fora dos usuários da equipe, com sessão de 8 h assinada por chave derivada própria: um token não serve na área do outro. O administrador cria o acesso e envia o link (7 dias, uso único); senha esquecida = link novo. O síndico vê apenas a última revisão dos meses fechados dos locais liberados e o relatório do condomínio.
+
 ## Onde fica
 
 - Regras puras: `backend/src/dominio/charge/`
 - Banco: `backend/src/models/Charge.js` · serviço: `chargeService.js` · PDF: `chargePdf.js`
 - Teste: `node backend/src/dominio/__checks__/forteCharge.check.js`
 
-Fora desta versão: login do parceiro, envio automático, API do Clube Charger, Tupi e ponto de rua.
+Fora desta versão: envio automático, API do Clube Charger, Tupi e ponto de rua.

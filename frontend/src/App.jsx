@@ -42,6 +42,8 @@ const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha'))
 const AtivoQR = lazy(() => import('./pages/AtivoQR'))
 const CampoPublico = lazy(() => import('./pages/CampoPublico'))
 const CotacaoPublica = lazy(() => import('./pages/CotacaoPublica'))
+const PortalCondominio = lazy(() => import('./pages/PortalCondominio'))
+const PortalSenha = lazy(() => import('./pages/PortalCondominio').then((m) => ({ default: m.PortalSenha })))
 const Unifilar = lazy(() => import('./pages/Unifilar'))
 const NaoEncontrada = lazy(() => import('./pages/NaoEncontrada'))
 import { rotasFv } from './fv/rotas'
@@ -66,6 +68,8 @@ export default function App() {
       <Route path="/cotacao/:token" element={P(CotacaoPublica)} />   {/* 2026-12-08 — fornecedor preenche a cotação (sem login) */}
       <Route path="/ativo/:qr" element={P(AtivoQR)} />   {/* P1-ASSET-QR-CODE-01 — pública (campo) */}
       <Route path="/unifilar/:projetoId" element={P(Unifilar)} />   {/* P1-UNIFILAR-INTERATIVO-01 — pública (campo) */}
+      <Route path="/condominio" element={P(PortalCondominio)} />   {/* 2026-12-26 — síndico (login próprio, fora do da equipe) */}
+      <Route path="/condominio/senha" element={P(PortalSenha)} />
       <Route path="/" element={<Layout />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard"               element={P(Dashboard)} />
