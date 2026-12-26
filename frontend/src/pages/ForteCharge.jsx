@@ -246,7 +246,7 @@ export default function ForteCharge() {
       {form && <Secao titulo={form === 'novo' ? 'Novo local' : 'Editar local'}><FormLocal key={form._id ?? 'novo'} local={form === 'novo' ? null : form} onSalvar={salvarLocal} onCancelar={() => setForm(null)} /></Secao>}
       {locais.length > 0 && podeEditar && (
         <Secao titulo="Carregar arquivos">
-          <Entrada onFeito={aposEntrada} />
+          <Entrada mes={mes} onFeito={aposEntrada} />
           <details className="mt-4 text-sm">
             <summary className="cursor-pointer font-medium text-primary-700">Conferir recargas antes de gravar</summary>
             <div className="mt-3"><ImportarRecargas onGravado={aposImportar} /></div>

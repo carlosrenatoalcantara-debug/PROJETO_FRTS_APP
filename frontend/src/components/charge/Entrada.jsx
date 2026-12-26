@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { chargeApi } from '../../services/chargeApi'
+import BuscarRecargas from './BuscarRecargas'
 import { mesBr, numero, reais } from './formato'
 
 const COR = { gravado: 'text-emerald-700', ja_estava: 'text-slate-600', conferir: 'text-amber-800', erro: 'text-red-700' }
@@ -12,18 +13,19 @@ function resumo(i) {
 }
 
 /** Recebe tudo de uma vez; o servidor reconhece cada arquivo e grava o que não deixa dúvida. */
-export default function Entrada({ onFeito }) {
+export default function Entrada({ mes, onFeito }) {
   const [ocupado, setOcupado] = useState(false)
   const [sobre, setSobre] = useState(false)
   const [itens, setItens] = useState(null)
   const [erro, setErro] = useState('')
   const entrada = useRef()
 
+  /** Devolve o resumo que o painel do Clube Charger mostra a quem clicou no favorito. */
   async function enviar(lista) {
     const arquivos = [...lista]
-    if (!arquivos.length || ocupado) return
+    if (!arquivos.length || ocupado) return { erro: 'O Forte Charge está ocupado. Tente de novo.' }
     setOcupado(true); setErro(''); setItens(null)
-    try { const r = await chargeApi.entrada(arquivos); setItens(r); await onFeito(r) } catch (e) { setErro(e.message) } finally { setOcupado(false); if (entrada.current) entrada.current.value = '' }
+    try { const r = await chargeApi.entrada(arquivos); setItens(r); await onFeito(r); return { texto: r.map((i) => `${i.local?.nome ?? i.arquivo}: ${ROTULO[i.situacao].toLowerCase()}`).join('\n') } } catch (e) { setErro(e.message); return { erro: e.message } } finally { setOcupado(false); if (entrada.current) entrada.current.value = '' }
   }
 
   return (
@@ -35,6 +37,7 @@ export default function Entrada({ onFeito }) {
         <span className="text-xs text-slate-500">CSV e PDF do Clube Charger e contas de luz, de qualquer condomínio</span>
         <input ref={entrada} type="file" multiple accept=".pdf,.csv" aria-label="Arquivos do mês" className="sr-only" disabled={ocupado} onChange={(e) => enviar(e.target.files)} />
       </label>
+      <BuscarRecargas mes={mes} onArquivos={enviar} />
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       {itens && (
         <ul role="status" className="divide-y divide-slate-200 text-sm">
