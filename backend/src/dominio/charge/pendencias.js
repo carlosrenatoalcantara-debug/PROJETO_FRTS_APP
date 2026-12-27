@@ -49,6 +49,9 @@ export function pendenciasDoMes({ local, mes, recargas, importacoes, fatura, cal
   const falta = importacoes.length ? primeiroDiaSemRelatorio(mes, importacoes) : null
   if (falta) add('PERIODO_INCOMPLETO', `Os relatórios importados não cobrem o dia ${br(falta)}.`)
 
+  const parados = (calculo.carregadores ?? []).filter((c) => !c.recargas)
+  if (recargas.length && parados.length) add('CARREGADOR_SEM_RECARGA', `Sem recargas neste mês: ${parados.map((c) => c.nome).join(', ')}. Confira se os relatórios trazem todos os carregadores.`)
+
   const soCsv = soNoCsvPendentes(mes, importacoes, recargas)
   if (soCsv.length) add('SO_NO_CSV', `${soCsv.length} recarga(s) do CSV não estão no PDF e ficaram fora da conta.`)
   const semDados = recargas.filter((r) => r.kwh > 0 && (!r.fim || !r.contato)).length

@@ -12,6 +12,8 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 - O valor do kWh vem da **última conta disponível** do condomínio, mesmo que a leitura pegue parte de dois meses: a de referência mais nova, até a do mês seguinte ao das recargas. Mês fechado fica com a conta usada no fechamento. Conta com mais de um mês de atraso gera aviso.
 - Tudo é por condomínio: arquivo ou recarga de outro não é gravado nem mostrado.
 - Alíquota e comissão têm mês de início.
+- Um condomínio tem um ou mais carregadores, cada um com a sua estação do painel; todos usam a mesma conta de luz e a mesma restituição. O relatório separa recargas, kWh e valor por carregador. Estação vazia = ainda não instalado. Carregador com recarga gravada não pode ser removido.
+- Estação do relatório que não é de nenhum condomínio gera aviso: pode ser um carregador novo sem cadastro.
 
 ## Fluxo
 

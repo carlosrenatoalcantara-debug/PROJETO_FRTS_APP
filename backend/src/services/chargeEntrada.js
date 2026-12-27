@@ -54,17 +54,19 @@ async function receberRelatorio(empresa, aqui, { nome, buffer }, csvs, usuario) 
   if (csvs.length !== 1) return [{ ...base, situacao: 'conferir', texto: csvs.length ? 'Envie só um CSV por vez.' : 'Falta o CSV de recargas, que traz telefone e término.' }]
   const dados = { empresa, local_id: aqui._id, csv: csvs[0].buffer, pdf: buffer, usuario }
   const previa = await importar(dados)
-  if (!previa.estacoes.length) return [{ ...base, situacao: 'conferir', texto: `O relatório não tem recargas de ${aqui.nome}.` }]
+  const novas_estacoes = previa.estacoes_sem_cadastro.map((e) => ({ ...base, situacao: 'conferir', texto: `A estação "${e}" não está cadastrada. Se for um carregador de ${aqui.nome}, inclua em Editar local e carregue de novo.` }))
+  if (!previa.estacoes.length) return [{ ...base, situacao: 'conferir', texto: `O relatório não tem recargas de ${aqui.nome}.` }, ...novas_estacoes]
   const conhecidas = previa.estacoes.filter((e) => e.local)
   const mudou = conhecidas.some((e) => e.alteradas)
-  const novas = conhecidas.some((e) => e.novas)
   if (conhecidas.length && !mudou) await importar({ ...dados, gravar: true })
-  return previa.estacoes.map((e) => ({
-    ...base, periodo: previa.periodo, local: e.local, recargas: e.totais.recargas, kwh: e.totais.kwh, sem_termino: e.sem_termino.length,
-    ...(!e.local ? { situacao: 'conferir', texto: `Estação "${e.estacao}" não cadastrada.` }
+  const mesFinal = previa.periodo.ate.slice(0, 7)
+  const soCsv = (e) => e.so_no_csv.filter((r) => r.mes <= mesFinal).length   // o CSV traz um dia do mês seguinte
+  return [...previa.estacoes.filter((e) => e.totais.recargas || soCsv(e)).map((e) => ({
+    ...base, periodo: previa.periodo, local: e.local, carregador: e.carregador, recargas: e.totais.recargas, kwh: e.totais.kwh, sem_termino: e.sem_termino.length,
+    ...(!e.totais.recargas ? { situacao: 'conferir', texto: `${soCsv(e)} recarga(s) só no CSV, fora da conta.` }
       : mudou ? { situacao: 'conferir', texto: 'Há recarga já gravada com outro valor. Nada foi alterado.' }
-        : { situacao: novas ? 'gravado' : 'ja_estava' }),
-  }))
+        : { situacao: e.novas ? 'gravado' : 'ja_estava' }),
+  })), ...novas_estacoes]
 }
 
 /** Um arquivo com problema não impede os outros. */

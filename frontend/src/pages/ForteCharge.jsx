@@ -35,16 +35,28 @@ function Recargas({ m, podeEditar, onMudou }) {
     e.preventDefault(); setErro('')
     try { await chargeApi.complementar(editando._id, { fim: editando.fim, contato: editando.contato }); setEditando(null); await onMudou() } catch (err) { setErro(err.message) }
   }
+  const lista = m.calculo.carregadores ?? []
+  const varios = lista.length > 1
   if (!m.recargas.length) return <p className="text-sm text-slate-600">Nenhuma recarga gravada neste mês.</p>
   return (
     <div className="space-y-3">
+      {varios && (
+        <table className="w-full max-w-xl text-sm" aria-label="Por carregador">
+          <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">Carregador</th><th className="pr-3 text-right">Recargas</th><th className="pr-3 text-right">kWh</th><th className="text-right">A restituir</th></tr></thead>
+          <tbody>
+            {lista.map((c) => (
+              <tr key={c._id} className="border-t border-slate-100 text-slate-700"><td className="py-1.5 pr-3">{c.nome}</td><td className="pr-3 text-right tabular-nums">{c.recargas}</td><td className="pr-3 text-right tabular-nums">{numero(c.kwh, 3)}</td><td className="text-right tabular-nums">{reais(c.restituicao)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <div className="max-h-96 overflow-auto">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="sticky top-0 bg-white"><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">Cliente</th><th className="pr-3">Contato</th><th className="pr-3">Início</th><th className="pr-3">Fim</th><th className="pr-3 text-right">kWh</th><th className="text-right">Valor</th></tr></thead>
+          <thead className="sticky top-0 bg-white"><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">Cliente</th>{varios && <th className="pr-3">Carregador</th>}<th className="pr-3">Contato</th><th className="pr-3">Início</th><th className="pr-3">Fim</th><th className="pr-3 text-right">kWh</th><th className="text-right">Valor</th></tr></thead>
           <tbody>
             {m.recargas.map((r) => (
               <tr key={r._id} className="border-t border-slate-100 text-slate-700">
-                <td className="py-1.5 pr-3">{r.cliente_nome}</td>
+                <td className="py-1.5 pr-3">{r.cliente_nome}</td>{varios && <td className="pr-3">{r.carregador}</td>}
                 <td className="pr-3">{r.contato ?? '—'}</td>
                 <td className="whitespace-nowrap pr-3">{dataHora(r.inicio)}</td>
                 <td className="whitespace-nowrap pr-3">{r.fim ? dataHora(r.fim) : '—'}{podeEditar && (!r.fim || !r.contato) && <button type="button" className="ml-2 font-medium text-primary-700 hover:underline" onClick={() => setEditando({ _id: r._id, nome: r.cliente_nome, fim: '', contato: r.contato ?? '', temFim: !!r.fim })}>Completar</button>}</td>

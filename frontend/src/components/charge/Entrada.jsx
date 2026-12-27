@@ -25,7 +25,7 @@ export default function Entrada({ local, mes, onFeito }) {
     const arquivos = [...lista]
     if (!arquivos.length || ocupado) return { erro: 'O Forte Charge está ocupado. Tente de novo.' }
     setOcupado(true); setErro(''); setItens(null)
-    try { const r = await chargeApi.entrada(local._id, arquivos); setItens(r); await onFeito(r); return { texto: r.map((i) => `${i.local?.nome ?? i.arquivo}: ${ROTULO[i.situacao].toLowerCase()}`).join('\n') } } catch (e) { setErro(e.message); return { erro: e.message } } finally { setOcupado(false); if (entrada.current) entrada.current.value = '' }
+    try { const r = await chargeApi.entrada(local._id, arquivos); setItens(r); await onFeito(r); return { texto: r.map((i) => `${[i.local?.nome ?? i.arquivo, i.carregador].filter(Boolean).join(', ')}: ${ROTULO[i.situacao].toLowerCase()}`).join('\n') } } catch (e) { setErro(e.message); return { erro: e.message } } finally { setOcupado(false); if (entrada.current) entrada.current.value = '' }
   }
 
   return (
@@ -43,7 +43,7 @@ export default function Entrada({ local, mes, onFeito }) {
         <ul role="status" className="divide-y divide-slate-200 text-sm">
           {itens.map((i, n) => (
             <li key={n} className="py-2">
-              <p className="font-medium text-slate-900">{[i.local?.nome, i.mes && mesBr(i.mes), i.periodo && `${diaBr(i.periodo.de)} a ${diaBr(i.periodo.ate)}`].filter(Boolean).join(', ') || i.arquivo} <span className={COR[i.situacao]}>{ROTULO[i.situacao]}</span></p>
+              <p className="font-medium text-slate-900">{[i.local?.nome, i.carregador, i.mes && mesBr(i.mes), i.periodo && `${diaBr(i.periodo.de)} a ${diaBr(i.periodo.ate)}`].filter(Boolean).join(', ') || i.arquivo} <span className={COR[i.situacao]}>{ROTULO[i.situacao]}</span></p>
               <p className="text-slate-600">{resumo(i)}</p>
               {i.local && <p className="truncate text-xs text-slate-500">{i.arquivo}</p>}
             </li>

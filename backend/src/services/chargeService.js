@@ -3,14 +3,16 @@
  * As regras ficam em dominio/charge (puras); aqui só banco e arquivos.
  */
 import crypto from 'node:crypto'
+import mongoose from 'mongoose'
 import { ChargeFatura, ChargeFechamento, ChargeImportacao, ChargeLocal, ChargeRecarga } from '../models/Charge.js'
 import { cifrar, decifrar } from '../security/cifraCampo.js'
-import { calcularMes, totaisDasRecargas, vigenteNoMes } from '../dominio/charge/calculo.js'
+import { calcularMes, vigenteNoMes } from '../dominio/charge/calculo.js'
+import { carregadorDe, carregadoresDe, dividirRestituicao, totaisPorCarregador } from '../dominio/charge/carregadores.js'
 import { CATEGORIAS_ITEM, lerFaturaFechamento, somaConfere } from '../dominio/charge/faturaFechamento.js'
 import { pendenciasDoMes, soNoCsvPendentes } from '../dominio/charge/pendencias.js'
 import { casar, chaveEstacao, ErroArquivo, lerCsvRecargas, lerPdfResultados } from '../dominio/charge/relatorioPlataforma.js'
 import { documentoValido } from '../dominio/charge/documento.js'
-import { diaLocal, mesLocal, MES_VALIDO, ultimoDiaDoMes } from '../dominio/charge/util.js'
+import { diaLocal, mesLocal, MES_VALIDO, somar, ultimoDiaDoMes } from '../dominio/charge/util.js'
 
 export class ErroCharge extends Error {
   constructor(status, codigo, mensagem, extra = {}) { super(mensagem); Object.assign(this, { status, codigo, extra }) }
@@ -39,9 +41,41 @@ function dadosDeRecebimento(r) {
 }
 
 // ── Locais ──────────────────────────────────────────────────────────────────
-function dadosDoLocal(corpo) {
-  const { nome, endereco, estacao, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente, recebimento } = corpo ?? {}
-  for (const [rotulo, v] of [['nome', nome], ['estação', estacao], ['unidade consumidora', uc]]) {
+const MAX_CARREGADORES = 20
+/** Lista validada. `atual` = cadastro antes da mudança; sem ele, o primeiro recebe o _id do local. */
+function dadosDosCarregadores(corpo, localId, atual) {
+  const antes = atual ? carregadoresDe(atual) : []
+  // Pedido sem a lista (tela antiga aberta): troca só a estação do primeiro.
+  const pedidos = corpo.carregadores ?? [{ ...(antes[0] ?? { nome: 'Carregador 1' }), estacao: corpo.estacao }, ...antes.slice(1)]
+  if (!Array.isArray(pedidos) || !pedidos.length || pedidos.length > MAX_CARREGADORES) throw new ErroCharge(400, 'CARREGADORES_INVALIDOS', `Informe de 1 a ${MAX_CARREGADORES} carregadores.`)
+  const lista = pedidos.map((c, i) => {
+    const conhecido = c?._id ? antes.find((x) => String(x._id) === String(c._id)) : null
+    if (c?._id && !conhecido) throw new ErroCharge(400, 'CARREGADOR_INVALIDO', 'Carregador não encontrado neste condomínio. Atualize a página.')
+    const _id = conhecido?._id ?? (!atual && i === 0 ? localId : new mongoose.Types.ObjectId())
+    const t = (v) => (typeof v === 'string' ? v.trim() : '')
+    const estacao = t(c?.estacao)
+    return { _id, nome: t(c?.nome) || `Carregador ${i + 1}`, estacao, estacao_chave: chaveEstacao(estacao) || `a instalar ${_id}` }
+  })
+  const repetido = (k) => new Set(lista.map((c) => String(c[k]).toLowerCase())).size !== lista.length
+  if (!lista[0].estacao) throw new ErroCharge(400, 'CAMPO_OBRIGATORIO', 'Informe: estação do primeiro carregador.')
+  if (repetido('_id')) throw new ErroCharge(400, 'CARREGADOR_REPETIDO', 'Carregador repetido.')
+  if (repetido('nome')) throw new ErroCharge(400, 'CARREGADOR_REPETIDO', 'Dois carregadores estão com o mesmo nome.')
+  if (repetido('estacao_chave')) throw new ErroCharge(400, 'CARREGADOR_REPETIDO', 'Dois carregadores estão com a mesma estação.')
+  return lista
+}
+async function conferirCarregadores(empresa, localId, lista, atual) {
+  const chaves = lista.map((c) => c.estacao_chave)
+  if (await ChargeLocal.exists({ empresa_id: empresa, _id: { $ne: localId }, $or: [{ estacao_chave: { $in: chaves } }, { 'carregadores.estacao_chave': { $in: chaves } }] })) estacaoRepetida({ code: 11000 })
+  const ficam = new Set(lista.map((c) => String(c._id)))
+  for (const c of atual ? carregadoresDe(atual).filter((x) => !ficam.has(String(x._id))) : []) {
+    const ids = String(c._id) === String(localId) ? [c._id, null] : [c._id]
+    if (await ChargeRecarga.exists({ local_id: localId, carregador_id: { $in: ids } })) throw new ErroCharge(409, 'CARREGADOR_COM_RECARGAS', `${c.nome} tem recargas gravadas e não pode ser removido.`)
+  }
+}
+
+function dadosDoLocal(corpo, localId, atual = null) {
+  const { nome, endereco, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente, recebimento } = corpo ?? {}
+  for (const [rotulo, v] of [['nome', nome], ['unidade consumidora', uc]]) {
     if (typeof v !== 'string' || !v.trim()) throw new ErroCharge(400, 'CAMPO_OBRIGATORIO', `Informe: ${rotulo}.`)
   }
   if (digitos(uc).length < 5) throw new ErroCharge(400, 'UC_INVALIDA', 'Unidade consumidora inválida.')
@@ -54,7 +88,8 @@ function dadosDoLocal(corpo) {
     return { desde: v.desde, aliquota_pct: v.aliquota_pct, gestao_pct: v.gestao_pct }
   })
   if (new Set(vig.map((v) => v.desde)).size !== vig.length) throw new ErroCharge(400, 'VIGENCIA_REPETIDA', 'Há duas vigências no mesmo mês.')
-  return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), estacao: estacao.trim(), estacao_chave: chaveEstacao(estacao),
+  const carregadores = dadosDosCarregadores(corpo, localId, atual)
+  return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), carregadores, estacao: carregadores[0].estacao, estacao_chave: carregadores[0].estacao_chave,
     distribuidora: String(distribuidora ?? '').trim(), uc: uc.trim(), vigencias: vig.sort((a, b) => a.desde.localeCompare(b.desde)), ativo: ativo !== false,
     // Campo que não veio no pedido fica como está.
     ...(codigo_cliente === undefined ? {} : { codigo_cliente: String(codigo_cliente ?? '').trim() }),
@@ -63,13 +98,21 @@ function dadosDoLocal(corpo) {
 }
 const guardarRecebimento = (d) => (d ? cifrar(JSON.stringify(d)) : null)
 function lerRecebimento(v) { try { return JSON.parse(decifrar(v ?? null)) } catch { return null } }
-const estacaoRepetida = (e) => { if (e?.code === 11000) throw new ErroCharge(409, 'ESTACAO_REPETIDA', 'Já existe um local com esta estação.'); throw e }
+const estacaoRepetida = (e) => { if (e?.code === 11000) throw new ErroCharge(409, 'ESTACAO_REPETIDA', 'Uma destas estações já está em outro condomínio.'); throw e }
 
-const mostrarLocal = (l) => ({ ...l, titular_documento: decifrar(l.titular_documento ?? null), recebimento: lerRecebimento(l.recebimento) })
+const mostrarLocal = (l) => ({ ...l, carregadores: carregadoresDe(l).map(({ _id, nome, estacao }) => ({ _id, nome, estacao })), titular_documento: decifrar(l.titular_documento ?? null), recebimento: lerRecebimento(l.recebimento) })
 export const listarLocais = async (empresa) => (await ChargeLocal.find({ empresa_id: empresa }).sort({ nome: 1 }).lean()).map(mostrarLocal)
-export const criarLocal = async (empresa, corpo) => mostrarLocal((await ChargeLocal.create({ ...dadosDoLocal(corpo), empresa_id: empresa }).catch(estacaoRepetida)).toObject())
+export async function criarLocal(empresa, corpo) {
+  const _id = new mongoose.Types.ObjectId()
+  const dados = dadosDoLocal(corpo, _id)
+  await conferirCarregadores(empresa, _id, dados.carregadores, null)
+  return mostrarLocal((await ChargeLocal.create({ ...dados, _id, empresa_id: empresa }).catch(estacaoRepetida)).toObject())
+}
 export async function atualizarLocal(empresa, id, corpo) {
-  const l = await ChargeLocal.findOneAndUpdate({ _id: id, empresa_id: empresa }, { $set: dadosDoLocal(corpo) }, { returnDocument: 'after', runValidators: true }).lean().catch(estacaoRepetida)
+  const atual = await localDaEmpresa(empresa, id)
+  const dados = dadosDoLocal(corpo, atual._id, atual)
+  await conferirCarregadores(empresa, atual._id, dados.carregadores, atual)
+  const l = await ChargeLocal.findOneAndUpdate({ _id: id, empresa_id: empresa }, { $set: dados }, { returnDocument: 'after', runValidators: true }).lean().catch(estacaoRepetida)
   if (!l) throw new ErroCharge(404, 'LOCAL_NAO_ENCONTRADO', 'Local não encontrado.')
   return mostrarLocal(l)
 }
@@ -86,15 +129,30 @@ const VALORES = ['kwh', 'bruto', 'cupons', 'taxa', 'gestao', 'repasse']
 export async function importar({ empresa, csv, pdf, local_id = null, usuario = null, gravar = false }) {
   const soEste = local_id ? await localDaEmpresa(empresa, local_id) : null
   const doPdf = lerPdfResultados(await textoDoPdf(pdf))
-  if (soEste) doPdf.totais = doPdf.totais.filter((t) => chaveEstacao(t.estacao) === soEste.estacao_chave)
   const doCsv = lerCsvRecargas(new TextDecoder('utf-8').decode(csv))
   const locais = await ChargeLocal.find({ empresa_id: empresa }).lean()
+  const donoDe = (chave) => {
+    for (const l of locais) { const c = carregadoresDe(l).find((x) => x.estacao_chave === chave); if (c) return { local: l, carregador: c } }
+    return { local: null, carregador: null }
+  }
+  // Estação que não é de condomínio nenhum pode ser um carregador novo que faltou cadastrar.
+  const sem_cadastro = [...new Map([...doPdf.totais, ...doCsv].map((x) => [chaveEstacao(x.estacao), x.estacao])).entries()].filter(([k]) => k && !donoDe(k).local).map(([, nome]) => nome)
+  if (soEste) {
+    const daqui = (x) => String(donoDe(chaveEstacao(x.estacao)).local?._id) === String(soEste._id)
+    doPdf.totais = doPdf.totais.filter(daqui)
+    // Carregador que só aparece no CSV também entra na conferência.
+    const vistas = new Set(doPdf.totais.map((t) => chaveEstacao(t.estacao)))
+    if (vistas.size) for (const l of doCsv.filter(daqui)) {
+      const k = chaveEstacao(l.estacao)
+      if (!vistas.has(k)) { vistas.add(k); doPdf.totais.push({ estacao: l.estacao, recargas: 0, kwh: 0, bruto: 0, cupons: 0, taxa: 0, repasse: 0, gestao: 0 }) }
+    }
+  }
   const estacoes = []
   const operacoes = []
 
   for (const total of doPdf.totais) {
     const chave = chaveEstacao(total.estacao)
-    const local = locais.find((l) => l.estacao_chave === chave) ?? null
+    const { local, carregador } = donoDe(chave)
     const recargas = doPdf.recargas.filter((r) => r.estacao === total.estacao)
     const csvDaqui = doCsv.filter((l) => chaveEstacao(l.estacao) === chave)
     const gravadas = await ChargeRecarga.find({ empresa_id: empresa, plataforma: 'clube_charger', sessao_id: { $in: recargas.map((r) => r.sessao_id) } }).lean()
@@ -105,7 +163,7 @@ export async function importar({ empresa, csv, pdf, local_id = null, usuario = n
     const noPdf = new Set(recargas.map((r) => r.sessao_id))
     const anteriores = local && csvDaqui.length
       ? (await ChargeRecarga.find({ empresa_id: empresa, local_id: local._id, inicio: { $gte: new Date(Math.min(...csvDaqui.map((l) => l.fim.getTime())) - 48 * 3600000) } }).lean())
-        .filter((r) => !noPdf.has(r.sessao_id)).map((r) => ({ ...r, estacao: total.estacao }))
+        .filter((r) => !noPdf.has(r.sessao_id) && String(carregadorDe(local, r)._id) === String(carregador._id)).map((r) => ({ ...r, estacao: total.estacao }))
       : []
     const { pares, semCsv, semPdf } = casar([...recargas, ...anteriores], csvDaqui)
     const porId = new Map(gravadas.map((g) => [g.sessao_id, g]))
@@ -114,7 +172,7 @@ export async function importar({ empresa, csv, pdf, local_id = null, usuario = n
     const { estacao: _e, ...totais } = total
 
     estacoes.push({
-      estacao: total.estacao, local: local ? { _id: local._id, nome: local.nome } : null, totais,
+      estacao: total.estacao, local: local ? { _id: local._id, nome: local.nome } : null, carregador: local && carregadoresDe(local).length > 1 ? carregador.nome : null, totais,
       novas: recargas.filter((r) => !porId.has(r.sessao_id)).length,
       alteradas: recargas.filter(mudou).length,
       ja_existentes: recargas.filter((r) => porId.has(r.sessao_id) && !mudou(r)).length,
@@ -128,16 +186,23 @@ export async function importar({ empresa, csv, pdf, local_id = null, usuario = n
     for (const r of [...recargas, ...anteriores.filter((a) => pares.has(a.sessao_id) && !a.fim)]) {
       const par = pares.get(r.sessao_id)
       const set = noPdf.has(r.sessao_id)
-        ? { inicio: r.inicio, mes: mesLocal(r.inicio), cliente_nome: r.cliente_nome, ...Object.fromEntries(VALORES.map((c) => [c, r[c]])) } : {}
+        ? { carregador_id: carregador._id, inicio: r.inicio, mes: mesLocal(r.inicio), cliente_nome: r.cliente_nome, ...Object.fromEntries(VALORES.map((c) => [c, r[c]])) } : {}
       if (par) Object.assign(set, { fim: par.fim, conector: par.conector, origem: par.origem }, par.contato ? { contato: cifrar(par.contato) } : {})   // bulkWrite não passa pelo setter do schema
       operacoes.push({ updateOne: { filter: { empresa_id: empresa, plataforma: 'clube_charger', sessao_id: r.sessao_id },
         update: { $set: set, $setOnInsert: { local_id: local._id } }, upsert: noPdf.has(r.sessao_id) } })
     }
-    operacoes.push({ importacao: { local_id: local._id, sessoes: [...noPdf], totais, so_no_csv: soNoCsv } })
+    // Uma importação por condomínio, com uma parte por carregador.
+    const parte = { carregador_id: carregador._id, sessoes: [...noPdf], totais }
+    const aberta = operacoes.find((o) => o.importacao && String(o.importacao.local_id) === String(local._id))?.importacao
+    if (!aberta) operacoes.push({ importacao: { local_id: local._id, sessoes: [...noPdf], totais, so_no_csv: soNoCsv, partes: [parte] } })
+    else {
+      aberta.partes.push(parte); aberta.sessoes.push(...noPdf); aberta.so_no_csv.push(...soNoCsv)
+      aberta.totais = Object.fromEntries(Object.keys(totais).map((k) => [k, somar([aberta.totais[k], totais[k]], k === 'kwh' ? 3 : 2)]))
+    }
   }
   const comPdf = new Set(doPdf.totais.map((t) => chaveEstacao(t.estacao)))
   const soCsv = soEste ? [] : [...new Set(doCsv.filter((l) => !comPdf.has(chaveEstacao(l.estacao))).map((l) => l.estacao))]
-  const resposta = { periodo: doPdf.periodo, estacoes, estacoes_so_no_csv: soCsv, gravado: false }
+  const resposta = { periodo: doPdf.periodo, estacoes, estacoes_so_no_csv: soCsv, estacoes_sem_cadastro: sem_cadastro, gravado: false }
   if (!gravar) return resposta
   if (!estacoes.some((e) => e.local)) throw new ErroCharge(422, 'NENHUM_LOCAL', 'Nenhuma estação destes arquivos está cadastrada em Locais.')
 
@@ -201,7 +266,7 @@ export async function confirmarFatura(empresa, localId, c, usuario, { automatica
 }
 
 // ── Mês ─────────────────────────────────────────────────────────────────────
-const limparRecarga = (r) => ({ _id: r._id, sessao_id: r.sessao_id, inicio: r.inicio, fim: r.fim, cliente_nome: r.cliente_nome, contato: decifrar(r.contato),
+const limparRecarga = (local) => (r) => ({ _id: r._id, sessao_id: r.sessao_id, carregador: carregadorDe(local, r).nome, inicio: r.inicio, fim: r.fim, cliente_nome: r.cliente_nome, contato: decifrar(r.contato),
   conector: r.conector, origem: r.origem, ...Object.fromEntries(VALORES.map((c) => [c, r[c]])) })
 const limparFatura = (f) => f && ({ referencia: f.referencia, distribuidora: f.distribuidora, uc: f.uc, leitura_anterior: f.leitura_anterior, leitura_atual: f.leitura_atual,
   total: f.total, kwh_faturado: f.kwh_faturado, itens: f.itens, creditos_pagos: f.creditos_pagos ?? null, arquivo_hash: f.arquivo_hash, automatica: !!f.automatica, confirmada_por: f.confirmada_por, confirmada_em: f.confirmada_em })
@@ -212,20 +277,24 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
   if (!MES_VALIDO.test(mes ?? '')) throw new ErroCharge(400, 'MES_INVALIDO', 'Mês inválido.')
   const local = await localDaEmpresa(empresa, localId)
   const base = { empresa_id: empresa, local_id: local._id }
-  const [brutas, importacoes, contas, fechamentos] = await Promise.all([
+  const [brutas, importacoes, contas, fechamentos, usados] = await Promise.all([
     ChargeRecarga.find({ ...base, mes }).sort({ inicio: 1, sessao_id: 1 }).lean(),
     ChargeImportacao.find({ ...base, de: { $lte: `${mes}-31` }, ate: { $gte: `${mes}-01` } }).lean(),
     ChargeFatura.find({ ...base, referencia: { $lte: mesSeguinte(mes) } }).sort({ referencia: -1 }).lean(),
     ChargeFechamento.find({ ...base, mes }).sort({ revisao: -1 }).lean(),
+    ChargeRecarga.aggregate([{ $match: { empresa_id: local.empresa_id, local_id: local._id, mes: { $lte: mes } } }, { $group: { _id: '$carregador_id' } }]),
   ])
-  const recargas = brutas.map(limparRecarga)
+  const recargas = brutas.map(limparRecarga(local))
   // Recargas de 01 a 30/31; o valor do kWh vem da última conta disponível (decisão do dono, 26/12/2026).
   // Vai até a referência seguinte: ela pega o fim do mês. Mês fechado continua com a conta do fechamento.
   const doFechamento = fechamentos[0]?.registro.fatura?.referencia
   const usada = contas.find((x) => x.referencia === doFechamento) ?? contas[0] ?? null
-  const totais = totaisDasRecargas(recargas, importacoes)
+  const { totais, lista } = totaisPorCarregador(local, brutas, importacoes)
   const vigente = vigenteNoMes(local.vigencias, mes)
   const calculo = calcularMes({ totais, fatura: usada, aliquota_pct: vigente?.aliquota_pct })
+  // Só os que já tiveram recarga até este mês: o que ainda vai ser instalado não aparece no relatório.
+  const emUso = new Set(usados.map((u) => String(carregadorDe(local, { carregador_id: u._id })._id)))
+  calculo.carregadores = dividirRestituicao(lista.filter((c) => emUso.has(String(c._id))), calculo)
   const pendencias = pendenciasDoMes({ local, mes, recargas, importacoes, fatura: usada, calculo, hoje })
   const ultimo = fechamentos[0]
   // Período que os relatórios cobrem dentro do mês: vai escrito no PDF.
@@ -244,7 +313,7 @@ export async function montarMes(empresa, localId, mes, { hoje = new Date() } = {
 /** O que vai para o PDF e para o fechamento. */
 function registroDoMes(m, { aceite = null } = {}) {
   return {
-    local: { nome: m.local.nome, endereco: m.local.endereco, estacao: m.local.estacao, uc: m.local.uc },
+    local: { nome: m.local.nome, endereco: m.local.endereco, estacao: m.local.estacao, carregadores: m.local.carregadores.map(({ nome, estacao }) => ({ nome, estacao })), uc: m.local.uc },
     mes: m.mes, periodo: m.periodo, recargas: m.recargas.map(({ _id, ...r }) => r), fatura: m.fatura, calculo: m.calculo,
     pendencias: m.pendencias, aceite,
   }

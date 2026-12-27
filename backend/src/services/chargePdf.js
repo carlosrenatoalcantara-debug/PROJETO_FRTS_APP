@@ -51,6 +51,8 @@ function desenhar(doc, d, interno, emissor) {
   const W = doc.page.width - 2 * M
   const limite = () => doc.page.height - 60
   const c = d.calculo; const t = c.totais
+  const carregadores = c.carregadores ?? []   // fechamento antigo não tem a lista
+  const varios = carregadores.length > 1
 
   const logo = lerLogo(emissor.logo)
   if (logo) { try { doc.image(logo, M, M - 8, { fit: [110, 36] }) } catch { /* logo inválida: segue sem */ } }
@@ -63,7 +65,7 @@ function desenhar(doc, d, interno, emissor) {
   doc.font('Helvetica-Bold').fontSize(15).fillColor(COR.escuro)
     .text(interno ? 'Resultado das recargas' : 'Histórico de cargas', M, M + 44)
   doc.font('Helvetica').fontSize(10).fillColor(COR.texto).text(limpar(`${d.local.nome} · ${mesPorExtenso(d.mes)}${d.periodo ? ` · recargas iniciadas de ${dia(d.periodo.de)} a ${dia(d.periodo.ate)}` : ''}`), M, doc.y + 2, { width: W })
-  doc.fontSize(8.5).fillColor(COR.suave).text(limpar([d.local.endereco, `UC ${d.local.uc}`, `Estação ${d.local.estacao}`].filter(Boolean).join(' · ')), M, doc.y + 3, { width: W })
+  doc.fontSize(8.5).fillColor(COR.suave).text(limpar([d.local.endereco, `UC ${d.local.uc}`, varios ? carregadores.map((k) => k.nome).join(', ') : `Estação ${carregadores[0]?.estacao ?? d.local.estacao}`].filter(Boolean).join(' · ')), M, doc.y + 3, { width: W })
   if (d.previa) {
     doc.moveDown(0.5).font('Helvetica-Bold').fontSize(9).fillColor(COR.alerta)
       .text(d.fatura ? 'PRÉVIA. O mês ainda não foi fechado.' : 'PRÉVIA SEM A CONTA DE LUZ. Não usar para pagamento.', M, doc.y, { width: W })
@@ -94,18 +96,32 @@ function desenhar(doc, d, interno, emissor) {
   const recargas = d.recargas.filter((r) => r.kwh > 0)
   const vazias = d.recargas.length - recargas.length
 
+  const plural = (n) => `${n} ${n === 1 ? 'recarga' : 'recargas'}`
+  const secao = (s) => { if (doc.y > limite() - 60) { doc.addPage(); doc.y = M } doc.moveDown(0.8).font('Helvetica-Bold').fontSize(11).fillColor(COR.escuro).text(limpar(s), M, doc.y, { width: W }).moveDown(0.3) }
+
   if (!interno) {
-    tabela(
+    const historico = (lista, total) => tabela(
       [{ t: 'Cliente', w: 150 }, { t: 'Contato', w: 85 }, { t: 'Início', w: 85 }, { t: 'Fim', w: 85 }, { t: 'kWh', w: 50, dir: true }],
-      recargas.map((r) => [r.cliente_nome, telefone(r.contato), dataHora(r.inicio), dataHora(r.fim), kwh(r.kwh)]),
-      [`Total do mês: ${recargas.length} recargas`, '', '', '', kwh(t.kwh, 3)],
-    )
+      lista.map((r) => [r.cliente_nome, telefone(r.contato), dataHora(r.inicio), dataHora(r.fim), kwh(r.kwh)]), total)
+    if (!varios) historico(recargas, [`Total do mês: ${plural(recargas.length)}`, '', '', '', kwh(t.kwh, 3)])
+    else {
+      const doCarregador = (k) => recargas.filter((r) => r.carregador === k.nome)
+      for (const k of carregadores) {
+        const lista = doCarregador(k)
+        secao(k.nome)
+        if (lista.length) historico(lista, [`Total: ${plural(lista.length)}`, '', '', '', kwh(k.kwh, 3)])
+        else doc.font('Helvetica').fontSize(9).fillColor(COR.texto).text('Sem recargas neste mês.', M, doc.y, { width: W })
+      }
+      secao('Resumo por carregador')
+      tabela([{ t: 'Carregador', w: 200 }, { t: 'Recargas', w: 70, dir: true }, { t: 'kWh', w: 80, dir: true }, { t: 'Restituição', w: 90, dir: true }],
+        carregadores.map((k) => [k.nome, String(doCarregador(k).length), kwh(k.kwh, 3), brl(k.restituicao)]), ['Total do mês', String(recargas.length), kwh(t.kwh, 3), brl(c.restituicao)])
+      if (c.tarifa && carregadores.some((k) => arred(k.kwh * c.tarifa.valor_kwh) !== k.restituicao)) doc.fontSize(7.5).fillColor(COR.suave).font('Helvetica').text('A diferença de centavos do arredondamento fica no carregador de maior consumo.', M, doc.y + 3, { width: W })
+    }
     memoria()
     doc.moveDown(0.8).font('Helvetica').fontSize(7.5).fillColor(COR.suave)
       .text('Contém dados pessoais dos usuários. Use somente para conferir as recargas deste condomínio.', M, doc.y, { width: W })
   } else {
     const n = c.tarifa?.valor_kwh ?? null
-    const secao = (s) => { if (doc.y > limite() - 60) { doc.addPage(); doc.y = M } doc.moveDown(0.8).font('Helvetica-Bold').fontSize(11).fillColor(COR.escuro).text(s, M).moveDown(0.3) }
     tabela([{ t: 'Conta do mês', w: 420 }, { t: 'Valor', w: 120, dir: true }], [
       [`Recargas pagas pelos motoristas (${t.recargas} recargas, ${kwh(t.kwh, 3)} kWh)`, brl(t.bruto)],
       ...(t.cupons ? [['Cupons e ajustes', brl(-t.cupons)]] : []),
@@ -116,12 +132,19 @@ function desenhar(doc, d, interno, emissor) {
       [`Simples Nacional (${c.aliquota_pct === null ? 'sem alíquota' : pct(c.aliquota_pct)} sobre o repasse)`, brl(c.simples === null ? null : -c.simples)],
     ], ['Resultado', brl(c.resultado)])
 
+    if (varios) {
+      secao('Por carregador')
+      tabela([{ t: 'Carregador', w: 180 }, { t: 'Recargas', w: 55, dir: true }, { t: 'kWh', w: 65, dir: true }, { t: 'Valor', w: 75, dir: true }, { t: 'Taxa', w: 70, dir: true }, { t: 'Gestor', w: 70, dir: true }, { t: 'Repasse', w: 75, dir: true }, { t: 'Energia', w: 75, dir: true }],
+        carregadores.map((k) => [k.nome, String(k.recargas), kwh(k.kwh, 3), ...[k.bruto, k.taxa, k.gestao, k.repasse, k.restituicao].map(brl)]),
+        ['Total', String(t.recargas), kwh(t.kwh, 3), ...[t.bruto, t.taxa, t.gestao, t.repasse, c.restituicao].map(brl)])
+    }
+
     secao('Detalhe por recarga')
     const rateio = (r) => { const e = n === null ? null : arred(r.kwh * n); const s = c.aliquota_pct === null ? null : arred(r.repasse * c.aliquota_pct / 100); return [e, s, e === null || s === null ? null : arred(r.repasse - e - s)] }
-    tabela([{ t: 'Nº', w: 45 }, { t: 'Início', w: 82 }, { t: 'Cliente', w: 130 }, { t: 'kWh', w: 42, dir: true }, { t: 'Recarga', w: 58, dir: true }, { t: 'Taxa', w: 50, dir: true },
+    tabela([{ t: 'Nº', w: 45 }, { t: 'Início', w: 82 }, { t: 'Cliente', w: 130 }, ...(varios ? [{ t: 'Carregador', w: 70 }] : []), { t: 'kWh', w: 42, dir: true }, { t: 'Recarga', w: 58, dir: true }, { t: 'Taxa', w: 50, dir: true },
       { t: 'Gestor', w: 50, dir: true }, { t: 'Repasse', w: 58, dir: true }, { t: 'Energia', w: 58, dir: true }, { t: 'Simples', w: 50, dir: true }, { t: 'Resultado', w: 58, dir: true }],
-    d.recargas.map((r) => { const [e, s, res] = rateio(r); return [r.sessao_id, dataHora(r.inicio), r.cliente_nome, kwh(r.kwh), ...[r.bruto, r.taxa, r.gestao, r.repasse, e, s, res].map(brl)] }),
-    ['Total', '', '', kwh(t.kwh, 3), ...[t.bruto, t.taxa, t.gestao, t.repasse, c.restituicao, c.simples, c.resultado].map(brl)])
+    d.recargas.map((r) => { const [e, s, res] = rateio(r); return [r.sessao_id, dataHora(r.inicio), r.cliente_nome, ...(varios ? [r.carregador] : []), kwh(r.kwh), ...[r.bruto, r.taxa, r.gestao, r.repasse, e, s, res].map(brl)] }),
+    ['Total', '', '', ...(varios ? [''] : []), kwh(t.kwh, 3), ...[t.bruto, t.taxa, t.gestao, t.repasse, c.restituicao, c.simples, c.resultado].map(brl)])
     doc.moveDown(0.3).font('Helvetica').fontSize(7.5).fillColor(COR.suave)
       .text(`Totais: ${t.origem}. As linhas são arredondadas, por isso a soma delas pode diferir em centavos do total.`, M, doc.y, { width: W })
 

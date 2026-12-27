@@ -94,6 +94,26 @@ describe('Forte Charge', () => {
     await waitFor(() => expect(chamadas.some((x) => x.url.includes('/locais/l2/mes/'))).toBe(true))
     expect(await screen.findByText(/Solte aqui os arquivos de Outro Prédio/)).toBeTruthy()
   })
+  it('um condomínio pode ter vários carregadores', async () => {
+    const carregadores = [{ _id: 'l1', nome: 'Carregador 1', estacao: 'X' }]
+    servidor(mes(), [{ ...LOCAL, carregadores }])
+    render(<ForteCharge />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar local' }))
+    expect(screen.queryByRole('button', { name: /Remover carregador/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar carregador' }))
+    fireEvent.change(screen.getByLabelText('Nome do carregador 2'), { target: { value: 'Garagem B' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar local' }))
+    await waitFor(() => { const c = chamadas.find((x) => x.metodo === 'PUT'); expect(JSON.parse(c.corpo).carregadores).toEqual([carregadores[0], { nome: 'Garagem B', estacao: '' }]) })
+  })
+  it('com dois carregadores, mostra o consumo de cada um', async () => {
+    const base = mes()
+    const carregadores = [{ _id: 'l1', nome: 'Carregador 1', recargas: 26, kwh: 269.244, restituicao: 283.74 }, { _id: 'c2', nome: 'Garagem B', recargas: 2, kwh: 15.443, restituicao: 16.27 }]
+    servidor(mes({ calculo: { ...base.calculo, carregadores }, recargas: [{ ...base.recargas[0], carregador: 'Garagem B' }] }))
+    render(<ForteCharge />)
+    const tabela = await screen.findByRole('table', { name: 'Por carregador' })
+    expect(tabela.textContent).toContain('Garagem B215,443R$ 16,27')
+    expect(screen.getAllByText('Garagem B')).toHaveLength(2)
+  })
   it('sem locais, orienta a cadastrar o primeiro', async () => {
     servidor(null, [])
     render(<ForteCharge />)

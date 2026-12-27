@@ -46,7 +46,7 @@ export default function ImportarRecargas({ local, onGravado }) {
           {!previa.estacoes.length && <p className="text-sm text-amber-800">O relatório não tem recargas de {local.nome}.</p>}
           {previa.estacoes.map((e) => (
             <div key={e.estacao} className="rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
-              <p className="font-semibold text-slate-900">{e.local?.nome ?? e.estacao}</p>
+              <p className="font-semibold text-slate-900">{[e.local?.nome ?? e.estacao, e.carregador].filter(Boolean).join(', ')}</p>
               {!e.local && <p className="text-amber-800">Estação não cadastrada: não será gravada.</p>}
               <p>{e.totais.recargas} recargas, {numero(e.totais.kwh, 3)} kWh, {reais(e.totais.bruto)}. {e.novas} novas, {e.ja_existentes} já gravadas{e.alteradas ? `, ${e.alteradas} com valor atualizado` : ''}.</p>
               {e.sem_termino.length > 0 && <p className="text-amber-800">{e.sem_termino.length} sem término ou contato no CSV.</p>}
@@ -58,6 +58,7 @@ export default function ImportarRecargas({ local, onGravado }) {
               )}
             </div>
           ))}
+          {previa.estacoes_sem_cadastro?.length > 0 && <p className="text-sm text-amber-800">Estação sem cadastro: {previa.estacoes_sem_cadastro.join(', ')}. Se for um carregador de {local.nome}, inclua em Editar local.</p>}
           {previa.estacoes_so_no_csv.length > 0 && <p className="text-sm text-slate-600">Só no CSV, sem PDF: {previa.estacoes_so_no_csv.join(', ')}.</p>}
           {previa.gravado
             ? <p role="status" className="text-sm font-medium text-emerald-700">Recargas de {diaBr(previa.periodo.de)} a {diaBr(previa.periodo.ate)} gravadas.</p>

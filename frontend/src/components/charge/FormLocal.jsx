@@ -5,9 +5,17 @@ import { lerNumero, paraCampo } from './formato'
 
 /** Cadastro do local. Alíquota e comissão valem a partir do mês informado. */
 export default function FormLocal({ local, onSalvar, onCancelar }) {
-  const [f, setF] = useState(() => ({ nome: '', endereco: '', estacao: '', distribuidora: '', uc: '', codigo_cliente: '', ...(local ?? {}), titular_documento: local?.titular_documento ?? '' }))
+  const [f, setF] = useState(() => ({ nome: '', endereco: '', distribuidora: '', uc: '', codigo_cliente: '', ...(local ?? {}), titular_documento: local?.titular_documento ?? '' }))
   const [vig, setVig] = useState(() => (local?.vigencias ?? [{ desde: `${new Date().getFullYear()}-01`, aliquota_pct: 6, gestao_pct: 3 }])
     .map((v) => ({ desde: v.desde, aliquota: paraCampo(v.aliquota_pct), gestao: paraCampo(v.gestao_pct) })))
+  // Cadastro de um carregador só vem com a lista pronta do servidor.
+  const [carr, setCarr] = useState(() => (local?.carregadores ?? [{ _id: undefined, nome: 'Carregador 1', estacao: local?.estacao ?? '' }]))
+  const mudarCarr = (i, k) => (e) => setCarr(carr.map((c, j) => (j === i ? { ...c, [k]: e.target.value } : c)))
+  function maisUm() {
+    let n = carr.length + 1
+    while (carr.some((c) => c.nome.trim().toLowerCase() === `carregador ${n}`)) n++
+    setCarr([...carr, { nome: `Carregador ${n}`, estacao: '' }])
+  }
   const [rec, setRec] = useState(() => ({ favorecido: '', documento: '', pix: '', banco: '', agencia: '', conta: '', ...(local?.recebimento ?? {}) }))
   const campoRec = (k, rotulo, extra) => <Input rotulo={rotulo} aria-label={rotulo} value={rec[k]} onChange={(e) => setRec({ ...rec, [k]: e.target.value })} {...extra} />
   const [erro, setErro] = useState('')
@@ -22,8 +30,8 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
     if (vigencias.some((v) => !v.desde || v.aliquota_pct === null || v.gestao_pct === null)) { setErro('Preencha mês, alíquota e comissão.'); return }
     setSalvando(true)
     try {
-      const { nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento } = f
-      await onSalvar({ nome, endereco, estacao, distribuidora, uc, codigo_cliente, titular_documento, recebimento: rec, vigencias })
+      const { nome, endereco, distribuidora, uc, codigo_cliente, titular_documento } = f
+      await onSalvar({ nome, endereco, distribuidora, uc, codigo_cliente, titular_documento, carregadores: carr.map(({ _id, nome: n, estacao }) => ({ _id, nome: n, estacao })), recebimento: rec, vigencias })
     } catch (err) { setErro(err.message); setSalvando(false) }
   }
 
@@ -31,13 +39,24 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
     <form onSubmit={salvar} className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2">
         <Input rotulo="Nome do condomínio" aria-label="Nome do condomínio" value={f.nome} onChange={mudar('nome')} required />
-        <Input rotulo="Estação" aria-label="Estação" helpText="Igual ao painel do Clube Charger" value={f.estacao} onChange={mudar('estacao')} required />
         <Input rotulo="Unidade consumidora" aria-label="Unidade consumidora" value={f.uc} onChange={mudar('uc')} required />
         <Input rotulo="Concessionária" aria-label="Concessionária" value={f.distribuidora} onChange={mudar('distribuidora')} />
         <Input rotulo="CPF ou CNPJ do titular da conta" aria-label="CPF ou CNPJ do titular da conta" helpText="Para baixar a conta no site da concessionária" value={f.titular_documento} onChange={mudar('titular_documento')} />
         <Input rotulo="Outro código da conta" aria-label="Outro código da conta" helpText="Conta contrato ou número do cliente, se houver" value={f.codigo_cliente} onChange={mudar('codigo_cliente')} />
         <Input rotulo="Endereço" aria-label="Endereço" className="md:col-span-2" value={f.endereco} onChange={mudar('endereco')} />
       </div>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-slate-700">Carregadores</legend>
+        <p className="text-xs text-slate-500">A estação precisa estar igual ao painel do Clube Charger. Se o carregador ainda vai ser instalado, deixe a estação vazia.</p>
+        {carr.map((c, i) => (
+          <div key={c._id ?? `novo-${i}`} className="grid items-end gap-3 md:grid-cols-[1fr_2fr_auto]">
+            <Input rotulo="Nome" aria-label={`Nome do carregador ${i + 1}`} maxLength={60} value={c.nome} onChange={mudarCarr(i, 'nome')} required />
+            <Input rotulo="Estação" aria-label={`Estação do carregador ${i + 1}`} maxLength={160} value={c.estacao} onChange={mudarCarr(i, 'estacao')} required={i === 0} />
+            {carr.length > 1 && <Button type="button" variante="fantasma" aria-label={`Remover carregador ${i + 1}`} onClick={() => setCarr(carr.filter((_, j) => j !== i))}>Remover</Button>}
+          </div>
+        ))}
+        <button type="button" className="text-sm font-medium text-primary-700 hover:underline" onClick={maisUm}>Adicionar carregador</button>
+      </fieldset>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-slate-700">Conta para receber a restituição</legend>
         <p className="text-xs text-slate-500">Chave Pix ou conta bancária do condomínio.</p>

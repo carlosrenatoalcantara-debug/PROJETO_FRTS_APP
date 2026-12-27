@@ -1,7 +1,7 @@
 /**
  * Charge.js — Forte Charge (25/12/2026): prestação de contas dos carregadores.
  *
- * ChargeLocal       condomínio + estação da plataforma + unidade consumidora
+ * ChargeLocal       condomínio + carregadores (estações da plataforma) + unidade consumidora
  * ChargeRecarga     uma recarga (o nº da plataforma impede duplicar)
  * ChargeImportacao  par CSV + PDF recebido: totais oficiais e o que só veio no CSV
  * ChargeFatura      itens CONFERIDOS da conta de luz de um mês
@@ -27,7 +27,13 @@ const localSchema = new Schema({
   empresa_id,
   nome:          { type: String, required: true, trim: true, maxlength: 120 },
   endereco:      { type: String, default: '', trim: true, maxlength: 300 },
-  estacao:       { type: String, required: true, trim: true, maxlength: 160 },   // como aparece no painel
+  // Um ou mais. `estacao` repete o primeiro; cadastro antigo só tem ela (dominio/charge/carregadores.js).
+  carregadores: { type: [new Schema({
+    nome:          { type: String, required: true, trim: true, maxlength: 60 },
+    estacao:       { type: String, default: '', trim: true, maxlength: 160 },   // como aparece no painel; vazia = a instalar
+    estacao_chave: { type: String, required: true },
+  })], default: [] },
+  estacao:       { type: String, required: true, trim: true, maxlength: 160 },
   estacao_chave: { type: String, required: true },
   distribuidora: { type: String, default: '', trim: true, maxlength: 80 },
   uc:            { type: String, required: true, trim: true, maxlength: 40 },
@@ -48,11 +54,14 @@ const localSchema = new Schema({
   ativo: { type: Boolean, default: true },
 }, opcoes('charge_locais'))
 localSchema.index({ empresa_id: 1, estacao_chave: 1 }, { unique: true })
+// Parcial: cadastro antigo, sem a lista, ficaria todo com a mesma chave vazia.
+localSchema.index({ empresa_id: 1, 'carregadores.estacao_chave': 1 }, { unique: true, partialFilterExpression: { 'carregadores.estacao_chave': { $exists: true } } })
 
 const recargaSchema = new Schema({
   empresa_id, local_id,
   plataforma: { type: String, enum: ['clube_charger'], default: 'clube_charger' },
   sessao_id:  { type: String, required: true },
+  carregador_id: { type: Id, default: null },           // null = o primeiro (gravada antes de haver vários)
   mes,                                                  // o do INÍCIO, no horário local
   inicio: { type: Date, required: true },
   fim:    { type: Date, default: null },
@@ -73,6 +82,8 @@ const importacaoSchema = new Schema({
   de: { type: String, required: true }, ate: { type: String, required: true },
   sessoes: { type: [String], default: [] },
   totais: { type: Schema.Types.Mixed, required: true },
+  // Um total oficial por carregador; `sessoes` e `totais` acima somam todos.
+  partes: { type: [new Schema({ carregador_id: Id, sessoes: [String], totais: Schema.Types.Mixed }, { _id: false })], default: [] },
   so_no_csv: { type: [new Schema({ fim: Date, mes: String, cliente_nome: String, kwh: Number, bruto: Number }, { _id: false })], default: [] },
   por: { type: String, default: null },
 }, opcoes('charge_importacoes'))

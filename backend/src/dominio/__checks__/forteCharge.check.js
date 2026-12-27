@@ -9,7 +9,7 @@
  */
 import http from 'node:http'
 import crypto from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import express from 'express'
 import mongoose from 'mongoose'
 import PDFDocument from 'pdfkit'
@@ -296,6 +296,74 @@ try {
   ok(depoisDaNova.fatura.referencia === '2026-12' && !depoisDaNova.mudou_depois_de_fechar && (await ver('2027-01')).fatura.referencia === '2027-01', 'mês fechado não muda de conta; o seguinte já usa a nova')
   ok((await mandar(adm3, [['r.pdf', pdf]])).d.itens[0].texto.includes('CSV') && (await mandar(adm3, [['r.csv', csv]])).d.itens[0].texto.includes('PDF'), 'arquivo sem o par: diz qual falta')
 
+  }
+
+  // ── Vários carregadores ──
+  {
+  secao('vários carregadores no condomínio')
+  const E5 = new mongoose.Types.ObjectId(); const adm5 = tok(await pessoa('cinco', 'administrador', E5))
+  const B = 'ESTACAO NOVA - Estação PRIVADA'
+  const DOIS = [{ id: '900001', ini: '2026-12-05T10:00', min: 60, n: 0, kwh: 10.33, bruto: 18.49, taxa: 1.10, repasse: 16.84, gestao: 0.55 }, { id: '900002', ini: '2026-12-06T10:00', min: 60, n: 1, kwh: 5.11, bruto: 9.15, taxa: 0.55, repasse: 8.33, gestao: 0.27 }]
+  const TB = { kwh: 15.443, bruto: 27.64, taxa: 1.65, repasse: 25.17, gestao: 0.82 }
+  const blocoB = linhasPdf(DOIS, TB).slice(4).map((x) => (x === ESTACAO ? B : x))
+  const pdf2 = await pdfDe([...linhasPdf(), ...blocoB])
+  const linhaB = (r) => linhaCsv(r).replace(ESTACAO, B)
+  const csv2 = csvDe(LINHAS, DOIS.map(linhaB))
+  const UC5 = { ...LOCAL, nome: 'Dois', estacao: ESTACAO }
+  const d5 = (await api(adm5, 'POST', '/locais', UC5)).d
+  ok(d5.carregadores.length === 1 && d5.carregadores[0]._id === d5._id && d5.carregadores[0].nome === 'Carregador 1', 'condomínio começa com um carregador')
+  const enviar = async (...a) => { const f = new FormData(); f.append('local_id', d5._id); for (const [n, b] of a) f.append('arquivos', new Blob([b]), n); return (await api(adm5, 'POST', '/entrada', f)).d.itens }
+  const ver5 = async (x = '2026-12') => (await api(adm5, 'GET', `/locais/${d5._id}/mes/${x}`)).d
+  await enviar(['c.pdf', await pdfDe(COSERN())])
+  const falta = await enviar(['r.pdf', pdf2], ['r.csv', csv2])
+  ok(falta.length === 2 && falta[0].situacao === 'gravado' && falta[1].situacao === 'conferir' && falta[1].texto.includes('ESTACAO NOVA'), 'segunda estação sem cadastro: avisa em vez de ignorar')
+
+  // Como está em produção: cadastro e recargas de antes desta versão.
+  await ChargeLocal.collection.updateOne({ nome: 'Dois' }, { $unset: { carregadores: '' } })
+  await ChargeRecarga.collection.updateMany({ empresa_id: E5 }, { $unset: { carregador_id: '' } })
+  await mongoose.connection.collection('charge_importacoes').updateMany({ empresa_id: E5 }, { $unset: { partes: '' } })
+  const velho = await ver5()
+  ok(velho.calculo.restituicao === 283.74 && velho.calculo.carregadores.length === 1 && velho.calculo.carregadores[0].recargas === 26, 'cadastro antigo: mesmo valor de antes')
+  const editar = async (carregadores) => (await api(adm5, 'PUT', `/locais/${d5._id}`, { ...UC5, estacao: undefined, carregadores }))
+  const primeiro = velho.local.carregadores[0]
+  const aInstalar = await editar([primeiro, { nome: 'Garagem B', estacao: '' }])
+  ok(aInstalar.s === 200 && aInstalar.d.carregadores[1].estacao === '' && (await ver5()).calculo.carregadores.length === 1, 'segundo carregador ainda sem estação: cadastra e não muda o relatório')
+  const [c1, c2] = aInstalar.d.carregadores
+  ok((await editar([c1, { nome: 'Outro', estacao: ESTACAO }])).s === 400 && (await editar([c1, { ...c2, nome: 'carregador 1' }])).s === 400 && (await editar([])).s === 400 && (await editar([{ ...c1, estacao: '' }])).s === 400 && (await editar([c1, { _id: String(new mongoose.Types.ObjectId()), nome: 'Z', estacao: 'z' }])).s === 400, 'estação ou nome repetido, lista vazia, primeiro sem estação e código estranho: recusados')
+  ok((await editar([c1, { ...c2, estacao: B }])).s === 200, 'estação informada depois da instalação')
+  ok((await api(adm5, 'POST', '/locais', { ...UC5, nome: 'Vizinho', estacao: B })).s === 409, 'estação do segundo carregador não entra em outro condomínio')
+  const viz = (await api(adm5, 'POST', '/locais', { ...UC5, nome: 'Vizinho', estacao: 'Vizinha', uc: '55556666' })).d
+  ok((await api(adm5, 'PUT', `/locais/${viz._id}`, { ...UC5, nome: 'Vizinho', uc: '55556666', carregadores: [viz.carregadores[0], { nome: 'x', estacao: '' }] })).s === 200, 'dois condomínios com carregador a instalar ao mesmo tempo')
+
+  const entrou = await enviar(['r.pdf', pdf2], ['r.csv', csv2])
+  ok(entrou.length === 2 && entrou[0].situacao === 'ja_estava' && entrou[1].situacao === 'gravado' && entrou[1].carregador === 'Garagem B', 'arquivo do mês: um já estava, o outro entra no carregador certo')
+  const d = await ver5(); const [a, b] = d.calculo.carregadores
+  ok(d.recargas.length === 28 && d.calculo.totais.kwh === 284.687 && d.calculo.totais.bruto === 509.59 && d.calculo.totais.repasse === 464.05, 'mês soma os dois carregadores pelos totais oficiais')
+  ok(a.recargas === 26 && a.kwh === 269.244 && b.recargas === 2 && b.kwh === 15.443 && b.nome === 'Garagem B', 'cada carregador com o seu consumo')
+  ok(d.calculo.restituicao === arred(284.687 * 1.053843) && arred(a.restituicao + b.restituicao) === d.calculo.restituicao, 'partes somam exatamente a restituição do mês')
+  ok(d.recargas.filter((r) => r.carregador === 'Garagem B').length === 2 && d.recargas.every((r) => r.fim), 'recarga mostra o carregador e o término')
+  ok((await editar([c1])).d.codigo === 'CARREGADOR_COM_RECARGAS' && (await editar([{ ...c2, estacao: B }])).d.codigo === 'CARREGADOR_COM_RECARGAS', 'carregador com recarga não some do cadastro, nem o primeiro')
+  await editar([{ ...c2, estacao: B }, c1])
+  const invertido = (await ver5()).calculo.carregadores
+  ok(invertido.find((x) => x.nome === 'Carregador 1').recargas === 26 && invertido.find((x) => x.nome === 'Garagem B').recargas === 2, 'mudar a ordem não troca as recargas de dono')
+  await editar([c1, { ...c2, estacao: B }])
+  const t2 = (await textoDoPdf((await api(adm5, 'GET', `/locais/${d5._id}/mes/2026-12/previa?tipo=cliente`)).d)).replace(/\s+/g, ' ')
+  ok(['Resumo por carregador', 'Garagem B', 'Total: 26 recargas', 'Total: 2 recargas', '269,244', '15,443', '284,687'].every((x) => t2.includes(x)) && !/509,59|464,05|Repasse|Taxa/.test(t2), 'relatório do condomínio separa por carregador, sem receita')
+  const i2 = await textoDoPdf((await api(adm5, 'GET', `/locais/${d5._id}/mes/2026-12/previa?tipo=interno`)).d)
+  ok(['Por carregador', '27,64', '25,17', '509,59'].every((x) => i2.includes(x)), 'relatório interno: receita e repasse de cada um')
+  if (process.env.CHARGE_PDF_DIR) for (const t of ['cliente', 'interno']) writeFileSync(`${process.env.CHARGE_PDF_DIR}/dois-${t}.pdf`, (await api(adm5, 'GET', `/locais/${d5._id}/mes/2026-12/previa?tipo=${t}`)).d)
+
+  // Janeiro: só o primeiro aparece no PDF; o segundo só no CSV.
+  const JAN = [{ id: '910001', ini: '2027-01-05T10:00', min: 60, n: 0, kwh: 10, bruto: 18, taxa: 1, repasse: 16.46, gestao: 0.54 }]
+  const pdfJan = await pdfDe(linhasPdf(JAN, { kwh: 10, bruto: 18, taxa: 1, repasse: 16.46, gestao: 0.54 }, '01/01/2027', '31/01/2027'))
+  const jan = await enviar(['r.pdf', pdfJan], ['r.csv', csvDe(JAN, [linhaB({ ...JAN[0], n: 1, ini: '2027-01-07T10:00' })])])
+  const mj = await ver5('2027-01')
+  ok(jan.some((x) => x.carregador === 'Garagem B' && x.situacao === 'conferir') && mj.so_no_csv.length === 1 && mj.pendencias.some((p) => p.codigo === 'CARREGADOR_SEM_RECARGA' && p.texto.includes('Garagem B')), 'carregador que sumiu do PDF: avisa e mostra a recarga do CSV')
+  await fecharMes(E5, d5._id, '2026-12', { justificativa: 'recorte de teste' }, 'adm5', depois)
+  const f5 = await ChargeFechamento.findOne({ empresa_id: E5 }).lean()
+  ok(f5.registro.calculo.carregadores.length === 2 && f5.registro.local.carregadores.length === 2, 'fechamento guarda os dois')
+  // Tela antiga ainda aberta manda só a estação: não apaga o segundo.
+  ok((await api(adm5, 'PUT', `/locais/${d5._id}`, UC5)).d.carregadores.length === 2, 'pedido sem a lista não apaga carregadores')
   }
 
   // ── Acesso do síndico ──
