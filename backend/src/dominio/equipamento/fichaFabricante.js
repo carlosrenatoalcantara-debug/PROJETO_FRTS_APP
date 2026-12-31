@@ -24,6 +24,7 @@ export const ORIGEM_DOCUMENTO = Object.freeze({
   FICHA_GUARDADA: 'ficha_guardada',        // ficha_fabricante (texto) já gravada no equipamento                  // achado pelo AE na web (Gemini/Google, Claude)
 })
 
+import { versaoLVDiferente } from './identidade.js'
 const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 /**
@@ -46,6 +47,12 @@ export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador =
   const _chaveV = (m) => _chave(String(m ?? '').replace(/s[ée]ries?/gi, ''))
   const alvo = _chaveV(modeloAlvo)
   if (!alvo || !lista.length) return null
+  // "SUN-35K-G" ⊂ "SUN-35K-G-LV", mas LV (rede 127/220) é outro produto.
+  return escolherNaRede(lista.filter((v) => !versaoLVDiferente(v?.modelo, modeloAlvo)), alvo, _chaveV, potenciaWp)
+}
+
+function escolherNaRede(lista, alvo, _chaveV, potenciaWp) {
+  if (!lista.length) return null
   const exata = lista.filter((v) => _chaveV(v?.modelo) === alvo)
   if (exata.length === 1) return exata[0]
   const contidas = lista.filter((v) => {

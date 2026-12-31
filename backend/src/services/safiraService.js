@@ -18,7 +18,7 @@ import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteC
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
-import { chaveModelo } from '../dominio/equipamento/identidade.js'
+import { chaveModelo, versaoLVDiferente } from '../dominio/equipamento/identidade.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { lerCota } from './cotaBuscaGemini.js'
@@ -101,9 +101,14 @@ async function inversoresDosProjetos({ deps = {} } = {}) {
   const ultimas = await SafiraProposta.aggregate([
     { $match: { 'fonte.chave_projeto': { $in: faltando.map((f) => f.chave) } } },
     { $sort: { criada_em: -1 } },
-    { $group: { _id: '$fonte.chave_projeto', status: { $first: '$status' }, criada_em: { $first: '$criada_em' }, mensagem: { $first: '$mensagem' } } },
+    { $group: { _id: '$fonte.chave_projeto', status: { $first: '$status' }, criada_em: { $first: '$criada_em' }, mensagem: { $first: '$mensagem' },
+      opcoes: { $first: '$fonte.opcoes.modelo' }, modelo: { $first: '$modelo' } } },
   ])
-  return escolherModulosNovos(faltando, new Map(ultimas.map((u) => [u._id, u])), { geminiDisponivel: !!getGoogleKey() })
+  // "Escolher modelo" só com opções de outra versão (LV × sem LV, gravada antes
+  // de 2026-12-31): não era a ficha deste modelo — pesquisa de novo.
+  const valem = ultimas.filter((u) => !(u.status === STATUS_PROPOSTA.ESCOLHER_MODELO && u.opcoes?.length
+    && u.opcoes.every((m) => versaoLVDiferente(m, u.modelo))))
+  return escolherModulosNovos(faltando, new Map(valem.map((u) => [u._id, u])), { geminiDisponivel: !!getGoogleKey() })
 }
 
 /** Nome do projeto sem código de modelo ("SOLIS 50K", "Inversor 8kW"): nenhuma busca acha a ficha. */

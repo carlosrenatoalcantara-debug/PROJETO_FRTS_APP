@@ -64,6 +64,20 @@ try {
   ok(solis?.status === 'escolher_modelo' && /sem o código do modelo/.test(solis.mensagem) && !buscas.includes('50K'), 'SOLIS 50K: pede o código, sem gastar busca')
   const r2 = await iniciarRodada({ gatilho: 'manual', deps })
   ok(!r2.alvos.some((a) => /GW15K|50K/.test(a.rotulo)), 'proposta aguardando: não pesquisa de novo')
+  // Proposta antiga com só opções LV para modelo sem LV: pesquisa de novo (2026-12-31).
+  for (let i = 0; i < 50 && (await SafiraExecucao.findOne({ status: 'rodando' }).lean()); i++) await new Promise((x) => setTimeout(x, 100))
+  orfaos.push({ id: '4', marca: 'DEYE', modelo: 'SUN-35K-G02', potencia_w: 35000, projetos: 2, sugestao: null },
+    { id: '5', marca: 'DEYE', modelo: 'SUN-12K-SG04', potencia_w: 12000, projetos: 1, sugestao: null })
+  await SafiraProposta.create([
+    { tipo: 'inversor', fabricante: 'DEYE', modelo: 'SUN-35K-G02', novo: true, status: 'escolher_modelo', campos: [],
+      fonte: { chave_projeto: 'inv:SUN35KG02', opcoes: [{ modelo: 'SUN-33K-G-LV' }, { modelo: 'SUN-35K-G-LV' }] } },
+    { tipo: 'inversor', fabricante: 'DEYE', modelo: 'SUN-12K-SG04', novo: true, status: 'escolher_modelo', campos: [],
+      fonte: { chave_projeto: 'inv:SUN12KSG04', opcoes: [{ modelo: 'SUN-12K-SG04LP3' }, { modelo: 'SUN-10K-SG04LP3' }] } },
+  ])
+  const r3 = await iniciarRodada({ gatilho: 'manual', deps })
+  const rot3 = r3.alvos.map((a) => a.rotulo)
+  ok(rot3.includes('DEYE SUN-35K-G02'), 'opções só LV para modelo sem LV: pesquisa de novo')
+  ok(!rot3.includes('DEYE SUN-12K-SG04'), 'opções da mesma versão: continua esperando a escolha')
 } finally {
   await mongoose.disconnect(); await mongo.stop()
 }

@@ -15,6 +15,7 @@ import { localizarFichaNaWeb, pdfsDaPagina } from './buscaWebFicha.js'
 import { createHash } from 'node:crypto'
 import { ESTADOS_TEMPORARIOS, mensagemDoEstado } from '../dominio/leitura/estadoLeitura.js'
 import { montarFichaTexto, dataDoDocumento, FORMATO_FICHA } from '../dominio/equipamento/fichaTexto.js'
+import { versaoLVDiferente } from '../dominio/equipamento/identidade.js'
 
 const LIMITE_BYTES = 25 * 1024 * 1024
 const MAX_REDIRECIONAMENTOS = 3
@@ -186,9 +187,14 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
     if (escolhida) {
       if (!adotada) adotada = { documento: d, variantes, escolhida }
       else outras.push({ fonte: fonteDe(d), especificacoes: escolhida.especificacoes })
-    } else if (!reserva && ((familia.length >= 4 && variantes.some((v) => _chave(v.modelo).startsWith(familia)))
-      || (semPot.length >= 5 && variantes.some((v) => semPotencia(v.modelo) === semPot)))) {
-      reserva = { documento: d, variantes, escolhida: null }
+    } else if (!reserva) {
+      // Família = mesmo começo do nome, mas "LV" (rede 127/220) × sem "LV" é outro produto:
+      // a ficha do SUN-35K-G-LV não serve ao SUN-35K-G02 (2026-12-31).
+      const daRede = variantes.filter((v) => !versaoLVDiferente(v.modelo, alvo.modelo))
+      if ((familia.length >= 4 && daRede.some((v) => _chave(v.modelo).startsWith(familia)))
+        || (semPot.length >= 5 && daRede.some((v) => semPotencia(v.modelo) === semPot))) {
+        reserva = { documento: d, variantes: daRede, escolhida: null }
+      }
     }
   }
   const r = adotada ?? reserva
