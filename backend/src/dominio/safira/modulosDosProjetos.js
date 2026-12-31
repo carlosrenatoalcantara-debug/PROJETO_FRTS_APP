@@ -8,7 +8,7 @@
  * cadastro pode nascer sozinho ou espera o operador.
  */
 import { chaveFabricante, chaveModelo, fabricanteAusente } from '../equipamento/identidade.js'
-import { REPESQUISA_DIAS, ESPERA_ERRO_HORAS, valoresSuspeitos, duvidasDosPares } from './safira.js'
+import { esperaDaUltima, valoresSuspeitos, duvidasDosPares } from './safira.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 
 const POT_MIN = 100
@@ -100,14 +100,13 @@ export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
 }
 
 /** Quem pesquisar agora. Aprovado, rejeitado ou na fila não volta; sem ficha espera 30 dias; erro, 6 h. */
-export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora = new Date() } = {}) {
+export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora = new Date(), geminiDisponivel = false } = {}) {
   const FECHADOS = new Set([STATUS_PROPOSTA.APROVADA, STATUS_PROPOSTA.REJEITADA, STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO])
   return faltando.filter((m) => {
     const u = ultimas.get(m.chave)
     if (!u) return true
     if (FECHADOS.has(u.status)) return false
-    const espera = u.status === STATUS_PROPOSTA.ERRO ? ESPERA_ERRO_HORAS * 3600000 : REPESQUISA_DIAS * 86400000
-    return agora.getTime() - new Date(u.criada_em).getTime() >= espera
+    return agora.getTime() - new Date(u.criada_em).getTime() >= esperaDaUltima(u, { geminiDisponivel })
   })
 }
 
