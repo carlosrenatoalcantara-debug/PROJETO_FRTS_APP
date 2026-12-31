@@ -47,6 +47,27 @@ function soInsercao(curta, longa) {
   return curta.slice(i) === longa.slice(i + (longa.length - curta.length))
 }
 
+/**
+ * O que um modelo tem a mais é SUFIXO DE VERSÃO, não erro de digitação
+ * (2026-12-31): letras no fim ("S6-GR1P3K" × "S6-GR1P3K-S", "X3-ULT-15K" ×
+ * "15KP") ou um trecho só de letras separado no nome ("SUN-20K-G02" ×
+ * "SUN-20K-G02-LV" = trifásico 127/220; "PRIMO 5.0-1" × "PRIMO 5.0-1 SC").
+ * Fabricante usa essas letras para outro produto (MPPTs, tensão de rede);
+ * digitação errada costuma ser no meio ("SUN2000G" × "SUN2000G3").
+ */
+const trechos = (m) => String(m ?? '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+export function sufixoDeVersao(modeloCurto, modeloLongo) {
+  const curta = chaveModelo(modeloCurto); const longa = chaveModelo(modeloLongo)
+  if (longa.length <= curta.length || !longa.startsWith(curta)) {
+    // trecho de letras a mais no meio do nome, separado por traço/espaço
+    const tc = trechos(modeloCurto); const tl = trechos(modeloLongo)
+    if (tl.length !== tc.length + 1) return false
+    const extra = tl.find((t, i) => t !== tc[i] && tl.filter((x) => x === t).length > tc.filter((x) => x === t).length)
+    return !!extra && /^[A-Z]{1,3}$/.test(extra) && tl.filter((t) => t !== extra).join() === tc.filter((t) => t !== extra).join()
+  }
+  return /^[A-Z]{1,3}$/.test(longa.slice(curta.length))
+}
+
 /** Números do menor são subsequência dos números do maior (2000,220 ⊂ 2000,3,220). */
 function numerosCompativeis(curta, longa) {
   const a = numeros(curta); const b = numeros(longa)
@@ -87,8 +108,9 @@ export function relacaoEntre(a, b) {
   if (ka.length < 4 || kb.length < 4) return null
   if (ka === kb) return 'duplicado'
   const [curta, longa] = ka.length < kb.length ? [ka, kb] : [kb, ka]
+  const [mCurto, mLongo] = ka.length < kb.length ? [a.modelo, b.modelo] : [b.modelo, a.modelo]
   if (curta.length >= 8 && soInsercao(curta, longa) && numerosCompativeis(curta, longa)
-    && !variantesDaFicha(a, b) && !especificacaoDiverge(a, b)) return 'provavel_digitacao'
+    && !sufixoDeVersao(mCurto, mLongo) && !variantesDaFicha(a, b) && !especificacaoDiverge(a, b)) return 'provavel_digitacao'
   return null
 }
 
