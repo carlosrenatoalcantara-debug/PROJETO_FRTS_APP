@@ -71,7 +71,11 @@ describe('SecaoContrato', () => {
     api.previaContrato.mockResolvedValue({ pendencias: [] })
     api.gerarContrato.mockResolvedValue({ documento: { numero: 1 } })
     tela()
-    fireEvent.change(await screen.findByLabelText('Serviços contratados'), { target: { value: 'instalação completa' } })
+    // Espera os padrões do template entrarem: o efeito que os aplica roda depois
+    // do 1º render e apagaria o que fosse digitado antes (falhava no CI lento).
+    await waitFor(() => expect(screen.getByLabelText('Prazo de execução').value).toBe('30 dias'))
+    fireEvent.change(screen.getByLabelText('Serviços contratados'), { target: { value: 'instalação completa' } })
+    await waitFor(() => expect(screen.getByLabelText('Serviços contratados').value).toBe('instalação completa'))
     await waitFor(() => expect(screen.getByText('Todos os dados preenchidos.')).toBeTruthy())
     fireEvent.click(screen.getByText('Gerar contrato'))
     expect(await screen.findByText('Contrato nº 1 gerado.')).toBeTruthy()
