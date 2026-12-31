@@ -29,6 +29,18 @@ export const REPESQUISA_DIAS = 30
 export const ESPERA_ERRO_HORAS = 6
 
 /**
+ * O Gemini respondeu nesta busca? Antes de 2027-01-01 a mensagem listava o
+ * Gemini mesmo quando ele falhava (cota/faturamento): essas contam como "não".
+ */
+export const INICIO_MARCA_SEM_RESPOSTA = Date.parse('2027-01-01T00:00:00Z')
+export function geminiProcurou(u) {
+  const msg = String(u?.mensagem ?? '')
+  if (!/gemini(?! \(sem resposta\))/i.test(msg)) return false
+  const quando = Date.parse(u?.criada_em ?? '')
+  return !(Number.isFinite(quando) && quando < INICIO_MARCA_SEM_RESPOSTA)
+}
+
+/**
  * Quanto esperar para pesquisar de novo depois da última proposta (ms).
  * Erro (busca fora do ar) volta em 6 h. "Sem ficha" de uma busca que NÃO passou
  * pelo Gemini (cota grátis esgotada ou sem chave na época, só a busca comum)
@@ -37,7 +49,7 @@ export const ESPERA_ERRO_HORAS = 6
  */
 export function esperaDaUltima(u, { geminiDisponivel = false } = {}) {
   if (u?.status === STATUS_PROPOSTA.ERRO) return ESPERA_ERRO_HORAS * 3600000
-  if (u?.status === STATUS_PROPOSTA.SEM_FICHA && geminiDisponivel && !/gemini/i.test(String(u.mensagem ?? ''))) return ESPERA_ERRO_HORAS * 3600000
+  if (u?.status === STATUS_PROPOSTA.SEM_FICHA && geminiDisponivel && !geminiProcurou(u)) return ESPERA_ERRO_HORAS * 3600000
   return REPESQUISA_DIAS * 86400000
 }
 

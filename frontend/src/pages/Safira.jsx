@@ -180,6 +180,9 @@ function Proposta({ p: original, aoDecidir }) {
           </ul>
         )}
         <ConfrontoMppt c={p.confronto_mppt} />
+        {p.novo && ['escolher_modelo', 'sem_ficha', 'erro'].includes(p.status) && (
+          <OutroModelo p={p} aoDecidir={aoDecidir} />
+        )}
         {opcoes.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <select aria-label="Modelo na ficha" value={escolha} onChange={(e) => setEscolha(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
@@ -380,6 +383,62 @@ const TEXTO_ORFAOS = {
 }
 const potenciaSugerida = (s) => (s.potencia_wp ? `${s.potencia_wp} W` : s.potencia_kw ? `${s.potencia_kw} kW` : '?')
 
+/**
+ * Equipamento de projeto sem ficha certa (2026-12-31, "SOLIS 50K"): religar os
+ * projetos a um cadastro do catálogo (mesma marca e potência) ou digitar o
+ * modelo certo para a Safira pesquisar na hora.
+ */
+export function OutroModelo({ p, aoDecidir }) {
+  const [catalogo, setCatalogo] = useState(p.fonte?.catalogo ?? null)
+  const [para, setPara] = useState('')
+  const [digitado, setDigitado] = useState('')
+  const [ocupado, setOcupado] = useState(null)
+  const [aviso, setAviso] = useState(null)
+  useEffect(() => {
+    if (catalogo !== null || p.tipo !== 'inversor') return
+    let vivo = true
+    chamar(`/api/safira/propostas/${p._id}/catalogo`).then((r) => vivo && setCatalogo(r.opcoes ?? [])).catch(() => vivo && setCatalogo([]))
+    return () => { vivo = false }
+  }, [catalogo, p._id, p.tipo])
+  async function religarA() {
+    const e = catalogo.find((c) => c._id === para)
+    if (!e || !(await confirmarNaPagina(`Os projetos que usam "${p.fabricante ?? ''} ${p.modelo}" passam a usar ${e.fabricante} ${e.modelo} (${e.potencia_kw} kW). Só a referência muda.`, { titulo: 'Religar projetos', botao: 'Religar' }))) return
+    setOcupado('religar'); setAviso(null)
+    try {
+      const r = await chamar(`/api/safira/propostas/${p._id}/religar`, { method: 'POST', body: JSON.stringify({ para }) })
+      setAviso(`Religado a ${r.para.modelo} em ${r.trocados} projeto(s).`)
+      aoDecidir()
+    } catch (err) { setAviso(err.message) } finally { setOcupado(null) }
+  }
+  async function pesquisar() {
+    setOcupado('pesquisar'); setAviso('Pesquisando a ficha… pode levar até 1 minuto.')
+    try {
+      const r = await chamar(`/api/safira/propostas/${p._id}/pesquisar-modelo`, { method: 'POST', body: JSON.stringify({ modelo: digitado }) })
+      setAviso(r.status === 'pendente' ? 'Ficha achada: confira os dados e aprove.' : r.mensagem ?? 'Pesquisa feita.')
+      aoDecidir()
+    } catch (err) { setAviso(err.message) } finally { setOcupado(null) }
+  }
+  return (
+    <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-2 text-sm" aria-label="Outro modelo">
+      {catalogo?.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Cadastro do catálogo" value={para} onChange={(e) => setPara(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
+            <option value="">Já está no catálogo? Escolha</option>
+            {catalogo.map((c) => <option key={c._id} value={c._id}>{c.fabricante} {c.modelo} ({c.potencia_kw} kW){c.utilizavel ? '' : ' · incompleto'}</option>)}
+          </select>
+          <Button tamanho="sm" variante="secundario" carregando={ocupado === 'religar'} disabled={!para || !!ocupado} onClick={religarA}>Religar projetos a este</Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <input aria-label="Modelo correto" placeholder="Modelo correto (etiqueta ou nota)" value={digitado}
+          onChange={(e) => setDigitado(e.target.value)} className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1" />
+        <Button tamanho="sm" icone={RefreshCw} carregando={ocupado === 'pesquisar'} disabled={digitado.trim().length < 4 || !!ocupado} onClick={pesquisar}>Pesquisar este modelo</Button>
+      </div>
+      {aviso && <p className="text-xs text-slate-700" role="status">{aviso}</p>}
+    </div>
+  )
+}
+
 /** Placa ou inversor de projeto cujo cadastro sumiu: religar ao cadastro do catálogo, com a sua confirmação. */
 export function PlacasOrfas({ tipo = 'modulo' }) {
   const t = TEXTO_ORFAOS[tipo] ?? TEXTO_ORFAOS.modulo
@@ -396,6 +455,12 @@ export function PlacasOrfas({ tipo = 'modulo' }) {
       const para = o.sugestao._id
       const sim = await chamar('/api/safira/religar', { method: 'POST', body: JSON.stringify({ de: o.id, para }) })
       const n = sim.referencias?.ProjetoFV ?? 0
+      if (!Object.values(sim.referencias ?? {}).some((x) => x > 0)) {
+        // Já religado (outro toque ou outra aba): só atualiza a lista.
+        setAviso(`${o.modelo}: nenhum projeto aponta mais para o cadastro antigo (já religado).`)
+        setLista((l) => l.filter((x) => x.id !== o.id))
+        return
+      }
       const texto = [`No projeto: ${o.marca ?? ''} ${o.modelo ?? ''}`.trim(), `Passa a usar: ${sim.para.fabricante} ${sim.para.modelo}`,
         `${n} projeto(s) trocam só a referência; quantidade e o resto do projeto não mudam.`].join('\n\n')
       if (!(await confirmarNaPagina(texto, { titulo: t.dialogo, botao: 'Religar' }))) return

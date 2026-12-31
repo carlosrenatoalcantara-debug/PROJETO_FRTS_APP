@@ -18,7 +18,7 @@ import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteC
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
-import { chaveModelo, versaoLVDiferente } from '../dominio/equipamento/identidade.js'
+import { chaveModelo, chaveFabricante, versaoLVDiferente } from '../dominio/equipamento/identidade.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { lerCota } from './cotaBuscaGemini.js'
@@ -92,10 +92,12 @@ async function inversoresDosProjetos({ deps = {} } = {}) {
   for (const o of orfaos) {
     if (o.sugestao || o.candidatos || !o.modelo) continue
     const chave = `inv:${chaveModelo(o.modelo)}`
-    if (chave.length < 6 || vistos.has(chave)) continue
+    if (chave.length < 6) continue
+    // Mesmo modelo em cadastros sumidos diferentes: um alvo, todos os ids (aprovar religa todos).
+    if (vistos.has(chave)) { const f = faltando.find((x) => x.chave === chave); f.orfaos.push(o.id); f.usos += o.projetos ?? 1; continue }
     vistos.add(chave)
     const kw = Number(o.potencia_w) > 0 ? Number(o.potencia_w) / 1000 : null
-    faltando.push({ chave, fabricante: o.marca ?? null, modelo: o.modelo, potencia_kw: kw, usos: o.projetos ?? 1 })
+    faltando.push({ chave, fabricante: o.marca ?? null, modelo: o.modelo, potencia_kw: kw, usos: o.projetos ?? 1, orfaos: [o.id].filter(Boolean) })
   }
   if (!faltando.length) return []
   const ultimas = await SafiraProposta.aggregate([
@@ -118,14 +120,33 @@ const SO_POTENCIA = /^(inversor|micro)?\d+(?:[.,]\d+)?K?W?(TL)?$/i
  * Pesquisa um inversor de projeto fora do catálogo. Sempre vira PROPOSTA (o
  * operador aprova o cadastro): inversor não nasce sozinho, por segurança.
  */
+/**
+ * Inversores do catálogo que podem ser o do projeto: mesma marca e potência
+ * (±5%). Servem para "Religar" quando o projeto não traz o código do modelo.
+ */
+export async function candidatosDoCatalogo({ fabricante, potencia_kw: kw }) {
+  const k = Number(kw)
+  if (!fabricante || !(Number.isFinite(k) && k > 0)) return []
+  const marca = chaveFabricante(fabricante)
+  const lista = await Equipamento.find({ tipo: 'inversor', ativo: { $ne: false } })
+    .select('fabricante modelo especificacoes.potencia_kw utilizavel_em_projeto').lean()
+  return lista.filter((e) => chaveFabricante(e.fabricante) === marca && Math.abs(Number(e.especificacoes?.potencia_kw) - k) <= k * 0.05)
+    .slice(0, 12)
+    .map((e) => ({ _id: String(e._id), fabricante: e.fabricante, modelo: e.modelo, potencia_kw: e.especificacoes.potencia_kw, utilizavel: !!e.utilizavel_em_projeto }))
+}
+
 async function pesquisarNovoInversor(inv, { buscar, extrair, deps = {} }) {
   const equipamento = { tipo: 'inversor', fabricante: inv.fabricante, modelo: inv.modelo, especificacoes: inv.potencia_kw ? { potencia_kw: inv.potencia_kw } : {} }
-  const vinculo = { chave_projeto: inv.chave, usos: inv.usos }
+  const vinculo = { chave_projeto: inv.chave, usos: inv.usos, orfaos: inv.orfaos ?? [], potencia_kw: inv.potencia_kw ?? null, ...(inv.modelo_projeto ? { modelo_projeto: inv.modelo_projeto } : {}) }
   const semMarca = String(inv.modelo).replace(new RegExp(`^${String(inv.fabricante ?? '').replace(/[^A-Za-z0-9]/g, '.?')}\\s*`, 'i'), '')
   if (SO_POTENCIA.test(chaveModelo(semMarca))) {
+    // Sem código não há busca possível: oferece os do catálogo da mesma marca e
+    // potência (religar) e deixa digitar o modelo certo para pesquisar.
+    const catalogo = await candidatosDoCatalogo(inv).catch(() => [])
     return { ...propostaDeFalha(equipamento, {}, STATUS_PROPOSTA.ESCOLHER_MODELO,
       `O projeto chama o inversor de "${[inv.fabricante, inv.modelo].filter(Boolean).join(' ')}", sem o código do modelo. `
-      + 'Corrija no projeto (o código da etiqueta ou da nota) ou envie o PDF da ficha em "Cadastrar por ficha".'), novo: true, fonte: vinculo }
+      + (catalogo.length ? 'Escolha abaixo o do catálogo (mesma marca e potência) ou digite' : 'Digite abaixo')
+      + ' o código da etiqueta ou da nota para a Safira pesquisar.'), novo: true, fonte: { ...vinculo, catalogo } }
   }
   let r
   try {
@@ -634,7 +655,16 @@ async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
   proposta.decidida_por = por
   proposta.aplicados = Object.keys(fonte)
   await proposta.save()
-  return { aplicados: proposta.aplicados, equipamento_id: String(novo._id), criado: true }
+  // Inversor de projeto cujo cadastro sumiu: o novo cadastro passa a responder pelos projetos.
+  let religados = 0
+  const { orfaos } = await vinculoDaProposta(proposta).catch(() => ({ orfaos: [] }))
+  if (orfaos.length) {
+    const { religar } = await import('./safiraUnificar.js')
+    for (const de of orfaos) {
+      try { religados += (await religar({ deId: de, paraId: novo._id, simular: false, por })).trocados } catch (e) { console.warn('Safira: não religou', de, e?.message) }
+    }
+  }
+  return { aplicados: proposta.aplicados, equipamento_id: String(novo._id), criado: true, religados }
 }
 
 export async function aprovarProposta(id, campos, por = null, { valores = null, identidade = null } = {}) {
@@ -749,6 +779,93 @@ export async function escolherModelo(id, modelo, { deps = {} } = {}) {
   }
   await proposta.save()
   return { status: proposta.status }
+}
+
+/**
+ * Projetos (cadastros sumidos) por trás de uma proposta de inversor de projeto.
+ * Proposta gravada antes de 2026-12-31 não guardava os ids nem a potência:
+ * recalcula pela chave.
+ */
+async function vinculoDaProposta(proposta) {
+  const f = proposta.fonte ?? {}
+  if (f.orfaos?.length || !String(f.chave_projeto ?? '').startsWith('inv:')) return { orfaos: f.orfaos ?? [], potencia_kw: f.potencia_kw ?? null }
+  const { listarOrfaos } = await import('./safiraUnificar.js')
+  const daChave = (await listarOrfaos({ tipo: 'inversor' })).filter((o) => o.modelo && `inv:${chaveModelo(o.modelo)}` === f.chave_projeto)
+  const w = daChave.map((o) => Number(o.potencia_w)).find((x) => Number.isFinite(x) && x > 0)
+  return { orfaos: daChave.map((o) => o.id), potencia_kw: f.potencia_kw ?? (w ? w / 1000 : null) }
+}
+
+/** Opções do catálogo (mesma marca e potência) para religar os projetos desta proposta. */
+export async function catalogoDaProposta(id) {
+  const proposta = await SafiraProposta.findById(id).lean()
+  if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
+  if (proposta.tipo !== 'inversor' || !proposta.novo) return []
+  const { potencia_kw } = await vinculoDaProposta(proposta)
+  return candidatosDoCatalogo({ fabricante: proposta.fabricante, potencia_kw })
+}
+
+const ABERTAS_NOVO = new Set([STATUS_PROPOSTA.ESCOLHER_MODELO, STATUS_PROPOSTA.SEM_FICHA, STATUS_PROPOSTA.ERRO])
+
+/**
+ * O operador digita o modelo certo de um equipamento de projeto (2026-12-31:
+ * "SOLIS 50K" sem código). Pesquisa esse modelo na hora e troca a proposta pelo
+ * resultado, mantendo o vínculo com os projetos (aprovar religa).
+ */
+export async function pesquisarModeloDigitado(id, modelo, deps = {}) {
+  const proposta = await SafiraProposta.findById(id)
+  if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
+  if (!proposta.novo || !ABERTAS_NOVO.has(proposta.status)) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não aceita outro modelo.')
+  const digitado = String(modelo ?? '').trim().slice(0, 120)
+  if (chaveModelo(digitado).length < 4) throw new ErroSafira('SEM_MODELO', 'Digite o código do modelo (como na etiqueta ou na nota).')
+  const fonte = { ...(proposta.fonte ?? {}), ...(await vinculoDaProposta(proposta)) }
+  const buscar = deps.buscarFicha ?? buscarFicha
+  const extrair = deps.extrair ?? extrairPadrao
+  let nova
+  if (proposta.tipo === 'inversor') {
+    const kw = Number(fonte.potencia_kw ?? proposta.especificacoes_ficha?.potencia_kw)
+    nova = await pesquisarNovoInversor({
+      chave: fonte.chave_projeto ?? null, fabricante: proposta.fabricante, modelo: digitado, usos: fonte.usos ?? null,
+      orfaos: fonte.orfaos ?? [], potencia_kw: Number.isFinite(kw) && kw > 0 ? kw : null, modelo_projeto: fonte.modelo_projeto ?? proposta.modelo,
+    }, { buscar, extrair, deps })
+    delete nova._semBusca
+  } else {
+    const r = await pesquisarNovo({ chave: fonte.chave_projeto ?? null, fabricante: proposta.fabricante, modelo: digitado, potencia_wp: potenciaDoItem({}, digitado) ?? potenciaDoItem({}, proposta.modelo), usos: fonte.usos ?? null }, { buscar, extrair })
+    nova = { ...r.proposta, fonte: { ...r.proposta.fonte, modelo_projeto: fonte.modelo_projeto ?? proposta.modelo } }
+  }
+  const antes = fonte.modelo_projeto ?? proposta.modelo
+  if (chaveModelo(antes) !== chaveModelo(digitado)) {
+    nova.alertas = [...(nova.alertas ?? []), `o projeto chama de "${antes}"; você digitou "${digitado}". Aprovar cadastra "${digitado}"${fonte.orfaos?.length ? ' e religa os projetos a ele' : ''}`]
+  }
+  for (const k of ['modelo', 'status', 'campos', 'confere', 'especificacoes_ficha', 'ficha', 'fonte', 'variantes', 'lacunas', 'mensagem', 'alertas', 'confronto_mppt']) {
+    if (nova[k] !== undefined) proposta[k] = nova[k]
+  }
+  proposta.criada_em = new Date()
+  proposta.markModified('fonte')
+  await proposta.save()
+  return { status: proposta.status, mensagem: proposta.mensagem }
+}
+
+/** Religa os projetos desta proposta a um cadastro do catálogo e fecha a proposta. */
+export async function religarProposta(id, paraId, por = null) {
+  const proposta = await SafiraProposta.findById(id)
+  if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
+  if (!proposta.novo || !ABERTAS_NOVO.has(proposta.status)) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não está aberta.')
+  const { orfaos } = await vinculoDaProposta(proposta)
+  if (!orfaos.length) throw new ErroSafira('SEM_PROJETOS', 'Esta proposta não sabe quais projetos religar. Use "Inversores sem cadastro nos projetos".')
+  const para = await Equipamento.findById(paraId).select('tipo fabricante modelo').lean()
+  if (!para || para.tipo !== proposta.tipo) throw new ErroSafira('NAO_ENCONTRADA', 'O cadastro escolhido não existe.')
+  const { religar } = await import('./safiraUnificar.js')
+  let trocados = 0
+  for (const de of orfaos) {
+    try { trocados += (await religar({ deId: de, paraId, simular: false, por })).trocados } catch (e) { if (e?.codigo !== 'NAO_E_ORFAO') throw e }
+  }
+  proposta.status = STATUS_PROPOSTA.APROVADA
+  proposta.equipamento_id = para._id
+  proposta.decidida_em = new Date()
+  proposta.decidida_por = por
+  proposta.mensagem = `Projetos religados a ${para.fabricante} ${para.modelo} (${trocados} projeto(s)).`
+  await proposta.save()
+  return { trocados, para: { _id: String(para._id), fabricante: para.fabricante, modelo: para.modelo } }
 }
 
 export async function rejeitarProposta(id, por = null) {
