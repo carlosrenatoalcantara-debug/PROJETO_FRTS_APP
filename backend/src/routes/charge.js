@@ -7,6 +7,7 @@ import multer from 'multer'
 import * as S from '../services/chargeService.js'
 import { receberArquivos } from '../services/chargeEntrada.js'
 import * as D from '../services/chargePasta.js'
+import * as E from '../services/chargeEnvio.js'
 import * as P from '../services/chargePortalService.js'
 import { protegerBloco } from '../middleware/rbacMiddleware.js'
 import { renderizarRelatorioCharge } from '../services/chargePdf.js'
@@ -87,6 +88,9 @@ router.get('/acessos', ADMINISTRA, tratar(async (_q, res, emp) => res.json({ ite
 router.post('/acessos', ADMINISTRA, tratar(async (req, res, emp, usuario) => res.status(201).set('Cache-Control', 'no-store').json(await P.criarAcesso(emp, req.body, usuario))))
 router.put('/acessos/:id', ADMINISTRA, tratar(async (req, res, emp) => res.json(await P.atualizarAcesso(emp, req.params.id, req.body))))
 router.post('/acessos/:id/link', ADMINISTRA, tratar(async (req, res, emp) => res.set('Cache-Control', 'no-store').json(await P.gerarLink(emp, req.params.id))))
+
+router.get('/envios', ADMINISTRA, tratar(async (_q, res, emp) => res.json({ itens: await E.listarEnvios(emp) })))
+router.put('/locais/:id/envio', ADMINISTRA, tratar(async (req, res, emp, usuario) => { await E.ligarEnvio(emp, req.params.id, req.body?.ativo, usuario); res.json({ sucesso: true }) }))
 
 const tipoPedido = (req) => (req.query.tipo === 'interno' ? 'interno' : 'cliente')
 export async function enviarPdf(res, emp, dados, tipo) {

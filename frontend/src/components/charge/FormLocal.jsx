@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
-import { lerNumero, paraCampo } from './formato'
+import { lerNumero, paraCampo, rotuloCodigo } from './formato'
 
 /** Cadastro do local. Alíquota e comissão valem a partir do mês informado. */
 export default function FormLocal({ local, onSalvar, onCancelar }) {
-  const [f, setF] = useState(() => ({ nome: '', endereco: '', distribuidora: '', uc: '', codigo_cliente: '', ...(local ?? {}), titular_documento: local?.titular_documento ?? '' }))
+  const [f, setF] = useState(() => ({ nome: '', endereco: '', distribuidora: '', uc: '', codigo_cliente: '', titular_nome: '', classificacao: '', fornecimento: '', ...(local ?? {}), documento: local?.documento ?? '', titular_documento: local?.titular_documento ?? '' }))
+  const [contato, setContato] = useState(() => ({ nome: '', telefone: '', email: '', ...(local?.contato ?? {}) }))
+  const campoContato = (k, rotulo, extra) => <Input rotulo={rotulo} aria-label={rotulo} value={contato[k]} onChange={(e) => setContato({ ...contato, [k]: e.target.value })} {...extra} />
   const [vig, setVig] = useState(() => (local?.vigencias ?? [{ desde: `${new Date().getFullYear()}-01`, aliquota_pct: 6, gestao_pct: 3 }])
     .map((v) => ({ desde: v.desde, aliquota: paraCampo(v.aliquota_pct), gestao: paraCampo(v.gestao_pct) })))
   // Cadastro de um carregador só vem com a lista pronta do servidor.
@@ -30,8 +32,8 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
     if (vigencias.some((v) => !v.desde || v.aliquota_pct === null || v.gestao_pct === null)) { setErro('Preencha mês, alíquota e comissão.'); return }
     setSalvando(true)
     try {
-      const { nome, endereco, distribuidora, uc, codigo_cliente, titular_documento } = f
-      await onSalvar({ nome, endereco, distribuidora, uc, codigo_cliente, titular_documento, carregadores: carr.map(({ _id, nome: n, estacao }) => ({ _id, nome: n, estacao })), recebimento: rec, vigencias })
+      const { nome, documento, endereco, distribuidora, uc, codigo_cliente, titular_nome, titular_documento, classificacao, fornecimento } = f
+      await onSalvar({ nome, documento, endereco, contato, distribuidora, uc, codigo_cliente, titular_nome, titular_documento, classificacao, fornecimento, carregadores: carr.map(({ _id, nome: n, estacao }) => ({ _id, nome: n, estacao })), recebimento: rec, vigencias })
     } catch (err) { setErro(err.message); setSalvando(false) }
   }
 
@@ -39,12 +41,30 @@ export default function FormLocal({ local, onSalvar, onCancelar }) {
     <form onSubmit={salvar} className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2">
         <Input rotulo="Nome do condomínio" aria-label="Nome do condomínio" value={f.nome} onChange={mudar('nome')} required />
-        <Input rotulo="Unidade consumidora" aria-label="Unidade consumidora" value={f.uc} onChange={mudar('uc')} required />
-        <Input rotulo="Concessionária" aria-label="Concessionária" value={f.distribuidora} onChange={mudar('distribuidora')} />
-        <Input rotulo="CPF ou CNPJ do titular da conta" aria-label="CPF ou CNPJ do titular da conta" helpText="Para baixar a conta no site da concessionária" value={f.titular_documento} onChange={mudar('titular_documento')} />
-        <Input rotulo="Outro código da conta" aria-label="Outro código da conta" helpText="Conta contrato ou número do cliente, se houver" value={f.codigo_cliente} onChange={mudar('codigo_cliente')} />
+        <Input rotulo="CNPJ do condomínio" aria-label="CNPJ do condomínio" value={f.documento} onChange={mudar('documento')} />
         <Input rotulo="Endereço" aria-label="Endereço" className="md:col-span-2" value={f.endereco} onChange={mudar('endereco')} />
       </div>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-slate-700">Síndico ou responsável</legend>
+        <div className="grid gap-3 md:grid-cols-3">
+          {campoContato('nome', 'Nome do síndico')}
+          {campoContato('telefone', 'Telefone do síndico', { inputMode: 'tel' })}
+          {campoContato('email', 'E-mail do síndico', { type: 'email' })}
+        </div>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-slate-700">Conta de luz</legend>
+        <p className="text-xs text-slate-500">O que ficar vazio é preenchido pela próxima conta carregada.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+        <Input rotulo="Unidade consumidora" aria-label="Unidade consumidora" value={f.uc} onChange={mudar('uc')} required />
+        <Input rotulo="Concessionária" aria-label="Concessionária" value={f.distribuidora} onChange={mudar('distribuidora')} />
+        <Input rotulo="Titular da conta" aria-label="Titular da conta" helpText="Pode ser diferente do condomínio" value={f.titular_nome} onChange={mudar('titular_nome')} />
+        <Input rotulo="CPF ou CNPJ do titular da conta" aria-label="CPF ou CNPJ do titular da conta" helpText="Para baixar a conta no site da concessionária" value={f.titular_documento} onChange={mudar('titular_documento')} />
+        <Input rotulo={rotuloCodigo(f.distribuidora)} aria-label={rotuloCodigo(f.distribuidora)} value={f.codigo_cliente} onChange={mudar('codigo_cliente')} />
+        <Input rotulo="Classificação" aria-label="Classificação" value={f.classificacao} onChange={mudar('classificacao')} />
+        <Input rotulo="Tipo de fornecimento" aria-label="Tipo de fornecimento" value={f.fornecimento} onChange={mudar('fornecimento')} />
+        </div>
+      </fieldset>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-slate-700">Carregadores</legend>
         <p className="text-xs text-slate-500">A estação precisa estar igual ao painel do Clube Charger. Se o carregador ainda vai ser instalado, deixe a estação vazia.</p>

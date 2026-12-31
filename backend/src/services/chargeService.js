@@ -11,6 +11,7 @@ import { carregadorDe, carregadoresDe, dividirRestituicao, totaisPorCarregador }
 import { CATEGORIAS_ITEM, lerFaturaFechamento, somaConfere } from '../dominio/charge/faturaFechamento.js'
 import { pendenciasDoMes, soNoCsvPendentes } from '../dominio/charge/pendencias.js'
 import { casar, chaveEstacao, ErroArquivo, lerCsvRecargas, lerPdfResultados } from '../dominio/charge/relatorioPlataforma.js'
+import { chaveNome } from '../dominio/charge/util.js'
 import { documentoValido } from '../dominio/charge/documento.js'
 import { diaLocal, mesLocal, MES_VALIDO, somar, ultimoDiaDoMes } from '../dominio/charge/util.js'
 
@@ -74,13 +75,15 @@ async function conferirCarregadores(empresa, localId, lista, atual) {
 }
 
 function dadosDoLocal(corpo, localId, atual = null) {
-  const { nome, endereco, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente, recebimento } = corpo ?? {}
+  const { documento: doCondominio, contato, titular_nome, classificacao, fornecimento, nome, endereco, distribuidora, uc, vigencias, ativo, titular_documento, codigo_cliente, recebimento } = corpo ?? {}
   for (const [rotulo, v] of [['nome', nome], ['unidade consumidora', uc]]) {
     if (typeof v !== 'string' || !v.trim()) throw new ErroCharge(400, 'CAMPO_OBRIGATORIO', `Informe: ${rotulo}.`)
   }
   if (digitos(uc).length < 5) throw new ErroCharge(400, 'UC_INVALIDA', 'Unidade consumidora inválida.')
   const documento = String(titular_documento ?? '').trim() ? documentoValido(titular_documento) : null
   if (String(titular_documento ?? '').trim() && !documento) throw new ErroCharge(400, 'DOCUMENTO_INVALIDO', 'CPF ou CNPJ do titular inválido.')
+  const cnpj = String(doCondominio ?? '').trim() ? documentoValido(doCondominio) : null
+  if (String(doCondominio ?? '').trim() && !cnpj) throw new ErroCharge(400, 'DOCUMENTO_INVALIDO', 'CNPJ do condomínio inválido.')
   if (!Array.isArray(vigencias) || !vigencias.length) throw new ErroCharge(400, 'SEM_VIGENCIA', 'Informe a alíquota e a comissão, com o mês de início.')
   const vig = vigencias.map((v) => {
     const pct = (x) => (typeof x === 'number' && x >= 0 && x <= 100)
@@ -92,15 +95,30 @@ function dadosDoLocal(corpo, localId, atual = null) {
   return { nome: nome.trim(), endereco: String(endereco ?? '').trim(), carregadores, estacao: carregadores[0].estacao, estacao_chave: carregadores[0].estacao_chave,
     distribuidora: String(distribuidora ?? '').trim(), uc: uc.trim(), vigencias: vig.sort((a, b) => a.desde.localeCompare(b.desde)), ativo: ativo !== false,
     // Campo que não veio no pedido fica como está.
+    ...Object.fromEntries(Object.entries({ titular_nome, classificacao, fornecimento }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v ?? '').trim()])),
+    ...(doCondominio === undefined ? {} : { documento: cifrar(cnpj) }),
+    ...(contato === undefined ? {} : { contato: guardarJson(dadosDeContato(contato)) }),
     ...(codigo_cliente === undefined ? {} : { codigo_cliente: String(codigo_cliente ?? '').trim() }),
     ...(titular_documento === undefined ? {} : { titular_documento: cifrar(documento) }),
-    ...(recebimento === undefined ? {} : { recebimento: guardarRecebimento(dadosDeRecebimento(recebimento)) }) }
+    ...(recebimento === undefined ? {} : { recebimento: guardarJson(dadosDeRecebimento(recebimento)) }) }
 }
-const guardarRecebimento = (d) => (d ? cifrar(JSON.stringify(d)) : null)
-function lerRecebimento(v) { try { return JSON.parse(decifrar(v ?? null)) } catch { return null } }
+const guardarJson = (d) => (d ? cifrar(JSON.stringify(d)) : null)
+/** Síndico ou responsável. Tudo vazio → null. */
+function dadosDeContato(c) {
+  const d = Object.fromEntries(['nome', 'telefone', 'email'].map((k) => [k, typeof c?.[k] === 'string' ? c[k].trim().slice(0, 160) : '']))
+  if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) throw new ErroCharge(400, 'EMAIL_INVALIDO', 'E-mail do síndico inválido.')
+  return Object.values(d).some(Boolean) ? d : null
+}
+function lerJson(v) { try { return JSON.parse(decifrar(v ?? null)) } catch { return null } }
 const estacaoRepetida = (e) => { if (e?.code === 11000) throw new ErroCharge(409, 'ESTACAO_REPETIDA', 'Uma destas estações já está em outro condomínio.'); throw e }
 
-const mostrarLocal = (l) => ({ ...l, carregadores: carregadoresDe(l).map(({ _id, nome, estacao }) => ({ _id, nome, estacao })), titular_documento: decifrar(l.titular_documento ?? null), recebimento: lerRecebimento(l.recebimento) })
+const mostrarLocal = (l) => ({ ...l, carregadores: carregadoresDe(l).map(({ _id, nome, estacao }) => ({ _id, nome, estacao })), titular_documento: decifrar(l.titular_documento ?? null), recebimento: lerJson(l.recebimento), contato: lerJson(l.contato), documento: cnpjDoCondominio(l) })
+/** Sem CNPJ próprio, vale o do titular quando a conta está no nome do próprio condomínio. */
+function cnpjDoCondominio(l) {
+  const proprio = decifrar(l.documento ?? null)
+  if (proprio || !l.titular_nome || chaveNome(l.titular_nome) !== chaveNome(l.nome)) return proprio
+  return decifrar(l.titular_documento ?? null)
+}
 export const listarLocais = async (empresa) => (await ChargeLocal.find({ empresa_id: empresa }).sort({ nome: 1 }).lean()).map(mostrarLocal)
 export async function criarLocal(empresa, corpo) {
   const _id = new mongoose.Types.ObjectId()

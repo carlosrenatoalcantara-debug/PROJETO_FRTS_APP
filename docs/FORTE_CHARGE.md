@@ -31,6 +31,8 @@ Prestação de contas mensal dos carregadores em condomínio. Tela `/forte-charg
 
 **Cópia no OneDrive** (`onedrive.js`): o servidor não alcança o OneDrive. O Edge ou Chrome grava na pasta que a pessoa escolheu uma vez, com a pasta de todos os condomínios. Só acrescenta: nunca altera nem apaga.
 
+O cadastro completo aparece no alto da página do condomínio, com o que falta preencher. A conta carregada completa os campos vazios (titular, CNPJ, endereço, classificação, número do cliente ou conta contrato). O titular da conta pode não ser o condomínio, por isso são dois CNPJs.
+
 O local guarda para onde vai a restituição (Pix ou conta bancária, JSON cifrado). Aparece no fechamento para copiar; não entra nos relatórios. O sistema não faz a transferência.
 
 O relatório do condomínio não mostra receita, taxas, imposto nem resultado. Telefones são gravados cifrados.
@@ -39,10 +41,14 @@ O relatório do condomínio não mostra receita, taxas, imposto nem resultado. T
 
 Página `/condominio`, API `/api/charge-portal`. Conta em `charge_acessos`, fora dos usuários da equipe, com sessão de 8 h assinada por chave derivada própria: um token não serve na área do outro. O administrador cria o acesso e envia o link (7 dias, uso único); senha esquecida = link novo. O síndico vê apenas a última revisão dos meses fechados dos locais liberados e o relatório do condomínio.
 
+## Envio automático
+
+Todo dia 10, às 9h de Fortaleza (`chargeEnvio.js`), quem tem acesso e senha criada recebe um e-mail com kWh, valor e o endereço `/condominio`. Sem PDF e sem dados de motoristas. Nasce desligado e se liga por condomínio. Só vai mês fechado; nova revisão gera novo aviso. Falha ou fechamento atrasado: tenta de novo toda manhã até o dia 28. Quem ligou o envio recebe lembrete nos dias 8 e 10 se faltar fechar. `CHARGE_ENVIO=desligado` para tudo.
+
 ## Onde fica
 
 - Regras puras: `backend/src/dominio/charge/`
 - Banco: `backend/src/models/Charge.js` · serviço: `chargeService.js` · PDF: `chargePdf.js`
 - Teste: `node backend/src/dominio/__checks__/forteCharge.check.js`
 
-Fora desta versão: envio automático, API do Clube Charger, Tupi e ponto de rua.
+Fora desta versão: API do Clube Charger, Tupi e ponto de rua.

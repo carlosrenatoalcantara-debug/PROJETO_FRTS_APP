@@ -26,7 +26,9 @@ const { lerFaturaFechamento } = await import('../charge/faturaFechamento.js')
 const { casar, lerCsvRecargas, lerPdfResultados } = await import('../charge/relatorioPlataforma.js')
 const { primeiroDiaSemRelatorio } = await import('../charge/pendencias.js')
 const { fecharMes, montarMes, textoDoPdf } = await import('../../services/chargeService.js')
-const { ChargeAcesso, ChargeFechamento, ChargeLocal, ChargeRecarga } = await import('../../models/Charge.js')
+const { rodarEnvios } = await import('../../services/chargeEnvio.js')
+const { tarefasDoDia, emailDoSindico } = await import('../charge/envio.js')
+const { ChargeAcesso, ChargeEnvio, ChargeFechamento, ChargeLocal, ChargeRecarga } = await import('../../models/Charge.js')
 const { default: User } = await import('../../models/User.js')
 const { default: rotas } = await import('../../routes/charge.js')
 const freios = await import('../../routes/chargePortal.js')
@@ -364,6 +366,77 @@ try {
   ok(f5.registro.calculo.carregadores.length === 2 && f5.registro.local.carregadores.length === 2, 'fechamento guarda os dois')
   // Tela antiga ainda aberta manda só a estação: não apaga o segundo.
   ok((await api(adm5, 'PUT', `/locais/${d5._id}`, UC5)).d.carregadores.length === 2, 'pedido sem a lista não apaga carregadores')
+  }
+
+  // ── Cadastro completo ──
+  {
+  secao('cadastro completo')
+  const E7 = new mongoose.Types.ObjectId(); const adm7 = tok(await pessoa('sete', 'administrador', E7))
+  const enelCompleta = ['Companhia Energética do Ceará', 'CEP: 60135-040', 'B1 RESIDENCIAL-CONV. Residencial', 'Residencial TRIFÁSICO 20/10/2026 18/11/2026 29 17/12/2026', 'CREDITOS TESTE LTDA', 'AV TESTE 100', 'BAIRRO CIDADE CE', 'CEP: 61700-000', 'CPF/CNPJ: 11.222.333/0001-81 INSC EST: ISENTO', ...ENEL.slice(2)]
+  const lidoE = lerFaturaFechamento(enelCompleta.join('\n'))
+  ok(lidoE.titular_nome === 'CREDITOS TESTE LTDA' && lidoE.endereco === 'AV TESTE 100, BAIRRO CIDADE CE, CEP: 61700-000' && lidoE.fornecimento === 'Trifásico' && lidoE.classificacao.startsWith('B1') && lidoE.soma_confere, 'Enel: titular, endereço, classe e ligação')
+  const cad = ['CLASSIFICAÇÃO: B3 COMERCIAL TIPO DE FORNECIMENTO: Conv. Monômia - Trifásico', 'NOME DO CLIENTE:', 'CONDOMÍNIO  SETE', 'CNPJ: 11.222.***/****-**', 'ENDEREÇO:', 'RUA TESTE 7', '59000-000 NATAL RN']
+  const cosernCompleta = COSERN().flatMap((x) => (x.startsWith('NÚMERO DA UNIDADE') ? [...cad, x] : x.startsWith('Pagamento em atraso') ? ['12/2026 CÓDIGO DÉBITO EM CONTA 7000000001 VENCIMENTO', x] : [x]))
+  const lidoC = lerFaturaFechamento(cosernCompleta.join('\n'))
+  ok(lidoC.titular_nome === 'CONDOMÍNIO SETE' && lidoC.endereco === 'RUA TESTE 7, 59000-000 NATAL RN' && lidoC.classificacao === 'B3 COMERCIAL' && lidoC.uc[1] === '7000000001' && lidoC.soma_confere, 'Cosern: titular, endereço, classe e conta contrato')
+  ok(cos.titular_nome === '' && cos.uc.length === 1, 'conta sem esses dados: nada é inventado')
+  // Unidade digitada com o número do cliente, como no cadastro real.
+  const l7 = (await api(adm7, 'POST', '/locais', { ...LOCAL, nome: 'Prédio Sete', endereco: '', estacao: 'sete', distribuidora: 'Enel', uc: '22220000' })).d
+  const mandar7 = async (id, linhas) => { const f = new FormData(); f.append('local_id', id); f.append('arquivos', new Blob([await pdfDe(linhas)]), 'c.pdf'); return (await api(adm7, 'POST', '/entrada', f)).d.itens[0] }
+  const foi = await mandar7(l7._id, enelCompleta)
+  const v7 = async (id) => (await api(adm7, 'GET', '/locais')).d.itens.find((x) => x._id === id)
+  const a7 = await v7(l7._id)
+  ok(foi.situacao === 'gravado' && a7.uc === '11110000' && a7.codigo_cliente === '22220000' && a7.titular_nome === 'CREDITOS TESTE LTDA' && a7.endereco.startsWith('AV TESTE') && a7.titular_documento === '11222333000181', 'conta completa o cadastro e põe cada número no campo certo')
+  ok(a7.documento === null, 'conta em nome de outro: o CNPJ dele não vira o do condomínio')
+  const salvar7 = (x) => api(adm7, 'PUT', `/locais/${l7._id}`, { ...a7, ...x })
+  ok((await salvar7({ documento: '11.222.333/0001-82' })).s === 400 && (await salvar7({ contato: { email: 'x' } })).s === 400, 'CNPJ ou e-mail inválido: recusado')
+  await salvar7({ documento: '11.222.333/0001-81', contato: { nome: 'Síndica Teste', telefone: '84900000001', email: 's@x.test' } })
+  const cru7 = await ChargeLocal.collection.findOne({ nome: 'Prédio Sete' }); const b7 = await v7(l7._id)
+  ok(b7.documento === '11222333000181' && b7.contato.nome === 'Síndica Teste' && cru7.documento.startsWith('enc:v1:') && cru7.contato.startsWith('enc:v1:'), 'CNPJ e contato: legíveis na tela, cifrados no banco')
+  await api(adm7, 'PUT', `/locais/${l7._id}`, { ...LOCAL, nome: 'Prédio Sete', estacao: 'sete', distribuidora: 'Enel', uc: '11110000' })
+  ok((await v7(l7._id)).contato?.nome === 'Síndica Teste' && (await v7(l7._id)).titular_nome === 'CREDITOS TESTE LTDA', 'pedido sem os campos não apaga')
+  const p7 = (await api(adm7, 'POST', '/locais', { ...LOCAL, nome: 'Creditos Teste Ltda', estacao: 'outra7', distribuidora: 'Enel', uc: '33330000', titular_nome: 'CREDITOS TESTE LTDA', titular_documento: '11.222.333/0001-81' })).d
+  ok(p7.documento === '11222333000181', 'conta no nome do próprio condomínio: o CNPJ é o mesmo')
+  }
+
+  // ── Envio do dia 10 ──
+  {
+  secao('envio do dia 10')
+  const as9 = (dia) => new Date(`${dia}T12:00:00Z`)
+  ok(tarefasDoDia(as9('2027-01-10')).mes === '2026-12' && tarefasDoDia(as9('2027-01-10')).enviar && !tarefasDoDia(as9('2027-01-09')).enviar && !tarefasDoDia(as9('2027-01-29')).enviar && tarefasDoDia(as9('2027-01-08')).lembrar, 'dia 10 de janeiro manda dezembro; antes não')
+  ok(tarefasDoDia(new Date('2027-01-10T02:00:00Z')).dia === 9, '23h do dia 9 em Fortaleza ainda não é dia 10')
+  const E6 = new mongoose.Types.ObjectId(); const adm6 = tok(await pessoa('seis', 'administrador', E6))
+  const criar = async (nome, uc) => (await api(adm6, 'POST', '/locais', { ...LOCAL, nome, estacao: nome, uc })).d
+  const [lf, la, ld] = [await criar('Fechado', '66660001'), await criar('Aberto', '66660002'), await criar('Desligado', '66660003')]
+  const reg = { calculo: { restituicao: 283.74, totais: { kwh: 269.244 } } }
+  const fechar6 = (loc, revisao = 1) => ChargeFechamento.create({ empresa_id: E6, local_id: loc._id, mes: '2026-12', revisao, registro: reg, hash: 'x', fechado_em: new Date() })
+  await fechar6(lf); await fechar6(ld)
+  const acesso6 = (nome, locs, extra = {}) => ChargeAcesso.create({ empresa_id: E6, local_ids: locs.map((x) => x._id), nome, email: `${nome}@envio.test`, senha_hash: 'x', ...extra })
+  await acesso6('ana', [lf, la, ld]); await acesso6('semsenha', [lf], { senha_hash: null }); await acesso6('inativo', [lf], { ativo: false }); await acesso6('vizinha', [ld])
+  const caixa = []; const enviar = async (m) => { caixa.push(m); return { enviado: true } }
+  const rodar = (dia, e = enviar) => rodarEnvios({ hoje: as9(dia), enviar: e })
+  await rodar('2027-01-10')
+  ok(caixa.length === 0, 'nasce desligado: nada sai')
+  ok((await api(dir, 'PUT', `/locais/${lf._id}/envio`, { ativo: true })).s === 403 && (await api(outro, 'PUT', `/locais/${lf._id}/envio`, { ativo: true })).s === 404 && (await api(adm6, 'PUT', `/locais/${lf._id}/envio`, { ativo: 'sim' })).s === 400, 'só o administrador da própria empresa liga')
+  for (const x of [lf, la]) await api(adm6, 'PUT', `/locais/${x._id}/envio`, { ativo: true })
+  await rodar('2027-01-08')
+  ok(caixa.length === 1 && caixa[0].to.includes('seis') && caixa[0].text.includes('Aberto') && !caixa[0].text.includes('Fechado'), 'dia 8: lembrete só do que falta fechar, a quem ligou')
+  caixa.length = 0
+  const falhou = await rodar('2027-01-10', async () => { throw new Error('429') })
+  ok(falhou.enviados === 0 && falhou.falhas === 2, 'e-mail fora do ar: fica como falha')
+  const dupla = await Promise.all([rodar('2027-01-11'), rodar('2027-01-11')])
+  ok(dupla[0].enviados + dupla[1].enviados === 1 && caixa.length === 1 && caixa[0].to === 'ana@envio.test', 'no dia seguinte tenta de novo; duas execuções juntas mandam uma vez; sem senha, desativado e condomínio desligado não recebem')
+  ok(caixa[0].text.includes('283,74') && caixa[0].text.includes('269,244') && caixa[0].text.includes('/condominio') && !/repasse|taxa|telefone/i.test(caixa[0].text), 'e-mail com kWh, valor e endereço; sem receita nem motorista')
+  await rodar('2027-01-12'); ok(caixa.length === 1, 'não repete')
+  await fechar6(lf, 2); await fechar6(la); await rodar('2027-01-13')
+  ok(caixa.length === 3 && caixa.some((m) => m.subject.startsWith('Relatório corrigido')) && caixa.some((m) => m.subject.includes('Aberto')), 'revisão nova e mês fechado com atraso saem na manhã seguinte')
+  await ChargeEnvio.updateMany({ empresa_id: E6 }, { $set: { situacao: 'falhou', tentativas: 5 } }); await rodar('2027-01-14')
+  ok(caixa.length === 3, 'para depois de 5 tentativas')
+  const le6 = (await api(adm6, 'GET', '/envios')).d.itens
+  ok(le6.find((x) => x.nome === 'Fechado').recebem.join() === 'ana' && le6.find((x) => x.nome === 'Desligado').ativo === false && (await api(outro, 'GET', '/envios')).d.itens.every((x) => x.nome !== 'Fechado'), 'tela mostra quem recebe, só da própria empresa')
+  await api(adm6, 'PUT', `/locais/${lf._id}`, { ...LOCAL, nome: 'Fechado', estacao: 'Fechado', uc: '66660001' })
+  ok((await ChargeLocal.findById(lf._id).lean()).envio.ativo === true, 'editar o cadastro não desliga o envio')
+  ok(!emailDoSindico({ nome: '<b>x</b>', condominio: 'A\nB', mes: '2026-12', revisao: 1, kwh: 1, restituicao: 1, link: 'https://x' }).html.includes('<b>') && !emailDoSindico({ nome: 'x', condominio: 'A\nB', mes: '2026-12', revisao: 1, kwh: 1, restituicao: 1, link: 'https://x' }).subject.includes('\n'), 'nomes não viram código no e-mail')
   }
 
   // ── Acesso do síndico ──

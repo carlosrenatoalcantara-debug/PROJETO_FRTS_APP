@@ -58,13 +58,31 @@ function kwhDosItens(itens) {
   return null
 }
 
+const junta = (l) => l.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ').slice(0, 300)
+/** Dados cadastrais impressos na conta; o que não achar fica vazio. */
+function lerCadastro(linhas, cosern) {
+  const plano = linhas.map(semAcento)
+  const achar = (re, de = 0) => plano.findIndex((l, i) => i >= de && re.test(l))
+  const fase = (i) => { const m = plano[i]?.match(/\b(MONO|BI|TRI)FAS/i); return m ? { MONO: 'Monofásico', BI: 'Bifásico', TRI: 'Trifásico' }[m[1].toUpperCase()] : '' }
+  if (cosern) {
+    const n = achar(/^NOME DO CLIENTE:/i); const e = achar(/^ENDERECO:/i, n); const u = achar(/^NUMERO DA UNIDADE CONSUMIDORA/i, e); const c = achar(/^CLASSIFICACAO:/i)
+    return { titular_nome: n < 0 ? '' : junta([linhas[n + 1] ?? '']), endereco: e < 0 || u < 0 || u - e > 9 ? '' : junta(linhas.slice(e + 1, u)),
+      classificacao: c < 0 ? '' : junta([linhas[c].replace(/^[^:]*:/, '').split(/TIPO DE FORNECIMENTO/i)[0]]), fornecimento: fase(c) }
+  }
+  // Enel: a linha das leituras vem logo antes do titular; o endereço termina no CEP do cliente.
+  const l = achar(/\d{2}\/\d{2}\/\d{4}\s+\d{2}\/\d{2}\/\d{4}\s+\d{1,2}\s+\d{2}\/\d{2}\/\d{4}/); const cep = achar(/^\s*CEP:/i, l)
+  const ok = l >= 0 && cep - l >= 3 && cep - l <= 8
+  const classe = l > 0 && /^\s*[AB][1-4S]\b/i.test(plano[l - 1]) ? linhas[l - 1] : ''
+  return { titular_nome: ok ? junta([linhas[l + 1]]) : '', endereco: ok ? junta(linhas.slice(l + 2, cep + 1)) : '', classificacao: junta([classe]), fornecimento: fase(l) }
+}
+
 export function lerFaturaFechamento(texto) {
   const t = String(texto ?? '').replace(/\r/g, '')
   const plano = semAcento(t)
   const linhas = t.split('\n')
   const enel = /\benel\b|companhia energetica do ceara/i.test(plano)
   const cosern = /cosern|companhia energetica do rio grande do norte/i.test(plano)
-  const saida = { distribuidora: enel ? 'Enel Ceará' : cosern ? 'Cosern' : null, uc: [], titular_documento: null, referencia: null, leitura_anterior: null,
+  const saida = { distribuidora: enel ? 'Enel Ceará' : cosern ? 'Cosern' : null, uc: [], titular_documento: null, titular_nome: '', endereco: '', classificacao: '', fornecimento: '', referencia: null, leitura_anterior: null,
     leitura_atual: null, itens: [], total: null, kwh_faturado: null, soma_confere: false, avisos: [] }
   if (!saida.distribuidora) { saida.avisos.push('Não reconheci a concessionária. Preencha os valores da conta.'); return saida }
 
@@ -75,6 +93,8 @@ export function lerFaturaFechamento(texto) {
     leituras = plano.match(/LEITURA ANTERIOR\s+(\d{2}\/\d{2}\/\d{4})\s+LEITURA ATUAL\s+(\d{2}\/\d{2}\/\d{4})/i)
     const uc = plano.match(/UNIDADE CONSUMIDORA\s*\n\s*([\d.\-/]{6,})/i)
     if (uc) saida.uc = [uc[1].replace(/\D/g, '')]
+    const contrato = plano.match(/CODIGO DEBITO EM CONTA\s+(\d{6,14})\b/i)   // é a conta contrato
+    if (uc && contrato && contrato[1] !== saida.uc[0]) saida.uc.push(contrato[1])
     const fim = linhas.findIndex((l) => /neoenergia\.com|^DANFE\b/i.test(l))
     regiao = linhas.slice(0, fim < 0 ? 0 : fim)
   } else {
@@ -88,6 +108,7 @@ export function lerFaturaFechamento(texto) {
     const fim = linhas.findIndex((l, i) => i > ini && /^\s*Subtotal/i.test(l))
     regiao = ini < 0 || fim < 0 ? [] : linhas.slice(ini + 1, fim)
   }
+  Object.assign(saida, lerCadastro(linhas, cosern))
   if (ref) saida.referencia = `${ref[2]}-${ref[1]}`
   if (leituras) { saida.leitura_anterior = diaIso(leituras[1]); saida.leitura_atual = diaIso(leituras[2]) }
   saida.total = total ? numeroBr(total[1]) : null

@@ -8,6 +8,8 @@ import Entrada from '../components/charge/Entrada'
 import Pasta from '../components/charge/Pasta'
 import ImportarRecargas from '../components/charge/ImportarRecargas'
 import Acessos from '../components/charge/Acessos'
+import EnvioAutomatico from '../components/charge/EnvioAutomatico'
+import DadosCadastrais from '../components/charge/DadosCadastrais'
 import Copiar from '../components/charge/Copiar'
 import ContaDeLuz from '../components/charge/ContaDeLuz'
 import { campo, dataHora, mesBr, numero, reais } from '../components/charge/formato'
@@ -257,6 +259,7 @@ export default function ForteCharge() {
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       {!locais.length && !form && !erro && <p className="text-sm text-slate-600">Cadastre o primeiro condomínio para importar as recargas.</p>}
       {form && <Secao titulo={form === 'novo' ? 'Novo local' : 'Editar local'}><FormLocal key={form._id ?? 'novo'} local={form === 'novo' ? null : form} onSalvar={salvarLocal} onCancelar={() => setForm(null)} /></Secao>}
+      {local && !form && <Secao titulo={`Dados de ${local.nome}`}><DadosCadastrais local={local} mes={mes} /></Secao>}
       {m && (
         <div key={`${m.local._id}-${m.mes}`} className="space-y-4">
           <Secao titulo="Conta de luz"><ContaDeLuz local={m.local} mes={m.mes} fatura={m.fatura} podeEditar={podeEditar} onConfirmada={carregarMes} /></Secao>
@@ -281,6 +284,7 @@ export default function ForteCharge() {
       )}
       {local && <Secao titulo={`Pasta de ${local.nome}`}><Pasta key={local._id} local={local} versao={m} podeEditar={podeEditar} /></Secao>}
       {administra && locais.length > 0 && <Secao titulo="Acesso dos síndicos"><Acessos locais={locais} /></Secao>}
+      {administra && locais.length > 0 && <Secao titulo="Envio automático no dia 10"><EnvioAutomatico /></Secao>}
     </div>
   )
 }

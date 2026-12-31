@@ -39,6 +39,8 @@ export const chargeApi = {
   criarAcesso: (dados) => enviar('/acessos', 'POST', dados),
   salvarAcesso: (id, dados) => enviar(`/acessos/${id}`, 'PUT', dados),
   linkAcesso: (id) => enviar(`/acessos/${id}/link`, 'POST', {}),
+  envios: () => json('/envios').then((d) => d.itens),
+  ligarEnvio: (local, ativo) => enviar(`/locais/${local}/envio`, 'PUT', { ativo }),
   async baixarPdf({ fechamento, local, mes, tipo }) {
     const res = await pedir(fechamento ? `/fechamentos/${fechamento}/pdf?tipo=${tipo}` : `/locais/${local}/mes/${mes}/previa?tipo=${tipo}`)
     salvar(await res.blob(), res.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `forte-charge-${mes}-${tipo}.pdf`)

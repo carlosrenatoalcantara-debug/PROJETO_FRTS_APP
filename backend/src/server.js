@@ -410,6 +410,8 @@ async function iniciarServidor() {
       agendarSafira()
       const { agendarEi360 } = await import('./services/ei360Agenda.js')
       agendarEi360()
+      const { agendarCharge } = await import('./services/chargeEnvio.js')
+      agendarCharge()
     }
 
     console.log('✅ Parser routes loaded successfully before server start')

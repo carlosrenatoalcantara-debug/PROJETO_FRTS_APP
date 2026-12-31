@@ -16,11 +16,18 @@ import { confirmarFatura, ErroCharge, importar, sha, textoDoPdf, ucConfere } fro
 const ehPdf = (b) => b.subarray(0, 5).toString('latin1') === '%PDF-'
 const deRegra = (e) => { if (e instanceof ErroCharge || e instanceof ErroArquivo) return e.message; throw e }
 
-/** CNPJ e segundo código que vêm na conta preenchem o cadastro, sem trocar o que já está lá. */
+/** O que vem na conta preenche o cadastro, sem trocar o que já está lá. */
 async function completarCadastro(id, f) {
-  const outro = f.uc[1]
+  const [uc, outro] = f.uc
+  // Unidade digitada com o número do cliente: os dois números vão para o campo certo, nenhum se perde.
+  if (outro) {
+    const l = await ChargeLocal.findById(id).select('uc codigo_cliente').lean()
+    if (l.uc.replace(/\D/g, '') === outro && !l.codigo_cliente) await ChargeLocal.updateOne({ _id: id, uc: l.uc }, { $set: { uc, codigo_cliente: outro } })
+  }
+  for (const k of ['titular_nome', 'endereco', 'classificacao', 'fornecimento']) if (f[k]) await ChargeLocal.updateOne({ _id: id, [k]: { $in: ['', null] } }, { $set: { [k]: f[k] } })
   if (f.titular_documento) await ChargeLocal.updateOne({ _id: id, titular_documento: null }, { $set: { titular_documento: cifrar(f.titular_documento) } })
   if (outro) await ChargeLocal.updateOne({ _id: id, codigo_cliente: { $in: ['', null] }, uc: { $ne: outro } }, { $set: { codigo_cliente: outro } })
+  return (await ChargeLocal.findById(id).select('uc').lean()).uc
 }
 
 async function receberConta(empresa, aqui, locais, { nome, buffer, texto }, usuario) {
@@ -31,7 +38,7 @@ async function receberConta(empresa, aqui, locais, { nome, buffer, texto }, usua
   if (donos.length !== 1) return { ...base, situacao: 'conferir', texto: donos.length ? 'Mais de um local usa esta unidade consumidora.' : `Nenhum local cadastrado com a unidade consumidora ${f.uc[0] ?? '(não lida)'}.` }
   if (String(donos[0]._id) !== String(aqui._id)) return { ...base, situacao: 'conferir', texto: `Esta conta é de ${donos[0].nome}. Abra esse condomínio para carregar.` }
   const local = { _id: donos[0]._id, nome: donos[0].nome }
-  await completarCadastro(local._id, f)
+  const ucAtual = await completarCadastro(local._id, f)
   const conferir = (motivo) => ({ ...base, local, situacao: 'conferir', texto: motivo })
   if (!f.referencia || !f.soma_confere || !(f.kwh_faturado > 0) || f.avisos.length) return conferir(f.avisos.join(' ') || 'Não li todos os valores.')
   const hash = sha(buffer)
@@ -44,7 +51,7 @@ async function receberConta(empresa, aqui, locais, { nome, buffer, texto }, usua
     const igual = atual.arquivo_hash === hash || (atual.total === f.total && atual.kwh_faturado === f.kwh_faturado)
     return igual ? { ...base, local, situacao: 'ja_estava', texto: `Esta conta já estava gravada.${await guardar()}` } : conferir('O mês já tem outra conta gravada. Para trocar, use Enviar conta em PDF.')
   }
-  await confirmarFatura(empresa, local._id, { ...f, uc: donos[0].uc, arquivo_hash: hash }, usuario, { automatica: true })
+  await confirmarFatura(empresa, local._id, { ...f, uc: ucAtual, arquivo_hash: hash }, usuario, { automatica: true })
   const falha = await guardar()
   return { ...base, local, situacao: 'gravado', total: f.total, kwh: f.kwh_faturado, ...(falha ? { texto: `Conta gravada.${falha}` } : {}) }
 }

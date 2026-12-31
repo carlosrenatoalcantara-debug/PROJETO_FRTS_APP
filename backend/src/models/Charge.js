@@ -8,6 +8,7 @@
  * ChargeFechamento  fotografia do mês; nunca é alterada, correção gera nova revisão
  * ChargeDocumento   contas em PDF e documentos do condomínio (chargePasta.js)
  *
+ * ChargeEnvio       aviso por e-mail já feito (a chave impede repetir)
  * ChargeAcesso      login do síndico: separado dos usuários da equipe
  *
  * O telefone do motorista é gravado cifrado (security/cifraCampo.js).
@@ -37,6 +38,11 @@ const localSchema = new Schema({
   estacao_chave: { type: String, required: true },
   distribuidora: { type: String, default: '', trim: true, maxlength: 80 },
   uc:            { type: String, required: true, trim: true, maxlength: 40 },
+  documento: { type: String, default: null, set: cifrar },   // CNPJ do condomínio; o titular da conta pode ser outro
+  contato:   { type: String, default: null, set: cifrar },   // síndico: nome, telefone e e-mail, JSON cifrado
+  titular_nome:  { type: String, default: '', trim: true, maxlength: 160 },
+  classificacao: { type: String, default: '', trim: true, maxlength: 160 },
+  fornecimento:  { type: String, default: '', trim: true, maxlength: 80 },
   // Para baixar a conta no site da concessionária. O documento é gravado cifrado.
   codigo_cliente:    { type: String, default: '', trim: true, maxlength: 40 },
   titular_documento: { type: String, default: null, set: cifrar },
@@ -51,6 +57,8 @@ const localSchema = new Schema({
     }, { _id: false })],
     validate: [(v) => v.length > 0 && new Set(v.map((x) => x.desde)).size === v.length, 'Informe ao menos uma vigência, sem repetir o mês.'],
   },
+  // Aviso aos síndicos no dia 10; `por` recebe o lembrete de mês não fechado.
+  envio: { ativo: { type: Boolean, default: false }, por: { type: String, default: null } },
   ativo: { type: Boolean, default: true },
 }, opcoes('charge_locais'))
 localSchema.index({ empresa_id: 1, estacao_chave: 1 }, { unique: true })
@@ -137,6 +145,14 @@ const documentoSchema = new Schema({
 documentoSchema.index({ local_id: 1, hash: 1 }, { unique: true })
 documentoSchema.index({ local_id: 1, tipo: 1, arquivo: 1 }, { unique: true })
 
+const envioSchema = new Schema({
+  empresa_id, local_id: { type: Id, ref: 'ChargeLocal', default: null }, mes,
+  tipo: { type: String, enum: ['relatorio', 'lembrete'], required: true },
+  chave: { type: String, required: true, unique: true },
+  situacao: { type: String, enum: ['enviando', 'enviado', 'falhou'], required: true },
+  tentativas: { type: Number, default: 1 }, enviado_em: { type: Date, default: null },
+}, opcoes('charge_envios'))
+
 const acessoSchema = new Schema({
   empresa_id,
   local_ids: { type: [Id], ref: 'ChargeLocal', required: true },
@@ -156,4 +172,5 @@ export const ChargeImportacao = modelo('ChargeImportacao', importacaoSchema)
 export const ChargeFatura = modelo('ChargeFatura', faturaSchema)
 export const ChargeFechamento = modelo('ChargeFechamento', fechamentoSchema)
 export const ChargeDocumento = modelo('ChargeDocumento', documentoSchema)
+export const ChargeEnvio = modelo('ChargeEnvio', envioSchema)
 export const ChargeAcesso = modelo('ChargeAcesso', acessoSchema)
