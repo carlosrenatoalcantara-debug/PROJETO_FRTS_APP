@@ -20,5 +20,17 @@ ContadorSchema.statics.proximo = async function (chave) {
   return doc.seq
 }
 
+/** Soma `n` (uso de cota por mês etc.) e devolve o total. */
+ContadorSchema.statics.somar = async function (chave, n = 1) {
+  const doc = await this.findOneAndUpdate({ _id: chave }, { $inc: { seq: n } }, { upsert: true, new: true })
+  return doc.seq
+}
+
+/** Valor atual (0 se a chave não existe). */
+ContadorSchema.statics.valor = async function (chave) {
+  const doc = await this.findById(chave).lean()
+  return doc?.seq ?? 0
+}
+
 export const Contador = mongoose.models.Contador || mongoose.model('Contador', ContadorSchema)
 export default Contador

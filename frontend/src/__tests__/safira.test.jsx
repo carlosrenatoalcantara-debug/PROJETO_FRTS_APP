@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas } from '../pages/Safira'
+import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas, ConfrontoMppt } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
 
 /** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
@@ -338,5 +338,63 @@ describe('Safira — cor da linha', () => {
     expect(screen.getByRole('heading', { name: 'Inversores sem cadastro nos projetos' })).toBeTruthy()
     fireEvent.click(screen.getByText('Ver a lista'))
     expect(await screen.findByText(/SUN-8K-G03 \(8 kW\)/)).toBeTruthy()
+  })
+})
+
+/** MPPTs um por linha na proposta (2026-12-31). */
+describe('Safira — tabela de MPPTs', () => {
+  const INV = {
+    _id: 'g1', equipamento_id: 'eg', tipo: 'inversor', fabricante: 'SAJ', modelo: 'R5-6K', status: 'pendente',
+    criada_em: '2026-12-31T10:00:00Z', lacunas: { obrigatorios: [], complementares: [] }, fonte: { origem: 'busca_web', url: 'https://saj.example/r5.pdf' },
+    campos: [{ key: 'grupos_mppt', label: 'MPPTs (grupos)', atual: '2×2 25 A / Isc 32 A', proposto: '1×2 25 A / Isc 32 A + 1×1 12,5 A / Isc 16 A', situacao: 'diverge' }],
+  }
+  it('cadastro × ficha célula a célula; a correção vai como lista', async () => {
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false, rodada: null })
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [INV] })
+      if (url === '/api/safira/propostas/g1/aprovar' && op.method === 'POST') return resp({ ok: true, aplicados: ['grupos_mppt'] })
+      return resp({ ok: false, erro: 'inesperado' }, 500)
+    })
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    const isc2 = await screen.findByLabelText('MPPT 2 Isc máx.')
+    expect(isc2.value).toBe('16')
+    expect(screen.getAllByText('cadastro: 32').length).toBeGreaterThan(0)
+    fireEvent.change(isc2, { target: { value: '15' } })
+    fireEvent.click(screen.getByLabelText('Aprovar MPPTs (grupos)'))
+    fireEvent.click(screen.getByText('Aprovar 1 campo(s)'))
+    await waitFor(() => {
+      const chamada = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/g1/aprovar')
+      expect(JSON.parse(chamada[1].body).valores.grupos_mppt).toEqual([
+        { mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 25, isc_max_mppt: 32 },
+        { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 12.5, isc_max_mppt: 15 },
+      ])
+    })
+  })
+})
+
+describe('Safira — conferência dos MPPTs na web', () => {
+  it('confere / indício / diverge / nada', () => {
+    const { rerender, container } = render(<ConfrontoMppt c={{ situacao: 'confere', fonte: 'https://saj-electric.com/r5.pdf', nao_conferidos: 1 }} />)
+    expect(container.textContent).toMatch(/conferidos no site do fabricante · 1 valor/)
+    expect(container.querySelector('a').getAttribute('href')).toBe('https://saj-electric.com/r5.pdf')
+    rerender(<ConfrontoMppt c={{ situacao: 'confere', base: 'distribuidores', sites: ['a.com', 'b.com'] }} />)
+    expect(container.textContent).toMatch(/iguais em 2 distribuidores/)
+    rerender(<ConfrontoMppt c={{ situacao: 'indicio', pares: 'Isc máx. por MPPT 32 A, longe dos 3 inversores parecidos' }} />)
+    expect(container.textContent).toMatch(/longe dos 3 inversores parecidos — confira/)
+    rerender(<ConfrontoMppt c={{ situacao: 'indicio' }} />)
+    expect(container.textContent).toMatch(/só indício/)
+    rerender(<ConfrontoMppt c={{ situacao: 'diverge' }} />)
+    expect(container.textContent).toMatch(/divergem/)
+    rerender(<ConfrontoMppt c={null} />)
+    expect(container.textContent).toBe('')
+  })
+  it('mostra o uso da cota grátis de busca', async () => {
+    global.fetch = vi.fn((url) => {
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false, rodada: null, cota_busca: { usadas: 120, cota: 5000 } })
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [] })
+      return resp({ ok: false }, 500)
+    })
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    expect((await screen.findByTestId('cota-busca')).textContent).toMatch(/120 de 5000 grátis/)
   })
 })

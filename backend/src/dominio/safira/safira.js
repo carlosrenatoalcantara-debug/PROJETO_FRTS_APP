@@ -9,12 +9,22 @@
 import {
   compararComFicha, lacunasDoEquipamento, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS,
 } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
+import { foraDoSistemaDaRede } from '@fortesolar/fv-shared/engenharia/rede-ca'
 import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL, mpptsDosGrupos } from '../../equipamentos/inversores/index.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 import { fabricanteAusente, chaveModelo } from '../equipamento/identidade.js'
 
 export const TIPOS_SAFIRA = Object.freeze(['modulo', 'inversor'])
 export const LIMITE_POR_RODADA = 15
+/**
+ * Sistema de tensão da região do catálogo (RN/COSERN: 220/380 V). Inversor que só
+ * serve a outro sistema (trifásico 127/220) vai para o fim da fila (2026-12-31).
+ * SAFIRA_SISTEMA_REDE troca ('127/220'); 'nenhum' desliga.
+ */
+export const SISTEMA_REDE_REGIAO = (() => {
+  const v = String(process.env.SAFIRA_SISTEMA_REDE ?? '').trim()
+  return v === 'nenhum' ? null : (v === '127/220' || v === '220/380' ? v : '220/380')
+})()
 export const REPESQUISA_DIAS = 30
 export const ESPERA_ERRO_HORAS = 6
 
@@ -307,6 +317,7 @@ export function urlDaSerie(eq, fichas = []) {
  */
 export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
   agora = new Date(), limite = LIMITE_POR_RODADA, ids = null, fichasDeSerie = [],
+  sistemaRede = SISTEMA_REDE_REGIAO, folgaNaCota = true,
 } = {}) {
   const pedidos = ids?.length ? new Set(ids.map(String)) : null
   const corte = agora.getTime() - REPESQUISA_DIAS * 86400000
@@ -332,10 +343,14 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
       // os mesmos 15 módulos ocupavam todas as rodadas (08/12: 15/15 erro, 4 vezes).
       if (ultima.status === STATUS_PROPOSTA.ERRO ? quando > corteErro : quando > corte) continue
     }
-    alvos.push({ equipamento: eq, lacunas, semFabricante: pend.semFabricante, correcoes, _quando: quando })
+    // Inversor de um sistema que não existe na região (trifásico 127/220 no RN): por último,
+    // e só enquanto sobra folga na cota grátis de busca. Pedido explícito não espera.
+    const foraDaRegiao = eq.tipo === 'inversor' ? foraDoSistemaDaRede(eq.especificacoes ?? {}, sistemaRede) : null
+    if (foraDaRegiao && !pedidos && !folgaNaCota) continue
+    alvos.push({ equipamento: eq, lacunas, semFabricante: pend.semFabricante, correcoes, ...(foraDaRegiao ? { foraDaRegiao } : {}), _quando: quando })
   }
-  // O que trava cálculo primeiro; no mesmo nível, quem nunca foi pesquisado / há mais tempo.
-  alvos.sort((a, b) => prioridade(a) - prioridade(b) || a._quando - b._quando)
+  // Os da região antes; depois o que trava cálculo; no mesmo nível, quem nunca foi pesquisado / há mais tempo.
+  alvos.sort((a, b) => (a.foraDaRegiao ? 1 : 0) - (b.foraDaRegiao ? 1 : 0) || prioridade(a) - prioridade(b) || a._quando - b._quando)
   for (const a of alvos) delete a._quando
   // Pedido explícito vem de quem está com um projeto parado: não corta.
   if (pedidos) return alvos
@@ -476,8 +491,8 @@ export function alertasDaFicha(tipo, esp = {}, texto = '') {
     const pares = [...String(texto).matchAll(/(\d+(?:[.,]\d+)?)\s*A\s*\/\s*(\d+(?:[.,]\d+)?)\s*A\b/g)]
       .filter((m) => num(m[1]) !== num(m[2])).map((m) => `${m[1]} A / ${m[2]} A`)
     if (pares.length) {
-      out.push(`A ficha traz correntes diferentes por MPPT (${[...new Set(pares)].join('; ')}). O catálogo guarda um valor só: `
-        + 'grave o MENOR em corrente por MPPT e Isc (lado seguro) e confira na tabela quantos MPPTs e quantas entradas por MPPT.')
+      out.push(`A ficha traz correntes diferentes por MPPT (${[...new Set(pares)].join('; ')}). `
+        + 'Confira na tabela de MPPTs se cada MPPT ficou com as suas strings, corrente e Isc.')
     }
     const n = num(esp.n_mppts)
     const ent = Array.isArray(esp.entradas_por_mppt) ? esp.entradas_por_mppt : null
@@ -517,6 +532,8 @@ export function propostaNova(item, { arquivo = null, alertas = [], fonte = null,
  */
 export function valorRevisado(key, v) {
   if (v === null || v === undefined) return null
+  // Tabela de MPPTs da tela manda a lista de grupos (2026-12-31); inválida → null (não grava).
+  if (key === 'grupos_mppt' && Array.isArray(v)) { const g = validarGruposMppt(v); return g.ok ? g.grupos : null }
   const s = String(v).trim()
   if (!s) return null
   if (key === 'grupos_mppt') return gruposDoTexto(s)

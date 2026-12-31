@@ -32,6 +32,11 @@ ok(Array.isArray(ap.especificacoes.grupos_mppt) && ap.especificacoes.grupos_mppt
 // Revisão digitada pelo operador
 ok(Array.isArray(valorRevisado('grupos_mppt', '1×2 25 A / Isc 32 A + 1×1 12,5 A / Isc 16 A')), 'revisão em texto vira lista')
 ok(valorRevisado('grupos_mppt', 'bobagem') === null, 'revisão ilegível não grava')
+// Tabela de MPPTs (2026-12-31): a tela manda a lista; inválida não grava.
+const daTabela = valorRevisado('grupos_mppt', [{ mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 25, isc_max_mppt: 32 }, { mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 12.5, isc_max_mppt: null }])
+ok(Array.isArray(daTabela) && daTabela.length === 2 && daTabela[1].isc_max_mppt === null, 'revisão da tabela vira lista; Isc vazio fica lacuna')
+ok(valorRevisado('grupos_mppt', [{ mppts: 1, strings_por_mppt: null, corrente_max_mppt: 25, isc_max_mppt: 32 }]) === null, 'tabela sem strings não grava')
+ok(valorRevisado('grupos_mppt', [{ mppts: 1, strings_por_mppt: 2, corrente_max_mppt: -5, isc_max_mppt: 32 }]) === null, 'corrente negativa não grava')
 
 // Lacunas cobertas: grupos cobrem nº MPPT, entradas, corrente e Isc
 const cob = lacunasCobertas({ obrigatorios: [], complementares: ['n_mppts', 'corrente_max_por_mppt'] }, [{ key: 'grupos_mppt', situacao: 'diverge' }])

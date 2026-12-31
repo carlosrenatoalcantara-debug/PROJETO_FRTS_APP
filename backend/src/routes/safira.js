@@ -5,6 +5,7 @@
  * perfis; POST (rodar, aprovar, rejeitar) para quem pode editar o catálogo.
  */
 import { Router } from 'express'
+import { lerCota } from '../services/cotaBuscaGemini.js'
 import mongoose from 'mongoose'
 import {
   iniciarRodada, rodadaEmAndamento, ultimaRodada, listarPropostas,
@@ -26,8 +27,8 @@ function falha(res, err) {
 
 router.get('/estado', async (_req, res) => {
   try {
-    const [andamento, ultima] = await Promise.all([rodadaEmAndamento(), ultimaRodada()])
-    res.json({ ok: true, rodando: !!andamento, rodada: andamento ?? ultima ?? null })
+    const [andamento, ultima, cota] = await Promise.all([rodadaEmAndamento(), ultimaRodada(), lerCota()])
+    res.json({ ok: true, rodando: !!andamento, rodada: andamento ?? ultima ?? null, cota_busca: { usadas: cota.usadas, cota: cota.cota } })
   } catch (err) { falha(res, err) }
 })
 

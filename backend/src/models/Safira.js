@@ -71,6 +71,8 @@ const PropostaSchema = new mongoose.Schema({
   decidida_em: { type: Date, default: null },
   decidida_por: { type: String, default: null },
   aplicados: { type: [String], default: [] },
+  // Segunda fonte dos MPPTs (busca web × leitura da ficha), 2026-12-31: { situacao, diferencas, oficial, fonte, nao_conferidos, em }.
+  confronto_mppt: { type: mongoose.Schema.Types.Mixed, default: null },
 }, { collection: 'safira_propostas' })
 
 export const SafiraExecucao = mongoose.models.SafiraExecucao || mongoose.model('SafiraExecucao', ExecucaoSchema)

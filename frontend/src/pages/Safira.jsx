@@ -4,6 +4,7 @@ import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-reac
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
+import TabelaGruposMppt from '../components/equipamentos/TabelaGruposMppt'
 import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
 
 /**
@@ -86,6 +87,27 @@ function motivoDuvida(p, c) {
   return null
 }
 
+/** Segunda fonte dos MPPTs (busca web × leitura da ficha), 2026-12-31. Divergência já aparece nos alertas. */
+const ROTULO_CONFRONTO = {
+  confere: ['✓ MPPTs conferidos no site do fabricante', 'text-emerald-700'],
+  indicio: ['MPPTs iguais na web, mas a fonte não é do fabricante (só indício)', 'text-slate-600'],
+  diverge: ['✗ MPPTs divergem da conferência na web (ver alerta)', 'text-red-700'],
+  inconclusivo: ['Conferência dos MPPTs na web sem resposta aproveitável', 'text-slate-500'],
+}
+export function ConfrontoMppt({ c }) {
+  if (!c?.situacao || !ROTULO_CONFRONTO[c.situacao]) return null
+  let [texto, cor] = ROTULO_CONFRONTO[c.situacao]
+  // Sem o site do fabricante: 2+ distribuidores iguais confirmam, se não destoarem dos parecidos.
+  if (c.situacao === 'confere' && c.base === 'distribuidores') texto = `✓ MPPTs iguais em ${c.sites?.length ?? 2} distribuidores (sem a ficha no site do fabricante)`
+  if (c.situacao === 'indicio' && c.pares) { texto = `Distribuidores iguais, mas ${c.pares} — confira`; cor = 'text-amber-800' }
+  return (
+    <p className={`text-xs font-medium ${cor}`} data-testid="confronto-mppt">
+      {texto}{c.nao_conferidos ? ` · ${c.nao_conferidos} valor(es) que uma das fontes não informa` : ''}
+      {c.fonte && <> · <a href={c.fonte} target="_blank" rel="noreferrer" className="underline break-all">fonte</a></>}
+    </p>
+  )
+}
+
 function Proposta({ p: original, aoDecidir }) {
   const p = { ...original, campos: (original.campos || []).filter((c) => !CAMPOS_OCULTOS.has(c.key)) }
   // Novo vem marcado; divergente só quando a auditoria já apontou o valor do cadastro como incoerente.
@@ -157,6 +179,7 @@ function Proposta({ p: original, aoDecidir }) {
             {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
           </ul>
         )}
+        <ConfrontoMppt c={p.confronto_mppt} />
         {opcoes.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <select aria-label="Modelo na ficha" value={escolha} onChange={(e) => setEscolha(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
@@ -182,6 +205,14 @@ function Proposta({ p: original, aoDecidir }) {
                     <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
                   )}
                   <td className="py-1">{c.label}</td>
+                  {c.key === 'grupos_mppt' ? (
+                    // MPPTs: um por linha, o que a ficha muda destacado célula a célula (com o valor do cadastro embaixo).
+                    <td colSpan={2} className="py-1">
+                      <TabelaGruposMppt id={`safira-${p._id}`} valor={'grupos_mppt' in valores ? valores.grupos_mppt : c.proposto}
+                        referencia={c.atual ?? null} editavel={editavel}
+                        aoMudar={(g) => setValores((v) => ({ ...v, grupos_mppt: g }))} />
+                    </td>
+                  ) : <>
                   <td>{mostrar(c.atual)}</td>
                   <td className="font-medium">
                     {editavel
@@ -191,6 +222,7 @@ function Proposta({ p: original, aoDecidir }) {
                       : mostrar(c.proposto)}
                     {c.outra_versao_diz && <div className="text-xs text-amber-700">outra versão da ficha diz {mostrar(c.outra_versao_diz.valor)}</div>}
                   </td>
+                  </>}
                   <td>
                     {c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}
                     {campoCerto(p, c) && <div className="text-xs font-medium text-emerald-700">✓ garantido pela {p.fonte?.origem === 'correcao_interna' ? 'correção do próprio cadastro' : 'ficha do fabricante'}</div>}
@@ -505,6 +537,13 @@ export default function Safira() {
             <span className="block text-amber-800">A busca automática na web está parada por falta de cota/crédito das IAs (conta Google/Anthropic). Enquanto isso, envie o PDF da ficha em "Cadastrar por ficha".</span>
           )}
         </div>
+      )}
+      {estado?.cota_busca && (
+        // Trava de custo: a busca do Google pelo Gemini para na cota grátis do mês (2026-12-31).
+        <p className="text-xs text-slate-500" data-testid="cota-busca">
+          Busca Google (Gemini) neste mês: {estado.cota_busca.usadas} de {estado.cota_busca.cota} grátis
+          {estado.cota_busca.usadas >= estado.cota_busca.cota ? ' — esgotada; volta no mês que vem.' : '.'}
+        </p>
       )}
       {erro && <p className="text-sm text-red-700">{erro}</p>}
 
