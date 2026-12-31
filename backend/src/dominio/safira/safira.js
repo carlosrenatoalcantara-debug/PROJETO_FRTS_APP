@@ -28,6 +28,19 @@ export const SISTEMA_REDE_REGIAO = (() => {
 export const REPESQUISA_DIAS = 30
 export const ESPERA_ERRO_HORAS = 6
 
+/**
+ * Quanto esperar para pesquisar de novo depois da última proposta (ms).
+ * Erro (busca fora do ar) volta em 6 h. "Sem ficha" de uma busca que NÃO passou
+ * pelo Gemini (cota grátis esgotada ou sem chave na época, só a busca comum)
+ * também volta em 6 h quando o Gemini está disponível agora (2026-12-31: os
+ * equipamentos dos projetos ficaram 30 dias parados depois de buscas sem ele).
+ */
+export function esperaDaUltima(u, { geminiDisponivel = false } = {}) {
+  if (u?.status === STATUS_PROPOSTA.ERRO) return ESPERA_ERRO_HORAS * 3600000
+  if (u?.status === STATUS_PROPOSTA.SEM_FICHA && geminiDisponivel && !/gemini/i.test(String(u.mensagem ?? ''))) return ESPERA_ERRO_HORAS * 3600000
+  return REPESQUISA_DIAS * 86400000
+}
+
 /** Propostas que ainda esperam alguém: não se pesquisa de novo por cima. */
 const AGUARDANDO = new Set([STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO])
 
@@ -325,11 +338,9 @@ export function urlDaSerie(eq, fichas = []) {
  */
 export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
   agora = new Date(), limite = LIMITE_POR_RODADA, ids = null, fichasDeSerie = [],
-  sistemaRede = SISTEMA_REDE_REGIAO, folgaNaCota = true,
+  sistemaRede = SISTEMA_REDE_REGIAO, folgaNaCota = true, geminiDisponivel = false,
 } = {}) {
   const pedidos = ids?.length ? new Set(ids.map(String)) : null
-  const corte = agora.getTime() - REPESQUISA_DIAS * 86400000
-  const corteErro = agora.getTime() - ESPERA_ERRO_HORAS * 3600000
   const alvos = []
   for (const eq of equipamentos) {
     if (!eq || !TIPOS_SAFIRA.includes(eq.tipo) || eq.ativo === false) continue
@@ -349,7 +360,7 @@ export function escolherAlvos(equipamentos = [], ultimaProposta = new Map(), {
     if (ultima && !pedidos && !furaFila) {
       // Erro (busca sem cota, fora do ar) volta em 6 h — antes voltava em toda rodada e
       // os mesmos 15 módulos ocupavam todas as rodadas (08/12: 15/15 erro, 4 vezes).
-      if (ultima.status === STATUS_PROPOSTA.ERRO ? quando > corteErro : quando > corte) continue
+      if (agora.getTime() - quando < esperaDaUltima(ultima, { geminiDisponivel })) continue
     }
     // Inversor de um sistema que não existe na região (trifásico 127/220 no RN): por último,
     // e só enquanto sobra folga na cota grátis de busca. Pedido explícito não espera.
