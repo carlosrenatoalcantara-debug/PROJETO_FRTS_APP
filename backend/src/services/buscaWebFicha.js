@@ -256,6 +256,8 @@ export function ordenarCandidatos(urls, { fabricante, frescas = null } = {}) {
  * @returns {Promise<{candidatos: Array<{url,pdf,oficial}>, buscadores: string[], indisponiveis: string[]}>}
  */
 // Ordem: busca comum (Brave) → Gemini → ChatGPT → Claude. Sem chave, o buscador é pulado.
+/** Marca do buscador que falhou na lista de buscadores da mensagem. */
+export const SEM_RESPOSTA = '(sem resposta)'
 export const BUSCADORES_PADRAO = Object.freeze([['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
 export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO } = {}) {
   const usados = []
@@ -264,6 +266,7 @@ export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO
   const frescas = new Set()
   for (const [nome, buscar] of buscadores) {
     let urls = []
+    let falhou = false
     try {
       const r = await buscar(alvo)
       if (r === null) continue   // buscador sem chave configurada
@@ -272,8 +275,11 @@ export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO
     } catch (e) {
       if (!(e instanceof BuscadorIndisponivel)) throw e
       indisponiveis.push(e.message)
+      falhou = true
     }
-    usados.push(nome)
+    // Quem não respondeu (cota, faturamento) fica marcado: "sem ficha" depois disso
+    // não quer dizer que o Gemini procurou (2026-12-31).
+    usados.push(falhou ? `${nome} ${SEM_RESPOSTA}` : nome)
     candidatos = ordenarCandidatos([...candidatos.map((c) => c.url), ...urls], { ...alvo, frescas })
     if (candidatos.some((c) => c.pdf)) break   // achou PDF: não gasta o segundo buscador
   }

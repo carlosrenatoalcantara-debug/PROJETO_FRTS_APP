@@ -9,7 +9,7 @@ import { lerCota } from '../services/cotaBuscaGemini.js'
 import mongoose from 'mongoose'
 import {
   iniciarRodada, rodadaEmAndamento, ultimaRodada, listarPropostas,
-  aprovarProposta, rejeitarProposta, escolherModelo, ErroSafira, idsDoProjeto, propostasPorFicha,
+  aprovarProposta, rejeitarProposta, escolherModelo, pesquisarModeloDigitado, religarProposta, catalogoDaProposta, ErroSafira, idsDoProjeto, propostasPorFicha,
 } from '../services/safiraService.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 import { unificar, listarOrfaos, religar } from '../services/safiraUnificar.js'
@@ -57,6 +57,21 @@ router.post('/propostas/:id/aprovar', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
     res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req), { valores: req.body?.valores, identidade: req.body?.identidade })) })
   } catch (err) { falha(res, err) }
+})
+
+/** Equipamento de projeto: o operador digita o modelo certo e a Safira pesquisa na hora. */
+router.post('/propostas/:id/pesquisar-modelo', async (req, res) => {
+  try { res.json({ ok: true, ...(await pesquisarModeloDigitado(req.params.id, req.body?.modelo)) }) } catch (err) { falha(res, err) }
+})
+
+/** Opções do catálogo (mesma marca e potência) para os projetos desta proposta. */
+router.get('/propostas/:id/catalogo', async (req, res) => {
+  try { res.json({ ok: true, opcoes: await catalogoDaProposta(req.params.id) }) } catch (err) { falha(res, err) }
+})
+
+/** Religa os projetos desta proposta a um cadastro do catálogo. */
+router.post('/propostas/:id/religar', async (req, res) => {
+  try { res.json({ ok: true, ...(await religarProposta(req.params.id, req.body?.para, quem(req))) }) } catch (err) { falha(res, err) }
 })
 
 /** O operador diz qual modelo da ficha é o certo (a leitura ficou em dúvida). */

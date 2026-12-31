@@ -42,7 +42,7 @@ ok(e instanceof BuscadorIndisponivel && /401/.test(e.message), 'ChatGPT recusado
 // Sem chave não conta como buscador usado: com os demais fora do ar, segue BUSCA_INDISPONIVEL.
 const fora = async () => { throw new BuscadorIndisponivel('gemini', 'cota (429)') }
 const semChave = await localizarFichaNaWeb(alvo, { buscadores: [['brave', async () => null], ['gemini', fora]] })
-ok(semChave.buscadores.join() === 'gemini' && semChave.indisponiveis.length === 1, 'buscador sem chave fica fora da conta (não vira "sem ficha")')
+ok(semChave.buscadores.join() === 'gemini (sem resposta)' && semChave.indisponiveis.length === 1, 'buscador sem chave fica fora da conta (não vira "sem ficha")')
 
 // Brave achou PDF: não gasta os outros.
 let chamouOutro = false

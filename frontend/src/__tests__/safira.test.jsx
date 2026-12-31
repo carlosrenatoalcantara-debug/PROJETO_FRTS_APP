@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas, ConfrontoMppt } from '../pages/Safira'
+import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas, ConfrontoMppt, OutroModelo } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
 
 /** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
@@ -396,5 +396,38 @@ describe('Safira — conferência dos MPPTs na web', () => {
     })
     render(<MemoryRouter><Safira /></MemoryRouter>)
     expect((await screen.findByTestId('cota-busca')).textContent).toMatch(/120 de 5000 grátis/)
+  })
+})
+
+describe('OutroModelo (2026-12-31: "SOLIS 50K" sem código)', () => {
+  const p = { _id: 'pS', novo: true, tipo: 'inversor', status: 'escolher_modelo', fabricante: 'SOLIS', modelo: '50K', fonte: {} }
+  const respJ = (c) => Promise.resolve({ ok: true, json: () => Promise.resolve(c) })
+  it('oferece o catálogo da mesma marca/potência e religa', async () => {
+    global.fetch = vi.fn((url) => {
+      if (url === '/api/safira/propostas/pS/catalogo') return respJ({ ok: true, opcoes: [{ _id: 'e1', fabricante: 'Solis', modelo: 'S5-GC50K', potencia_kw: 50, utilizavel: true }] })
+      if (url === '/api/safira/propostas/pS/religar') return respJ({ ok: true, trocados: 1, para: { modelo: 'S5-GC50K' } })
+      return respJ({ ok: true })
+    })
+    const aoDecidir = vi.fn()
+    render(<OutroModelo p={p} aoDecidir={aoDecidir} />)
+    fireEvent.change(await screen.findByLabelText('Cadastro do catálogo'), { target: { value: 'e1' } })
+    fireEvent.click(screen.getByText('Religar projetos a este'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Religar' }))
+    await waitFor(() => expect(aoDecidir).toHaveBeenCalled())
+    const c = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/pS/religar')
+    expect(JSON.parse(c[1].body)).toEqual({ para: 'e1' })
+  })
+  it('deixa digitar o modelo e pesquisa', async () => {
+    global.fetch = vi.fn((url) => respJ(url.endsWith('/catalogo') ? { ok: true, opcoes: [] } : { ok: true, status: 'pendente' }))
+    const aoDecidir = vi.fn()
+    render(<OutroModelo p={p} aoDecidir={aoDecidir} />)
+    const botao = screen.getByText('Pesquisar este modelo').closest('button')
+    expect(botao.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Modelo correto'), { target: { value: 'S5-GC50K' } })
+    fireEvent.click(botao)
+    await waitFor(() => expect(aoDecidir).toHaveBeenCalled())
+    const c = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/pS/pesquisar-modelo')
+    expect(JSON.parse(c[1].body)).toEqual({ modelo: 'S5-GC50K' })
+    expect(screen.queryByLabelText('Cadastro do catálogo')).toBeNull()
   })
 })
