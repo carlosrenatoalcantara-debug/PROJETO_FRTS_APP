@@ -44,7 +44,7 @@ export default function PainelRepetidos({ tipo = 'inversor', titulo = null, aoRe
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-800">Repetidos no catálogo (AE){titulo ? ` — ${titulo}` : ''}</h2>
-              <p className="text-xs text-slate-500">Mesmo modelo com grafia diferente, fabricante ausente ou erro de digitação. Nada é apagado sozinho.</p>
+              <p className="text-xs text-slate-500">Mesmo modelo com grafia diferente, fabricante ausente ou erro de digitação. Sufixo de versão (-S, LV, SC, P…) não entra aqui: é outro produto. Nada é apagado sozinho.</p>
             </div>
             <Button variante="secundario" onClick={verificar} disabled={estado === 'lendo'}>
               {estado === 'lendo' ? <><Loader2 size={14} className="mr-1.5 inline animate-spin" />Verificando…</> : <><Copy size={14} className="mr-1.5 inline" />Verificar repetidos</>}

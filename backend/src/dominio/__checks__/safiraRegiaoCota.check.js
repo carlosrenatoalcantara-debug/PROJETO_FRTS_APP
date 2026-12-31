@@ -10,7 +10,7 @@
  *   node backend/src/dominio/__checks__/safiraRegiaoCota.check.js
  */
 import mongoose from 'mongoose'
-import { escolherAlvos, SISTEMA_REDE_REGIAO } from '../safira/safira.js'
+import { escolherAlvos, SISTEMA_REDE_REGIAO, valoresSuspeitos } from '../safira/safira.js'
 import { situacaoCota, cotaDoMes, buscaPagaLiberada, chaveDoMes, COTA_PADRAO } from '../../services/cotaBuscaGemini.js'
 
 let falhas = 0
@@ -40,6 +40,11 @@ ok(pedido.length === 1 && pedido[0].equipamento.modelo === 'INV-1', 'pedido expl
 const limitada = escolherAlvos(eqs, new Map(), { limite: 4 })
 ok(!limitada.some((a) => a.foraDaRegiao), 'limite da rodada corta os fora da região primeiro')
 ok(escolherAlvos(eqs, new Map(), { sistemaRede: null }).every((a) => !a.foraDaRegiao), 'sistema desligado: ninguém fica para trás')
+
+// Modelo "LV" sem tensão (ou com 380 V) vai à ficha (2026-12-31, Deye SUN-20K-G02-LV)
+const lv = (m, e) => valoresSuspeitos({ tipo: 'inversor', modelo: m, especificacoes: e }).some((x) => x.campo === 'tensao_ac')
+ok(lv('SUN-20K-G02-LV', { fases: 3 }) && lv('SUN-20K-G02-LV', { fases: 3, tensao_ac: '380' }), 'LV sem tensão ou com 380 V: suspeito')
+ok(!lv('SUN-20K-G02-LV', { fases: 3, tensao_ac: '220/127' }) && !lv('SUN-20K-G02', { fases: 3 }) && !lv('SOLVER-10K', {}) && !lv('X-LV', { fases: 1 }), 'LV com 220 V, sem LV, "LV" dentro de palavra ou monofásico: não')
 
 // Cota
 ok(cotaDoMes({}) === COTA_PADRAO && cotaDoMes({ GEMINI_BUSCA_COTA_MES: '300' }) === 300 && cotaDoMes({ GEMINI_BUSCA_COTA_MES: 'x' }) === COTA_PADRAO, 'cota configurável; inválida volta ao padrão')

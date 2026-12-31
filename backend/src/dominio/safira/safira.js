@@ -72,6 +72,14 @@ export function valoresSuspeitos(eq) {
       const r = iac / esperada
       if (r < 0.85 || r > 1.5) add('corrente_ac_saida', `corrente CA ${iac} A; ${p} kW em ${v} V dá ~${esperada.toFixed(1)} A`)
     }
+    // Modelo "LV" (2026-12-31, Deye SUN-20K-G02-LV): costuma ser a versão de rede 127/220 V
+    // (ou de bateria de baixa tensão, no híbrido). Sem tensão de rede, ou com 380 V, a Safira
+    // confere na ficha — senão o inversor passa no RN (220/380) sem ninguém ver.
+    if (/(^|[^A-Z0-9])LV($|[^A-Z0-9])|\dLV$/i.test(String(eq.modelo ?? '')) && num(e.fases) !== 1) {
+      const tensoes = String(e.tensao_ac ?? '').match(/\d+(?:[.,]\d+)?/g)?.map((x) => num(x)).filter((x) => x >= 100) ?? []
+      if (!tensoes.length) add('tensao_ac', 'modelo "LV" costuma ser a versão de rede 127/220 V (ou de bateria de baixa tensão); o cadastro não diz a tensão de rede — confira na ficha')
+      else if (tensoes.some((x) => x >= 342)) add('tensao_ac', `modelo "LV" com ${e.tensao_ac} V no cadastro: "LV" costuma ser a versão de rede 127/220 V — confira na ficha`)
+    }
     const ent = listaEntradas(e.entradas_por_mppt)
     const n = num(e.n_mppts)
     if (ent && ent.some((x) => !Number.isInteger(x) || x < 1 || x > 8)) add('entradas_por_mppt', `entradas por MPPT ${ent.join('/')} fora do possível (1 a 8 por MPPT)`)
