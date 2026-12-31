@@ -94,7 +94,8 @@ try {
   await aprovarProposta(String(p8._id), ['potencia_kw'], 'teste')
   let recusa = null
   try { await aprovarProposta(String(p8b._id), ['potencia_kw'], 'teste') } catch (x) { recusa = x }
-  ok(recusa instanceof ErroSafira && recusa.codigo === 'JA_EXISTE', 'segundo cadastro novo do mesmo modelo é recusado (JA_EXISTE)')
+  // 2026-12-31: em vez de travar em "Já existe", vira proposta de completar o cadastro existente.
+  ok(recusa instanceof ErroSafira && recusa.codigo === 'CONVERTIDA', 'segundo cadastro novo do mesmo modelo não duplica: vira "completar" (CONVERTIDA)')
 
   let semFab = null
   const p73 = r.propostas.find((p) => p.modelo === 'ASN-7.3SL-G2-PRO')

@@ -487,7 +487,48 @@ async function pesquisar(equipamento, { lacunas, semFabricante = false, correcoe
 }
 
 /** Fila: pendentes e "escolher modelo" primeiro; depois o histórico recente. */
+/**
+ * Proposta de cadastro NOVO cujo modelo entrou no catálogo depois (2026-12-31:
+ * SOFAR 1100TL-G3 lido em 26/12, cadastrado por outro caminho — "Aprovar"
+ * dava "Já existe" e a proposta ficava presa). Vira proposta de completar o
+ * cadastro existente, com a mesma leitura da ficha. Devolve true se converteu.
+ */
+async function converterSeJaExiste(proposta, existentes = null) {
+  if (!proposta?.novo || ![STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO].includes(proposta.status)) return false
+  const lista = existentes ?? await Equipamento.find({ tipo: proposta.tipo }).select('tipo fabricante modelo').lean()
+  const igual = acharExistente({ tipo: proposta.tipo, fabricante: proposta.fabricante, modelo: proposta.modelo }, lista)
+  if (!igual) return false
+  const eq = await Equipamento.findById(igual._id).lean()
+  if (!eq) return false
+  const doc = proposta instanceof SafiraProposta ? proposta : await SafiraProposta.findById(proposta._id)
+  if (!doc) return false
+  const f = doc.fonte ?? {}
+  const nova = montarProposta(eq, pendenciasDoCadastro(eq).lacunas, {
+    especificacoes: doc.especificacoes_ficha && Object.keys(doc.especificacoes_ficha).length ? doc.especificacoes_ficha : null,
+    origem: f.origem ?? null, url: f.url ?? null, modelo_ficha: f.modelo_ficha ?? doc.modelo, fabricante_ficha: f.fabricante_ficha ?? null,
+    variantes: doc.variantes ?? [], ficha: doc.ficha ?? null,
+  })
+  for (const k of ['equipamento_id', 'fabricante', 'modelo', 'status', 'campos', 'confere', 'lacunas', 'mensagem']) {
+    if (nova[k] !== undefined) doc[k] = nova[k]
+  }
+  doc.novo = false
+  doc.fonte = { ...f, ...(nova.fonte ?? {}), arquivo: f.arquivo ?? null }
+  doc.alertas = [`o catálogo já tem ${eq.fabricante} ${eq.modelo}: esta proposta passou a completar o cadastro existente`, ...(doc.alertas ?? [])]
+  doc.markModified('fonte')
+  await doc.save()
+  return true
+}
+
 export async function listarPropostas({ status = null, limite = 100 } = {}) {
+  // Antes de listar: cadastro novo cujo modelo já entrou no catálogo vira "completar".
+  const novas = await SafiraProposta.find({ novo: true, status: { $in: [STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO] } })
+  if (novas.length) {
+    const porTipo = {}
+    for (const p of novas) {
+      porTipo[p.tipo] ??= await Equipamento.find({ tipo: p.tipo }).select('tipo fabricante modelo').lean()
+      await converterSeJaExiste(p, porTipo[p.tipo]).catch((e) => console.warn('Safira: não converteu proposta', String(p._id), e?.message))
+    }
+  }
   const filtro = status ? { status: { $in: String(status).split(',') } } : {}
   const maximo = Math.min(Number(limite) || 100, 500)
   const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-especificacoes_ficha -ficha -fonte.opcoes.especificacoes').lean()
@@ -631,7 +672,13 @@ async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
   if (!modelo) throw new ErroSafira('SEM_MODELO', 'Informe o modelo antes de aprovar.')
   const existentes = await Equipamento.find({ tipo: proposta.tipo }).select('tipo fabricante modelo').lean()
   const ja = acharExistente({ tipo: proposta.tipo, fabricante, modelo }, existentes)
-  if (ja) throw new ErroSafira('JA_EXISTE', `Já existe no catálogo: ${ja.fabricante} ${ja.modelo}. Rejeite esta proposta e envie a ficha de novo para completar o cadastro existente.`)
+  if (ja) {
+    // Entrou no catálogo depois da leitura: vira "completar o cadastro existente" (sem reenviar a ficha).
+    if (await converterSeJaExiste(proposta, existentes)) {
+      throw new ErroSafira('CONVERTIDA', `${ja.fabricante} ${ja.modelo} já está no catálogo: a proposta virou "completar o cadastro existente". Confira os campos e aprove de novo.`)
+    }
+    throw new ErroSafira('JA_EXISTE', `Já existe no catálogo: ${ja.fabricante} ${ja.modelo}. Rejeite esta proposta e envie a ficha de novo para completar o cadastro existente.`)
+  }
 
   const linhas = compararComFicha(proposta.tipo, {}, comRevisao(proposta, valores))
     .map((l) => ({ ...l, marcado: escolhidos.has(l.campo.key) }))
