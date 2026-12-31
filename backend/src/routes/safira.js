@@ -12,7 +12,7 @@ import {
   aprovarProposta, rejeitarProposta, escolherModelo, pesquisarModeloDigitado, religarProposta, catalogoDaProposta, ErroSafira, idsDoProjeto, propostasPorFicha,
 } from '../services/safiraService.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
-import { unificar, listarOrfaos, religar } from '../services/safiraUnificar.js'
+import { unificar, listarOrfaos, religar, catalogoParaReligar } from '../services/safiraUnificar.js'
 import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 const router = Router()
@@ -105,6 +105,11 @@ router.post('/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) =
       modelos: (r.propostas ?? []).flatMap((p) => [p.modelo, p.fonte?.modelo_ficha, ...(p.variantes ?? [])]) })
     res.status(201).json({ ok: true, ...r })
   } catch (err) { falha(res, err) }
+})
+
+/** Busca no catálogo para religar um órfão escolhido à mão (marca, modelo, potência). */
+router.get('/orfaos/catalogo', async (req, res) => {
+  try { res.json({ ok: true, opcoes: await catalogoParaReligar({ tipo: req.query?.tipo, q: req.query?.q }) }) } catch (err) { falha(res, err) }
 })
 
 /** Placas dos projetos cujo cadastro sumiu, com a sugestão do catálogo (só leitura). */

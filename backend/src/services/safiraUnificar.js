@@ -195,3 +195,20 @@ export async function religar({ deId, paraId, simular = true, por = null }) {
   }
   return { simulado: false, trocados, ...resumo }
 }
+
+/**
+ * Cadastros do catálogo para religar um órfão escolhido à mão (2026-12-31:
+ * "SOLIS 50K" sem código — o certo existe no catálogo com outro nome). Busca
+ * por trechos do texto (marca, modelo, potência) em fabricante + modelo.
+ */
+export async function catalogoParaReligar({ tipo = 'modulo', q = '' } = {}) {
+  const partes = String(q ?? '').toUpperCase().split(/[^A-Z0-9.]+/).map((x) => x.replace(/[^A-Z0-9]/g, '')).filter((x) => x.length >= 2).slice(0, 5)
+  if (!partes.length) return []
+  const lista = await Equipamento.find({ tipo: tipo === 'inversor' ? 'inversor' : 'modulo', ativo: { $ne: false } })
+    .select('fabricante modelo especificacoes.potencia_wp especificacoes.potencia_kw utilizavel_em_projeto').lean()
+  const chave = (e) => `${e.fabricante ?? ''} ${e.modelo ?? ''}`.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return lista.filter((e) => partes.every((p) => chave(e).includes(p)))
+    .slice(0, 30)
+    .map((e) => ({ _id: String(e._id), fabricante: e.fabricante, modelo: e.modelo,
+      potencia_wp: e.especificacoes?.potencia_wp ?? null, potencia_kw: e.especificacoes?.potencia_kw ?? null, utilizavel: !!e.utilizavel_em_projeto }))
+}

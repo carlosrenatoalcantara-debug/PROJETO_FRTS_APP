@@ -439,20 +439,60 @@ export function OutroModelo({ p, aoDecidir }) {
   )
 }
 
+/** Texto inicial da busca: marca + potência ("SOLIS 50K" → "SOLIS 50"). */
+export function buscaInicial(o) {
+  const pot = String(o?.modelo ?? '').match(/(\d+(?:[.,]\d+)?)\s*K/i)?.[1] ?? String(o?.modelo ?? '').match(/(\d{3})\s*W?/i)?.[1] ?? ''
+  return [o?.marca, pot.replace(',', '.')].filter(Boolean).join(' ')
+}
+
+/** Órfão sem sugestão: o operador acha no catálogo o cadastro certo e religa. */
+export function EscolherNoCatalogo({ tipo, orfao, aoEscolher }) {
+  const [q, setQ] = useState(() => buscaInicial(orfao))
+  const [opcoes, setOpcoes] = useState(null)
+  const [erro, setErro] = useState(null)
+  useEffect(() => {
+    if (q.trim().length < 2) { setOpcoes([]); return undefined }
+    let vivo = true
+    const t = setTimeout(() => {
+      chamar(`/api/safira/orfaos/catalogo?tipo=${tipo}&q=${encodeURIComponent(q)}`)
+        .then((r) => vivo && (setOpcoes(r.opcoes ?? []), setErro(null))).catch((e) => vivo && setErro(e.message))
+    }, 300)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [q, tipo])
+  const pot = (e) => (e.potencia_kw ? `${e.potencia_kw} kW` : e.potencia_wp ? `${e.potencia_wp} W` : '—')
+  return (
+    <div className="mt-1 space-y-1 rounded border border-slate-200 bg-white p-2" aria-label="Escolher no catálogo">
+      <input aria-label="Buscar no catálogo" value={q} onChange={(e) => setQ(e.target.value)} placeholder="marca, modelo ou potência"
+        className="w-full rounded border border-slate-300 px-2 py-1 text-sm" />
+      {erro && <p className="text-red-700">{erro}</p>}
+      {opcoes?.length === 0 && <p className="text-slate-500">Nada no catálogo com esse texto. Tente só a marca, ou envie a ficha em "Cadastrar por ficha".</p>}
+      <ul className="divide-y divide-slate-100">
+        {(opcoes ?? []).map((e) => (
+          <li key={e._id} className="flex items-center justify-between gap-2 py-1">
+            <span>{e.fabricante} <b>{e.modelo}</b> · {pot(e)}{e.utilizavel ? '' : ' · incompleto'}</span>
+            <Button tamanho="sm" variante="secundario" onClick={() => aoEscolher(e)}>Religar</Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** Placa ou inversor de projeto cujo cadastro sumiu: religar ao cadastro do catálogo, com a sua confirmação. */
 export function PlacasOrfas({ tipo = 'modulo' }) {
   const t = TEXTO_ORFAOS[tipo] ?? TEXTO_ORFAOS.modulo
   const [lista, setLista] = useState(null)
   const [aviso, setAviso] = useState(null)
   const [aberto, setAberto] = useState(false)
+  const [escolhendo, setEscolhendo] = useState(null)
   const carregar = useCallback(async () => {
     try { setLista((await chamar(tipo === 'inversor' ? '/api/safira/orfaos?tipo=inversor' : '/api/safira/orfaos')).orfaos ?? []) } catch (e) { setAviso(e.message) }
   }, [tipo])
   useEffect(() => { if (aberto && lista === null) carregar() }, [aberto, lista, carregar])
-  async function religar(o) {
+  async function religar(o, escolhido = null) {
     setAviso(null)
     try {
-      const para = o.sugestao._id
+      const para = escolhido?._id ?? o.sugestao._id
       const sim = await chamar('/api/safira/religar', { method: 'POST', body: JSON.stringify({ de: o.id, para }) })
       const n = sim.referencias?.ProjetoFV ?? 0
       if (!Object.values(sim.referencias ?? {}).some((x) => x > 0)) {
@@ -500,7 +540,14 @@ export function PlacasOrfas({ tipo = 'modulo' }) {
           {semSugestao.length > 0 && (
             <details className="text-sm text-slate-600">
               <summary>{semSugestao.length} modelo(s) sem cadastro no catálogo ({semSugestao.reduce((n, o) => n + o.projetos, 0)} projetos) — precisam da ficha</summary>
-              <ul className="mt-1 text-xs">{semSugestao.map((o) => <li key={o.id}>{o.marca} {o.modelo} · {o.projetos} projeto(s){o.candidatos ? ` · ${o.candidatos} cadastros iguais no catálogo: unifique antes` : ''}</li>)}</ul>
+              <ul className="mt-1 space-y-1 text-xs">{semSugestao.map((o) => (
+                <li key={o.id}>
+                  {o.marca} {o.modelo} · {o.projetos} projeto(s){o.candidatos ? ` · ${o.candidatos} cadastros iguais no catálogo: unifique antes` : ''}
+                  {' '}<button type="button" className="text-primary-700 underline" onClick={() => setEscolhendo((x) => (x === o.id ? null : o.id))}>
+                    {escolhendo === o.id ? 'fechar' : 'já está no catálogo? escolher'}</button>
+                  {escolhendo === o.id && <EscolherNoCatalogo tipo={tipo} orfao={o} aoEscolher={(e) => religar(o, e)} />}
+                </li>
+              ))}</ul>
             </details>
           )}
         </>
