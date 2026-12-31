@@ -21,6 +21,10 @@ import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem } from '../dominio/safira/modulosDosProjetos.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
+import { lerCota } from './cotaBuscaGemini.js'
+import { perguntarMpptsNaWeb } from './buscaWebFicha.js'
+import { confrontarMppts, lerRespostaMppt, alertaDoConfronto } from '../dominio/safira/confrontoMppt.js'
+import { sincronizarGruposMppt } from '../equipamentos/inversores/index.js'
 import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { validarFichaTexto, sucederFicha, montarFichaTexto } from '../dominio/equipamento/fichaTexto.js'
@@ -182,12 +186,15 @@ const rotuloEq = (eq) => [eq?.fabricante, eq?.modelo].filter(Boolean).join(' ') 
 export async function iniciarRodada({ gatilho, por = null, ids = null, limite = LIMITE_POR_RODADA, deps = {} }) {
   if (await rodadaEmAndamento()) throw new ErroSafira('EM_ANDAMENTO', 'A Safira já está pesquisando. Aguarde terminar e chame de novo.')
   const { equipamentos, ultimaProposta, marcas, fichasDeSerie: fichas } = await carregarSelecao()
-  let alvos = escolherAlvos(equipamentos, ultimaProposta, { ids, limite, fichasDeSerie: fichas })
+  // Inversor de sistema que não existe na região só entra com folga na cota grátis de busca (2026-12-31).
+  const { folgaParaBaixaPrioridade: folgaNaCota } = await (deps.lerCota ?? lerCota)()
+  let alvos = escolherAlvos(equipamentos, ultimaProposta, { ids, limite, fichasDeSerie: fichas, folgaNaCota })
   if (!ids?.length) {
-    // O que trava cálculo primeiro; depois os módulos dos projetos; por último, dado complementar.
+    // O que trava cálculo primeiro; depois os módulos dos projetos; por último, dado complementar
+    // e, no fim, os inversores fora da rede da região.
     const novos = (await modulosDosProjetos(equipamentos)).map((modulo) => ({ novo: modulo }))
-    const travam = alvos.filter((a) => prioridade(a) === 0)
-    alvos = [...travam, ...novos, ...alvos.filter((a) => prioridade(a) !== 0)].slice(0, Math.max(0, limite))
+    const travam = alvos.filter((a) => prioridade(a) === 0 && !a.foraDaRegiao)
+    alvos = [...travam, ...novos, ...alvos.filter((a) => !travam.includes(a))].slice(0, Math.max(0, limite))
   }
   const porId = new Map(equipamentos.map((e) => [String(e._id), e]))
   const escolhidos = new Set(alvos.filter((a) => a.equipamento).map((a) => String(a.equipamento._id)))
@@ -229,7 +236,8 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
   try {
     if (!alvos || !marcas || !fichas) {
       const sel = await carregarSelecao()
-      alvos ??= escolherAlvos(sel.equipamentos, sel.ultimaProposta, { ids, limite, fichasDeSerie: sel.fichasDeSerie })
+      const { folgaParaBaixaPrioridade: folgaNaCota } = await (deps.lerCota ?? lerCota)()
+      alvos ??= escolherAlvos(sel.equipamentos, sel.ultimaProposta, { ids, limite, fichasDeSerie: sel.fichasDeSerie, folgaNaCota })
       marcas ??= sel.marcas
       fichas ??= sel.fichasDeSerie
     }
@@ -261,6 +269,7 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
       const equipamento = (await Equipamento.findById(alvo.equipamento._id).lean()) ?? alvo.equipamento
       const { _semBusca, ...bruta } = await pesquisar(equipamento, alvo, { buscar, extrair, fichas })
       const proposta = comMarcaCerta(bruta, equipamento, marcas.get(String(equipamento._id))?.canonica)
+      await conferirMpptsNaWeb(equipamento, proposta, deps)
       await SafiraProposta.create({ ...proposta, execucao_id: execucaoId })
       feitas.push(proposta)
       if (_semBusca) semBusca = proposta.mensagem
@@ -280,6 +289,45 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
       $set: { status: STATUS_EXECUCAO.FALHOU, terminada_em: new Date(), erro: String(e?.message ?? e).slice(0, 500) },
     })
     throw e
+  }
+}
+
+/**
+ * Segunda fonte para os MPPTs (2026-12-31): depois de ler a ficha do inversor,
+ * pergunta à busca web, sem mostrar a leitura, e compara (fabricante, ou 2+
+ * distribuidores que não destoem dos parecidos do catálogo). Nunca corrige:
+ * divergência vira alerta e, se a ficha só confirmava o cadastro, a proposta
+ * volta para a fila de decisão. Sem chave, sem cota ou sem grupos: não pergunta.
+ * Muta `proposta` (confronto_mppt, alertas, status).
+ */
+async function conferirMpptsNaWeb(equipamento, proposta, deps = {}) {
+  if (equipamento?.tipo !== 'inversor' || proposta?.fonte?.origem === 'correcao_interna') return
+  if (![STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.SEM_NOVIDADE].includes(proposta.status)) return
+  const esp = proposta.especificacoes_ficha
+  if (!esp) return
+  const ctx = { fabricante: equipamento.fabricante, modelo: equipamento.modelo }
+  const grupos = Array.isArray(esp.grupos_mppt) ? esp.grupos_mppt : sincronizarGruposMppt(esp, ctx).especificacoes?.grupos_mppt
+  if (!Array.isArray(grupos) || !grupos.length) return
+  let resp = null
+  try { resp = await (deps.perguntarMppts ?? perguntarMpptsNaWeb)(ctx) } catch (e) { console.warn('[safira] confronto web falhou:', e?.message) }
+  if (!resp) return
+  // Parecidos do catálogo (mesmo fabricante, potência a ±50 %): referência quando só distribuidores confirmam.
+  const kw = Number(esp.potencia_kw ?? equipamento.especificacoes?.potencia_kw)
+  let pares = []
+  if (Number.isFinite(kw) && kw > 0) {
+    const doFabricante = await Equipamento.find({ tipo: 'inversor', fabricante: equipamento.fabricante, _id: { $ne: equipamento._id }, ativo: { $ne: false } })
+      .select('especificacoes.potencia_kw especificacoes.grupos_mppt').lean()
+    pares = doFabricante.filter((e) => { const p = Number(e.especificacoes?.potencia_kw); return p > 0 && Math.abs(p - kw) / kw <= 0.5 && Array.isArray(e.especificacoes?.grupos_mppt) })
+      .map((e) => e.especificacoes.grupos_mppt)
+  }
+  const c = confrontarMppts(grupos, lerRespostaMppt(resp.texto), { fabricante: equipamento.fabricante, fontes: resp.fontes, pares })
+  proposta.confronto_mppt = { ...c, em: new Date() }
+  const alerta = alertaDoConfronto(c)
+  if (!alerta) return
+  proposta.alertas = [...(proposta.alertas ?? []), alerta]
+  if (proposta.status === STATUS_PROPOSTA.SEM_NOVIDADE) {
+    proposta.status = STATUS_PROPOSTA.PENDENTE
+    proposta.mensagem = 'A ficha confirma o cadastro, mas a conferência na web diverge nos MPPTs. Confira no PDF; se o cadastro estiver errado, corrija nele e rejeite esta proposta.'
   }
 }
 

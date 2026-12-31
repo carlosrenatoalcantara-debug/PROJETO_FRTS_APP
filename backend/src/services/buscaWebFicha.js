@@ -13,6 +13,7 @@ import { getAnthropicKey, getGoogleKey, getOpenAIKey } from '../ai/aiKeys.js'
 import { modelosBuscaGemini, ehErroDeModelo, ehErroDeCapacidade } from '../ai/geminiModelos.js'
 import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
+import { lerCota, registrarBuscas } from './cotaBuscaGemini.js'
 
 const TIMEOUT_MS = 45000
 const MAX_CANDIDATOS = 10
@@ -72,6 +73,11 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
   if (!key) return []
   const real = fetchFn === fetch
   if (real && Date.now() < geminiSemCotaAte) throw new BuscadorIndisponivel('gemini', 'cota gratuita da busca esgotada (429)')
+  // Trava de custo (2026-12-31): passou da cota grátis do mês, não busca (só com GEMINI_BUSCA_PAGA=sim).
+  if (real) {
+    const cota = await lerCota()
+    if (!cota.podeBuscar) throw new BuscadorIndisponivel('gemini', `cota grátis do mês usada (${cota.usadas}/${cota.cota} buscas); volta no mês que vem`)
+  }
   const esgotados = []
   const corpo = { contents: [{ parts: [{ text: pergunta(alvo) }] }], tools: [{ google_search: {} }] }
   for (const modelo of modelosBuscaGemini()) {
@@ -97,6 +103,8 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
       }
       const cand = j?.candidates?.[0]
       const texto = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('\n')
+      // Cada consulta que o Google fez é cobrada além da cota: conta todas.
+      if (real) await registrarBuscas(cand?.groundingMetadata?.webSearchQueries?.length ?? 1)
       const fontes = (cand?.groundingMetadata?.groundingChunks ?? []).map((c) => c?.web?.uri).filter(Boolean)
       // Os links dos resultados da pesquisa vêm por redirecionamento do Google: resolve para o endereço real.
       // Eles são o que a pesquisa achou agora; os links do texto vêm da memória do modelo (podem estar mortos).
@@ -282,4 +290,57 @@ export function pdfsDaPagina(html, base, modelo) {
   const lista = [...links]
   const doModelo = lista.filter((u) => chave && u.toUpperCase().replace(/[^A-Z0-9]/g, '').includes(chave))
   return (doModelo.length ? doModelo : lista.filter((u) => /datasheet|ficha|spec/i.test(u))).slice(0, 3)
+}
+
+/**
+ * Confronto dos MPPTs (2026-12-31): pergunta INDEPENDENTE à busca do Google,
+ * pelo Gemini, sobre os MPPTs do inversor — sem mostrar a leitura do PDF (para
+ * não induzir a resposta). Respeita a cota grátis do mês. Só Gemini: é o único
+ * buscador daqui que devolve as fontes junto com a resposta.
+ * @returns {Promise<{texto: string, fontes: string[]}|null>}  null = não perguntou (sem chave/cota)
+ */
+export const perguntaMppt = ({ fabricante, modelo }) => [
+  `Pesquise no Google a ficha técnica (datasheet) do inversor solar "${modelo}" do fabricante "${fabricante || 'desconhecido'}".`,
+  'Use só o que a pesquisa mostrar: primeiro o site ou o PDF do fabricante; se não houver, sites de distribuidores. Não use a memória.',
+  'Responda SÓ com um JSON, sem texto fora dele, com UMA entrada por site consultado (até 4), cada uma com o que AQUELE site diz:',
+  '{"fontes":[{"url":"https://...","mppts":[{"strings":2,"corrente_max_a":25,"isc_max_a":32}]}]}',
+  'Em "mppts", uma entrada por MPPT, na ordem da ficha: strings (entradas) daquele MPPT, corrente máxima de entrada (A) e corrente de curto-circuito máxima (Isc, A) daquele MPPT.',
+  'Se o site não informar um valor, use null. Não copie o valor de um site para outro. Se não achar este modelo exato, responda {"fontes":[]}.',
+].join('\n')
+
+export async function perguntarMpptsNaWeb(alvo, { fetchFn = fetch, cota = lerCota, registrar = registrarBuscas } = {}) {
+  const key = getGoogleKey()
+  if (!key) return null
+  if (Date.now() < geminiSemCotaAte) return null
+  const c = await cota()
+  if (!c.podeBuscar) return null
+  const corpo = { contents: [{ parts: [{ text: perguntaMppt(alvo) }] }], tools: [{ google_search: {} }] }
+  for (const modelo of modelosBuscaGemini()) {
+    const ctrl = new AbortController()
+    const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+    try {
+      const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: 'POST', signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(corpo),
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const msg = `${res.status} ${j?.error?.message ?? ''}`
+        if (res.status === 429 || ehErroDeModelo(msg) || ehErroDeCapacidade(msg)) continue
+        return null
+      }
+      const cand = j?.candidates?.[0]
+      await registrar(cand?.groundingMetadata?.webSearchQueries?.length ?? 1)
+      const texto = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('\n')
+      const brutas = (cand?.groundingMetadata?.groundingChunks ?? []).map((x) => x?.web?.uri).filter(Boolean)
+      const fontes = (await Promise.all(brutas.map((u) => resolverRedirecionamento(u, { fetchFn })))).filter(Boolean).map(limparUrl)
+      return { texto, fontes }
+    } catch (e) {
+      if (!ehErroDeCapacidade(e)) return null
+    } finally {
+      clearTimeout(t)
+    }
+  }
+  return null
 }
