@@ -126,6 +126,26 @@ try {
   const busca = await catalogoParaReligar({ tipo: 'inversor', q: 'SOLIS 50' })
   ok(busca.length === 1 && busca[0].modelo === 'S5-GC50K', `catálogo para religar à mão: marca + potência (${busca.map((b) => b.modelo)})`)
   ok((await catalogoParaReligar({ tipo: 'inversor', q: '' })).length === 0, 'busca vazia não lista o catálogo inteiro')
+  // Cadastro novo cujo modelo entrou no catálogo depois (SOFAR 1100TL-G3): vira "completar".
+  const [sofar] = Object.values((await Equipamento.collection.insertMany([
+    { tipo: 'inversor', fabricante: 'SOFARSOLAR', modelo: 'SOFAR 1100TL-G3', especificacoes: { potencia_kw: 1.1 }, ativo: true },
+  ])).insertedIds)
+  const velha = await SafiraProposta.create({ tipo: 'inversor', fabricante: 'SOFARSOLAR', modelo: 'SOFAR 1100TL-G3', novo: true, status: 'pendente',
+    campos: [{ key: 'potencia_kw', label: 'Potência', atual: null, proposto: 1.1, situacao: 'novo' }],
+    especificacoes_ficha: { potencia_kw: 1.1, tensao_partida: 70, corrente_ac_saida: 5.1 }, fonte: { origem: 'ficha_enviada', arquivo: 'Catalogo Sofar.pdf' } })
+  let conv = null
+  try { await svc.aprovarProposta(velha._id, ['potencia_kw'], 'teste') } catch (e) { conv = e.codigo }
+  const v2 = await SafiraProposta.findById(velha._id).lean()
+  ok(conv === 'CONVERTIDA' && v2.novo === false && String(v2.equipamento_id) === String(sofar) && v2.status === 'pendente'
+    && v2.campos.some((c) => c.key === 'tensao_partida') && v2.alertas.some((a) => /completar o cadastro existente/.test(a)), `"Já existe" vira completar o cadastro (${conv}, ${v2.status})`)
+  ok((await Equipamento.countDocuments({ modelo: 'SOFAR 1100TL-G3' })) === 1, 'não duplica o cadastro')
+  const ap2 = await svc.aprovarProposta(velha._id, v2.campos.map((c) => c.key), 'teste')
+  const eqS = await Equipamento.findById(sofar).lean()
+  ok(!ap2.criado && eqS.especificacoes.tensao_partida === 70, 'aprovar completa o cadastro existente')
+  const velha2 = await SafiraProposta.create({ tipo: 'inversor', fabricante: 'Sofarsolar', modelo: 'SOFAR 1100TL-G3', novo: true, status: 'pendente', campos: [],
+    especificacoes_ficha: { potencia_kw: 1.1, refrigeracao: 'Natural' }, fonte: {} })
+  await svc.listarPropostas()
+  ok((await SafiraProposta.findById(velha2._id).lean()).novo === false, 'a lista já converte antes de mostrar')
   let recusa = null
   try { await svc.pesquisarModeloDigitado(kehua._id, 'X') } catch (e) { recusa = e.codigo }
   ok(recusa === 'JA_DECIDIDA', 'proposta decidida não aceita outro modelo')

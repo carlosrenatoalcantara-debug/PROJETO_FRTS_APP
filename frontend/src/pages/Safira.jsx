@@ -133,7 +133,11 @@ function Proposta({ p: original, aoDecidir }) {
       })
       if (r?.criado) setFeito(r.equipamento_id)
       aoDecidir()
-    } catch (e) { setErro(e.message) } finally { setOcupado(false) }
+    } catch (e) {
+      setErro(e.message)
+      // Virou "completar o cadastro existente": recarrega para mostrar a comparação nova.
+      if (/virou "completar/.test(e.message ?? '')) aoDecidir()
+    } finally { setOcupado(false) }
   }
   async function escolher() {
     setOcupado(true); setErro(null)
