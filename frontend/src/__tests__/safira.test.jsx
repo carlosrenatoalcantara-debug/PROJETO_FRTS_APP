@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas, ConfrontoMppt, OutroModelo } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
@@ -329,6 +329,32 @@ describe('Safira — cor da linha', () => {
     expect(await screen.findByText(/religado a JKM460M-60HL4-V em 23 projeto/)).toBeTruthy()
     const corpos = global.fetch.mock.calls.filter(([u]) => u === '/api/safira/religar').map(([, o]) => JSON.parse(o.body))
     expect(corpos).toEqual([{ de: 'x1', para: 'j' }, { de: 'x1', para: 'j', confirmar: true }])
+  })
+
+  it('órfão sem sugestão: busca no catálogo pela marca e potência e religa ao escolhido', async () => {
+    const ORF = [{ id: 'o5', marca: 'SOLIS', modelo: '50K', projetos: 1, nivel: null, sugestao: null }]
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url === '/api/safira/orfaos?tipo=inversor') return resp({ ok: true, orfaos: ORF })
+      if (url.startsWith('/api/safira/orfaos/catalogo?')) return resp({ ok: true, opcoes: [{ _id: 's50', fabricante: 'Solis', modelo: 'S5-GC50K', potencia_kw: 50, utilizavel: true }] })
+      if (url === '/api/safira/religar') {
+        const b = JSON.parse(op.body)
+        return resp({ ok: true, trocados: 1, de: 'o5', para: { _id: 's50', fabricante: 'Solis', modelo: 'S5-GC50K' }, referencias: { ProjetoFV: 1 } })
+      }
+      return resp({ ok: false }, 500)
+    })
+    render(<PlacasOrfas tipo="inversor" />)
+    fireEvent.click(screen.getByText('Ver a lista'))
+    fireEvent.click(await screen.findByText('já está no catálogo? escolher'))
+    expect(screen.getByLabelText('Buscar no catálogo').value).toBe('SOLIS 50')
+    expect(await screen.findByText('S5-GC50K')).toBeTruthy()
+    expect(global.fetch.mock.calls.some(([u]) => u === '/api/safira/orfaos/catalogo?tipo=inversor&q=SOLIS%2050')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Religar' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(dialogo.textContent).toMatch(/Passa a usar: Solis S5-GC50K/)
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Religar' }))
+    expect(await screen.findByText(/religado a S5-GC50K em 1 projeto/)).toBeTruthy()
+    const corpos = global.fetch.mock.calls.filter(([u]) => u === '/api/safira/religar').map(([, o]) => JSON.parse(o.body))
+    expect(corpos).toEqual([{ de: 'o5', para: 's50' }, { de: 'o5', para: 's50', confirmar: true }])
   })
 
   it('inversores órfãos: pede a lista de inversores e mostra a potência em kW', async () => {

@@ -122,6 +122,10 @@ try {
   const ap = await svc.aprovarProposta(kehua._id, k2.campos.map((c) => c.key), 'teste')
   const pB = await ProjetoFV.collection.findOne({ nome: 'B' })
   ok(ap.criado && ap.religados === 1 && String(pB.equipamentos.inversor.equipamento_id) === ap.equipamento_id, 'aprovar cria o cadastro e religa os projetos')
+  const { catalogoParaReligar } = await import('../../services/safiraUnificar.js')
+  const busca = await catalogoParaReligar({ tipo: 'inversor', q: 'SOLIS 50' })
+  ok(busca.length === 1 && busca[0].modelo === 'S5-GC50K', `catálogo para religar à mão: marca + potência (${busca.map((b) => b.modelo)})`)
+  ok((await catalogoParaReligar({ tipo: 'inversor', q: '' })).length === 0, 'busca vazia não lista o catálogo inteiro')
   let recusa = null
   try { await svc.pesquisarModeloDigitado(kehua._id, 'X') } catch (e) { recusa = e.codigo }
   ok(recusa === 'JA_DECIDIDA', 'proposta decidida não aceita outro modelo')
