@@ -56,6 +56,17 @@ function soInsercao(curta, longa) {
  * digitação errada costuma ser no meio ("SUN2000G" × "SUN2000G3").
  */
 const trechos = (m) => String(m ?? '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+/**
+ * Modelo de versão "LV" (Deye SUN-35K-G-LV, SUN-20K-G02-LV): rede 127/220 V ou
+ * bateria de baixa tensão — outro produto que o mesmo nome sem "LV" (2026-12-31).
+ */
+export function modeloLV(modelo) {
+  return /(^|[^A-Z0-9])LV($|[^A-Z0-9])|\dLV$/i.test(String(modelo ?? '').trim())
+}
+
+/** Um nome tem "LV" e o outro não: são produtos diferentes. */
+export const versaoLVDiferente = (a, b) => modeloLV(a) !== modeloLV(b)
+
 export function sufixoDeVersao(modeloCurto, modeloLongo) {
   const curta = chaveModelo(modeloCurto); const longa = chaveModelo(modeloLongo)
   if (longa.length <= curta.length || !longa.startsWith(curta)) {

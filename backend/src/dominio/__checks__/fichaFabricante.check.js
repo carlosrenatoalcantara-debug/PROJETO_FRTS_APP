@@ -84,6 +84,20 @@ const fam = await buscarFicha({
 })
 ok(fam.especificacoes === null && fam.variantes.length === 3 && fam.url === 'https://x.com/g3.pdf', 'mesma família sem casar: pede a escolha e devolve o link achado')
 ok(extracoes >= 1 && extracoes <= 3, 'no máximo 3 leituras de PDF por busca; mesmo arquivo em 2 links é lido 1 vez')
+// LV (rede 127/220) é outro produto (2026-12-31, Deye SUN-35K-G02 × SUN-33~50K-G-LV)
+const fichaLV = async () => ({ itens: ['33', '35', '40'].map((k) => ({ modelo: `SUN-${k}K-G-LV`, especificacoes: { potencia_kw: Number(k) } })) })
+ok(await rejeita(buscarFicha({
+  equipamento: { fabricante: 'Deye', modelo: 'SUN-35K-G02' }, extrair: fichaLV,
+  localizar: async () => ({ candidatos: [{ url: 'https://x.com/sun-g-lv.pdf' }], buscadores: ['gemini'] }),
+  baixarDoc: async (u) => ({ pdf: PDF, url: u }),
+}), 'SEM_FICHA'), 'ficha só de modelos LV não serve ao modelo sem LV (nem como "escolher modelo")')
+const lvCerto = await buscarFicha({
+  equipamento: { fabricante: 'Deye', modelo: 'SUN-35K-G-LV' }, extrair: fichaLV,
+  localizar: async () => ({ candidatos: [{ url: 'https://x.com/sun-g-lv.pdf' }], buscadores: ['gemini'] }),
+  baixarDoc: async (u) => ({ pdf: PDF, url: u }),
+})
+ok(lvCerto.especificacoes?.potencia_kw === 35, 'modelo LV acha a própria ficha LV')
+ok(escolherVariante([{ modelo: 'SUN-35K-G-LV' }], 'SUN-35K-G') === null, '"SUN-35K-G" não escolhe "SUN-35K-G-LV" por estar contido')
 const naoAcha = buscarFicha({ equipamento: deye, extrair, localizar: async () => ({ candidatos: [], buscadores: ['gemini', 'claude'] }) })
 ok(await rejeita(naoAcha, 'SEM_FICHA'), 'busca web sem resultado: pede o PDF')
 ok(await rejeita(buscarFicha({ equipamento: deye, pdf: Buffer.from('oi'), extrair }), 'NAO_E_PDF'), 'arquivo que não é PDF é recusado')

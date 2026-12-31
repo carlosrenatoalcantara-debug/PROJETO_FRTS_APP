@@ -12,7 +12,7 @@ import {
 import { foraDoSistemaDaRede } from '@fortesolar/fv-shared/engenharia/rede-ca'
 import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL, mpptsDosGrupos } from '../../equipamentos/inversores/index.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
-import { fabricanteAusente, chaveModelo } from '../equipamento/identidade.js'
+import { fabricanteAusente, chaveModelo, modeloLV } from '../equipamento/identidade.js'
 
 export const TIPOS_SAFIRA = Object.freeze(['modulo', 'inversor'])
 export const LIMITE_POR_RODADA = 15
@@ -88,7 +88,7 @@ export function valoresSuspeitos(eq) {
     // Modelo "LV" (2026-12-31, Deye SUN-20K-G02-LV): costuma ser a versão de rede 127/220 V
     // (ou de bateria de baixa tensão, no híbrido). Sem tensão de rede, ou com 380 V, a Safira
     // confere na ficha — senão o inversor passa no RN (220/380) sem ninguém ver.
-    if (/(^|[^A-Z0-9])LV($|[^A-Z0-9])|\dLV$/i.test(String(eq.modelo ?? '')) && num(e.fases) !== 1) {
+    if (modeloLV(eq.modelo) && num(e.fases) !== 1) {
       const tensoes = String(e.tensao_ac ?? '').match(/\d+(?:[.,]\d+)?/g)?.map((x) => num(x)).filter((x) => x >= 100) ?? []
       if (!tensoes.length) add('tensao_ac', 'modelo "LV" costuma ser a versão de rede 127/220 V (ou de bateria de baixa tensão); o cadastro não diz a tensão de rede — confira na ficha')
       else if (tensoes.some((x) => x >= 342)) add('tensao_ac', `modelo "LV" com ${e.tensao_ac} V no cadastro: "LV" costuma ser a versão de rede 127/220 V — confira na ficha`)
