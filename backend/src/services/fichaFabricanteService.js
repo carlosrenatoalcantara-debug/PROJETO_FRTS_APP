@@ -92,6 +92,14 @@ const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const semPotencia = (v) => _chave(String(v ?? '').replace(/\d{3,}(?:[.,]\d+)?\s*W?/gi, ''))
 /** Módulo: a potência do cadastro escolhe a coluna certa da ficha da família. */
 const ctxVariante = (eq) => ({ potenciaWp: eq?.tipo === 'modulo' ? (eq?.especificacoes?.potencia_wp ?? null) : null })
+/** Potência (Wp, kW) ou capacidade (kWh) do alvo; inversor sem o dado: a do nome ("SUN-6K"). */
+const potenciaDoAlvo = (eq) => {
+  const e = eq?.especificacoes ?? {}
+  const v = Number(eq?.tipo === 'modulo' ? e.potencia_wp : eq?.tipo === 'bateria' ? e.capacidade_kwh : e.potencia_kw)
+  if (v > 0) return v
+  const k = eq?.tipo === 'inversor' ? Number(String(eq?.modelo ?? '').match(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*K/i)?.[1]?.replace(',', '.')) : 0
+  return k > 0 ? k : null
+}
 const sha256 = (b) => createHash('sha256').update(b).digest('hex')
 
 /** Fonte da ficha a partir do documento lido. */
@@ -119,7 +127,8 @@ export function serieDoModelo(modelo) {
 }
 
 async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc }) {
-  const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo, tipo: equipamento?.tipo, potenciaWp: ctxVariante(equipamento).potenciaWp }
+  const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo, tipo: equipamento?.tipo, potenciaWp: ctxVariante(equipamento).potenciaWp,
+    potencia: potenciaDoAlvo(equipamento), topologia: equipamento?.tipo === 'inversor' ? equipamento?.especificacoes?.tipo_topologia ?? null : null }
   const { candidatos, buscadores, indisponiveis = [] } = await localizar(alvo)
   // Nenhum buscador respondeu: não é "ficha inexistente", é busca fora do ar.
   if (!candidatos.length && buscadores.length && indisponiveis.length >= buscadores.length) {

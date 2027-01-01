@@ -15,6 +15,7 @@ import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
 import { lerCota, registrarBuscas } from './cotaBuscaGemini.js'
 import { viaFotus } from './catalogoFotus.js'
+import { viaBelenus } from './catalogoBelenus.js'
 
 const TIMEOUT_MS = 45000
 const MAX_CANDIDATOS = 10
@@ -256,10 +257,10 @@ export function ordenarCandidatos(urls, { fabricante, frescas = null } = {}) {
  * @param {{buscadores?: Array<Function>}} [cfg]  injetável em teste
  * @returns {Promise<{candidatos: Array<{url,pdf,oficial}>, buscadores: string[], indisponiveis: string[]}>}
  */
-// Ordem: catálogo da Fotus (de graça, sem IA) → busca comum (Brave) → Gemini → ChatGPT → Claude. Sem chave, o buscador é pulado.
+// Ordem: fichas da Fotus e da BelEnergy (de graça, sem IA) → busca comum (Brave) → Gemini → ChatGPT → Claude. Sem chave, o buscador é pulado.
 /** Marca do buscador que falhou na lista de buscadores da mensagem. */
 export const SEM_RESPOSTA = '(sem resposta)'
-export const BUSCADORES_PADRAO = Object.freeze([['fotus', viaFotus], ['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
+export const BUSCADORES_PADRAO = Object.freeze([['fotus', viaFotus], ['belenergy', viaBelenus], ['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
 /** `pular`: nomes de buscadores que já procuraram este modelo (os PDFs deles não serviram). */
 export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO, pular = [] } = {}) {
   const usados = []

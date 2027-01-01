@@ -627,7 +627,7 @@ export async function ultimaRodada() {
  * em projeto e fora do catálogo; o que a ficha comprova é cadastrado na hora.
  * @returns {Promise<{propostas: object[]}>}
  */
-export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'inversor', soProjetos = false, deps = {} }) {
+export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'inversor', soProjetos = false, origem = 'ficha_enviada', url = null, soNovidade = false, avisos = () => [], deps = {} }) {
   if (!TIPOS_SAFIRA.includes(tipo)) throw new ErroSafira('TIPO_INVALIDO', 'Tipo deve ser módulo, inversor ou bateria.')
   if (!buffer?.length) throw new ErroSafira('SEM_ARQUIVO', 'Envie o PDF da ficha.')
   const ler = deps.extrair ?? (async (buf, t) => {
@@ -653,27 +653,30 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
   for (const bruto of itens) {
     const item = { ...bruto, tipo }
     const { fabricante } = resolverFabricante({ ...item, modelo: String(item.modelo).trim() }, existentes)
-    const alertas = alertasDaFicha(tipo, item.especificacoes || {}, texto)
+    const alertas = [...avisos(item), ...alertasDaFicha(tipo, item.especificacoes || {}, texto)]
     const igual = acharExistente({ tipo, fabricante, modelo: String(item.modelo).trim() }, existentes)
     const vinculo = vinculoDoModelo(tipo, { ...item, fabricante }, orfaos)
     const ficha = montarFichaTexto({
       fabricante: item.fabricante || fabricante, modelo: item.modelo, especificacoes: item.especificacoes || {}, variantes: itens.map((v) => v.modelo),
-      fonte: { origem: ORIGEM_DOCUMENTO.ENVIADO, url: null, sha256, tamanho_bytes: buffer.length, lido_em: new Date().toISOString() },
+      fonte: { origem: origem === 'ficha_enviada' ? ORIGEM_DOCUMENTO.ENVIADO : origem, url, sha256, tamanho_bytes: buffer.length, lido_em: new Date().toISOString() },
     })
     let proposta
     if (igual) {
       const eq = await Equipamento.findById(igual._id).lean()
       const { lacunas } = pendenciasDoCadastro(eq)
       proposta = montarProposta(eq, lacunas, {
-        especificacoes: item.especificacoes || {}, origem: 'ficha_enviada', url: null,
+        especificacoes: item.especificacoes || {}, origem, url,
         modelo_ficha: item.modelo, fabricante_ficha: item.fabricante ?? null, ficha,
       })
       proposta.fonte = { ...(proposta.fonte ?? {}), arquivo, ...vinculo }
       proposta.alertas = alertas
     } else {
       proposta = propostaNova({ ...item, fabricante }, { alertas, ficha, variantes: itens.map((v) => v.modelo),
-        fonte: { origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo ?? null, fabricante_ficha: item.fabricante ?? null, ...vinculo } })
+        fonte: { origem, url, arquivo, modelo_ficha: item.modelo ?? null, fabricante_ficha: item.fabricante ?? null, ...vinculo } })
     }
+    // Ficha que ninguém enviou (distribuidor): só entra na fila o que traz novidade e não foi visto.
+    if (soNovidade && (proposta.status === STATUS_PROPOSTA.SEM_NOVIDADE || await SafiraProposta.exists({ tipo, modelo: proposta.modelo,
+      ...(igual ? { equipamento_id: igual._id, status: { $in: [...ABERTA] } } : { novo: true, fabricante: proposta.fabricante, status: { $in: [...ABERTA, STATUS_PROPOSTA.REJEITADA] } }) }))) continue
     const doc = await SafiraProposta.create(proposta)
     const { especificacoes_ficha: _e, ficha: _f, ...leve } = doc.toObject()
     feitas.push(leve)

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
+import FichasDistribuidor from '../components/equipamentos/FichasDistribuidor'
 import MedicaoSafira from '../components/equipamentos/MedicaoSafira'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
 import TabelaGruposMppt from '../components/equipamentos/TabelaGruposMppt'
@@ -26,7 +27,7 @@ const COR_STATUS = {
 }
 const ORIGEM = {
   busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
-  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você', ficha_da_serie: 'da mesma série (achada para outro modelo)', correcao_interna: 'o próprio cadastro (unidade ou valor colado)',url_informada: 'link informado',
+  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você', ficha_da_serie: 'da mesma série (achada para outro modelo)', correcao_interna: 'o próprio cadastro (unidade ou valor colado)',url_informada: 'link informado', distribuidor: 'publicada pela BelEnergy',
 }
 const ABERTOS = new Set(['pendente', 'escolher_modelo'])
 const mostrar = (v) => (v == null || v === '' ? '—' : Array.isArray(v) ? v.join('/') : String(v))
@@ -909,6 +910,7 @@ export default function Safira() {
       </button>
       {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
 
+      <FichasDistribuidor aoTerminar={carregar} />
       <MedicaoSafira />
 
       <Duplicatas />
