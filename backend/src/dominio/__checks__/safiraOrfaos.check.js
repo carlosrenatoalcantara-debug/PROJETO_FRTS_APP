@@ -44,6 +44,14 @@ ok(sugestaoParaInversorOrfao({ modelo: 'TECH SPI20K-B X2' }, ci).equipamento?._i
 ok(sugestaoParaInversorOrfao({ modelo: 'SUN-10K-G' }, ci).equipamento === null, 'parecido não serve')
 ok(sugestaoParaInversorOrfao({ modelo: 'abc 100k' }, ci).candidatos === 2, 'dois iguais no catálogo: nenhum (unificar antes)')
 
+{
+  const { projetoHistorico: h } = await import('../safira/projetoHistorico.js')
+  const o = { origem: { tipo: 'import_solarmarket' } }
+  ok(h(o) && h({ ...o, status: 'proposta' }) && h({ ...o, status: 'perdido', homologacao: { status: 'rascunho', status_homologacao: 'nao_iniciado' } }), 'SolarMarket sem venda marcada: histórico')
+  ok(![{ status: 'aprovado' }, { status: 'concluido' }, { homologacao: { status: 'enviado' } }, { homologacao: { status_homologacao: 'em_preparacao' } }, { conexao: { conectada_em: new Date() } },
+    { governanca: { comercial: { workflow_status: 'ASSINADO' } } }, { governanca: { comercial: { workflow_status: 'EM_ANALISE', cenarios_governanca: { a: { workflow_status: 'APROVADO' } } } } }].some((x) => h({ ...o, ...x })), 'aprovado, homologação, rede ou assinatura: projeto de verdade')
+  ok(!h({ status: 'rascunho' }) && !h({ origem: { tipo: 'manual' } }) && !h(null), 'projeto criado no app nunca é histórico')
+}
 console.log('listarOrfaos / religar (Mongo em memória)')
 const srv = await MongoMemoryServer.create()
 await mongoose.connect(srv.getUri())
@@ -69,6 +77,15 @@ try {
   ok(b.arranjos[0].paineis[0].equipamento_id === String(j) && b.arranjos[0].paineis[0].id === String(j), 'texto continua texto')
   ok((await mongoose.connection.collection('safira_religacoes').countDocuments({ de_id: String(sumiu), feita_por: 'teste' })) === 1, 'registro da religação gravado')
   ok((await listarOrfaos()).length === 0, 'nada mais órfão')
+  // Arquivo do SolarMarket × projeto de verdade (2027-01-01)
+  const velho = new mongoose.Types.ObjectId()
+  const sm = (nome, extra = {}) => ({ nome, origem: { tipo: 'import_solarmarket' }, equipamentos: { paineis: [{ equipamento_id: velho, marca: 'XX', modelo: 'XX-500-AB', quantidade: 1 }] }, ...extra })
+  await ProjetoFV.collection.insertMany([sm('S1'), sm('S2')])
+  ok((await listarOrfaos())[0].historico === true, 'só orçamento do SolarMarket usa: histórico')
+  await ProjetoFV.collection.updateOne({ nome: 'S2' }, { $set: { status: 'aprovado' } })
+  const mis = (await listarOrfaos())[0]
+  ok(mis.historico === false && mis.projetos === 2, 'um dos projetos aprovado no app: volta a ser pendência')
+  await ProjetoFV.collection.deleteMany({ nome: /^S/ })
   // Inversor: equipamentos.inversor (SolarMarket, objeto) e micros do arranjo.
   const [d8] = await Equipamento.collection.insertMany([{ tipo: 'inversor', fabricante: 'Deye', modelo: 'SUN-8K-G03', especificacoes: { potencia_kw: 8 }, ativo: true }]).then((x) => Object.values(x.insertedIds))
   const sumiuInv = new mongoose.Types.ObjectId(); const sumiuMicro = new mongoose.Types.ObjectId()

@@ -308,6 +308,20 @@ describe('Safira — cor da linha', () => {
     expect(nivelDaLinha({ fonte: { origem: 'busca_web' } }, l())).toBe(null)
   })
 
+  it('arquivo do SolarMarket: fora das pendências, mas entra na pesquisa', async () => {
+    const sit = { codigo: 'nunca', texto: 'Ainda não pesquisado.', pesquisavel: true }
+    const ORF = [{ id: 'h', marca: 'ZN', modelo: 'ZXM6-455', projetos: 1, historico: true, sugestao: null, situacao: sit },
+      { id: 'a', marca: 'OSDA', modelo: 'ODA575', projetos: 2, historico: false, sugestao: null, situacao: sit }]
+    global.fetch = vi.fn((url) => (url === '/api/safira/orfaos' ? resp({ ok: true, orfaos: ORF }) : resp({ ok: false }, 500)))
+    render(<PlacasOrfas />)
+    fireEvent.click(screen.getByText('Ver a lista'))
+    expect(await screen.findByText(/^1 modelo\(s\) sem cadastro no catálogo \(2 projetos\)/)).toBeTruthy()
+    const arquivo = screen.getByText(/Arquivo do SolarMarket: 1 modelo/).closest('details')
+    expect(arquivo.open).toBe(false)
+    expect(arquivo.textContent).toMatch(/ZXM6-455/)
+    expect(screen.getByRole('button', { name: 'Pesquisar os que faltam (2)' })).toBeTruthy()
+  })
+
   it('placas órfãs: lista com sugestão, confirma na página e religa só com confirmar', async () => {
     const ORF = [{ id: 'x1', marca: 'JINKO', modelo: 'JKM460M-60HL4-V', projetos: 23, nivel: 'mesmo_modelo', sugestao: { _id: 'j', fabricante: 'Jinko', modelo: 'JKM460M-60HL4-V', potencia_wp: 460, utilizavel: true } },
       { id: 'x2', marca: 'HONOR', modelo: 'HY-M10/144H 575W', projetos: 10, nivel: null, sugestao: null }]

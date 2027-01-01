@@ -673,15 +673,42 @@ export function PlacasOrfas({ tipo = 'modulo', aoMudar, rodando = false, versao 
     if (r.ja_no_catalogo) await religar(o, r.ja_no_catalogo)
     await carregar()
   }
-  const comSugestao = (lista ?? []).filter((o) => o.sugestao)
-  const semSugestao = (lista ?? []).filter((o) => !o.sugestao)
+  // Arquivo do SolarMarket: orçamento antigo é refeito com equipamento novo. Enriquece o catálogo, não é pendência.
+  const ativos = (lista ?? []).filter((o) => !o.historico)
+  const historicos = (lista ?? []).filter((o) => o.historico)
+  const comSugestao = ativos.filter((o) => o.sugestao)
+  const semSugestao = ativos.filter((o) => !o.sugestao)
   const iguais = comSugestao.filter((o) => o.nivel === 'mesmo_modelo')
-  const aPesquisar = semSugestao.filter((o) => o.situacao?.pesquisavel && !['escolher', 'rejeitada'].includes(o.situacao.codigo))
+  const aPesquisar = (lista ?? []).filter((o) => !o.sugestao && o.situacao?.pesquisavel && !['escolher', 'rejeitada'].includes(o.situacao.codigo))
+  const itemSugerido = (o) => (
+    <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+      <span>
+        <span className="text-slate-500">{o.marca} </span><span className="font-medium text-slate-900">{o.modelo}</span>
+        <span className="text-xs text-slate-500"> · {o.projetos} projeto(s)</span>
+        <span className="block text-xs text-slate-700">→ {o.sugestao.fabricante} {o.sugestao.modelo} ({potenciaSugerida(o.sugestao)})
+          {o.nivel === 'provavel' && <span className="text-amber-800"> · confira: o nome não é igual</span>}
+          {!o.sugestao.utilizavel && <span className="text-amber-800"> · cadastro ainda incompleto</span>}</span>
+      </span>
+      <Button tamanho="sm" variante="secundario" onClick={() => religar(o)}>Religar</Button>
+    </li>
+  )
+  const itemSemCadastro = (o) => (
+    <li key={o.id}>
+      {o.marca} {o.modelo} · {o.projetos} projeto(s)
+      {o.situacao && <span className="block text-slate-700">{o.situacao.texto}</span>}
+      {o.situacao?.pesquisavel && <><button type="button" className="text-primary-700 underline disabled:text-slate-400" disabled={ocupado || rodando} onClick={() => pesquisar([o.id])}>pesquisar agora</button>{' · '}</>}
+      <button type="button" className="text-primary-700 underline" onClick={() => setAnexando((x) => (x === o.id ? null : o.id))}>{anexando === o.id ? 'fechar ficha' : 'anexar ficha'}</button>{' · '}
+      <button type="button" className="text-primary-700 underline" onClick={() => setEscolhendo((x) => (x === o.id ? null : o.id))}>
+        {escolhendo === o.id ? 'fechar' : 'já está no catálogo? escolher'}</button>
+      {escolhendo === o.id && <EscolherNoCatalogo tipo={tipo} orfao={o} aoEscolher={(e) => religar(o, e)} />}
+      {anexando === o.id && <AnexarFicha tipo={tipo} orfao={o} aoLer={(r) => fichaLida(o, r)} />}
+    </li>
+  )
   return (
     <section aria-label={t.titulo} className="space-y-2">
       <h2 className="font-semibold text-slate-800">{t.titulo}</h2>
       <p className="text-sm text-slate-600">
-        Projetos (quase todos do SolarMarket) cujo {t.coisa} aponta para um cadastro que não existe mais: a engenharia não acha
+        Projetos cujo {t.coisa} aponta para um cadastro que não existe mais: a engenharia não acha
         os dados. "Religar" troca só a referência para o cadastro do catálogo.
       </p>
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setAberto((v) => !v)}>{aberto ? 'Esconder' : 'Ver a lista'}</button>
@@ -694,34 +721,20 @@ export function PlacasOrfas({ tipo = 'modulo', aoMudar, rodando = false, versao 
             {aPesquisar.length > 0 && <Button tamanho="sm" icone={Sparkles} carregando={ocupado} disabled={ocupado || rodando} onClick={() => pesquisar()}>Pesquisar os que faltam ({aPesquisar.length})</Button>}
           </div>
           <ul className="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-sm" aria-label="Com cadastro sugerido">
-            {comSugestao.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
-                <span>
-                  <span className="text-slate-500">{o.marca} </span><span className="font-medium text-slate-900">{o.modelo}</span>
-                  <span className="text-xs text-slate-500"> · {o.projetos} projeto(s)</span>
-                  <span className="block text-xs text-slate-700">→ {o.sugestao.fabricante} {o.sugestao.modelo} ({potenciaSugerida(o.sugestao)})
-                    {o.nivel === 'provavel' && <span className="text-amber-800"> · confira: o nome não é igual</span>}
-                    {!o.sugestao.utilizavel && <span className="text-amber-800"> · cadastro ainda incompleto</span>}</span>
-                </span>
-                <Button tamanho="sm" variante="secundario" onClick={() => religar(o)}>Religar</Button>
-              </li>
-            ))}
+            {comSugestao.map(itemSugerido)}
           </ul>
           {semSugestao.length > 0 && (
             <details open className="text-sm text-slate-600">
               <summary>{semSugestao.length} modelo(s) sem cadastro no catálogo ({semSugestao.reduce((n, o) => n + o.projetos, 0)} projetos) — precisam da ficha</summary>
-              <ul className="mt-1 space-y-2 text-xs">{semSugestao.map((o) => (
-                <li key={o.id}>
-                  {o.marca} {o.modelo} · {o.projetos} projeto(s)
-                  {o.situacao && <span className="block text-slate-700">{o.situacao.texto}</span>}
-                  {o.situacao?.pesquisavel && <><button type="button" className="text-primary-700 underline disabled:text-slate-400" disabled={ocupado || rodando} onClick={() => pesquisar([o.id])}>pesquisar agora</button>{' · '}</>}
-                  <button type="button" className="text-primary-700 underline" onClick={() => setAnexando((x) => (x === o.id ? null : o.id))}>{anexando === o.id ? 'fechar ficha' : 'anexar ficha'}</button>{' · '}
-                  <button type="button" className="text-primary-700 underline" onClick={() => setEscolhendo((x) => (x === o.id ? null : o.id))}>
-                    {escolhendo === o.id ? 'fechar' : 'já está no catálogo? escolher'}</button>
-                  {escolhendo === o.id && <EscolherNoCatalogo tipo={tipo} orfao={o} aoEscolher={(e) => religar(o, e)} />}
-                  {anexando === o.id && <AnexarFicha tipo={tipo} orfao={o} aoLer={(r) => fichaLida(o, r)} />}
-                </li>
-              ))}</ul>
+              <ul className="mt-1 space-y-2 text-xs">{semSugestao.map(itemSemCadastro)}</ul>
+            </details>
+          )}
+          {ativos.length === 0 && <p className="text-sm text-slate-600">Nenhuma pendência em projeto atual.</p>}
+          {historicos.length > 0 && (
+            <details className="text-sm text-slate-600">
+              <summary>Arquivo do SolarMarket: {historicos.length} modelo(s) — não é pendência</summary>
+              <p className="mt-1 text-xs">Orçamentos antigos são refeitos com equipamento novo, então você não precisa fazer nada. A Safira pesquisa estes depois dos projetos atuais, para enriquecer o catálogo. Se um projeto for marcado como aprovado ou entrar em homologação, ele volta para a lista de cima.</p>
+              <ul className="mt-1 space-y-2 text-xs">{historicos.map((o) => (o.sugestao ? itemSugerido(o) : itemSemCadastro(o)))}</ul>
             </details>
           )}
         </>

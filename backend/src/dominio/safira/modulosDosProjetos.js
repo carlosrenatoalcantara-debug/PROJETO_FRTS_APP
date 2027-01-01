@@ -10,6 +10,7 @@
 import { chaveModelo, fabricanteAusente, mesmaMarca } from '../equipamento/identidade.js'
 import { esperaDaUltima, valoresSuspeitos, duvidasDosPares } from './safira.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
+import { projetoHistorico } from './projetoHistorico.js'
 
 const POT_MIN = 100
 const POT_MAX = 900
@@ -76,7 +77,8 @@ export function itemParaPesquisa(item) {
 /**
  * @param {Array} projetos  [{ equipamentos: {paineis}, arranjos: [{paineis}] }]
  * @param {Array} catalogo  cadastros (tipo, fabricante, modelo)
- * @returns {{ faltando: Array<{chave, fabricante, modelo, potencia_wp, usos}>, semModelo: number }}
+ * @returns {{ faltando: Array<{chave, fabricante, modelo, potencia_wp, usos, historico}>, semModelo: number }}
+ *   `historico`: só projeto arquivado (SolarMarket) usa; pesquisa-se depois dos outros.
  *   `semModelo`: projetos cujo módulo não diz o código da série (nenhuma busca resolve).
  */
 export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
@@ -85,6 +87,7 @@ export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
   const mapa = new Map()
   let semModelo = 0
   for (const p of projetos) {
+    const historico = projetoHistorico(p)
     const vistos = new Set()
     let ilegivel = false
     for (const grupo of [p?.equipamentos, ...(Array.isArray(p?.arranjos) ? p.arranjos : [])]) {
@@ -98,7 +101,7 @@ export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
         if (vistos.has(chave)) continue
         vistos.add(chave)
         const atual = mapa.get(chave)
-        if (atual) { atual.usos++; atual.potencia_wp ??= potencia } else mapa.set(chave, { chave, fabricante: marcaDoCatalogo(fabricante, modulos), modelo, potencia_wp: potencia, usos: 1 })
+        if (atual) { atual.usos++; atual.potencia_wp ??= potencia; atual.historico &&= historico } else mapa.set(chave, { chave, fabricante: marcaDoCatalogo(fabricante, modulos), modelo, potencia_wp: potencia, usos: 1, historico })
       }
     }
     if (ilegivel) semModelo++
