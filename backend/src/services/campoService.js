@@ -14,6 +14,9 @@ import { ProjetoFV } from '../models/ProjetoFV.js'
 import User from '../models/User.js'
 import { gerarToken, hashToken, enviarEmail } from './mailService.js'
 import { urlPublica } from '../config/origens.js'
+import { Notificacao } from '../models/Notificacao.js'
+import { PERFIS_ADMIN } from '../dominio/notificacoes/visualizacaoProposta.js'
+import { CONFERENCIA, SOLUCAO, avisoDivergencia, limparModelo, mesmoModelo } from '../dominio/campo/conferenciaModelo.js'
 import { listaObraInicial, aplicarEdicao, fecharLista, resumoLista } from '../dominio/obra/listaObra.js'
 
 export const VALIDADE_DIAS = 30
@@ -134,7 +137,9 @@ async function envioVigente(token) {
 // O instalador toca no inversor/micro e lê o código de barras. Só os NÚMEROS são
 // gravados (nenhuma foto sai do aparelho). A senha vai cifrada e nunca volta.
 const CONVERSORES = ['inversor', 'microinversor']
-const PREFIXO = { inversor: 'INV', microinversor: 'MIC' }
+const PREFIXO = { inversor: 'INV', microinversor: 'MIC', modulo: 'MOD' }
+const CONFERIVEIS = [...CONVERSORES, 'modulo']
+const FORA_DA_OBRA = ['substituido', 'desativado']
 const normSerie = (v) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '')
 const limpo = (v, max = 80) => { const t = String(v ?? '').trim(); return t ? t.slice(0, max) : null }
 
@@ -145,6 +150,8 @@ function vistaCampo(a, codigo) {
     arranjo_id: a.arranjo_id ?? null, status: a.status, numero_serie: a.numero_serie ?? null,
     logger_id: a.monitoramento?.logger_id ?? null, senha_definida: !!a.monitoramento?.senha,
     registrado_em: a.data_comissionamento ?? null,
+    conferencia: a.conferencia_modelo ? { situacao: a.conferencia_modelo.situacao, lido: a.conferencia_modelo.lido ?? null, previsto: a.conferencia_modelo.previsto ?? null, em: a.conferencia_modelo.em ?? null, solucao: a.conferencia_modelo.solucao ?? null } : null,
+    ...(a.tipo === 'modulo' ? { quantidade: a.quantidade ?? null } : {}),
   }
 }
 
@@ -172,7 +179,10 @@ export async function equipamentosCampo(token) {
     await gerarAtivosProjeto(projeto, { usuario: `campo:${envio.instalador?.nome ?? 'instalador'}` })
     ativos = await AtivoEquipamento.find(filtro).lean()
   }
-  return { equipamentos: numerar(ativos.filter((a) => !['substituido', 'desativado'].includes(a.status))) }
+  // Placas: um item por modelo (não têm número de série aqui), só para conferir o modelo.
+  const placas = await AtivoEquipamento.find({ ...filtro, tipo: 'modulo' }).lean()
+  const naObra = (l) => l.filter((a) => !FORA_DA_OBRA.includes(a.status))
+  return { equipamentos: numerar(naObra(ativos)), placas: numerar(naObra(placas)) }
 }
 
 /**
@@ -236,6 +246,91 @@ export async function registrarEquipamentoCampo(token, ativoId, dados = {}) {
   return { equipamento: vistaCampo(ativo.toObject(), dados.codigo ?? null) }
 }
 
+// ─── Modelo da etiqueta × projeto (2027-01-01) ─────────────────────────────────
+const PERFIS_AVISO = [...PERFIS_ADMIN, 'engenheiro']
+
+/** Sino da empresa do projeto: um aviso por projeto, sempre com o estado de agora. */
+async function avisarDivergencias(projetoId, empresaId, { AtivoEquipamento, novo }) {
+  const [projeto, divergentes, pessoas] = await Promise.all([
+    ProjetoFV.findById(projetoId).select('nome').lean(),
+    AtivoEquipamento.find({ projeto_id: projetoId, empresa_id: empresaId ?? null, status: { $nin: FORA_DA_OBRA }, 'conferencia_modelo.situacao': CONFERENCIA.DIVERGENTE }).select('conferencia_modelo').sort({ 'conferencia_modelo.em': -1 }).lean(),
+    User.find({ empresa_id: empresaId ?? null, perfil: { $in: PERFIS_AVISO }, ativo: { $ne: false } }).select('_id').limit(50).lean(),
+  ])
+  await Notificacao.deleteMany({ projeto_id: projetoId, tipo: 'etiqueta_divergente', lida: false })
+  const aviso = novo ? avisoDivergencia(projeto, divergentes) : null
+  if (aviso && pessoas.length) await Notificacao.insertMany(pessoas.map((u) => ({ ...aviso, tipo: 'etiqueta_divergente', usuario_id: u._id, empresa_id: empresaId ?? null })))
+}
+
+/**
+ * O instalador confere o modelo da etiqueta com o do projeto.
+ * Não impede a instalação nem o registro: só avisa a engenharia.
+ * @param {{confere?: boolean, modelo_etiqueta?: string}} dados
+ */
+export async function conferirModeloCampo(token, ativoId, dados = {}) {
+  const envio = await envioVigente(token)
+  if (!mongoose.Types.ObjectId.isValid(ativoId)) throw new ErroCampo(400, 'ID_INVALIDO', 'Equipamento inválido.')
+  const { AtivoEquipamento } = await import('../models/AtivoEquipamento.js')
+  const ativo = await AtivoEquipamento.findOne({ _id: ativoId, projeto_id: envio.projeto_id, empresa_id: envio.empresa_id ?? null, tipo: { $in: CONFERIVEIS } })
+  if (!ativo) throw new ErroCampo(404, 'EQUIPAMENTO_NAO_ENCONTRADO', 'Este equipamento não é desta obra.')
+
+  const digitado = limparModelo(dados.modelo_etiqueta)
+  const igual = digitado ? mesmoModelo(ativo.modelo, digitado, ativo.fabricante) : dados.confere === true && !!ativo.modelo
+  if (!digitado && !igual) throw new ErroCampo(400, 'SEM_MODELO', 'Escreva o modelo que está na etiqueta.')
+
+  const previsto = [ativo.fabricante, ativo.modelo].filter(Boolean).join(' ') || null
+  const antes = ativo.conferencia_modelo?.situacao ?? null
+  const por = `campo:${envio.instalador?.nome ?? 'instalador'}`
+  const lido = digitado ?? ativo.modelo
+  ativo.conferencia_modelo = { situacao: igual ? CONFERENCIA.CONFERE : CONFERENCIA.DIVERGENTE, previsto, lido, em: new Date(), por }
+  ativo.markModified('conferencia_modelo')
+  ativo.historico.push({ tipo: 'inspecao', usuario: por,
+    descricao: igual ? `Etiqueta conferida: ${lido}` : `Etiqueta diferente do projeto: ${lido} (projeto: ${previsto ?? 'sem modelo'})` })
+  await ativo.save()
+  if (!igual || antes === CONFERENCIA.DIVERGENTE) {
+    await avisarDivergencias(envio.projeto_id, envio.empresa_id, { AtivoEquipamento, novo: !igual })
+      .catch((e) => console.warn('[campo] aviso de etiqueta falhou:', e?.message))
+  }
+  return { equipamento: vistaCampo(ativo.toObject(), typeof dados.codigo === 'string' ? dados.codigo.slice(0, 20) : null) }
+}
+
+/**
+ * A engenharia fecha a divergência. "Projeto corrigido" só vale se o projeto já
+ * tem o modelo da etiqueta: aí o registro da obra passa a ser o do projeto.
+ */
+export async function resolverDivergencia({ projetoId, empresaId, ativoId, solucao, por }) {
+  if (!mongoose.Types.ObjectId.isValid(ativoId)) throw new ErroCampo(400, 'ID_INVALIDO', 'Equipamento inválido.')
+  if (!Object.values(SOLUCAO).includes(solucao)) throw new ErroCampo(400, 'SOLUCAO_INVALIDA', 'Diga se o projeto foi corrigido ou se a etiqueta foi lida errada.')
+  const { AtivoEquipamento } = await import('../models/AtivoEquipamento.js')
+  const ativo = await AtivoEquipamento.findOne({ _id: ativoId, projeto_id: projetoId, empresa_id: empresaId ?? null })
+  if (!ativo) throw new ErroCampo(404, 'EQUIPAMENTO_NAO_ENCONTRADO', 'Equipamento não encontrado neste projeto.')
+  const c = ativo.conferencia_modelo
+  if (c?.situacao !== CONFERENCIA.DIVERGENTE) throw new ErroCampo(409, 'SEM_DIVERGENCIA', 'Este equipamento não tem divergência aberta.')
+
+  const alteracoes = []
+  if (solucao === SOLUCAO.PROJETO_CORRIGIDO) {
+    const projeto = await ProjetoFV.findById(projetoId).lean()
+    const { montarSpecsAtivos } = await import('./ativoService.js')
+    const specs = montarSpecsAtivos(projeto ?? {}).filter((s) => s.tipo === ativo.tipo && mesmoModelo(s.modelo, c.lido, s.fabricante))
+      .sort((x, y) => (y.arranjo_id === ativo.arranjo_id) - (x.arranjo_id === ativo.arranjo_id))
+    if (!specs.length) throw new ErroCampo(409, 'PROJETO_NAO_CORRIGIDO', `O projeto ainda não tem o modelo ${c.lido}. Troque o equipamento na etapa Equipamentos e volte aqui.`)
+    // Assume a vaga do item novo do projeto: gerar os ativos de novo não duplica este.
+    const ocupadas = new Set((await AtivoEquipamento.find({ chave_origem: { $in: specs.map((s) => s.chave_origem) }, _id: { $ne: ativo._id } }).select('chave_origem').lean()).map((a) => a.chave_origem))
+    const livre = specs.find((s) => !ocupadas.has(s.chave_origem))
+    const spec = livre ?? specs[0]
+    if (livre) ativo.chave_origem = livre.chave_origem
+    alteracoes.push({ campo: 'modelo', de: ativo.modelo, para: spec.modelo })
+    Object.assign(ativo, { fabricante: spec.fabricante, modelo: spec.modelo, equipamento_id: spec.equipamento_id })
+  }
+  ativo.conferencia_modelo = { ...c, situacao: CONFERENCIA.RESOLVIDA, solucao, resolvida_em: new Date(), resolvida_por: por ?? null }
+  ativo.markModified('conferencia_modelo')
+  ativo.historico.push({ tipo: 'inspecao', usuario: por ?? 'desconhecido',
+    descricao: solucao === SOLUCAO.PROJETO_CORRIGIDO ? `Projeto corrigido para ${c.lido}` : 'Etiqueta lida errada: vale o modelo do projeto',
+    ...(alteracoes.length ? { alteracoes } : {}) })
+  await ativo.save()
+  await avisarDivergencias(projetoId, empresaId, { AtivoEquipamento, novo: false }).catch((e) => console.warn('[campo] aviso de etiqueta falhou:', e?.message))
+  return { ativo: vistaCampo(ativo.toObject(), null) }
+}
+
 // ─── Lado da engenharia (app, com login) — 2026-12-07 ──────────────────────────
 
 /** O que foi registrado em campo neste projeto (sem senha: só se está definida). */
@@ -244,7 +339,12 @@ export async function ativosRegistrados(projetoId, empresaId) {
   const ativos = await AtivoEquipamento.find({ projeto_id: projetoId, empresa_id: empresaId ?? null, tipo: { $in: CONVERSORES } })
     .select('-historico -medicoes -documentos').lean()
   const porId = new Map(ativos.map((a) => [String(a._id), a]))
+  const placas = await AtivoEquipamento.find({ projeto_id: projetoId, empresa_id: empresaId ?? null, tipo: 'modulo' })
+    .select('-historico -medicoes -documentos').lean()
+  const fora = new Set([...ativos, ...placas].filter((a) => FORA_DA_OBRA.includes(a.status)).map((a) => String(a._id)))
   return {
+    // Inversores, micros e placas cuja etiqueta não é a do projeto.
+    divergencias: [...numerar(ativos), ...numerar(placas)].filter((a) => a.conferencia?.situacao === CONFERENCIA.DIVERGENTE && !fora.has(a._id)),
     ativos: numerar(ativos).map((v) => {
       const a = porId.get(v._id)
       return { ...v, comissionado_por: a.comissionado_por ?? null, monitoramento_atualizado_em: a.monitoramento?.atualizado_em ?? null }

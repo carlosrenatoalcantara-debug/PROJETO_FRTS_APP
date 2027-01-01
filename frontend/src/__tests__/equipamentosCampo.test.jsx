@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import EquipamentosCampo from '../components/campo/EquipamentosCampo'
+import EquipamentosCampo, { lerCodigo } from '../components/campo/EquipamentosCampo'
 
 /** Unifilar de campo (2026-12-07): tocar no equipamento e registrar série/datalogger/senha. */
 const EQS = [
@@ -16,6 +16,10 @@ beforeEach(() => {
       const b = JSON.parse(op.body)
       if (b.numero_serie === 'DUP') return resp({ erro: 'O número DUP já foi lido em outro equipamento desta obra.' }, 409)
       return resp({ sucesso: true, equipamento: { ...EQS[0], numero_serie: b.numero_serie, logger_id: b.logger_id, senha_definida: !!b.senha } })
+    }
+    if (url.endsWith('/modelo')) {
+      const b = JSON.parse(op.body); const id = url.split('/').at(-2)
+      return resp({ sucesso: true, equipamento: { _id: id, conferencia: b.confere ? { situacao: 'confere' } : { situacao: 'divergente', lido: b.modelo_etiqueta } } })
     }
     return resp({ erro: 'inesperado' }, 500)
   })
@@ -59,5 +63,33 @@ describe('EquipamentosCampo', () => {
     fireEvent.click(screen.getByText('Salvar'))
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toMatch(/desta obra/)
+  })
+
+  it('etiqueta diferente: manda o modelo e mostra que a engenharia foi avisada', async () => {
+    render(<EquipamentosCampo token="tok" />)
+    fireEvent.click(await screen.findByLabelText('Registrar INV-01'))
+    fireEvent.click(screen.getByText('Não, é outro'))
+    fireEvent.change(screen.getByLabelText('Modelo da etiqueta'), { target: { value: 'INV-6K' } })
+    fireEvent.click(screen.getByText('Avisar a engenharia'))
+    expect(await screen.findByText(/A engenharia foi avisada/)).toBeTruthy()
+    expect(screen.getByText('modelo diferente')).toBeTruthy()
+    // segue podendo registrar: o aviso não trava a instalação
+    fireEvent.change(screen.getByLabelText('Número de série'), { target: { value: 'SN1' } })
+    expect(screen.getByText('Salvar').disabled).toBe(false)
+  })
+
+  it('etiqueta igual: um toque', async () => {
+    render(<EquipamentosCampo token="tok" />)
+    fireEvent.click(await screen.findByLabelText('Registrar INV-01'))
+    fireEvent.click(screen.getByText('Sim, é igual'))
+    expect(await screen.findByText('Modelo conferido ✓')).toBeTruthy()
+  })
+
+  it('código com modelo e série separa os dois; código só com a série não inventa modelo', () => {
+    expect(lerCodigo('MODEL:SUN-5K-G05;SN:2305;PN:x')).toEqual({ modelo: 'SUN-5K-G05', serie: '2305' })
+    expect(lerCodigo('{"Model":"S6-EH1P6K","SN":123}')).toEqual({ modelo: 'S6-EH1P6K', serie: '123' })
+    expect(lerCodigo('2305210123')).toEqual({ modelo: null, serie: null })
+    expect(lerCodigo('{"a":')).toEqual({ modelo: null, serie: null })
+    expect(lerCodigo(null)).toEqual({ modelo: null, serie: null })
   })
 })

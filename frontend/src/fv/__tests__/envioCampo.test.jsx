@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../api/agregadosFvApi', () => ({
   listarInstaladoresCampo: vi.fn(), listarEnviosCampo: vi.fn(), criarEnvioCampo: vi.fn(), revogarEnvioCampo: vi.fn(),
-  listarAtivosCampo: vi.fn(), revelarSenhaCampo: vi.fn(),
+  listarAtivosCampo: vi.fn(), revelarSenhaCampo: vi.fn(), resolverDivergenciaCampo: vi.fn(),
 }))
 import * as api from '../api/agregadosFvApi'
 import EnvioCampo, { linkWhatsApp, RegistradoEmCampo } from '../componentes/EnvioCampo'
@@ -65,6 +65,19 @@ describe('RegistradoEmCampo (entrega 3)', () => {
     render(<RegistradoEmCampo projetoId="p1" />)
     fireEvent.click(await screen.findByText('mostrar senha'))
     expect((await screen.findByRole('alert')).textContent).toMatch(/Sem permissão/)
+  })
+  it('etiqueta diferente: alerta com os dois modelos; recusa do servidor aparece', async () => {
+    const d = { _id: 'm1', codigo: 'MOD-01', conferencia: { situacao: 'divergente', previsto: 'Fictícia MOD-600', lido: 'MOD-610' } }
+    api.listarAtivosCampo.mockResolvedValue({ ativos: [ATIVOS[1]], divergencias: [d] })
+    api.resolverDivergenciaCampo.mockRejectedValueOnce(new Error('O projeto ainda não tem o modelo MOD-610.'))
+    render(<RegistradoEmCampo projetoId="p1" />)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/MOD-600.*MOD-610/)
+    fireEvent.click(screen.getByText('Já corrigi o projeto'))
+    expect(await screen.findByText(/ainda não tem o modelo/)).toBeTruthy()
+    api.resolverDivergenciaCampo.mockResolvedValue({}); api.listarAtivosCampo.mockResolvedValue({ ativos: [], divergencias: [] })
+    fireEvent.click(screen.getByText('A etiqueta foi lida errada'))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(api.resolverDivergenciaCampo).toHaveBeenLastCalledWith('p1', 'm1', 'etiqueta_errada')
   })
   it('nada registrado ainda: não aparece', async () => {
     api.listarAtivosCampo.mockResolvedValue({ ativos: [ATIVOS[1]] })

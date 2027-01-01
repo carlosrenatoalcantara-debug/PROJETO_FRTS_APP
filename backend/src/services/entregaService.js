@@ -52,6 +52,8 @@ export function pendenciasAsBuilt({ executivo, conversores, listaObra = undefine
   const semSerie = conversores.filter((a) => !a.numero_serie).map((a) => a.codigo)
   const semComiss = conversores.filter((a) => a.status !== 'operacional').map((a) => a.codigo)
   if (semSerie.length) out.push(`Sem número de série: ${semSerie.join(', ')}.`)
+  const trocados = conversores.filter((a) => a.conferencia?.situacao === 'divergente').map((a) => a.codigo)
+  if (trocados.length) out.push(`Etiqueta diferente do projeto: ${trocados.join(', ')}. Resolva no Projeto Executivo.`)
   if (semComiss.length) out.push(`Sem comissionamento: ${semComiss.join(', ')}.`)
   // undefined = quem chama não informou (compatível); null = nunca aberta.
   if (listaObra !== undefined && !listaObra?.fechada) out.push('Lista de material da obra não foi fechada pelo instalador.')

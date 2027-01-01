@@ -69,6 +69,9 @@ const AtivoEquipamentoSchema = new mongoose.Schema({
   modelo:       { type: String, default: null },
   numero_serie: { type: String, default: null },
   qr_code:      { type: String, default: null },   // FORTE-<TIPO3>-<SEQ6> (único; imutável)
+  // Modelo da etiqueta × modelo do projeto, conferido na instalação (2027-01-01).
+  // { situacao, previsto, lido, em, por, resolvida_em, resolvida_por, solucao }
+  conferencia_modelo: { type: mongoose.Schema.Types.Mixed, default: null },
   quantidade:   { type: Number, default: 1 },      // agregado (módulos por arranjo); 1 p/ inversor/bess
 
   // ── Ciclo de vida ─────────────────────────────────────────────────────────────

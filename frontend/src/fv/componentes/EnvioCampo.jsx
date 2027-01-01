@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { criarEnvioCampo, listarAtivosCampo, listarEnviosCampo, listarInstaladoresCampo, revelarSenhaCampo, revogarEnvioCampo } from '../api/agregadosFvApi'
+import { criarEnvioCampo, listarAtivosCampo, listarEnviosCampo, listarInstaladoresCampo, resolverDivergenciaCampo, revelarSenhaCampo, revogarEnvioCampo } from '../api/agregadosFvApi'
 
 /**
  * Enviar para campo — 2026-12-07.
@@ -21,18 +21,53 @@ export function linkWhatsApp(telefone, texto) {
 }
 
 /**
+ * Etiqueta diferente do projeto (2027-01-01): o instalador achou outro modelo na
+ * obra. Fica à vista até a engenharia corrigir o projeto ou dizer que foi engano.
+ */
+export function EtiquetasDivergentes({ projetoId, divergencias, aoMudar }) {
+  const [erro, setErro] = useState(null)
+  const [ocupado, setOcupado] = useState(null)
+  if (!divergencias?.length) return null
+  async function resolver(id, solucao) {
+    setOcupado(id); setErro(null)
+    try { await resolverDivergenciaCampo(projetoId, id, solucao); await aoMudar?.() } catch (x) { setErro(x.message) } finally { setOcupado(null) }
+  }
+  return (
+    <div role="alert" aria-label="Etiqueta diferente do projeto" className="mt-4 rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+      <p className="font-semibold">O equipamento da obra não é o do projeto</p>
+      <ul className="mt-2 space-y-3">
+        {divergencias.map((d) => (
+          <li key={d._id}>
+            <p><strong>{d.codigo}</strong>: projeto {d.conferencia.previsto ?? 'sem modelo'}; etiqueta <strong>{d.conferencia.lido}</strong>.</p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <button type="button" disabled={ocupado === d._id} onClick={() => resolver(d._id, 'projeto_corrigido')} className="rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">Já corrigi o projeto</button>
+              <button type="button" disabled={ocupado === d._id} onClick={() => resolver(d._id, 'etiqueta_errada')} className="rounded border border-slate-400 bg-white px-3 py-1.5 text-xs disabled:opacity-50">A etiqueta foi lida errada</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs">Para corrigir: troque o equipamento em <a className="underline" href={`/fv/projetos/${projetoId}/equipamentos`}>Equipamentos</a>, confira o dimensionamento, emita nova revisão e atualize a homologação na concessionária. Se o modelo não estiver no catálogo, mande a ficha para a <a className="underline" href="/equipamentos/safira">Safira</a>.</p>
+      {erro && <p className="mt-2 text-red-700">{erro}</p>}
+    </div>
+  )
+}
+
+/**
  * O que o instalador registrou no link: série e datalogger. A senha só aparece
  * ao pedir (exige Engenharia) e some em 30 s; cada exibição fica no histórico.
  */
 export function RegistradoEmCampo({ projetoId }) {
   const [ativos, setAtivos] = useState(null)
+  const [divergencias, setDivergencias] = useState([])
   const [senhas, setSenhas] = useState({})
   const [erro, setErro] = useState(null)
+  const [versao, setVersao] = useState(0)
   useEffect(() => {
     let vivo = true
-    Promise.resolve().then(() => listarAtivosCampo(projetoId)).then((r) => vivo && setAtivos(r?.ativos ?? [])).catch(() => vivo && setAtivos([]))
+    Promise.resolve().then(() => listarAtivosCampo(projetoId)).then((r) => { if (vivo) { setAtivos(r?.ativos ?? []); setDivergencias(r?.divergencias ?? []) } }).catch(() => vivo && setAtivos([]))
     return () => { vivo = false }
-  }, [projetoId])
+  }, [projetoId, versao])
+  const alerta = <EtiquetasDivergentes projetoId={projetoId} divergencias={divergencias} aoMudar={() => setVersao((v) => v + 1)} />
   async function mostrar(id) {
     setErro(null)
     try {
@@ -41,8 +76,10 @@ export function RegistradoEmCampo({ projetoId }) {
       setTimeout(() => setSenhas((s) => { const n = { ...s }; delete n[id]; return n }), 30000)
     } catch (x) { setErro(x.message) }
   }
-  if (!ativos?.some((a) => a.numero_serie || a.logger_id || a.senha_definida)) return null
+  if (!ativos?.some((a) => a.numero_serie || a.logger_id || a.senha_definida || a.conferencia)) return divergencias.length ? alerta : null
   return (
+    <>
+    {alerta}
     <div className="mt-4" aria-label="Registrado em campo">
       <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registrado em campo</h4>
       <table className="mt-1 w-full text-sm">
@@ -53,7 +90,7 @@ export function RegistradoEmCampo({ projetoId }) {
           {ativos.map((a) => (
             <tr key={a._id} className="border-t border-slate-200">
               <td className="pr-3 font-medium">{a.codigo}</td>
-              <td className="pr-3 text-xs">{[a.fabricante, a.modelo].filter(Boolean).join(' ')}</td>
+              <td className="pr-3 text-xs">{[a.fabricante, a.modelo].filter(Boolean).join(' ')}{a.conferencia?.situacao === 'confere' && <span className="text-emerald-700"> · etiqueta confere</span>}</td>
               <td className="pr-3 font-mono text-xs">{a.numero_serie ?? '—'}</td>
               <td className="pr-3 font-mono text-xs">{a.logger_id ?? '—'}</td>
               <td className="pr-3 font-mono text-xs">
@@ -68,6 +105,7 @@ export function RegistradoEmCampo({ projetoId }) {
       {erro && <p className="mt-1 text-sm text-red-700" role="alert">{erro}</p>}
       <p className="mt-1 text-[11px] text-slate-500">A senha some em 30 s. Quem a vê fica registrado.</p>
     </div>
+    </>
   )
 }
 
