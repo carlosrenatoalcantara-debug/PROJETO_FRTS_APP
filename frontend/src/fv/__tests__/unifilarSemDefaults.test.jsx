@@ -172,7 +172,8 @@ describe('FV-UX-016 · Unifilar na nova UX — sem defaults silenciosos', () => 
     await screen.findByText('Dados atuais')
     expect(screen.getByText('Snapshot congelado')).toBeTruthy()
     // Por padrão exibe o atual — o congelado é outro fato, exibido sob escolha.
-    expect(document.body.textContent).toContain('Deye')
+    // O desenho chega depois das abas: esperar por ele, não pela aba.
+    await waitFor(() => expect(document.body.textContent).toContain('Deye'))
     expect(document.body.textContent).not.toContain('DESENHO CONGELADO')
   })
 
