@@ -3,6 +3,7 @@
  *   1. regras: limite digitado, resposta da IA, marcas a estudar;
  *   2. conferência de MPPTs não muda cadastro e não repete;
  *   3. modelos novos: provado entra, duvidoso vai para a fila, sem ficha não suja a fila;
+ *   6. catálogo inteiro e pendência de cadastro existente, pelo mesmo procedimento;
  *   5. fila: o Google confirma os números sem ver a leitura;
  *   4. travas: limite em reais, cota grátis, desligado, fila cheia, serviço fora do ar.
  *   node backend/src/dominio/__checks__/safiraEstudo.check.js
@@ -53,7 +54,7 @@ let perguntas = 0; let mppts = 0; let buscas = 0
 const deps = {
   esperar: true, intervaloMs: 0, lista: async () => [{ tipo: 'inversor', marca: 'SUNGROW' }],
   perguntarMppts: async ({ modelo }) => { mppts++; registrarUsoGemini({ promptTokenCount: 1000, candidatesTokenCount: 500 }); return web(/SG4/.test(modelo) ? 30 : 20) },
-  perguntar: async (q) => { if (/modelo exato/.test(q)) return null; perguntas++; return { texto: J([{ modelo: 'SG6.0RS-L', potencia: 6 }, { modelo: 'SG8.0RS-L', potencia: 8 }, { modelo: 'SG9.9ZZ-L', potencia: 9.9 }, { modelo: 'SG5.0RS-L', potencia: 5 }]), fontes: [] } },
+  perguntar: async (q) => { if (/modelo exato/.test(q)) return { texto: '', fontes: [] }; perguntas++; return { texto: J([{ modelo: 'SG6.0RS-L', potencia: 6 }, { modelo: 'SG8.0RS-L', potencia: 8 }, { modelo: 'SG9.9ZZ-L', potencia: 9.9 }, { modelo: 'SG5.0RS-L', potencia: 5 }]), fontes: [] } },
   buscarFicha: async ({ equipamento: e }) => {
     buscas++
     if (/ZZ/.test(e.modelo)) throw new ErroFicha('SEM_FICHA', 'não achei')
@@ -121,6 +122,48 @@ ok(/confirmam: 16, 20/.test(await aviso('SG10.5FF')) && /MPPTs/.test(await aviso
 vistas = []; await estudar({ soFila: true, deps: daFila })
 ok(vistas.length === 0, 'não pergunta de novo o que já conferiu')
 await SafiraProposta.deleteMany({}); await SafiraEstudo.deleteMany({}); await Equipamento.deleteMany({ modelo: /^SG10/ })
+
+// ─── 6. Catálogo inteiro ─────────────────────────────────────────────────────
+await Equipamento.deleteMany({})
+const MOD = { potencia_wp: 550, voc: 49.9, vmp: 41.96, isc: 14, imp: 13.11, coef_temp_voc: -0.27 }
+const placa = (modelo, esp, mais = {}) => Equipamento.create({ tipo: 'modulo', fabricante: 'Trina Solar', modelo, especificacoes: esp, ...mais })
+const P1 = await placa('TSM-550AA', MOD); const P2 = await placa('TSM-550BB', MOD); await placa('TSM-550CC', MOD)
+await placa('TSM-550DD', MOD, { ficha_aproximada: { modelo_da_ficha: 'x' } })
+const G550 = { potencia_wp: 550, voc: 49.9, vmp: 41.96, isc: 14, imp: 13.11 }
+const noGoogle = { ...deps, lista: async () => [], texto: async () => '', perguntar: async (p) => {
+  const modelo = p.match(/modelo exato "([^"]+)"/)?.[1]
+  if (!modelo) return { texto: '{"modelos":[]}', fontes: [] }
+  vistas.push(modelo)
+  return { texto: JSON.stringify({ modelo, valores: /BB/.test(modelo) ? { ...G550, isc: 14.8 } : /CC/.test(modelo) ? {} : G550 }), fontes: ['https://trina.com/a'] }
+} }
+vistas = []; r = await estudar({ deps: noGoogle }); s = await situacaoEstudo()
+ok(r.feito.catalogo === 3 && !vistas.includes('TSM-550DD') && s.catalogo.confere === 1 && s.catalogo.diverge === 1 && s.catalogo.sem_confirmacao === 1 && s.catalogo.faltam === 0, `catálogo conferido; ficha aproximada fica fora (${JSON.stringify(s.catalogo)})`)
+ok(s.divergem[0]?.nome === 'Trina Solar TSM-550BB' && /cadastro 14, Google 14,8/.test(s.divergem[0].diferencas[0]) && (await Equipamento.findById(P2._id).lean()).especificacoes.isc === 14, 'diferença: mostra os dois valores e não muda o cadastro')
+vistas = []; await estudar({ deps: noGoogle })
+ok(vistas.length === 0, 'catálogo já conferido não gasta busca')
+await Equipamento.updateOne({ _id: P1._id }, { $set: { 'especificacoes.voc': 49.8 } }); await estudar({ deps: noGoogle })
+ok(vistas.join() === 'TSM-550AA', 'cadastro mudou: confere só ele')
+
+const { montarProposta, pendenciasDoCadastro } = await import('../safira/safira.js')
+const { desfazerAutomatica } = await import('../../services/safiraAutomatico.js')
+const comFalta = async (modelo, tirar, ficha = MOD, mais = {}) => {
+  const esp = { ...MOD }; for (const k of tirar) delete esp[k]
+  const eq = (await placa(modelo, { ...esp, ...mais })).toObject()
+  const pr = montarProposta(eq, pendenciasDoCadastro(eq).lacunas, { especificacoes: ficha, origem: 'busca_web', url: 'https://trina.com/f.pdf', modelo_ficha: modelo, fabricante_ficha: 'Trina Solar' })
+  return { eq, p: await SafiraProposta.create(pr) }
+}
+await SafiraProposta.deleteMany({})
+const F1 = await comFalta('TSM-550EE', ['isc'])
+const F2 = await comFalta('TSM-550BBF', ['isc'])
+const F3 = await comFalta('TSM-550GG', ['isc'], MOD, { voc: 52 })
+r = await estudar({ soFila: true, deps: noGoogle })
+const e1 = await Equipamento.findById(F1.eq._id).lean()
+ok(e1.especificacoes.isc === 14 && (await SafiraProposta.findById(F1.p._id).lean()).status === 'aprovada', `campo vazio confirmado: preenche (${JSON.stringify(r.feito)})`)
+ok(!(await Equipamento.findById(F2.eq._id).lean()).especificacoes.isc && (await Equipamento.findById(F3.eq._id).lean()).especificacoes.voc === 52 && !(await Equipamento.findById(F3.eq._id).lean()).especificacoes.isc, 'Google diferente, ou proposta que troca valor existente: fica com a pessoa')
+await desfazerAutomatica(F1.p._id, 'dono')
+ok((await Equipamento.findById(F1.eq._id).lean()).especificacoes.isc === undefined, 'preenchimento dá para desfazer')
+await SafiraProposta.deleteMany({}); await SafiraEstudo.deleteMany({}); await Equipamento.deleteMany({})
+await cria('SG5.0RS-L', ESP(5, 22.7)); await cria('SG4.0RS-L', ESP(4, 18.2))
 
 // ─── 4. Travas ───────────────────────────────────────────────────────────────
 const parado = async (d = {}) => { mppts = 0; perguntas = 0; buscas = 0; const x = await estudar({ deps: { ...deps, ...d } }); return !x.iniciado && mppts + perguntas + buscas === 0 ? x.motivo : null }

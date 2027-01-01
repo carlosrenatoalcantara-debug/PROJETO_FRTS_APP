@@ -26,7 +26,7 @@ const num = (v) => { if (v === null || v === undefined || v === '' || typeof v =
 /** Campos que o PDF ou a web têm de confirmar neste equipamento. */
 export const camposAConfirmar = (tipo, micro = false) => (micro ? [...NUMEROS_MICRO, ...SE_HOUVER_MICRO] : NUMEROS[tipo] ?? [])
 /** Mesmo valor, descontado o arredondamento das fichas (27,27 × 27,3). */
-const perto = (a, b) => num(a) > 0 && num(b) > 0 && Math.abs(num(a) / num(b) - 1) <= 0.01
+export const perto = (a, b) => num(a) > 0 && num(b) > 0 && Math.abs(num(a) / num(b) - 1) <= 0.01
 export const DUVIDA_MPPT = 'o site não confirma o número de MPPTs'
 
 /** PDF com texto (e não só imagem)? */

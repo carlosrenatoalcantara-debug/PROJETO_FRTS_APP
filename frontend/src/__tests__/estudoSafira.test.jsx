@@ -28,6 +28,10 @@ describe('EstudoSafira', () => {
     fireEvent.click(screen.getByRole('checkbox'))
     await waitFor(() => expect(posts()).toContainEqual(['/api/safira/estudo/config', { ligado: false }]))
   })
+  it('mostra a conferência do catálogo inteiro', async () => {
+    servir({ catalogo: { confere: 120, sem_confirmacao: 8, diverge: 2, faltam: 370 } }); abrir()
+    expect(await screen.findByText(/120 confirmados, 8 sem confirmação suficiente, 2 com diferença, 370 a conferir/)).toBeTruthy()
+  })
   it('confirma a fila no Google', async () => {
     servir({ fila: { a_conferir: 12, cadastrados: 0, ficaram: 0 } }); abrir()
     fireEvent.click(await screen.findByText('Confirmar a fila no Google'))
