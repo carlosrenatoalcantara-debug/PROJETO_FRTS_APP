@@ -8,7 +8,9 @@
  *
  * Puro: sem I/O.
  */
-import { chaveDoModulo, modeloLimpo, potenciaDoItem } from './modulosDosProjetos.js'
+import { chaveDoModulo, modeloLimpo, potenciaDoItem, itemParaPesquisa } from './modulosDosProjetos.js'
+import { chaveModelo } from '../equipamento/identidade.js'
+import { STATUS_PROPOSTA } from '../../models/Safira.js'
 
 /** "HIKU CS3W-455MS (35MM)", "TALLMAX TSM-DE18", "ASTROSEMI CHSM72M-HC 555" → só o código. */
 const semNomeComercial = (m) => String(m ?? '').toUpperCase().replace(/\([^)]*\)/g, ' ')
@@ -71,4 +73,60 @@ export function sugestaoParaInversorOrfao(item, catalogo = []) {
   if (iguais.length > 1) return { equipamento: null, nivel: null, candidatos: iguais.length }
   if (!iguais.length) return { equipamento: null, nivel: null }
   return { equipamento: iguais[0], nivel: /@/.test(String(item?.modelo ?? '')) ? 'provavel' : 'mesmo_modelo' }
+}
+
+/** Nome do projeto sem código de modelo ("SOLIS 50K", "Inversor 8kW"): nenhuma busca acha a ficha. */
+const SO_POTENCIA = /^(inversor|micro)?\d+(?:[.,]\d+)?K?W?(TL)?$/i
+export function inversorSemCodigo(fabricante, modelo) {
+  const semMarca = String(modelo ?? '').replace(new RegExp(`^${String(fabricante ?? '').replace(/[^A-Za-z0-9]/g, '.?')}\\s*`, 'i'), '')
+  return SO_POTENCIA.test(chaveModelo(semMarca))
+}
+
+/** Chave que liga a proposta ao equipamento do projeto (`fonte.chave_projeto`); null = sem código. */
+export function chaveDoOrfao(tipo, o) {
+  if (tipo !== 'inversor') return itemParaPesquisa(o)?.chave ?? null
+  const chave = `inv:${chaveModelo(o?.modelo)}`
+  return chave.length >= 6 ? chave : null
+}
+
+const dia = (d) => { const t = new Date(d ?? NaN); return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' }) }
+
+/**
+ * Por que este equipamento de projeto ainda está sem cadastro e o que falta fazer
+ * (2027-01-01: a lista só dizia "precisam da ficha", sem dizer se já procurou).
+ * @param {'modulo'|'inversor'} tipo
+ * @param {object} o        item de listarOrfaos
+ * @param {object} [ultima] última proposta da chave ({ status, criada_em, decidida_em, mensagem })
+ * @param {Array} [catalogo] cadastros do tipo, inclusive desativados
+ * @returns {{ codigo: string, texto: string, pesquisavel: boolean }}
+ *   pesquisavel = pedir a busca agora faz sentido
+ */
+export function situacaoDoOrfao(tipo, o, ultima = null, catalogo = []) {
+  if (o.sugestao) return { codigo: 'religar', texto: 'Já está no catálogo: toque em Religar.', pesquisavel: false }
+  if (o.candidatos) return { codigo: 'repetido', texto: `${o.candidatos} cadastros iguais no catálogo: unifique antes.`, pesquisavel: false }
+  const chave = chaveDoOrfao(tipo, o)
+  const naFila = ultima?.status === STATUS_PROPOSTA.PENDENTE ? { codigo: 'na_fila', texto: 'Ficha lida: confira e aprove em "Para você decidir".', pesquisavel: false }
+    : ultima?.status === STATUS_PROPOSTA.ESCOLHER_MODELO ? { codigo: 'escolher', texto: 'Espera você dizer o modelo em "Para você decidir".', pesquisavel: !(tipo === 'inversor' && inversorSemCodigo(o.marca, o.modelo)) } : null
+  if (naFila) return naFila
+  if (!chave || (tipo === 'inversor' && inversorSemCodigo(o.marca, o.modelo))) {
+    return { codigo: 'sem_codigo', texto: 'O projeto não diz o código do modelo ou a marca: a busca não funciona. Anexe a ficha ou escolha no catálogo.', pesquisavel: false }
+  }
+  if (tipo !== 'inversor') {
+    const base = itemParaPesquisa(o).base
+    const igual = catalogo.find((e) => [base, chaveDoModulo(o.modelo)].includes(chaveDoModulo(e.modelo)))
+    if (igual) {
+      return { codigo: 'outro_no_catalogo', pesquisavel: false,
+        texto: igual.ativo === false ? `${igual.modelo} está no catálogo, mas desativado: reative o cadastro.`
+          : `O catálogo tem ${igual.modelo} com ${wp(igual) ?? '?'} W; o projeto usa ${potenciaDoItem(o, o.modelo) ?? '?'} W. Confira e escolha no catálogo.` }
+    }
+  }
+  const em = dia(ultima?.decidida_em ?? ultima?.criada_em)
+  const porque = ultima?.mensagem ? ` ${ultima.mensagem}` : ''
+  switch (ultima?.status) {
+    case undefined: return { codigo: 'nunca', texto: 'Ainda não pesquisado.', pesquisavel: true }
+    case STATUS_PROPOSTA.SEM_FICHA: return { codigo: 'sem_ficha', texto: `Não achei a ficha${em ? ` em ${em}` : ''}.${porque}`, pesquisavel: true }
+    case STATUS_PROPOSTA.ERRO: return { codigo: 'erro', texto: `A pesquisa falhou${em ? ` em ${em}` : ''} e vou tentar de novo.${porque}`, pesquisavel: true }
+    case STATUS_PROPOSTA.REJEITADA: return { codigo: 'rejeitada', texto: `Proposta rejeitada${em ? ` em ${em}` : ''}: não pesquiso de novo sozinha.`, pesquisavel: true }
+    default: return { codigo: 'outro', texto: 'Pesquisado, mas o projeto ainda não aponta para um cadastro. Escolha no catálogo ou anexe a ficha.', pesquisavel: true }
+  }
 }

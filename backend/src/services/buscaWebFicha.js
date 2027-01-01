@@ -259,12 +259,14 @@ export function ordenarCandidatos(urls, { fabricante, frescas = null } = {}) {
 /** Marca do buscador que falhou na lista de buscadores da mensagem. */
 export const SEM_RESPOSTA = '(sem resposta)'
 export const BUSCADORES_PADRAO = Object.freeze([['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
-export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO } = {}) {
+/** `pular`: nomes de buscadores que já procuraram este modelo (os PDFs deles não serviram). */
+export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO, pular = [] } = {}) {
   const usados = []
   const indisponiveis = []
   let candidatos = []
   const frescas = new Set()
   for (const [nome, buscar] of buscadores) {
+    if (pular.includes(nome)) continue
     let urls = []
     let falhou = false
     try {

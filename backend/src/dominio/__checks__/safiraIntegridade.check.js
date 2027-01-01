@@ -102,7 +102,8 @@ try {
     localizar: async (a) => { buscas.push(a.foco === 'pagina' ? `pagina:${a.modelo}` : a.modelo); return { candidatos: [{ url: 'https://x.example/quebrado.pdf', pdf: true }], buscadores: ['gemini'], indisponiveis: [] } },
     baixarDoc: async () => { throw new Error('404') } })
 } catch (e) { codSerie = e.codigo }
-ok(buscas.length === 3 && buscas[1].startsWith('R5-S2') && buscas[2] === 'pagina:R5-8K-S2', `PDF não baixou: 2ª busca pela série, 3ª pela página do produto (${buscas})`)
+// 4ª (2027-01-01): a vez dos buscadores que ainda não procuraram, quando os PDFs do 1º não servem.
+ok(buscas.length === 4 && buscas[3] === 'R5-8K-S2' && buscas[1].startsWith('R5-S2') && buscas[2] === 'pagina:R5-8K-S2', `PDF não baixou: 2ª busca pela série, 3ª pela página do produto (${buscas})`)
 ok(codSerie === 'LINK_INDISPONIVEL', `link quebrado não vira "não achou a ficha" (${codSerie})`)
 
 // PDF baixado mas a IA sem cota → LEITURA_INDISPONIVEL (não "sem ficha")

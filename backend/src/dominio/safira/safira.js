@@ -34,7 +34,8 @@ export const ESPERA_ERRO_HORAS = 6
  */
 export const INICIO_MARCA_SEM_RESPOSTA = Date.parse('2027-01-01T00:00:00Z')
 export function geminiProcurou(u) {
-  const msg = String(u?.mensagem ?? '')
+  // A lista gravada na proposta vale mais que a mensagem (que às vezes nem cita quem procurou).
+  const msg = Array.isArray(u?.buscadores) && u.buscadores.length ? u.buscadores.join(' + ') : String(u?.mensagem ?? '')
   if (!/gemini(?! \(sem resposta\))/i.test(msg)) return false
   const quando = Date.parse(u?.criada_em ?? '')
   return !(Number.isFinite(quando) && quando < INICIO_MARCA_SEM_RESPOSTA)
@@ -46,10 +47,14 @@ export function geminiProcurou(u) {
  * pelo Gemini (cota grátis esgotada ou sem chave na época, só a busca comum)
  * também volta em 6 h quando o Gemini está disponível agora (2026-12-31: os
  * equipamentos dos projetos ficaram 30 dias parados depois de buscas sem ele).
+ * Cada tentativa seguida sem resultado dobra a espera (`u.tentativas`; erro até
+ * 24 h, sem ficha até 30 dias): senão os mesmos ocupam todas as rodadas.
  */
 export function esperaDaUltima(u, { geminiDisponivel = false } = {}) {
-  if (u?.status === STATUS_PROPOSTA.ERRO) return ESPERA_ERRO_HORAS * 3600000
-  if (u?.status === STATUS_PROPOSTA.SEM_FICHA && geminiDisponivel && !geminiProcurou(u)) return ESPERA_ERRO_HORAS * 3600000
+  const n = Number.isInteger(u?.tentativas) && u.tentativas > 1 ? Math.min(u.tentativas, 10) : 1
+  const crescente = ESPERA_ERRO_HORAS * 3600000 * 2 ** (n - 1)
+  if (u?.status === STATUS_PROPOSTA.ERRO) return Math.min(crescente, 24 * 3600000)
+  if (u?.status === STATUS_PROPOSTA.SEM_FICHA && geminiDisponivel && !geminiProcurou(u)) return Math.min(crescente, REPESQUISA_DIAS * 86400000)
   return REPESQUISA_DIAS * 86400000
 }
 

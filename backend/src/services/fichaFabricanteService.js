@@ -85,6 +85,7 @@ export async function baixarPdf(url, opcoes = {}) {
 
 const MAX_PDFS_WEB = 4          // PDFs baixados por busca (para comparar versões)
 const MAX_EXTRACOES_WEB = 3     // leituras por IA por busca (~1 min cada)
+const MAX_EXTRA_WEB = 2         // PDFs/leituras a mais quando os do 1º buscador não eram do modelo
 
 const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 /** Modelo sem a potência (3+ dígitos seguidos): "CS7N-665MB-AG" e "CS7N-MB-AG" → "CS7NMBAG". */
@@ -125,11 +126,12 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
     throw new ErroFicha('BUSCA_INDISPONIVEL', `A busca na web não respondeu (${indisponiveis.join('; ')}). Tente de novo mais tarde.`)
   }
   const tentados = new Set()
+  let limitePdfs = MAX_PDFS_WEB
   const pdfs = []
   const hashes = new Set()
   const baixarFila = async (urls) => {
     const fila = [...urls]
-    while (fila.length && pdfs.length < MAX_PDFS_WEB && tentados.size < 20) {
+    while (fila.length && pdfs.length < limitePdfs && tentados.size < 30) {
       const url = fila.shift()
       if (tentados.has(url)) continue
       tentados.add(url)
@@ -164,38 +166,61 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
       await baixarFila(r3.candidatos.map((c) => c.url))
     } catch { /* terceira busca é bônus */ }
   }
-  pdfs.sort((a, b) => String(b.data ?? '').localeCompare(String(a.data ?? '')))
-
   const familia = _chave(alvo.modelo).slice(0, 6)
   // Potência no meio do nome (Canadian CS7N-665MB-AG, Trina TSM-700NEG21C.20): compara sem ela.
   const semPot = semPotencia(alvo.modelo)
+  const wp = Number(ctxVariante(equipamento).potenciaWp)
+  // Ficha da família serve de reserva; só "boa" se a potência da placa estiver nela.
+  const temPotencia = (vs) => !(wp > 0) || vs.some((v) => { const p = Number(v.especificacoes?.potencia_wp); return !(p > 0) || Math.abs(p - wp) <= 0.5 })
   let adotada = null
   const outras = []
   let reserva = null
   let extracoes = 0
   const estados = []
   let leuAlgum = false
-  for (const d of pdfs) {
-    if (extracoes >= MAX_EXTRACOES_WEB || (adotada && outras.length)) break
-    extracoes++
-    const lido = await extrair(d.bytes)
-    if (lido?.estado) estados.push(lido.estado)
-    const variantes = (lido?.itens ?? []).filter((v) => v && v.modelo)
-    if (!variantes.length) continue
-    leuAlgum = true
-    const escolhida = escolherVariante(variantes, alvo.modelo, variante, ctxVariante(equipamento))
-    if (escolhida) {
-      if (!adotada) adotada = { documento: d, variantes, escolhida }
-      else outras.push({ fonte: fonteDe(d), especificacoes: escolhida.especificacoes })
-    } else if (!reserva) {
-      // Família = mesmo começo do nome, mas "LV" (rede 127/220) × sem "LV" é outro produto:
-      // a ficha do SUN-35K-G-LV não serve ao SUN-35K-G02 (2026-12-31).
-      const daRede = variantes.filter((v) => !versaoLVDiferente(v.modelo, alvo.modelo))
-      if ((familia.length >= 4 && daRede.some((v) => _chave(v.modelo).startsWith(familia)))
-        || (semPot.length >= 5 && daRede.some((v) => semPotencia(v.modelo) === semPot))) {
-        reserva = { documento: d, variantes: daRede, escolhida: null }
+  const lidos = new Set()
+  const lerPdfs = async (limite) => {
+    const fila = pdfs.filter((d) => !lidos.has(d)).sort((a, b) => String(b.data ?? '').localeCompare(String(a.data ?? '')))
+    for (const d of fila) {
+      if (extracoes >= limite || (adotada && outras.length)) break
+      extracoes++
+      lidos.add(d)
+      const lido = await extrair(d.bytes)
+      if (lido?.estado) estados.push(lido.estado)
+      const variantes = (lido?.itens ?? []).filter((v) => v && v.modelo)
+      if (!variantes.length) continue
+      leuAlgum = true
+      const escolhida = escolherVariante(variantes, alvo.modelo, variante, ctxVariante(equipamento))
+      if (escolhida) {
+        if (!adotada) adotada = { documento: d, variantes, escolhida }
+        else outras.push({ fonte: fonteDe(d), especificacoes: escolhida.especificacoes })
+      } else if (!reserva || (!temPotencia(reserva.variantes) && temPotencia(variantes))) {
+        // Família = mesmo começo do nome, mas "LV" (rede 127/220) × sem "LV" é outro produto:
+        // a ficha do SUN-35K-G-LV não serve ao SUN-35K-G02 (2026-12-31).
+        const daRede = variantes.filter((v) => !versaoLVDiferente(v.modelo, alvo.modelo))
+        if ((familia.length >= 4 && daRede.some((v) => _chave(v.modelo).startsWith(familia)))
+          || (semPot.length >= 5 && daRede.some((v) => semPotencia(v.modelo) === semPot))) {
+          reserva = { documento: d, variantes: daRede, escolhida: null }
+        }
       }
     }
+  }
+  await lerPdfs(MAX_EXTRACOES_WEB)
+  // O 1º buscador que acha QUALQUER PDF encerra a busca. Se nenhum PDF dele era deste
+  // modelo, os seguintes (Gemini…) ainda não procuraram: agora é a vez deles (2027-01-01).
+  // Leitura fora do ar não entra: outro PDF falharia igual.
+  const naoLeu = estados.length > 0 && estados.every((e) => ESTADOS_TEMPORARIOS.has(e))
+  if (!adotada && !naoLeu && (!reserva || !temPotencia(reserva.variantes))) {
+    try {
+      const r4 = await localizar(alvo, { pular: buscadores.map((b) => b.replace(/ \(.*$/, '')) })
+      const novos = (r4.buscadores ?? []).filter((b) => !buscadores.includes(b))
+      if (novos.length) {
+        buscadores.push(...novos)
+        limitePdfs = pdfs.length + MAX_EXTRA_WEB
+        await baixarFila(r4.candidatos.map((c) => c.url))
+        await lerPdfs(extracoes + MAX_EXTRA_WEB)
+      }
+    } catch { /* busca extra é bônus */ }
   }
   const r = adotada ?? reserva
   if (r) return { ...r, outras, buscadores }

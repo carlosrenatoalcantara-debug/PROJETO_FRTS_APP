@@ -64,6 +64,19 @@ const mesmaMarca = (a, b) => {
 const marcaDoCatalogo = (fabricante, catalogo) => catalogo.find((e) => mesmaMarca(e.fabricante, fabricante))?.fabricante ?? fabricante
 
 /**
+ * O que pesquisar para uma placa de projeto: código limpo, fabricante, potência e a
+ * chave que liga a proposta ao projeto. null = o projeto não diz código ou fabricante.
+ */
+export function itemParaPesquisa(item) {
+  const modelo = modeloLimpo(item?.modelo, item?.marca)
+  const fabricante = modelo ? fabricanteDoItem(item, modelo) : null
+  if (!modelo || !fabricante) return null
+  const base = chaveDoModulo(modelo)
+  const potencia = potenciaDoItem(item, modelo)
+  return { modelo, fabricante, base, potencia_wp: potencia, chave: potencia && !base.includes(String(potencia)) ? `${base}|${potencia}` : base }
+}
+
+/**
  * @param {Array} projetos  [{ equipamentos: {paineis}, arranjos: [{paineis}] }]
  * @param {Array} catalogo  cadastros (tipo, fabricante, modelo)
  * @returns {{ faltando: Array<{chave, fabricante, modelo, potencia_wp, usos}>, semModelo: number }}
@@ -81,13 +94,10 @@ export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
       for (const item of Array.isArray(grupo?.paineis) ? grupo.paineis : []) {
         if (!item || (!item.modelo && !item.marca)) continue
         if (cadastrados.has(chaveDoModulo(item.modelo))) continue
-        const modelo = modeloLimpo(item.modelo, item.marca)
-        const fabricante = modelo ? fabricanteDoItem(item, modelo) : null
-        if (!modelo || !fabricante) { ilegivel = true; continue }
-        const base = chaveDoModulo(modelo)
+        const alvo = itemParaPesquisa(item)
+        if (!alvo) { ilegivel = true; continue }
+        const { modelo, fabricante, base, potencia_wp: potencia, chave } = alvo
         if (cadastrados.has(base)) continue
-        const potencia = potenciaDoItem(item, modelo)
-        const chave = potencia && !base.includes(String(potencia)) ? `${base}|${potencia}` : base
         if (vistos.has(chave)) continue
         vistos.add(chave)
         const atual = mapa.get(chave)
@@ -99,15 +109,20 @@ export function modulosForaDoCatalogo(projetos = [], catalogo = []) {
   return { faltando: [...mapa.values()].sort((a, b) => b.usos - a.usos || a.chave.localeCompare(b.chave)), semModelo }
 }
 
-/** Quem pesquisar agora. Aprovado, rejeitado ou na fila não volta; sem ficha espera 30 dias; erro, 6 h. */
+/**
+ * Quem pesquisar agora. Aprovado, rejeitado ou na fila não volta; sem ficha espera 30 dias; erro, 6 h.
+ * Nunca pesquisado vem antes; depois, o que tentou há mais tempo (2027-01-01: os mesmos
+ * modelos sem ficha voltavam na frente e os outros não chegavam a ser pesquisados).
+ */
 export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora = new Date(), geminiDisponivel = false } = {}) {
   const FECHADOS = new Set([STATUS_PROPOSTA.APROVADA, STATUS_PROPOSTA.REJEITADA, STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO])
+  const quando = (m) => { const t = new Date(ultimas.get(m.chave)?.criada_em ?? 0).getTime(); return Number.isFinite(t) ? t : 0 }
   return faltando.filter((m) => {
     const u = ultimas.get(m.chave)
     if (!u) return true
     if (FECHADOS.has(u.status)) return false
     return agora.getTime() - new Date(u.criada_em).getTime() >= esperaDaUltima(u, { geminiDisponivel })
-  })
+  }).sort((a, b) => quando(a) - quando(b))
 }
 
 /** Nome sem a potência: "TSM-DE19 545" = "TSM-545DE19" (a potência é conferida à parte). */
