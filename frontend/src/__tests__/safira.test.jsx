@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas, ConfrontoMppt, OutroModelo } from '../pages/Safira'
+import Safira, { textoUnificacao, campoCerto, nivelDaLinha, PlacasOrfas, ConfrontoMppt, OutroModelo, textoParaEngenheiro } from '../pages/Safira'
 import BotaoSafira from '../components/equipamentos/BotaoSafira'
 
 /** Safira (2026-12-06): fila de propostas; aprova só os campos marcados. */
@@ -500,5 +500,65 @@ describe('OutroModelo (2026-12-31: "SOLIS 50K" sem código)', () => {
     const c = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/pS/pesquisar-modelo')
     expect(JSON.parse(c[1].body)).toEqual({ modelo: 'S5-GC50K' })
     expect(screen.queryByLabelText('Cadastro do catálogo')).toBeNull()
+  })
+})
+
+/** Veredito em linguagem simples (2027-01-01): quem aprova não é engenheiro. */
+describe('Safira — veredito', () => {
+  const V = (x) => ({ nivel: 'verde', titulo: 'Pode aprovar', acao: 'Não precisa conferir mais nada.', porque: ['A ficha é do mesmo modelo.'], aprovar: ['coef_temp_voc', 'voc'], pergunta: null, recomenda: 'aprovar', ...x })
+  function montarCom(p) {
+    global.fetch = vi.fn((url) => {
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false })
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [p] })
+      if (/\/(aprovar|rejeitar)$/.test(url)) return resp({ ok: true })
+      return resp({ ok: true, grupos: [] })
+    })
+    return render(<MemoryRouter><Safira /></MemoryRouter>)
+  }
+  const chamadas = (fim) => global.fetch.mock.calls.filter(([u]) => u.endsWith(fim))
+
+  it('verde: resposta à vista, tabela recolhida, e aprova o que a Safira recomenda', async () => {
+    montarCom({ ...PENDENTE, veredito: V() })
+    expect((await screen.findByTestId('veredito')).textContent).toContain('Pode aprovar')
+    expect(screen.getByText('Detalhes técnicos (para o engenheiro)').closest('details').open).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
+    await waitFor(() => expect(JSON.parse(chamadas('/p1/aprovar')[0][1].body).campos).toEqual(['coef_temp_voc', 'voc']))
+  })
+
+  it('amarelo: diz o que ler; "Está igual" grava o modelo confirmado no cadastro novo', async () => {
+    montarCom({ ...NOVO, modelo: '7.5K', veredito: V({ nivel: 'amarelo', titulo: 'Falta uma conferência sua', aprovar: ['entradas_por_mppt'], pergunta: { itens: ['modelo ASN-7.5SL-G2-PRO'], modelo: 'ASN-7.5SL-G2-PRO' } }) })
+    expect(within(await screen.findByLabelText('O que conferir')).getByText('modelo ASN-7.5SL-G2-PRO')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Não está igual, rejeitar' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Está igual, aprovar' }))
+    await waitFor(() => expect(JSON.parse(chamadas('/n1/aprovar')[0][1].body)).toEqual({
+      campos: ['entradas_por_mppt'], valores: {}, identidade: { fabricante: 'AUXSOL', modelo: 'ASN-7.5SL-G2-PRO' } }))
+  })
+
+  it('vermelho: aprovar pede confirmação; o resumo vai para o engenheiro', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    montarCom({ ...PENDENTE, veredito: V({ nivel: 'vermelho', titulo: 'Não aprove ainda', porque: ['As contas da ficha não fecham.'], aprovar: [], recomenda: null }) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao engenheiro' }))
+    expect(await screen.findByText(/Resumo copiado/)).toBeTruthy()
+    expect(writeText.mock.calls[0][0]).toContain('As contas da ficha não fecham.')
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar mesmo assim' }))
+    expect(await screen.findByText('Aprovar mesmo assim?')).toBeTruthy()
+    expect(chamadas('/aprovar')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'O engenheiro conferiu, aprovar' }))
+    await waitFor(() => expect(chamadas('/p1/aprovar')).toHaveLength(1))
+  })
+
+  it('nada a mudar: só resta tirar da fila', async () => {
+    montarCom({ ...PENDENTE, veredito: V({ titulo: 'Pode ignorar', aprovar: [], recomenda: 'rejeitar' }) })
+    await screen.findByText(/Pode ignorar/)
+    expect(screen.queryByRole('button', { name: 'Aprovar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Rejeitar' })).toBeTruthy()
+  })
+
+  it('resumo do engenheiro traz ficha, motivos e valores', () => {
+    const t = textoParaEngenheiro({ ...PENDENTE, veredito: V({ porque: ['Motivo X.'] }) })
+    expect(t).toContain('https://trina.example/neg21c.pdf')
+    expect(t).toContain('- Motivo X.')
+    expect(t).toMatch(/Voc \(V\): 53.* → 53/)
   })
 })

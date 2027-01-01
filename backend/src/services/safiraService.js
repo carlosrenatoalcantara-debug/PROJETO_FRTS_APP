@@ -21,6 +21,7 @@ import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import { chaveModelo, chaveFabricante, versaoLVDiferente } from '../dominio/equipamento/identidade.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem, modeloLimpo } from '../dominio/safira/modulosDosProjetos.js'
 import { inversorSemCodigo, chaveDoOrfao } from '../dominio/safira/orfaos.js'
+import { vereditoDaProposta } from '../dominio/safira/veredito.js'
 import { buscarFicha, ErroFicha } from './fichaFabricanteService.js'
 import { lerCota } from './cotaBuscaGemini.js'
 import { getGoogleKey } from '../ai/aiKeys.js'
@@ -577,7 +578,7 @@ export async function listarPropostas({ status = null, limite = 100 } = {}) {
   }
   const filtro = status ? { status: { $in: String(status).split(',') } } : {}
   const maximo = Math.min(Number(limite) || 100, 500)
-  const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-especificacoes_ficha -ficha -fonte.opcoes.especificacoes').lean()
+  const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-ficha.especificacoes -fonte.opcoes.especificacoes').lean()
   let propostas = await ler(filtro, maximo)
   if (!status) {
     // O que espera decisão nunca sai da lista por causa do histórico (módulos dos projetos, 2026-12-21).
@@ -586,9 +587,16 @@ export async function listarPropostas({ status = null, limite = 100 } = {}) {
     propostas = [...abertas, ...propostas.filter((p) => !ja.has(String(p._id)))].sort((a, b) => new Date(b.criada_em) - new Date(a.criada_em))
   }
   // Valor proposto comparado com equipamentos parecidos (só módulos, só pendentes).
+  let catalogo = []
   if (propostas.some((p) => p.tipo === 'modulo' && p.status === STATUS_PROPOSTA.PENDENTE)) {
-    const catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
+    catalogo = await Equipamento.find({ tipo: 'modulo' }).select('tipo ativo especificacoes').lean()
     for (const p of propostas) if (p.tipo === 'modulo' && p.status === STATUS_PROPOSTA.PENDENTE) p.campos = duvidasDosPares(p, catalogo)
+  }
+  // Resposta pronta em linguagem simples; a leitura bruta fica no servidor.
+  for (const p of propostas) {
+    try { p.veredito = vereditoDaProposta(p, { catalogo }) } catch (e) { console.warn('Safira: sem veredito', String(p._id), e?.message); p.veredito = null }
+    delete p.especificacoes_ficha
+    delete p.ficha
   }
   return propostas
 }
