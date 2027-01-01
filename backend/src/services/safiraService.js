@@ -42,7 +42,7 @@ const INTERVALO_MS = 8000
 const NOME_GENERICO = /^(m[óo]dulo|painel|placa|inversor)[\s-]*\d+\s*w?p?$/i
 
 /** Busca ou leitura por IA fora do ar: os próximos equipamentos falhariam igual — para a rodada (tenta em 6 h). */
-const PARA_A_RODADA = new Set(['BUSCA_INDISPONIVEL', 'LEITURA_INDISPONIVEL'])
+export const PARA_A_RODADA = new Set(['BUSCA_INDISPONIVEL', 'LEITURA_INDISPONIVEL'])
 
 export class ErroSafira extends Error {
   constructor(codigo, mensagem) { super(mensagem); this.codigo = codigo }
@@ -458,14 +458,33 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
 async function conferirMpptsNaWeb(equipamento, proposta, deps = {}) {
   if (equipamento?.tipo !== 'inversor' || proposta?.fonte?.origem === 'correcao_interna') return
   if (![STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.SEM_NOVIDADE].includes(proposta.status)) return
-  const esp = proposta.especificacoes_ficha
-  if (!esp) return
+  const c = await confrontoDoInversor(equipamento, proposta.especificacoes_ficha, deps)
+  if (!c) return
+  proposta.confronto_mppt = { ...c, em: new Date() }
+  const alerta = alertaDoConfronto(c)
+  if (!alerta) return
+  proposta.alertas = [...(proposta.alertas ?? []), alerta]
+  if (proposta.status === STATUS_PROPOSTA.SEM_NOVIDADE) {
+    proposta.status = STATUS_PROPOSTA.PENDENTE
+    proposta.mensagem = 'A ficha confirma o cadastro, mas a conferência na web diverge nos MPPTs. Confira no PDF; se o cadastro estiver errado, corrija nele e rejeite esta proposta.'
+  }
+}
+
+/** Tabela de MPPTs das especificações (ou montada dos campos antigos); null = não há. */
+export function gruposDoInversor(equipamento, esp = equipamento?.especificacoes) {
+  if (!esp) return null
+  const g = Array.isArray(esp.grupos_mppt) ? esp.grupos_mppt : sincronizarGruposMppt(esp, { fabricante: equipamento.fabricante, modelo: equipamento.modelo }).especificacoes?.grupos_mppt
+  return Array.isArray(g) && g.length ? g : null
+}
+
+/** Compara a tabela de MPPTs com o que a web diz; null = nada a comparar ou a busca não respondeu. */
+export async function confrontoDoInversor(equipamento, esp, deps = {}) {
   const ctx = { fabricante: equipamento.fabricante, modelo: equipamento.modelo }
-  const grupos = Array.isArray(esp.grupos_mppt) ? esp.grupos_mppt : sincronizarGruposMppt(esp, ctx).especificacoes?.grupos_mppt
-  if (!Array.isArray(grupos) || !grupos.length) return
+  const grupos = gruposDoInversor(equipamento, esp)
+  if (!grupos) return null
   let resp = null
   try { resp = await (deps.perguntarMppts ?? perguntarMpptsNaWeb)(ctx) } catch (e) { console.warn('[safira] confronto web falhou:', e?.message) }
-  if (!resp) return
+  if (!resp) return null
   // Parecidos do catálogo (mesmo fabricante, potência a ±50 %): referência quando só distribuidores confirmam.
   const kw = Number(esp.potencia_kw ?? equipamento.especificacoes?.potencia_kw)
   let pares = []
@@ -475,15 +494,7 @@ async function conferirMpptsNaWeb(equipamento, proposta, deps = {}) {
     pares = doFabricante.filter((e) => { const p = Number(e.especificacoes?.potencia_kw); return p > 0 && Math.abs(p - kw) / kw <= 0.5 && Array.isArray(e.especificacoes?.grupos_mppt) })
       .map((e) => e.especificacoes.grupos_mppt)
   }
-  const c = confrontarMppts(grupos, lerRespostaMppt(resp.texto), { fabricante: equipamento.fabricante, fontes: resp.fontes, pares })
-  proposta.confronto_mppt = { ...c, em: new Date() }
-  const alerta = alertaDoConfronto(c)
-  if (!alerta) return
-  proposta.alertas = [...(proposta.alertas ?? []), alerta]
-  if (proposta.status === STATUS_PROPOSTA.SEM_NOVIDADE) {
-    proposta.status = STATUS_PROPOSTA.PENDENTE
-    proposta.mensagem = 'A ficha confirma o cadastro, mas a conferência na web diverge nos MPPTs. Confira no PDF; se o cadastro estiver errado, corrija nele e rejeite esta proposta.'
-  }
+  return confrontarMppts(grupos, lerRespostaMppt(resp.texto), { fabricante: equipamento.fabricante, fontes: resp.fontes, pares })
 }
 
 /**

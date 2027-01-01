@@ -13,6 +13,7 @@ import { getAnthropicKey, getGoogleKey, getOpenAIKey } from '../ai/aiKeys.js'
 import { modelosBuscaGemini, ehErroDeModelo, ehErroDeCapacidade } from '../ai/geminiModelos.js'
 import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
+import { registrarUsoGemini } from '../ai/filaGemini.js'
 import { lerCota, registrarBuscas } from './cotaBuscaGemini.js'
 import { viaFotus } from './catalogoFotus.js'
 import { viaBelenus } from './catalogoBelenus.js'
@@ -103,6 +104,7 @@ export async function viaGemini(alvo, { fetchFn = fetch, jaEsperou = false, dorm
         console.warn('[busca-ficha] gemini recusou:', res.status)
         throw new BuscadorIndisponivel('gemini', res.status === 429 ? 'cota esgotada (429)' : `recusou (${res.status})`)
       }
+      registrarUsoGemini(j?.usageMetadata)   // tokens da busca também são cobrados (2027-01-01)
       const cand = j?.candidates?.[0]
       const texto = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('\n')
       // Cada consulta que o Google fez é cobrada além da cota: conta todas.
@@ -323,13 +325,16 @@ export const perguntaMppt = ({ fabricante, modelo }) => [
   'Se o site não informar um valor, use null. Não copie o valor de um site para outro. Se não achar este modelo exato, responda {"fontes":[]}.',
 ].join('\n')
 
-export async function perguntarMpptsNaWeb(alvo, { fetchFn = fetch, cota = lerCota, registrar = registrarBuscas } = {}) {
+export const perguntarMpptsNaWeb = (alvo, opcoes) => perguntarNaWeb(perguntaMppt(alvo), opcoes)
+
+/** Pergunta livre à busca do Google pelo Gemini, com as fontes. null = não respondeu (sem chave, cota ou serviço). */
+export async function perguntarNaWeb(pergunta, { fetchFn = fetch, cota = lerCota, registrar = registrarBuscas } = {}) {
   const key = getGoogleKey()
   if (!key) return null
   if (Date.now() < geminiSemCotaAte) return null
   const c = await cota()
   if (!c.podeBuscar) return null
-  const corpo = { contents: [{ parts: [{ text: perguntaMppt(alvo) }] }], tools: [{ google_search: {} }] }
+  const corpo = { contents: [{ parts: [{ text: pergunta }] }], tools: [{ google_search: {} }] }
   for (const modelo of modelosBuscaGemini()) {
     const ctrl = new AbortController()
     const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
@@ -345,6 +350,7 @@ export async function perguntarMpptsNaWeb(alvo, { fetchFn = fetch, cota = lerCot
         if (res.status === 429 || ehErroDeModelo(msg) || ehErroDeCapacidade(msg)) continue
         return null
       }
+      registrarUsoGemini(j?.usageMetadata)
       const cand = j?.candidates?.[0]
       await registrar(cand?.groundingMetadata?.webSearchQueries?.length ?? 1)
       const texto = (cand?.content?.parts ?? []).map((p) => p.text ?? '').join('\n')

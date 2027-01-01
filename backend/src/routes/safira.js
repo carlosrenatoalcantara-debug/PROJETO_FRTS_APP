@@ -17,6 +17,7 @@ import { orfaosComSituacao, fichaParaFaltante } from '../services/safiraFaltante
 import { situacaoDaMedicao, iniciarMedicao, ErroMedicao } from '../services/safiraMedicao.js'
 import { lerChave, mudarChave, desfazerAutomatica } from '../services/safiraAutomatico.js'
 import { situacaoDistribuidor, iniciarLeituraDistribuidor } from '../services/fichasDistribuidor.js'
+import { situacaoEstudo, estudar, mudarConfigEstudo } from '../services/safiraEstudo.js'
 import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 const router = Router()
@@ -79,6 +80,18 @@ router.post('/medicao', async (req, res) => {
 /** Liga ou desliga a aprovação automática dos verdes. Ligar exige medição aprovada. */
 router.post('/aprovacao-automatica', async (req, res) => {
   try { res.json({ ok: true, chave: await mudarChave(req.body?.ligada, quem(req)) }) } catch (err) { falha(res, err) }
+})
+
+/** Estudo por conta própria: gasto do mês, o que conferiu e o que descobriu. */
+router.get('/estudo', async (_req, res) => {
+  try { res.json({ ok: true, ...(await situacaoEstudo()) }) } catch (err) { falha(res, err) }
+})
+router.post('/estudo', async (_req, res) => {
+  try { res.status(202).json({ ok: true, ...(await estudar()) }) } catch (err) { falha(res, err) }
+})
+/** Liga, desliga ou muda o limite de gasto por mês. */
+router.post('/estudo/config', async (req, res) => {
+  try { res.json({ ok: true, config: await mudarConfigEstudo({ ligado: req.body?.ligado, limite_mes: req.body?.limite_mes }, quem(req)) }) } catch (err) { falha(res, err) }
 })
 
 /** Fichas do distribuidor (BelEnergy): o que falta ler e quanto custa. */

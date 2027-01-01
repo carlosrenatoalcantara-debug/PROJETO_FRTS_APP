@@ -86,7 +86,7 @@ export async function iniciarLeituraDistribuidor({ por = null, todas = false, de
   return { id: String(doc._id), total: alvos.length }
 }
 
-async function textoDoPdf(buffer) {
+export async function textoDoPdf(buffer) {
   const { PDFParse } = await import('pdf-parse')
   const parser = new PDFParse({ data: buffer })
   try { return String((await parser.getText())?.text ?? '') } catch { return '' } finally { await parser.destroy().catch(() => {}) }
@@ -102,7 +102,7 @@ function jaCadastrado(texto, produto, catalogo) {
 const potenciaDe = (e) => Number(e?.especificacoes?.[e.tipo === 'modulo' ? 'potencia_wp' : e.tipo === 'bateria' ? 'capacidade_kwh' : 'potencia_kw'])
 
 /** Cadastra na hora o modelo novo que a ficha prova; o duvidoso fica na fila com o motivo. */
-async function cadastrarProvados(propostas, itens, produto, textoPdf) {
+export async function cadastrarProvados(propostas, itens, produto, textoPdf) {
   let n = 0
   for (const p of propostas) {
     if (!p.novo || p.status !== STATUS_PROPOSTA.PENDENTE) continue
