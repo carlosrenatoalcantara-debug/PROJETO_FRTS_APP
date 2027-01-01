@@ -4,6 +4,7 @@ import Card from '../ui/Card'
 import Button from '../ui/Button'
 import CamposAgrupados from './CamposAgrupados'
 import PainelFichaFabricante from './PainelFichaFabricante'
+import FichaAproximada from './FichaAproximada'
 import PdfNoOneDrive from './PdfNoOneDrive'
 import CertificadosEquipamento from './CertificadosEquipamento'
 import { aplicarFicha } from './fichaFabricante'
@@ -87,6 +88,7 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar, onMudou })
             {campoTopo('Fabricante', 'fabricante')}
             {campoTopo('Modelo', 'modelo')}
           </div>
+          <FichaAproximada equipamento={inversor} />
           {inversor?._id && (
             <PainelFichaFabricante equipamentoId={inversor._id} tipo="inversor" especAtual={espec} micro={micro}
               aoAplicar={(linhas, meta) => {

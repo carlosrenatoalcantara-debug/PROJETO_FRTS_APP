@@ -175,7 +175,11 @@ async function _folha(req) {
     // Distância e queda CA do unifilar (2026-12-15): vão ao memorial descritivo.
     circuitoCA = { cabo_mm2: e?.cabo_ac_mm2 ?? null, queda: e?.queda_ca ?? null }
   } catch { /* sem unifilar: a folha sugere pela corrente do inversor */ }
-  const montada = montarFolha({ projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
+  // Placas e inversores desta solicitação com ficha de modelo parecido: não dá para homologar assim.
+  const idsSolicitacao = [...(composicao?.modulos ?? []), ...(composicao?.inversores ?? [])].map((i) => i.equipamento_id).filter((x) => x && mongoose.Types.ObjectId.isValid(x))
+  const equipamentosCatalogo = idsSolicitacao.length
+    ? await Equipamento.find({ _id: { $in: idsSolicitacao }, ficha_aproximada: { $ne: null } }, { fabricante: 1, modelo: 1, ficha_aproximada: 1 }).lean() : []
+  const montada = montarFolha({ equipamentosCatalogo, projeto, cliente, empresa, beneficiarias, dados: folha.dados ?? {}, potenciaCaKw: _potenciaCa(projeto),
     composicao, composicaoExistente, catalogoInversores, protecaoCa, protecaoCc, areaModulosM2, modulosSemDimensao })
   // Pedido ao comercial atendido quando o bloqueio some (o comercial completou o cadastro).
   let pedido = folha.pedido_comercial ?? null

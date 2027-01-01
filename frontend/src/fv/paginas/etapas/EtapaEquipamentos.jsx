@@ -15,7 +15,7 @@ import {
 } from '../../catalogo'
 import {
   quantidade, totalModulos, totalInversores, potenciaCcKwp, potenciaCaKw,
-  lacunasDaComposicao, coerenciaComDimensionamento, multiModelo,
+  lacunasDaComposicao, fichasAproximadas, coerenciaComDimensionamento, multiModelo,
   paraArranjos, daArranjos, projecaoLegado, arranjoEditavel, outrosArranjos, arranjosExistentes,
 } from '../../composicao'
 import {
@@ -254,6 +254,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
   if (!projeto) return <p className="p-6 text-sm text-slate-500">Projeto não encontrado.</p>
 
   const lacunas = lacunasDaComposicao(atual)
+  const aproximados = fichasAproximadas(atual, catalogo)
   const coerencia = coerenciaComDimensionamento(atual, projeto?.dimensionamento?.num_paineis)
   const kwp = potenciaCcKwp(atual)
   const kwCa = potenciaCaKw(atual)
@@ -847,6 +848,12 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
       </div>
       </div>
 
+      {aproximados.length > 0 && (
+        <AlertaCompacto className="mt-3" testid="aviso-ficha-aproximada" resumo={`Ficha aproximada: ${aproximados.join(', ')}`}>
+          Os dados vieram da ficha de um modelo parecido. Serve para estudo e orçamento. Para homologar é preciso o modelo exato:
+          anexe a ficha certa no cadastro ou troque o equipamento.
+        </AlertaCompacto>
+      )}
       {lacunas.length > 0 && (
         <AlertaCompacto className="mt-3" resumo={`${lacunas.length} item(ns) sem potência declarada no catálogo`}>
           {lacunas.length} item(ns) sem potência declarada no catálogo: {lacunas.join('; ')}.

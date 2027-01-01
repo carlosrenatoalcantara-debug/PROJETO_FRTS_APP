@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
+import MedicaoSafira from '../components/equipamentos/MedicaoSafira'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
 import TabelaGruposMppt from '../components/equipamentos/TabelaGruposMppt'
 import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
@@ -179,6 +180,7 @@ function Proposta({ p: original, aoDecidir }) {
     fabricante: p.fabricante ?? (v?.pergunta ? p.fonte?.fabricante_ficha : null) ?? '', modelo: v?.pergunta?.modelo ?? p.modelo ?? '',
   })
   const [copiado, setCopiado] = useState(null)
+  const [aproximada, setAproximada] = useState(false)
   const aberta = ABERTOS.has(p.status)
   // A leitura achou a ficha da família e não soube qual coluna é: o operador escolhe aqui.
   const opcoes = p.status === 'escolher_modelo' && (p.fonte?.url || p.fonte?.opcoes?.length) ? (p.fonte.opcoes?.map((o) => o.modelo) ?? p.variantes ?? []) : []
@@ -190,7 +192,7 @@ function Proposta({ p: original, aoDecidir }) {
     try {
       const r = await chamar(`/api/safira/propostas/${p._id}/${acao}`, {
         method: 'POST',
-        body: JSON.stringify(acao === 'aprovar' ? { campos: [...marcados], valores, ...(p.novo ? { identidade } : {}) } : {}),
+        body: JSON.stringify(acao === 'aprovar' ? { campos: [...marcados], valores, ...(p.novo ? { identidade } : {}), ...(aproximada ? { aproximada: true } : {}) } : {}),
       })
       if (r?.criado) setFeito(r.equipamento_id)
       aoDecidir()
@@ -326,6 +328,13 @@ function Proposta({ p: original, aoDecidir }) {
         )}
         </ParteTecnica>}
 
+        {editavel && (
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" className="mt-1" checked={aproximada} onChange={(e) => setAproximada(e.target.checked)} />
+            <span>Esta ficha é de um modelo <strong>parecido</strong>, não do exato
+              {aproximada && <span className="block text-xs text-amber-800">O cadastro fica marcado como “ficha aproximada”: serve para estudo e não passa na homologação.</span>}</span>
+          </label>
+        )}
         {erro && <p className="text-sm text-red-700">{erro}</p>}
         {copiado && <p className="text-sm text-slate-700">{copiado}</p>}
         <div className="flex flex-wrap gap-2">
@@ -341,6 +350,9 @@ function Proposta({ p: original, aoDecidir }) {
             <Button tamanho="sm" variante="secundario" icone={X} disabled={ocupado} onClick={() => decidir('rejeitar')}>
               {v?.pergunta ? 'Não está igual, rejeitar' : 'Rejeitar'}
             </Button>
+          )}
+          {p.desfazer && (
+            <Button tamanho="sm" variante="secundario" icone={X} carregando={ocupado} disabled={ocupado} onClick={() => decidir('desfazer')}>Desfazer</Button>
           )}
           {(p.equipamento_id || feito) && (
             <Link to={linkEdicao({ ...p, equipamento_id: p.equipamento_id ?? feito })} className="text-sm text-primary-700 hover:underline self-center">Abrir o cadastro</Link>
@@ -797,6 +809,8 @@ export default function Safira() {
   // Cadastrados nos últimos 7 dias (pela Safira ou por você): conferir, ajustar ou apagar no cadastro.
   const novosNoCatalogo = recentes.filter((p) => p.status === 'aprovada' && p.novo && p.equipamento_id
     && p.decidida_em && Date.now() - new Date(p.decidida_em).getTime() < 7 * 86400000)
+  // Aprovadas sozinha: à vista por 7 dias, com o botão de desfazer.
+  const sozinhas = recentes.filter((p) => p.desfazer && p.decidida_em && Date.now() - new Date(p.decidida_em).getTime() < 7 * 86400000)
   const abertas = recentes.filter((p) => ABERTOS.has(p.status))
   const historico = recentes.filter((p) => !ABERTOS.has(p.status))
   const r = estado?.rodada
@@ -812,7 +826,7 @@ export default function Safira() {
             com busca na web), lê o PDF e propõe os dados que faltam e a marca e o modelo como o fabricante escreve — o que vai
             no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Também procura a ficha dos módulos usados nos projetos (inclusive os importados do
             SolarMarket) que não estão no catálogo: cadastra sozinha quando a ficha é do mesmo modelo e os números conferem; na
-            dúvida, deixa para você decidir. Cadastro que já existe só muda com a sua aprovação.
+            dúvida, deixa para você decidir. Cadastro que já existe só muda com a sua aprovação, a não ser que você ligue a aprovação automática no fim desta página.
             Roda sozinha todo dia às 6h, 12h e 18h enquanto houver lacuna, e pelo botão Safira no unifilar e na homologação.
           </p>
         </div>
@@ -855,6 +869,13 @@ export default function Safira() {
       {abertas.length === 0 && <p className="text-sm text-slate-500">Nenhuma proposta aguardando.</p>}
       {abertas.map((p) => <Proposta key={`${p._id}-${p.status}`} p={p} aoDecidir={carregar} />)}
 
+      {sozinhas.length > 0 && (
+        <details aria-label="Aprovadas por mim nos últimos 7 dias" className="space-y-2">
+          <summary className="cursor-pointer font-semibold text-slate-800">Aprovei sozinha nos últimos 7 dias ({sozinhas.length}) <span className="text-xs font-normal text-slate-500">— se algo estiver errado, desfaça</span></summary>
+          {sozinhas.map((p) => <Proposta key={`auto-${p._id}`} p={p} aoDecidir={carregar} />)}
+        </details>
+      )}
+
       {novosNoCatalogo.length > 0 && (
         // Já está no catálogo: nada a decidir aqui. Fica recolhido, só como consulta;
         // os avisos da hora da aprovação não voltam (foram vistos ao aprovar).
@@ -882,6 +903,8 @@ export default function Safira() {
         {verHistorico ? 'Esconder' : 'Ver'} o histórico ({historico.length})
       </button>
       {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
+
+      <MedicaoSafira />
 
       <Duplicatas />
     </div>

@@ -1,3 +1,4 @@
+import { marcaAproximada } from '../dominio/equipamento/fichaAproximada.js'
 import { Equipamento } from '../models/Equipamento.js'
 import { mesclarFonteDados } from '../dominio/equipamento/fichaFabricante.js'
 import { validarFichaTexto, sucederFicha } from '../dominio/equipamento/fichaTexto.js'
@@ -424,6 +425,25 @@ export const atualizarEquipamento = async (req, res) => {
   } catch (err) {
     console.error('❌ Erro ao atualizar equipamento:', err)
     res.status(500).json({ erro: err.message })
+  }
+}
+
+/** Liga ou desliga a marca "ficha aproximada" (números de um modelo parecido). */
+export const marcarFichaAproximada = async (req, res) => {
+  try {
+    const { id } = req.params
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ ok: false, erro: 'ID inválido' })
+    if (typeof req.body?.aproximada !== 'boolean') return res.status(400).json({ ok: false, erro: 'Informe se a ficha é aproximada.' })
+    const equipamento = await Equipamento.findById(id)
+    if (!equipamento) return res.status(404).json({ ok: false, erro: 'Equipamento não encontrado' })
+    equipamento.ficha_aproximada = req.body.aproximada
+      ? marcaAproximada({ modeloDaFicha: req.body.modelo_da_ficha, por: req.auth?.email ?? req.auth?.id ?? null }) : null
+    equipamento.markModified('ficha_aproximada')
+    await equipamento.save()
+    res.json({ ok: true, ficha_aproximada: equipamento.ficha_aproximada })
+  } catch (err) {
+    console.error('❌ Erro ao marcar ficha aproximada:', err?.message)
+    res.status(500).json({ ok: false, erro: 'Não foi possível salvar a marca. Tente de novo.' })
   }
 }
 

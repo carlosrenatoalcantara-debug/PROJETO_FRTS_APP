@@ -250,6 +250,7 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
 const br = (n, casas = 2) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas })
 const digitos = (s) => String(s ?? '').replace(/\D/g, '')
 
+import { bloqueioAproximada } from '../equipamento/fichaAproximada.js'
 import { numeroDaUC } from '../cliente/unidadeConsumidora.js'
 import {
   CATEGORIAS_COSERN, FONTE_TABELA, categoriaSugerida, bitolaDaTabela, fasesDaLigacao, potenciaDisponivelKw,
@@ -521,7 +522,7 @@ function totalExistente(campo, chave, lista, potenciaDe, nome, unidade) {
  *             faltando: [{chave, rotulo, bloco}], dados, padrao_entrada }}
  *   origem: 'sistema' | 'folha' (digitado aqui) | 'fixo' | 'derivado' | 'tabela' (DIS-NOR-030) | 'padrao' (regra da empresa)
  */
-export function montarFolha({ projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null, protecaoCc = null, areaModulosM2 = null, modulosSemDimensao = [] } = {}) {
+export function montarFolha({ equipamentosCatalogo = [], projeto = null, cliente = null, empresa = null, beneficiarias = [], dados = {}, potenciaCaKw = null, composicao = null, composicaoExistente = null, catalogoInversores = {}, protecaoCa = null, protecaoCc = null, areaModulosM2 = null, modulosSemDimensao = [] } = {}) {
   dados = dados ?? {}
   const fe = projeto?.fatura_extracao ?? {}
   const loc = projeto?.localizacao ?? {}
@@ -815,6 +816,8 @@ export function montarFolha({ projeto = null, cliente = null, empresa = null, be
     bloqueios.push({ codigo: 'BIFASICO', campos: ['tipo_conexao'],
       texto: 'A Cosern não trabalha com ligação bifásica: confira o tipo de ligação da fatura com o comercial.' })
   }
+  const aproximada = bloqueioAproximada(equipamentosCatalogo)
+  if (aproximada) bloqueios.push(aproximada)
   const padrao_entrada = {
     categoria: cat?.chave ?? null, sugerida: sug.categoria?.chave ?? null, motivo_sugestao: sug.motivo,
     potencia_disponivel_kw: pDisp, aumento_carga: precisaAumento ? (sugAumento?.chave ?? true) : false, potencia_usina_kw: num(potenciaCaKw), fonte: grupoA ? null : FONTE_TABELA, grupo_a: grupoA,

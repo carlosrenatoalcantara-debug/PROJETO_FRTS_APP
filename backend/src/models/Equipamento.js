@@ -166,6 +166,9 @@ const EquipamentoSchema = new mongoose.Schema(
     // da pasta OneDrive), sha256, tamanho_bytes, origem: 'enviado'|'link', url, salvo_em }.
     // Quem grava é o programa diário deste escritório (salvar-fichas.mjs), não o servidor.
     ficha_pdf: { type: mongoose.Schema.Types.Mixed, default: null },
+    // Os números vieram da ficha de um modelo PARECIDO (2027-01-01): serve para estudo e
+    // orçamento, nunca para homologar. { modelo_da_ficha, por, em } ou null.
+    ficha_aproximada: { type: mongoose.Schema.Types.Mixed, default: null },
     // Flag de uso seguro em projeto (orçamento) — calculada por regras de campos
     utilizavel_em_projeto: { type: Boolean, default: true },
     bloqueio_engenharia:   { type: [String], default: [] },
@@ -348,4 +351,4 @@ export const Equipamento = mongoose.model('Equipamento', EquipamentoSchema)
  * cálculo a usa (fontesDerivadasF10.check.js).
  */
 export const CAMPOS_ENGENHARIA = 'tipo subtipo fabricante modelo especificacoes specs_canonicas '
-  + 'utilizavel_em_projeto bloqueio_engenharia'
+  + 'utilizavel_em_projeto bloqueio_engenharia ficha_aproximada'

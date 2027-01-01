@@ -95,9 +95,11 @@ export function valoresSuspeitos(eq) {
     if (p && pmax && (pmax > p * 3 || pmax < p * 0.9)) add('potencia_maxima_kw', `potência máxima ${pmax} kW não combina com a nominal ${p} kW`)
     if (p && iac) {
       const fases = num(e.fases) === 3 ? 3 : 1
-      let v = num(e.tensao_ac) ?? (fases === 3 ? 380 : 220)
+      // Modelo "LV" trifásico é de rede 127/220 V: 220 já é a tensão de linha (Deye SUN-20K-G04P3-EU-CM2-LV, 52,5 A).
+      const lv = fases === 3 && modeloLV(eq.modelo)
+      let v = lv ? (num(e.tensao_ac) ?? 220) : num(e.tensao_ac) ?? (fases === 3 ? 380 : 220)
       // Trifásico "220" = fase-neutro da rede 220/380 (caso Huawei 50KTL-M0, 76 A): linha = 220·√3.
-      if (fases === 3 && v < 300) v = Math.round(v * Math.sqrt(3))
+      if (fases === 3 && !lv && v < 300) v = Math.round(v * Math.sqrt(3))
       const esperada = (p * 1000) / (fases === 3 ? Math.sqrt(3) * v : v)
       const r = iac / esperada
       if (r < 0.85 || r > 1.5) add('corrente_ac_saida', `corrente CA ${iac} A; ${p} kW em ${v} V dá ~${esperada.toFixed(1)} A`)

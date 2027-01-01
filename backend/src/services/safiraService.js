@@ -32,6 +32,7 @@ import { sincronizarGruposMppt } from '../equipamentos/inversores/index.js'
 import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
 import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { validarFichaTexto, sucederFicha, montarFichaTexto } from '../dominio/equipamento/fichaTexto.js'
+import { marcaAproximada } from '../dominio/equipamento/fichaAproximada.js'
 import { ORIGEM_DOCUMENTO } from '../dominio/equipamento/fichaFabricante.js'
 
 const TRAVA_HORAS = 2
@@ -435,6 +436,8 @@ export async function executarRodada(execucaoId, { ids = null, limite = LIMITE_P
         ...(parados ? { erro: `Parou a busca: ${semBusca} ${parados} equipamento(s) ficaram para a próxima rodada.`.slice(0, 500) } : {}),
       },
     })
+    // Aprova os verdes (se ligado e medido) e avisa no sino o que sobrou.
+    await (deps.aposRodada ?? (await import('./safiraAutomatico.js')).aposRodada)(feitas)
   } catch (e) {
     await SafiraExecucao.updateOne({ _id: execucaoId }, {
       $set: { status: STATUS_EXECUCAO.FALHOU, terminada_em: new Date(), erro: String(e?.message ?? e).slice(0, 500) },
@@ -600,6 +603,7 @@ export async function listarPropostas({ status = null, limite = 100 } = {}) {
     try { p.veredito = vereditoDaProposta(p, { catalogo }) } catch (e) { console.warn('Safira: sem veredito', String(p._id), e?.message); p.veredito = null }
     delete p.especificacoes_ficha
     delete p.ficha
+    if (p.antes) { p.desfazer = p.decidida_por === POR_AUTOMATICO && p.status === STATUS_PROPOSTA.APROVADA; delete p.antes }
   }
   return propostas
 }
@@ -750,7 +754,7 @@ async function religarOsProjetos(proposta, paraId, por) {
 }
 
 /** Aprovação de cadastro NOVO: cria o equipamento só com os campos marcados. */
-async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
+async function aprovarNovo(proposta, escolhidos, { valores, identidade, aproximada }, por) {
   const fabricante = String(identidade?.fabricante ?? proposta.fabricante ?? '').trim().slice(0, 200)
   const modelo = String(identidade?.modelo ?? proposta.modelo ?? '').trim().slice(0, 200)
   if (fabricanteAusente(fabricante)) throw new ErroSafira('SEM_FABRICANTE', 'Informe o fabricante antes de aprovar.')
@@ -775,6 +779,7 @@ async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
   const ficha = proposta.ficha ? validarFichaTexto(proposta.ficha) : null
   const novo = new Equipamento({
     ...(url ? { datasheet_url: url } : {}), ...(ficha?.ok ? { ficha_fabricante: ficha.ficha } : {}),
+    ...(aproximada === true ? { ficha_aproximada: marcaAproximada({ modeloDaFicha: proposta.fonte?.modelo_ficha, por }) } : {}),
     tipo: proposta.tipo, fabricante, modelo, especificacoes, preco_sugerido: 0, fonte_dados: fd,
     origem: { tipo: 'manual', fonte: url ? `Safira — ${url}`.slice(0, 500) : `Safira — ficha enviada${proposta.fonte?.arquivo ? `: ${proposta.fonte.arquivo}` : ''}`, em: new Date() },
   })
@@ -792,13 +797,13 @@ async function aprovarNovo(proposta, escolhidos, { valores, identidade }, por) {
   return { aplicados: proposta.aplicados, equipamento_id: String(novo._id), criado: true, religados }
 }
 
-export async function aprovarProposta(id, campos, por = null, { valores = null, identidade = null } = {}) {
+export async function aprovarProposta(id, campos, por = null, { valores = null, identidade = null, aproximada = false } = {}) {
   const proposta = await SafiraProposta.findById(id)
   if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
   if (proposta.status !== STATUS_PROPOSTA.PENDENTE) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não está pendente.')
   const escolhidos = new Set((Array.isArray(campos) ? campos : []).map(String))
   if (!escolhidos.size) throw new ErroSafira('SEM_CAMPOS', 'Marque ao menos um campo para aprovar.')
-  if (proposta.novo) return aprovarNovo(proposta, escolhidos, { valores, identidade }, por)
+  if (proposta.novo) return aprovarNovo(proposta, escolhidos, { valores, identidade, aproximada }, por)
 
   const equipamento = await Equipamento.findById(proposta.equipamento_id)
   if (!equipamento) throw new ErroSafira('EQUIPAMENTO_SUMIU', 'O equipamento desta proposta não existe mais.')
@@ -830,9 +835,14 @@ export async function aprovarProposta(id, campos, por = null, { valores = null, 
       equipamento.markModified('ficha_fabricante')
     }
   }
+  if (aproximada === true) {
+    equipamento.ficha_aproximada = marcaAproximada({ modeloDaFicha: origem.modelo, por })
+    equipamento.markModified('ficha_aproximada')
+  }
   await equipamento.save()
   // Etapa 4: ficha com link + valores aprovados por uma pessoa = caso do placar do leitor.
-  if (proposta.fonte?.url) {
+  // Ficha de modelo parecido não é gabarito deste modelo.
+  if (proposta.fonte?.url && por !== POR_AUTOMATICO && !equipamento.ficha_aproximada) {
     registrarCaso(equipamento, { url: proposta.fonte.url, sha256: proposta.ficha?.fonte?.sha256 ?? null })
       .catch((e) => console.warn('[safira] caso do placar não registrado:', e?.message))
   }

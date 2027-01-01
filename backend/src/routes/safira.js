@@ -14,14 +14,16 @@ import {
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 import { unificar, religar, catalogoParaReligar } from '../services/safiraUnificar.js'
 import { orfaosComSituacao, fichaParaFaltante } from '../services/safiraFaltantes.js'
+import { situacaoDaMedicao, iniciarMedicao, ErroMedicao } from '../services/safiraMedicao.js'
+import { lerChave, mudarChave, desfazerAutomatica } from '../services/safiraAutomatico.js'
 import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 const router = Router()
-const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409, EM_BRANCO: 400, URL_RECUSADA: 400, NAO_E_PDF: 400 }
+const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409, EM_BRANCO: 400, URL_RECUSADA: 400, NAO_E_PDF: 400, NAO_LIBERADO: 409 }
 const quem = (req) => req.auth?.email ?? req.auth?.id ?? null
 
 function falha(res, err) {
-  if (err instanceof ErroSafira) return res.status(STATUS[err.codigo] ?? 422).json({ ok: false, codigo: err.codigo, erro: err.message })
+  if (err instanceof ErroSafira || err instanceof ErroMedicao) return res.status(STATUS[err.codigo] ?? 422).json({ ok: false, codigo: err.codigo, erro: err.message })
   console.error('[safira] erro:', err?.message)
   return res.status(500).json({ ok: false, codigo: 'ERRO_INTERNO', erro: 'Falha na Safira. Tente de novo.' })
 }
@@ -56,7 +58,32 @@ router.get('/propostas', async (req, res) => {
 router.post('/propostas/:id/aprovar', async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
-    res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req), { valores: req.body?.valores, identidade: req.body?.identidade })) })
+    res.json({ ok: true, ...(await aprovarProposta(req.params.id, req.body?.campos, quem(req), { valores: req.body?.valores, identidade: req.body?.identidade, aproximada: req.body?.aproximada === true })) })
+  } catch (err) { falha(res, err) }
+})
+
+/** Medição de acerto: última, previsão de custo e se a aprovação automática pode ligar. */
+router.get('/medicao', async (_req, res) => {
+  try {
+    const [m, chave] = await Promise.all([situacaoDaMedicao(), lerChave()])
+    res.json({ ok: true, ...m, chave })
+  } catch (err) { falha(res, err) }
+})
+
+/** Lê o gabarito de verdade (pode custar). `amostra: true` lê poucas fichas e prevê o total. */
+router.post('/medicao', async (req, res) => {
+  try { res.status(202).json({ ok: true, ...(await iniciarMedicao({ amostra: req.body?.amostra !== false, por: quem(req) })) }) } catch (err) { falha(res, err) }
+})
+
+/** Liga ou desliga a aprovação automática dos verdes. Ligar exige medição aprovada. */
+router.post('/aprovacao-automatica', async (req, res) => {
+  try { res.json({ ok: true, chave: await mudarChave(req.body?.ligada, quem(req)) }) } catch (err) { falha(res, err) }
+})
+
+router.post('/propostas/:id/desfazer', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ ok: false, codigo: 'ID_INVALIDO', erro: 'ID inválido.' })
+    res.json(await desfazerAutomatica(req.params.id, quem(req)))
   } catch (err) { falha(res, err) }
 })
 

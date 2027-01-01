@@ -391,4 +391,12 @@ console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTodas as verificações passara
   ok(e.valor === null && e.alternativas.length === 0 && /operador/.test(e.nota), 'sem cliente nem conta: vazio e chama o operador (e-mail da empresa não entra)')
 }
 
+// ── Ficha aproximada (2027-01-01): para homologar, só o modelo exato ─────────
+{
+  const eqs = [{ fabricante: 'ZNShine', modelo: 'ZXM6-585', ficha_aproximada: { modelo_da_ficha: 'ZXMR-UHLD132' } }, { fabricante: 'Deye', modelo: 'SUN-5K', ficha_aproximada: null }]
+  const b = montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, equipamentosCatalogo: eqs }).bloqueios.find((x) => x.codigo === 'FICHA_APROXIMADA')
+  ok(/ZNShine ZXM6-585/.test(b?.texto ?? '') && !/Deye/.test(b.texto), 'ficha aproximada bloqueia e diz qual equipamento')
+  ok(!montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, equipamentosCatalogo: [eqs[1]] }).bloqueios.length && !montarFolha({ projeto: PROJ, cliente: CLI, empresa: EMP, equipamentosCatalogo: null }).bloqueios.length, 'sem a marca: livre')
+}
+
 process.exit(falhas ? 1 : 0)
