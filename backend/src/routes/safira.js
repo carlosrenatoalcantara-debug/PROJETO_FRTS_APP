@@ -88,7 +88,7 @@ router.get('/distribuidor', async (_req, res) => {
 
 /** Lê a próxima leva (usa a IA paga). Só por pedido de quem está na tela. */
 router.post('/distribuidor', async (req, res) => {
-  try { res.status(202).json({ ok: true, ...(await iniciarLeituraDistribuidor({ por: quem(req) })) }) } catch (err) { falha(res, err) }
+  try { res.status(202).json({ ok: true, ...(await iniciarLeituraDistribuidor({ por: quem(req), todas: req.body?.todas === true })) }) } catch (err) { falha(res, err) }
 })
 
 router.post('/propostas/:id/desfazer', async (req, res) => {

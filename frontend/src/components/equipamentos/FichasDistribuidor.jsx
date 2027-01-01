@@ -35,9 +35,9 @@ export default function FichasDistribuidor({ aoTerminar }) {
     return () => clearInterval(t)
   }, [s?.rodando, carregar])
 
-  async function ler() {
+  async function ler(todas = false) {
     setOcupado(true); setErro(null)
-    try { await chamar('/api/safira/distribuidor', { method: 'POST' }); await carregar() } catch (e) { setErro(e.message) } finally { setOcupado(false) }
+    try { await chamar('/api/safira/distribuidor', { method: 'POST', body: JSON.stringify({ todas }) }); await carregar() } catch (e) { setErro(e.message) } finally { setOcupado(false) }
   }
 
   if (!s?.resumo) return erro ? <p className="text-sm text-slate-500">Fichas da BelEnergy indisponíveis: {erro}</p> : null
@@ -50,12 +50,12 @@ export default function FichasDistribuidor({ aoTerminar }) {
         <p>
           A BelEnergy publica a ficha oficial de {s.produtos} placas, inversores e baterias. {s.faltam > 0 ? `Faltam ${s.faltam}.` : 'Já vi todas.'}
           {s.fora_da_regiao > 0 && ` Destas, ${s.fora_da_regiao} são para rede 127/220 V e ficam por último.`}
-          {' '}Cada modelo novo entra na fila acima para você aprovar.
+          {' '}Cadastro sozinha só o modelo novo que está escrito na ficha, com as contas certas e confirmado pelo site. Com qualquer dúvida, ele vai para a fila acima e você decide.
         </p>
       )}
       {s.rodando && <p role="status" className="text-slate-900">Lendo: {u.feitas} de {u.total} fichas. Pode sair desta tela.</p>}
       {u?.status === 'falhou' && <p className="text-red-700">A última leitura parou. {u.erro}</p>}
-      {(r.lidas > 0 || r.ja_tenho > 0) && <p>Até agora: {r.lidas} lidas, {r.ja_tenho} já estavam completas no catálogo.</p>}
+      {(r.lidas > 0 || r.ja_tenho > 0) && <p>Até agora: {r.lidas} lidas, {r.cadastrados ?? 0} modelos novos cadastrados, {r.ja_tenho} já estavam completos no catálogo.</p>}
       {s.nao_entraram?.length > 0 && (
         <details>
           <summary className="cursor-pointer underline">{s.nao_entraram.length} não entraram</summary>
@@ -66,11 +66,12 @@ export default function FichasDistribuidor({ aoTerminar }) {
       )}
       {!s.rodando && s.disponivel && s.faltam > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button tamanho="sm" carregando={ocupado} disabled={ocupado} onClick={ler}>{s.testada ? `Ler mais ${s.leva}` : `Testar com ${s.leva} fichas`}</Button>
+          {s.testada && s.todas > s.leva && <Button tamanho="sm" carregando={ocupado} disabled={ocupado} onClick={() => ler(true)}>Ler todas ({s.todas})</Button>}
+          <Button tamanho="sm" variante={s.testada && s.todas > s.leva ? 'secundario' : undefined} carregando={ocupado} disabled={ocupado} onClick={() => ler()}>{s.testada ? `Ler mais ${s.leva}` : `Testar com ${s.leva} fichas`}</Button>
           <span className="text-xs text-slate-500">
             {!s.testada ? 'A leitura usa a IA paga. O teste mostra quanto custa antes de seguir.'
               : s.custo_da_leva === null ? 'Não consegui estimar o custo.'
-                : `Custo estimado: ${reais(s.custo_da_leva)} (todas as que faltam: ${reais(s.custo_total)}). O valor exato é o da conta do Google.`}
+                : `Custo estimado: ${s.todas > s.leva ? `todas, ${reais(s.custo_todas)}; ` : ''}mais ${s.leva}, ${reais(s.custo_da_leva)}. O valor exato é o da conta do Google.`}
           </span>
         </div>
       )}

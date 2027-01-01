@@ -4,12 +4,14 @@
  *   2. qual produto serve ao equipamento e qual variante da ficha é a do produto;
  *   3. leitura do site: pausa, 429, cache de um dia, fora do ar;
  *   4. levas: amostra, custo, já cadastrado não paga, IA fora do ar, fila sem repetição.
+ *   5. cadastro sozinho: só com modelo e números escritos no PDF e site confirmando.
  *   node backend/src/dominio/__checks__/fichasBelenus.check.js
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { produtoDaVitrine, datasheetDoDetalhe, produtosDoEquipamento, itensDoProduto, avisosDoSite, ordemDeLeitura } from '../safira/belenus.js'
 import { listaBelenus, viaBelenus, limparListaBelenus } from '../../services/catalogoBelenus.js'
+import { duvidasDaFicha, numeroNoTexto } from '../safira/provaDistribuidor.js'
 import { localizarFichaNaWeb } from '../../services/buscaWebFicha.js'
 
 let falhas = 0
@@ -81,6 +83,27 @@ limparListaBelenus()
 ok(await viaBelenus({ fabricante: 'Sungrow', modelo: 'SG6.0RS-L', tipo: 'inversor', potencia: 6 }, fora) === null, 'nunca leu e está fora: segue para os outros')
 limparListaBelenus()
 
+// ─── Prova da ficha ──────────────────────────────────────────────────────────
+ok(['Isc 27.3 A', 'Isc 27,30A', '(27.3)'].every((t) => numeroNoTexto(27.3, t)) && ['1100 V', '1.100 V', '1,100V', '1 100 V'].every((t) => numeroNoTexto(1100, t)), 'número escrito de vários jeitos')
+ok(!numeroNoTexto(27.3, '127.3 A') && !numeroNoTexto(27.3, '27.35') && !numeroNoTexto(16, '160 A, 16.5 A, 3.16') && !numeroNoTexto(100, '1,100 V') && !numeroNoTexto(0, '0') && !numeroNoTexto(null, 'x'), 'pedaço de outro número não vale')
+const ENCHE = 'Ficha tecnica do inversor monofasico para sistemas fotovoltaicos conectados a rede. '.repeat(6)
+const TXT = `${ENCHE} SG4.0RS-L SG5.0RS-L SG6.0RS-L | Tensao max. 600 V | MPPT 40 - 560 V | Corrente por MPPT 16 A | Curto 20 A | Saida 27.3 A`
+const ESP6 = { potencia_kw: 6, n_mppts: 2, corrente_ac_saida: 27.3, tensao_ac: '220', fases: 1, tensao_max_entrada: 600, tensao_mppt_min: 40, tensao_mppt_max: 560, corrente_max_por_mppt: 16, corrente_isc_max: 20, entradas_por_mppt: [1, 1] }
+const IT = { modelo: 'SG6.0RS-L', fabricante: 'Sungrow', especificacoes: ESP6 }
+const duv = (item = {}, prod = {}, ctx = {}) => duvidasDaFicha({ ...IT, ...item }, { ...sg6, ...prod }, { texto: TXT, ...ctx })
+ok(duv().length === 0, `tudo escrito e confirmado: sem dúvida (${duv().join('; ')})`)
+ok(/imagem/.test(duv({}, {}, { texto: '' })) && /não está escrito/.test(duv({ modelo: 'SG6.0RT-X' })) && /21,5/.test(duv({ especificacoes: { ...ESP6, corrente_isc_max: 21.5 } })), 'ficha imagem, modelo ou número que não está no PDF: fila')
+ok(/MPPT/.test(duv({}, { mppts: 3 })) && /MPPT/.test(duv({}, { mppts: null })) && /marca/.test(duv({ fabricante: 'Solis' })) && /127/.test(duv({}, { rede_127: true })) && /aviso/.test(duv({}, {}, { alertas: ['x'] })), 'site não confirma, outra marca, outra rede ou aviso: fila')
+ok(/um modelo só/.test(duv({ modelo: 'SG4.0/5.0/6.0RS-L' })) && /um modelo só/.test(duv({ modelo: 'S5-GR3P(5-20)K' })) && /um modelo só/.test(duv({ modelo: 'SUN-10/12K-SG05LP1' })) && !/um modelo só/.test(duv({ modelo: 'JAM66D46-720/LB' })) && /obrigatório/.test(duv({ especificacoes: { ...ESP6, tensao_max_entrada: null } })) && duvidasDaFicha(null, sg6).length > 0, 'nome de família ou dado faltando: fila')
+ok(['corrente_isc_max', 'corrente_max_por_mppt', 'corrente_ac_saida', 'potencia_kw'].every((k) => /obrigatório/.test(duv({ especificacoes: { ...ESP6, [k]: null } }))), 'limite de segurança não lido: fila')
+const MIC = { tipo: 'inversor', marca: 'HOYMILES', figura: 'hoymiles', potencia: 2.25, mppts: 4, topologia: 'MICRO' }
+const micro = (esp) => duvidasDaFicha({ modelo: 'HMS-2250DW-4T', fabricante: 'Hoymiles', especificacoes: { tipo_topologia: 'MICRO', entradas: 4, potencia_kw: 2.25, corrente_ac_saida: 10.23, tensao_max_entrada: 65, ...esp } }, MIC, { texto: `${ENCHE} HMS-2250DW-4T 10.23 A 65 V 16 A` }).join('; ')
+ok(micro({ corrente_max_entrada: 16 }) === '' && /15/.test(micro({ corrente_max_entrada: 15 })) && /obrigatório/.test(micro({ tensao_max_entrada: null })), `micro: regra própria (${micro({ corrente_max_entrada: 16 })})`)
+const placa = (esp) => duvidasDaFicha({ modelo: 'JAM66D46-720/LB', fabricante: 'JA Solar', especificacoes: { potencia_wp: 720, voc: 49.42, vmp: 41.38, isc: 18.42, imp: 17.4, coef_temp_voc: -0.25, ...esp } }, ja, { texto: `${ENCHE} JAM66D46 -720/LB 720 49.42 41.38 18.42 17.40` }).join('; ')
+ok(placa({}) === '' && /contas/.test(placa({ vmp: 49.42 })) && /obrigatório/.test(placa({ coef_temp_voc: null })), `placa provada entra; coluna trocada não (${placa({})})`)
+const grupos = (isc) => duv({ especificacoes: { ...ESP6, grupos_mppt: [{ mppts: 2, strings: 1, corrente_max: 16, isc_max: isc }] } })
+ok(!grupos(20).length && /44/.test(grupos(44)), 'tabela de MPPTs também é conferida no PDF')
+
 // ─── 4. Levas ────────────────────────────────────────────────────────────────
 const mongod = await MongoMemoryServer.create()
 await mongoose.connect(mongod.getUri())
@@ -101,14 +124,14 @@ const deps = {
   extrair: async (_b, p) => { leituras++; registrarUsoGemini?.({ promptTokenCount: 10000, candidatesTokenCount: 2000 }); return { r: { provider: 'gemini', itens: [p.potencia, p.potencia + 100].map((k) => ({ modelo: `SG${k}.0RS-L`, fabricante: 'Sungrow', especificacoes: ESP(k) })) }, texto: '' } },
 }
 let s = await situacaoDistribuidor({ deps })
-ok(s.faltam === 30 && s.leva === AMOSTRA && !s.testada && s.custo_total === null, 'antes do teste: leva pequena e custo desconhecido')
+ok(s.faltam === 30 && s.leva === AMOSTRA && !s.testada && s.custo_todas === null, 'antes do teste: leva pequena e custo desconhecido')
 await iniciarLeituraDistribuidor({ por: 'x', deps })
 s = await situacaoDistribuidor({ deps })
 ok(s.ultima.status === 'concluida' && s.ultima.feitas === AMOSTRA && s.resumo.sem_ficha === 1 && s.resumo.erro === 1, `teste: ${AMOSTRA} fichas; sem ficha e link quebrado não param (${JSON.stringify(s.resumo)})`)
 ok(s.resumo.ja_tenho === 1 && leituras === 2, 'modelo completo no catálogo e escrito no PDF: não paga leitura')
 const props = await SafiraProposta.find().lean()
 ok(props.length === 2 && props.every((p) => p.novo && p.status === 'pendente' && p.fonte.origem === 'distribuidor' && /^https:\/\/belenus/.test(p.fonte.url)) && !props.some((p) => /^SG10\d/.test(p.modelo)), 'vira proposta com o link; só o modelo vendido')
-ok(s.testada && s.leva === LEVA && s.custo_por_ficha > 0 && Math.abs(s.custo_total - s.custo_por_ficha * s.faltam) < 1e-9, `custo medido: R$ ${s.custo_por_ficha?.toFixed(3)} por ficha`)
+ok(s.testada && s.leva === LEVA && s.custo_por_ficha > 0 && Math.abs(s.custo_todas - s.custo_por_ficha * s.faltam) < 1e-9 && s.todas === s.faltam, `custo medido: R$ ${s.custo_por_ficha?.toFixed(3)} por ficha`)
 ok(s.nao_entraram.length === 2 && s.nao_entraram.every((f) => f.motivo), 'diz o que não entrou e por quê')
 await FichaDistribuidor.deleteOne({ sku: 'INV-1' })
 await iniciarLeituraDistribuidor({ deps: { ...deps, lista: async () => prods.slice(0, 1) } })
@@ -123,6 +146,25 @@ await LeituraDistribuidor.create({ status: 'rodando' })
 ok(await recusa(iniciarLeituraDistribuidor({ deps }), 'EM_ANDAMENTO'), 'uma leva por vez')
 await LeituraDistribuidor.updateOne({ status: 'rodando' }, { $set: { atualizado_em: new Date(Date.now() - 20 * 60000) } })
 ok(!(await situacaoDistribuidor({ deps })).rodando, 'servidor reiniciou: destrava')
+
+// ─── 5. Cadastro sozinho ─────────────────────────────────────────────────────
+await LeituraDistribuidor.deleteMany({ status: 'falhou' }); await FichaDistribuidor.deleteMany({}); await SafiraProposta.deleteMany({}); await Equipamento.deleteMany({})
+const loja = [sg6, { ...sg6, sku: 'OUTRO', potencia: 5 }, { ...sg6, sku: 'LV', potencia: 4, rede_127: true }]
+const depsA = { ...deps, lista: async () => loja, ficha: async (p) => `https://belenus.com.br/api/arquivo/download/${p.sku}.pdf`, texto: async () => TXT,
+  extrair: async () => { leituras++; registrarUsoGemini({ promptTokenCount: 10000 }); return { r: { provider: 'gemini', itens: [[4, 18.2], [5, 22.7], [6, 27.3]].map(([k, a]) => ({ modelo: `SG${k}.0RS-L`, fabricante: 'Sungrow', especificacoes: { ...ESP6, potencia_kw: k, corrente_ac_saida: a } })) }, texto: TXT } } }
+leituras = 0
+s = await situacaoDistribuidor({ deps: depsA })
+ok(s.todas === 2 && s.faltam === 3, '"ler todas" deixa a rede 127/220 V para o fim')
+await iniciarLeituraDistribuidor({ todas: true, deps: depsA })
+s = await situacaoDistribuidor({ deps: depsA })
+const eqs = await Equipamento.find().lean()
+ok(eqs.length === 1 && eqs[0].modelo === 'SG6.0RS-L' && eqs[0].especificacoes.corrente_ac_saida === 27.3 && /belenus/.test(eqs[0].datasheet_url), 'ficha provada: entra no catálogo com o link')
+ok(eqs[0].fonte_dados.corrente_ac_saida.aprovado_por === 'Safira (automático)', 'fica marcado que entrou sozinho')
+const fila = await SafiraProposta.find({ status: 'pendente' }).lean()
+ok(fila.length === 1 && fila[0].modelo === 'SG5.0RS-L' && fila[0].alertas.some((a) => /Não cadastrei sozinha.*22,7/.test(a)), 'número que não está no PDF: fila, com o motivo')
+ok(leituras === 1 && s.resumo.cadastrados === 1 && s.ultima.cadastrados === 1 && s.ultima.propostas === 1, 'PDFs com o mesmo texto: uma leitura só')
+await iniciarLeituraDistribuidor({ todas: true, deps: depsA })
+ok((await FichaDistribuidor.findOne({ sku: 'LV' }).lean())?.estado && await Equipamento.countDocuments() === 1, 'rede 127/220 V: lida por último e nunca entra sozinha')
 await mongoose.disconnect(); await mongod.stop()
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo')
