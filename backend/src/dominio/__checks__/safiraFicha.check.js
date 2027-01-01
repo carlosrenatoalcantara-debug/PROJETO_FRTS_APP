@@ -79,7 +79,7 @@ try {
   ok(Number(e.corrente_max_por_mppt) === 18 && Number(e.corrente_isc_max) === 23, 'valores corrigidos na revisão gravados (18 A / Isc 23 A)')
   ok(Number(e.n_mppts) === 2 && JSON.stringify(e.entradas_por_mppt) === '[2,1]', 'MPPT corrigido: 2 MPPTs, entradas [2, 1]')
   ok(e.tensao_mppt_min == null, 'campo desmarcado não entra')
-  ok(eq?.fonte_dados?.corrente_max_por_mppt?.fonte === 'safira' && eq?.fonte_dados?.corrente_max_por_mppt?.arquivo === 'auxsol.pdf', 'fonte anotada: safira + arquivo')
+  ok(eq?.fonte_dados?.grupos_mppt?.fonte === 'safira' && eq?.fonte_dados?.grupos_mppt?.arquivo === 'auxsol.pdf', 'fonte anotada: safira + arquivo')
   const pDepois = await SafiraProposta.findById(p75._id).lean()
   ok(pDepois.status === STATUS_PROPOSTA.APROVADA && String(pDepois.equipamento_id) === ap.equipamento_id, 'proposta aprovada aponta o equipamento criado')
 

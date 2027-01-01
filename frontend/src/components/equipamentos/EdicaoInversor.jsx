@@ -9,6 +9,7 @@ import PdfNoOneDrive from './PdfNoOneDrive'
 import CertificadosEquipamento from './CertificadosEquipamento'
 import { aplicarFicha } from './fichaFabricante'
 import { aplicarCampo, classificarCampos, errosDeCampos, STATUS } from '@fortesolar/fv-shared/ai/campos-equipamento'
+import { gruposDoLegado } from '@fortesolar/fv-shared/inversores'
 import { ehMicroinversor } from '@fortesolar/fv-shared/inversores/dicionario'
 
 const COR = { [STATUS.OK]: 'text-emerald-500', [STATUS.AUSENTE]: 'text-amber-500', [STATUS.OBRIGATORIO]: 'text-red-500' }
@@ -45,7 +46,10 @@ export default function EdicaoInversor({ inversor, onClose, onSalvar, onMudou })
 
   const espec = form.especificacoes || {}
   const micro = espec.subtipo === 'microinversor' || ehMicroinversor(espec, { fabricante: form.fabricante, modelo: form.modelo })
+  // Cadastro só com os campos soltos: a árvore de MPPTs abre montada com eles, e não vazia.
+  const [arvore] = useState(() => (micro || espec.grupos_mppt != null ? null : gruposDoLegado(espec).grupos))
   const campos = classificarCampos('inversor', espec, {}, { micro })
+    .map((c) => (arvore && c.key === 'grupos_mppt' && !('grupos_mppt' in espec) ? { ...c, valor: arvore } : c))
 
   async function salvar() {
     if (!form.fabricante || !form.modelo) { setErro('Preencha fabricante e modelo.'); return }

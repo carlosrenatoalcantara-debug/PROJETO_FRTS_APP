@@ -72,9 +72,11 @@ export default function TabelaGruposMppt({ valor, referencia = undefined, editav
   const vistas = editavel ? numeros(linhas) : (inicial ?? [])
   const total = Math.max(vistas.length, ref?.length ?? 0)
   const ilegivel = vistas.findIndex((l) => Object.values(l).some(Number.isNaN))
+  const semStrings = vistas.flatMap((l, i) => (l.strings == null ? [i + 1] : []))
   const validacao = !editavel || !linhas.length ? null
     : ilegivel >= 0 ? { ok: false, erros: [`MPPT ${ilegivel + 1}: valor ilegível.`], avisos: [] }
-      : validarGruposMppt(gruposDosMppts(vistas))
+      : semStrings.length ? { ok: false, erros: [`Preencha quantas strings tem o MPPT ${semStrings.join(' e o ')}.`], avisos: [] }
+        : validarGruposMppt(gruposDosMppts(vistas))
   const difere = (i, k) => ref !== undefined && (ref?.[i]?.[k] ?? null) !== (vistas[i]?.[k] ?? null)
 
   if (!editavel && !vistas.length && !ref?.length) {
@@ -86,7 +88,7 @@ export default function TabelaGruposMppt({ valor, referencia = undefined, editav
       {textoIlegivel && <p className="text-xs text-red-700">Texto antigo ilegível ({valor}). Preencha a tabela.</p>}
       <table className="w-full text-sm">
         <thead><tr className="text-left text-xs text-slate-500">
-          <th className="w-16">MPPT</th>
+          <th className="w-10">MPPT</th>
           {COLUNAS.map((c) => <th key={c.k}>{c.rotulo}</th>)}
           {editavel && <th className="w-8" />}
         </tr></thead>
@@ -104,7 +106,7 @@ export default function TabelaGruposMppt({ valor, referencia = undefined, editav
                       {existe && editavel ? (
                         <input aria-label={`MPPT ${i + 1} ${c.rotulo}`} inputMode="decimal" value={linhas[i][c.k]}
                           onChange={(e) => mudar(i, c.k, e.target.value)}
-                          className="w-20 rounded border border-slate-300 px-1 py-0.5 text-sm" />
+                          className="w-full min-w-0 max-w-20 rounded border border-slate-300 px-1 py-0.5 text-sm" />
                       ) : existe ? `${br(vistas[i][c.k])}${vistas[i][c.k] == null ? '' : c.unidade}` : '—'}
                       {mudou && ref && <div className="text-[11px] text-amber-800">cadastro: {br(ref[i]?.[c.k])}</div>}
                     </td>

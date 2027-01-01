@@ -7,11 +7,11 @@
  * catálogo — nunca da resposta de uma IA.
  */
 import {
-  compararComFicha, lacunasDoEquipamento, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS,
+  compararComFicha, lacunasDoEquipamento, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS, ehMicro,
 } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { obterCamposEditaveis } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { foraDoSistemaDaRede } from '@fortesolar/fv-shared/engenharia/rede-ca'
-import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL, mpptsDosGrupos } from '../../equipamentos/inversores/index.js'
+import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL, mpptsDosGrupos, gruposDoLegado, topologiaUsaGrupos, LIMITES_GRUPOS } from '../../equipamentos/inversores/index.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 import { fabricanteAusente, chaveModelo, modeloLV } from '../equipamento/identidade.js'
 
@@ -447,6 +447,10 @@ export function lacunasCobertas(lacunas, campos) {
  * @returns {object} campos prontos para SafiraProposta (sem ids de banco)
  */
 export function montarProposta(equipamento, lacunas, resultado) {
+  return comArvoreMppt(propostaDoCadastro(equipamento, lacunas, resultado), equipamento.especificacoes)
+}
+
+function propostaDoCadastro(equipamento, lacunas, resultado) {
   const base = {
     equipamento_id: equipamento._id, tipo: equipamento.tipo,
     fabricante: equipamento.fabricante ?? null, modelo: equipamento.modelo ?? null,
@@ -480,6 +484,35 @@ export function montarProposta(equipamento, lacunas, resultado) {
       campos.length ? null
         : `A ficha confere ${confere} campo(s) e não traz ${[...lacunas.obrigatorios, ...lacunas.complementares].join(', ') || 'nada novo'}.`,
     ].filter(Boolean).join(' ') || null,
+  }
+}
+
+/**
+ * Inversor lido com os campos soltos (nº de MPPTs, strings, corrente, Isc) em vez da
+ * tabela: junta tudo na árvore MPPT → strings, a mesma do cadastro (2027-01-01).
+ * O que a leitura não diz fica em branco para a pessoa preencher; nunca é inventado.
+ */
+export function comArvoreMppt(p, espAtual = {}) {
+  const solto = (c) => c.key === 'strings_por_mppt' || CAMPOS_COBERTOS_POR_GRUPOS.includes(c.key)
+  const esp = p?.especificacoes_ficha
+  if (p?.tipo !== 'inversor' || p.status !== STATUS_PROPOSTA.PENDENTE || !esp || p.fonte?.origem === 'correcao_interna') return p
+  if (p.campos.some((c) => c.key === 'grupos_mppt') || !p.campos.some(solto) || (espAtual?.grupos_mppt ?? null) !== null) return p
+  if (!topologiaUsaGrupos(esp, { fabricante: p.fabricante, modelo: p.modelo }) || ehMicro(esp) || ehMicro(espAtual ?? {})) return p
+  const atual = gruposDoLegado(espAtual ?? {}).grupos
+  const lidos = gruposDoLegado(esp).grupos
+  if (atual && (!lidos || JSON.stringify(atual) === JSON.stringify(lidos))) return p
+  // A ficha só completa um pedaço do que o cadastro já tem: segue campo a campo.
+  if (!lidos && ['strings_por_mppt', ...CAMPOS_COBERTOS_POR_GRUPOS].some((k) => espAtual?.[k] != null)) return p
+  const n = Number(esp.n_mppts)
+  const proposto = lidos ?? (Number.isInteger(n) && n > 0 && n <= LIMITES_GRUPOS.MPPTS ? [{ mppts: n, strings_por_mppt: null, corrente_max_mppt: null, isc_max_mppt: null }] : [])
+  const mostra = (v) => (v === null || v === undefined || v === '' ? 'nada' : `"${Array.isArray(v) ? v.join('/') : v}"`)
+  const onde = p.campos.findIndex(solto)
+  const campos = p.campos.filter((c) => !solto(c))
+  campos.splice(onde, 0, { key: 'grupos_mppt', label: 'MPPTs (strings, corrente e Isc de cada um)', atual, proposto, situacao: atual ? SITUACAO.DIVERGE : SITUACAO.NOVO, outra_versao_diz: null, suspeito: null })
+  return {
+    ...p, campos,
+    especificacoes_ficha: lidos ? { ...esp, grupos_mppt: lidos } : esp,
+    alertas: lidos ? (p.alertas ?? []) : [...(p.alertas ?? []), `Preencha as strings de cada MPPT olhando a ficha. A leitura trouxe: MPPTs ${mostra(esp.n_mppts)}, strings ${mostra(esp.entradas_por_mppt ?? esp.strings_por_mppt)}, corrente ${mostra(esp.corrente_max_por_mppt)}, Isc ${mostra(esp.corrente_isc_max)}.`],
   }
 }
 
@@ -590,7 +623,7 @@ export function propostaNova(item, { arquivo = null, alertas = [], fonte = null,
   const campos = linhas.filter((l) => l.situacao !== SITUACAO.CONFERE).map((l) => ({
     key: l.campo.key, label: l.campo.label, atual: null, proposto: l.proposto, situacao: l.situacao, outra_versao_diz: null, suspeito: null,
   }))
-  return {
+  return comArvoreMppt({
     equipamento_id: null, novo: true, tipo: item.tipo,
     fabricante: fabricanteAusente(item.fabricante) ? null : String(item.fabricante).trim(),
     modelo: String(item.modelo ?? '').trim() || null,
@@ -600,7 +633,7 @@ export function propostaNova(item, { arquivo = null, alertas = [], fonte = null,
     fonte: fonte ?? { origem: 'ficha_enviada', url: null, arquivo, modelo_ficha: item.modelo ?? null, fabricante_ficha: item.fabricante ?? null },
     ficha, variantes, alertas,
     mensagem: campos.length ? 'Modelo fora do catálogo: aprovar cria o cadastro.' : 'A ficha não trouxe dados técnicos legíveis deste modelo.',
-  }
+  })
 }
 
 /**
