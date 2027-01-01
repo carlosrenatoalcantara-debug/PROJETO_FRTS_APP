@@ -42,6 +42,14 @@ export async function mudarChave(ligar, por = null, { deps = {} } = {}) {
 
 const foto = (e) => ({ fabricante: e.fabricante ?? null, modelo: e.modelo ?? null, especificacoes: e.especificacoes ?? {}, fonte_dados: e.fonte_dados ?? null })
 
+/** Aprova em cadastro existente guardando o que mudou, para poder desfazer. */
+export async function aprovarComDesfazer(propostaId, eq, campos) {
+  const antes = foto(eq)
+  await aprovarProposta(propostaId, campos, POR_AUTOMATICO)
+  const depois = foto(await Equipamento.findById(eq._id).lean())
+  await SafiraProposta.updateOne({ _id: propostaId }, { $set: { antes: { mudou: diferencas(antes, depois) } } })
+}
+
 /** @returns {Promise<Array>} propostas aprovadas agora */
 export async function aprovarVerdes({ deps = {} } = {}) {
   if (!(await lerChave()).ligada) return []
@@ -53,10 +61,7 @@ export async function aprovarVerdes({ deps = {} } = {}) {
     try {
       const eq = p.equipamento_id ? await Equipamento.findById(p.equipamento_id).lean() : null
       if (!podeSozinha(p, eq, mesmoValor)) continue
-      const antes = foto(eq)
-      await aprovarProposta(p._id, p.veredito.aprovar, POR_AUTOMATICO)
-      const depois = foto(await Equipamento.findById(eq._id).lean())
-      await SafiraProposta.updateOne({ _id: p._id }, { $set: { antes: { mudou: diferencas(antes, depois) } } })
+      await aprovarComDesfazer(p._id, eq, p.veredito.aprovar)
       feitas.push(p)
     } catch (e) { console.warn('[safira] não aprovei sozinha', String(p._id), e?.message) }
   }

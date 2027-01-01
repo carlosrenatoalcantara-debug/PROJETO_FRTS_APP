@@ -46,6 +46,18 @@ export function perguntaNumeros({ tipo, fabricante, modelo }, campos) {
     + '\nValor que você não encontrar escrito: null. Não calcule nem estime. Responda só com JSON: {"modelo": "modelo como está no datasheet", "valores": {"campo": numero ou null}}'
 }
 
+/** Cadastro × Google: o que bate, o que difere e o que ficou sem resposta. */
+export function compararComGoogle(esp, valores, campos, perto) {
+  const meus = campos.filter((k) => Number(esp?.[k]) > 0)
+  const difere = meus.filter((k) => valores?.[k] > 0 && !perto(esp[k], valores[k]))
+  const batem = meus.filter((k) => perto(esp[k], valores?.[k]))
+  const br = (v) => String(v).replace('.', ',')
+  return {
+    estado: difere.length ? 'diverge' : meus.length && batem.length === meus.length ? 'confere' : batem.length ? 'indicio' : 'inconclusivo',
+    diferencas: difere.map((k) => `${ROTULO[k] ?? k}: cadastro ${br(esp[k])}, Google ${br(valores[k])}`),
+  }
+}
+
 /** Resposta → valores por campo; null = ilegível ou de outro modelo. */
 export function lerNumeros(texto, { modelo }, campos) {
   const m = String(texto ?? '').match(/\{[\s\S]*\}/)
