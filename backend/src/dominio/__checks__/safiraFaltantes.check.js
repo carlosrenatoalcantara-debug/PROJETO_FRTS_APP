@@ -94,6 +94,21 @@ try {
   ok(tentadas === 2, `leitura fora do ar: para só na 2ª seguida (${tentadas})`)
   await Equipamento.deleteMany({}); await SafiraProposta.deleteMany({})
 
+  // Arquivo do SolarMarket: continua pesquisado, depois dos projetos atuais, e o projeto não muda.
+  {
+    const item = { equipamento_id: new mongoose.Types.ObjectId(), marca: 'AAA', modelo: 'AAA-500-XYZ', potencia_w: 500, quantidade: 1 }
+    for (const nome of ['ARQ1', 'ARQ2', 'ARQ3']) await ProjetoFV.collection.insertOne({ nome, origem: { tipo: 'import_solarmarket' }, equipamentos: { paineis: [item] } })
+    const foto = async () => JSON.stringify(await ProjetoFV.collection.find({ nome: /^ARQ/ }).toArray()); const antes = await foto()
+    const nada = { lerCota, intervaloMs: 0, extrair: async () => ({}), buscarFicha: async () => { throw new ErroFicha('SEM_FICHA', 'não achei') } }
+    for (const [faltantes, nome] of [[undefined, 'rodada normal'], [{ tipo: 'modulo' }, 'pesquisar os que faltam']]) {
+      const x = await svc.iniciarRodada({ gatilho: 'manual', ...(faltantes ? { faltantes } : {}), deps: nada }); await esperar(x.rodada._id)
+      ok(x.alvos.length === 3 && /AAA-500/.test(x.alvos[2].rotulo), `${nome}: o do arquivo entra, por último, mesmo sendo o mais usado`)
+      await SafiraProposta.deleteMany({})
+    }
+    ok(await foto() === antes, 'pesquisar não altera o projeto')
+    await ProjetoFV.collection.deleteMany({ nome: /^ARQ/ })
+  }
+
   // Motivos e busca na hora
   const buscadas = []
   const semNada = async ({ equipamento }) => { buscadas.push(equipamento.modelo); throw new ErroFicha('SEM_FICHA', 'A busca na web (brave + gemini) não achou a ficha.') }

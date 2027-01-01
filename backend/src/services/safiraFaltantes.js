@@ -40,7 +40,7 @@ export async function orfaosComSituacao({ tipo = 'modulo', deps = {} } = {}) {
 
 /**
  * Alvos de uma busca pedida na lista. Com `ids`, só estes (vale até para o rejeitado);
- * sem, todos os pesquisáveis que não esperam decisão.
+ * sem, todos os pesquisáveis que não esperam decisão, os dos projetos atuais antes.
  */
 export async function alvosFaltantes({ tipo, ids = null, equipamentos, deps = {} }) {
   const t = tipoValido(tipo)
@@ -49,7 +49,7 @@ export async function alvosFaltantes({ tipo, ids = null, equipamentos, deps = {}
   const querem = lista.filter((o) => o.situacao.pesquisavel && (pedidos || !['escolher', 'rejeitada'].includes(o.situacao.codigo)))
   const chaves = new Set(querem.map((o) => chaveDoOrfao(t, o)))
   const todos = t === 'inversor' ? await inversoresDosProjetos({ deps, todos: true }) : await modulosDosProjetos(equipamentos, { todos: true })
-  const alvos = todos.filter((x) => chaves.has(x.chave)).slice(0, LIMITE_FALTANTES)
+  const alvos = todos.filter((x) => chaves.has(x.chave)).sort((a, b) => Number(!!a.historico) - Number(!!b.historico)).slice(0, LIMITE_FALTANTES)
   const vao = new Set(alvos.map((a) => a.chave))
   return {
     alvos: alvos.map((a) => (t === 'inversor' ? { novoInversor: a } : { novo: a })),

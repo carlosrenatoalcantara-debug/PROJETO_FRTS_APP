@@ -19,6 +19,7 @@ import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
 import { chaveModelo, chaveFabricante, versaoLVDiferente } from '../dominio/equipamento/identidade.js'
+import { CAMPOS_HISTORICO } from '../dominio/safira/projetoHistorico.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem, modeloLimpo } from '../dominio/safira/modulosDosProjetos.js'
 import { inversorSemCodigo, chaveDoOrfao } from '../dominio/safira/orfaos.js'
 import { vereditoDaProposta } from '../dominio/safira/veredito.js'
@@ -89,7 +90,7 @@ export async function ultimasDosProjetos() {
 export async function modulosDosProjetos(equipamentos, { todos = false } = {}) {
   const { ProjetoFV } = await import('../models/ProjetoFV.js')
   const projetos = await ProjetoFV.find({ excluido: { $ne: true } })
-    .select('equipamentos.paineis arranjos.paineis').lean()
+    .select({ 'equipamentos.paineis': 1, 'arranjos.paineis': 1, ...CAMPOS_HISTORICO }).lean()
   const { faltando } = modulosForaDoCatalogo(projetos, equipamentos)
   if (!faltando.length || todos) return faltando
   return escolherModulosNovos(faltando, await ultimasDosProjetos(), { geminiDisponivel: !!getGoogleKey() })
@@ -110,10 +111,10 @@ export async function inversoresDosProjetos({ deps = {}, todos = false } = {}) {
     const chave = `inv:${chaveModelo(o.modelo)}`
     if (chave.length < 6) continue
     // Mesmo modelo em cadastros sumidos diferentes: um alvo, todos os ids (aprovar religa todos).
-    if (vistos.has(chave)) { const f = faltando.find((x) => x.chave === chave); f.orfaos.push(o.id); f.usos += o.projetos ?? 1; continue }
+    if (vistos.has(chave)) { const f = faltando.find((x) => x.chave === chave); f.orfaos.push(o.id); f.usos += o.projetos ?? 1; f.historico &&= !!o.historico; continue }
     vistos.add(chave)
     const kw = Number(o.potencia_w) > 0 ? Number(o.potencia_w) / 1000 : null
-    faltando.push({ chave, fabricante: o.marca ?? null, modelo: o.modelo, potencia_kw: kw, usos: o.projetos ?? 1, orfaos: [o.id].filter(Boolean) })
+    faltando.push({ chave, fabricante: o.marca ?? null, modelo: o.modelo, potencia_kw: kw, usos: o.projetos ?? 1, historico: !!o.historico, orfaos: [o.id].filter(Boolean) })
   }
   if (!faltando.length || todos) return faltando
   const ultimas = [...(await ultimasDosProjetos()).values()]
@@ -322,7 +323,9 @@ export async function iniciarRodada({ gatilho, por = null, ids = null, faltantes
     const travam = alvos.filter((a) => prioridade(a) === 0 && !a.foraDaRegiao)
     // Vaga garantida (2027-01-01): até 2/3 da rodada para o que os projetos usam e o catálogo
     // não tem — antes, 15 cadastros incompletos sem ficha na web tomavam todas as rodadas.
-    const projetos = [...invs, ...novos]
+    // Projeto atual antes do arquivo do SolarMarket, que só enriquece o catálogo.
+    const doArquivo = (a) => Number(!!(a.novo ?? a.novoInversor).historico)
+    const projetos = [...invs, ...novos].sort((a, b) => doArquivo(a) - doArquivo(b))
     const antes = Math.max(0, limite - Math.min(projetos.length, Math.ceil((limite * 2) / 3)))
     alvos = [...travam.slice(0, antes), ...projetos, ...travam.slice(antes), ...alvos.filter((a) => !travam.includes(a))].slice(0, Math.max(0, limite))
   }
