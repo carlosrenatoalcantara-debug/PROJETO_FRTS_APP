@@ -2,19 +2,23 @@
  * fichasDistribuidor.js — amplia o catálogo com as fichas da BelEnergy (2027-01-01).
  *
  * Uma leva por vez, só quando alguém manda: a leitura usa IA paga. A primeira é de
- * poucas fichas, para mostrar o custo antes do resto. Nada entra no catálogo daqui:
- * cada ficha vira proposta na fila, para a pessoa aprovar.
+ * poucas fichas, para mostrar o custo antes do resto.
+ * Modelo novo cuja ficha prova tudo (provaDistribuidor.js) é cadastrado na hora, como
+ * o dono do catálogo pediu; com qualquer dúvida, vira proposta na fila. Cadastro que
+ * já existe nunca é alterado daqui.
  */
 import { createHash } from 'node:crypto'
 import { Equipamento } from '../models/Equipamento.js'
 import { FichaDistribuidor, LeituraDistribuidor } from '../models/FichaDistribuidor.js'
 import { chaveModelo } from '../dominio/equipamento/identidade.js'
 import { itensDoProduto, avisosDoSite, ordemDeLeitura, produtosDoEquipamento } from '../dominio/safira/belenus.js'
+import { duvidasDaFicha, temTexto } from '../dominio/safira/provaDistribuidor.js'
 import { pendenciasDoCadastro, SISTEMA_REDE_REGIAO } from '../dominio/safira/safira.js'
 import { ESTADOS_TEMPORARIOS } from '../dominio/leitura/estadoLeitura.js'
 import { usoGemini, custoEstimado } from '../ai/filaGemini.js'
 import { listaBelenus, fichaDoProduto } from './catalogoBelenus.js'
-import { ErroSafira, propostasPorFicha } from './safiraService.js'
+import { SafiraProposta, STATUS_PROPOSTA } from '../models/Safira.js'
+import { ErroSafira, POR_AUTOMATICO, aprovarProposta, propostasPorFicha } from './safiraService.js'
 
 const ORIGEM = { origem: 'belenus' }
 export const AMOSTRA = 5
@@ -35,6 +39,14 @@ function porLer(lista, feitas, agora = Date.now()) {
   return lista.filter((p) => !prontas.has(p.sku)).map((p) => (semRegiao ? { ...p, rede_127: false } : p)).sort(ordemDeLeitura)
 }
 
+/** Teste: poucas. Depois: 20, ou todas as da região (as de rede 127/220 V só quando acabarem estas). */
+function proximaLeva(faltam, { testada, todas }) {
+  if (!testada) return faltam.slice(0, AMOSTRA)
+  if (!todas) return faltam.slice(0, LEVA)
+  const daRegiao = faltam.filter((p) => !p.rede_127)
+  return daRegiao.length ? daRegiao : faltam
+}
+
 export async function situacaoDistribuidor({ deps = {} } = {}) {
   await encerrarParadas()
   const [lista, feitas, ultima, pagas] = await Promise.all([
@@ -45,19 +57,21 @@ export async function situacaoDistribuidor({ deps = {} } = {}) {
   const faltam = porLer(lista, feitas)
   const lidas = pagas.reduce((s, l) => s + l.lidas_pela_ia, 0)
   const porFicha = lidas > 0 ? pagas.reduce((s, l) => s + (Number(l.custo.reais) || 0), 0) / lidas : null
+  const daLeva = proximaLeva(faltam, { testada: lidas > 0, todas: true }).length
   const conta = (e) => feitas.filter((f) => f.estado === e).length
   return {
     disponivel: lista.length > 0, rodando: ultima?.status === 'rodando', ultima,
     produtos: lista.length, faltam: faltam.length, fora_da_regiao: faltam.filter((p) => p.rede_127).length,
-    resumo: { lidas: conta('lida'), ja_tenho: conta('ja_tenho'), sem_ficha: conta('sem_ficha'), nao_bateu: conta('nao_bateu'), erro: conta('erro') },
+    resumo: { lidas: conta('lida'), ja_tenho: conta('ja_tenho'), sem_ficha: conta('sem_ficha'), nao_bateu: conta('nao_bateu'), erro: conta('erro'), cadastrados: feitas.reduce((s, f) => s + (f.cadastrados ?? 0), 0) },
     nao_entraram: feitas.filter((f) => ['nao_bateu', 'erro', 'sem_ficha'].includes(f.estado)).slice(0, 40).map(({ sku, descricao, url, motivo }) => ({ sku, descricao, url, motivo })),
+    todas: daLeva, custo_todas: porFicha === null ? null : porFicha * daLeva,
     testada: lidas > 0, leva: Math.min(lidas > 0 ? LEVA : AMOSTRA, faltam.length),
-    custo_por_ficha: porFicha, custo_da_leva: porFicha === null ? null : porFicha * Math.min(LEVA, faltam.length), custo_total: porFicha === null ? null : porFicha * faltam.length,
+    custo_por_ficha: porFicha, custo_da_leva: porFicha === null ? null : porFicha * Math.min(LEVA, faltam.length),
   }
 }
 
 /** Abre uma leva e devolve logo; a leitura segue em segundo plano. */
-export async function iniciarLeituraDistribuidor({ por = null, deps = {} } = {}) {
+export async function iniciarLeituraDistribuidor({ por = null, todas = false, deps = {} } = {}) {
   await encerrarParadas()
   if (await LeituraDistribuidor.exists({ ...ORIGEM, status: 'rodando' })) throw new ErroSafira('EM_ANDAMENTO', 'Já estou lendo fichas da BelEnergy. Aguarde terminar.')
   const lista = await (deps.lista ?? listaBelenus)()
@@ -65,7 +79,7 @@ export async function iniciarLeituraDistribuidor({ por = null, deps = {} } = {})
   const faltam = porLer(lista, await FichaDistribuidor.find(ORIGEM).lean())
   if (!faltam.length) throw new ErroSafira('NADA_A_LER', 'Já li as fichas de todos os produtos da BelEnergy.')
   const testada = await LeituraDistribuidor.exists({ ...ORIGEM, lidas_pela_ia: { $gt: 0 } })
-  const alvos = faltam.slice(0, testada ? LEVA : AMOSTRA)
+  const alvos = proximaLeva(faltam, { testada: !!testada, todas: todas === true })
   const doc = await LeituraDistribuidor.create({ ...ORIGEM, por, total: alvos.length })
   const fim = executarLeitura(doc._id, alvos, deps).catch((e) => console.error('[safira] fichas do distribuidor:', e?.message))
   if (deps.esperar) await fim
@@ -87,14 +101,30 @@ function jaCadastrado(texto, produto, catalogo) {
 }
 const potenciaDe = (e) => Number(e?.especificacoes?.[e.tipo === 'modulo' ? 'potencia_wp' : e.tipo === 'bateria' ? 'capacidade_kwh' : 'potencia_kw'])
 
+/** Cadastra na hora o modelo novo que a ficha prova; o duvidoso fica na fila com o motivo. */
+async function cadastrarProvados(propostas, itens, produto, textoPdf) {
+  let n = 0
+  for (const p of propostas) {
+    if (!p.novo || p.status !== STATUS_PROPOSTA.PENDENTE) continue
+    const item = itens.find((i) => i.modelo === p.fonte?.modelo_ficha)
+    let motivos = item ? duvidasDaFicha(item, produto, { texto: textoPdf, alertas: p.alertas ?? [] }) : ['não liguei a proposta ao modelo da ficha']
+    if (!motivos.length) {
+      try { await aprovarProposta(p._id, p.campos.map((c) => c.key), POR_AUTOMATICO); n++; continue } catch (e) { motivos = [e?.message ?? String(e)] }
+    }
+    await SafiraProposta.updateOne({ _id: p._id }, { $push: { alertas: `Não cadastrei sozinha: ${motivos.join('; ')}` } })
+  }
+  return n
+}
+
 async function lerProduto(produto, { ficha, baixar, extrair, texto, catalogo, lidos }) {
   const url = await ficha(produto)
   if (!url) return { estado: 'sem_ficha', motivo: 'O produto não tem ficha no site.' }
   const buffer = await baixar(url)
-  const igual = jaCadastrado(await texto(buffer), produto, catalogo)
+  const textoPdf = await texto(buffer)
+  const igual = jaCadastrado(textoPdf, produto, catalogo)
   if (igual) return { estado: 'ja_tenho', url, modelos: [igual.modelo] }
   // A mesma ficha serve a várias potências (SUN2000-2~6KTL-L1): lê uma vez só.
-  const sha = `${produto.tipo}:${createHash('sha256').update(buffer).digest('hex')}`
+  const sha = `${produto.tipo}:${createHash('sha256').update(temTexto(textoPdf) ? textoPdf : buffer).digest('hex')}`
   const pagou = !lidos.has(sha)
   if (pagou) lidos.set(sha, await extrair(buffer, produto))
   const { r, texto: lido = '' } = lidos.get(sha)
@@ -110,7 +140,8 @@ async function lerProduto(produto, { ficha, baixar, extrair, texto, catalogo, li
     buffer, tipo: produto.tipo, origem: 'distribuidor', url, arquivo: null, soNovidade: true,
     avisos: (i) => avisosDoSite(i, produto), deps: { extrair: async () => ({ r: { itens }, texto: lido }) },
   })
-  return { estado: 'lida', url, pela_ia, modelos: itens.map((i) => i.modelo), propostas: propostas.length }
+  const cadastrados = await cadastrarProvados(propostas, itens, produto, textoPdf)
+  return { estado: 'lida', url, pela_ia, modelos: itens.map((i) => i.modelo), propostas: propostas.length - cadastrados, cadastrados }
 }
 
 export async function executarLeitura(id, alvos, deps = {}) {
@@ -132,7 +163,7 @@ export async function executarLeitura(id, alvos, deps = {}) {
     const d = { pedidos: u.pedidos - antes.pedidos, entrada: u.entrada - antes.entrada, saida: u.saida - antes.saida }
     return { ...d, reais: custoEstimado(d) }
   }
-  const soma = { feitas: 0, lidas_pela_ia: 0, propostas: 0 }
+  const soma = { feitas: 0, lidas_pela_ia: 0, propostas: 0, cadastrados: 0 }
   let semIa = 0
   const gravar = (mais = {}) => LeituraDistribuidor.updateOne({ _id: id }, { $set: { ...soma, custo: gasto(), atualizado_em: new Date(), ...mais } })
   try {
@@ -147,14 +178,16 @@ export async function executarLeitura(id, alvos, deps = {}) {
       if (!f.sem_ia) {
         const { pela_ia, ...dados } = f
         await FichaDistribuidor.updateOne({ ...ORIGEM, sku: p.sku },
-          { $set: { url: null, modelos: [], propostas: 0, motivo: null, ...dados, tipo: p.tipo, descricao: p.descricao, em: new Date() } }, { upsert: true })
+          { $set: { url: null, modelos: [], propostas: 0, cadastrados: 0, motivo: null, ...dados, tipo: p.tipo, descricao: p.descricao, em: new Date() } }, { upsert: true })
         if (pela_ia) soma.lidas_pela_ia++
         soma.propostas += f.propostas ?? 0
+        soma.cadastrados += f.cadastrados ?? 0
       }
       soma.feitas++
       await gravar()
     }
     await gravar({ status: 'concluida' })
+    if (soma.propostas) await (await import('./safiraAutomatico.js')).avisarNoSino({ novas: soma.propostas }).catch((e) => console.warn('[safira] aviso não enviado:', e?.message))
   } catch (e) {
     await gravar({ status: 'falhou', erro: String(e?.message ?? e).slice(0, 300) })
     throw e

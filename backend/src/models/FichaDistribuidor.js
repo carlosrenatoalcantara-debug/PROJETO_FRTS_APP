@@ -15,6 +15,7 @@ const FichaSchema = new mongoose.Schema({
   url: { type: String, default: null },
   modelos: { type: [String], default: [] },
   propostas: { type: Number, default: 0 },
+  cadastrados: { type: Number, default: 0 },   // entraram no catálogo sozinhos (ficha provada)
   motivo: { type: String, default: null },
   em: { type: Date, default: Date.now },
 }, { collection: 'fichas_distribuidor' })
@@ -30,6 +31,7 @@ const LeituraSchema = new mongoose.Schema({
   feitas: { type: Number, default: 0 },
   lidas_pela_ia: { type: Number, default: 0 },
   propostas: { type: Number, default: 0 },
+  cadastrados: { type: Number, default: 0 },
   custo: { type: mongoose.Schema.Types.Mixed, default: null },   // { pedidos, entrada, saida, reais }
   erro: { type: String, default: null },
 }, { collection: 'leituras_distribuidor' })

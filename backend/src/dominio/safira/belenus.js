@@ -47,7 +47,8 @@ export function datasheetDoDetalhe(detalhe) {
   } catch { return null }
 }
 
-const daMarca = (p, fabricante) => {
+/** O produto é desta marca? (fim da descrição ou nome da figura) */
+export const ehDaMarca = (p, fabricante) => {
   const k = chaveFabricante(fabricante)
   if (!k || k.length < 3) return false
   const texto = `${p.marca}|${p.figura}`.toLowerCase().replace(/[^a-z0-9|]/g, '')
@@ -57,7 +58,7 @@ const daMarca = (p, fabricante) => {
 /** Produtos que podem ter a ficha deste equipamento: mesma marca e potência (ou o código na descrição). */
 export function produtosDoEquipamento(lista, { fabricante, modelo, tipo, potencia, topologia = null } = {}) {
   const codigo = chaveModelo(modelo)
-  const servem = (lista ?? []).filter((p) => p.tipo === tipo && daMarca(p, fabricante)
+  const servem = (lista ?? []).filter((p) => p.tipo === tipo && ehDaMarca(p, fabricante)
     && !(tipo === 'inversor' && versaoLVDiferente(p.rede_127 ? 'X-LV' : 'X', modelo) && /trif/i.test(p.descricao))
     && ((codigo.length >= MIN_CODIGO && chaveModelo(p.descricao).includes(codigo)) || perto(p.potencia, Number(potencia), tipo === 'modulo' ? 0.001 : 0.03)))
   // Híbrido, micro ou comum: escolhe só quando há o do tipo (cadastro antigo pode ter o tipo errado).
