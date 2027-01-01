@@ -48,7 +48,7 @@ export default function EstudoSafira({ aoTerminar }) {
   }
 
   if (!s?.config) return aviso ? <p className="text-sm text-slate-500">Estudo da Safira indisponível: {aviso}</p> : null
-  const { config, mppt, modelos } = s
+  const { config, mppt, modelos, fila } = s
   return (
     <section aria-label="Estudo da Safira" className="space-y-3 rounded border border-slate-200 bg-white p-4 text-sm text-slate-700">
       <h2 className="font-semibold text-slate-800">Estudo por conta própria</h2>
@@ -65,6 +65,15 @@ export default function EstudoSafira({ aoTerminar }) {
         <input aria-label="Novo limite por mês" inputMode="decimal" placeholder="Novo limite (R$)" value={limite} onChange={(e) => setLimite(e.target.value)} className="w-36 rounded border border-slate-300 px-2 py-1" />
         <Button tamanho="sm" variante="secundario" disabled={ocupado || !limite.trim()} onClick={() => agir('/api/safira/estudo/config', { limite_mes: limite })}>Mudar limite</Button>
       </div>
+      {fila && (fila.a_conferir > 0 || fila.cadastrados + fila.ficaram > 0) && (
+        <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3">
+          <p>
+            Fila: {fila.a_conferir} modelo(s) novo(s) que posso confirmar no Google. Pergunto os números sem dizer o que li; se baterem, cadastro.
+            {fila.cadastrados + fila.ficaram > 0 && <> Até agora: {fila.cadastrados} cadastrado(s), {fila.ficaram} ficou(aram) para você decidir.</>}
+          </p>
+          {fila.a_conferir > 0 && !s.rodando && <Button tamanho="sm" disabled={ocupado || !config.ligado} onClick={() => agir('/api/safira/estudo', { so_fila: true })}>Confirmar a fila no Google</Button>}
+        </div>
+      )}
       <p>Inversores: {mppt.confere} confirmados por outra fonte, {mppt.indicio + mppt.inconclusivo} sem confirmação suficiente, {mppt.faltam} a conferir.</p>
       <p>Modelos novos: {modelos.cadastrados} cadastrados, {modelos.fila} foram para a fila, {modelos.sem_ficha} sem ficha, {modelos.por_ver} a procurar.</p>
       {s.divergem?.length > 0 && (
