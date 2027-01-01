@@ -14,7 +14,7 @@ const ok = (c, m) => { console.log((c ? '✓' : '✗ FALHOU') + ' ' + m); if (!c
 const resp = (status, corpo) => async () => ({ ok: status < 300, status, json: async () => corpo })
 const alvo = { fabricante: 'Trina Solar', modelo: 'TSM-NEG21C' }
 
-ok(BUSCADORES_PADRAO.map(([n]) => n).join(',') === 'brave,gemini,openai,claude', 'ordem: brave → gemini → openai → claude')
+ok(BUSCADORES_PADRAO.map(([n]) => n).join(',') === 'fotus,brave,gemini,openai,claude', 'ordem: fotus → brave → gemini → openai → claude')
 
 ok((await viaBrave(alvo, { env: {} })) === null, 'Brave sem chave: pulado (null)')
 let pedido = null
