@@ -7,6 +7,7 @@
  */
 import cron from 'node-cron'
 import { iniciarRodada } from './safiraService.js'
+import { estudar } from './safiraEstudo.js'
 import { SafiraExecucao, STATUS_EXECUCAO } from '../models/Safira.js'
 
 /** No boot nenhuma rodada está viva: a que ficou "rodando" morreu com o servidor anterior. */
@@ -39,7 +40,12 @@ export function agendarSafira({ agenda = AGENDA_SAFIRA, env = process.env } = {}
     .catch((e) => console.warn('Safira: não encerrou rodadas órfãs:', e?.message))
   const tarefa = cron.schedule(agenda, () => {
     iniciarRodada({ gatilho: 'agendada', por: 'agenda' })
-      .then((r) => console.log(r.rodada ? `⏰ [Safira] rodada agendada: ${r.alvos.length} equipamento(s)` : '⏰ [Safira] nenhuma lacuna a pesquisar agora'))
+      .then(async (r) => {
+        if (r.rodada) { console.log(`⏰ [Safira] rodada agendada: ${r.alvos.length} equipamento(s)`); return }
+        // Nada a completar: estuda por conta própria, dentro do limite de gasto do mês.
+        const e = await estudar()
+        console.log(`⏰ [Safira] nenhuma lacuna; estudo ${e.iniciado ? 'começou' : `não começou: ${e.motivo}`}`)
+      })
       .catch((e) => console.warn('⏰ [Safira] rodada agendada não iniciou:', e?.message))
   }, { timezone: 'America/Fortaleza' })
   console.log('✅ Safira: rodadas agendadas (todo dia 6h, 12h e 18h)')

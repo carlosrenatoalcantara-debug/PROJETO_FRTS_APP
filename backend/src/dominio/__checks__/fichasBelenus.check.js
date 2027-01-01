@@ -101,8 +101,10 @@ const micro = (esp) => duvidasDaFicha({ modelo: 'HMS-2250DW-4T', fabricante: 'Ho
 ok(micro({ corrente_max_entrada: 16 }) === '' && /15/.test(micro({ corrente_max_entrada: 15 })) && /obrigatório/.test(micro({ tensao_max_entrada: null })), `micro: regra própria (${micro({ corrente_max_entrada: 16 })})`)
 const placa = (esp) => duvidasDaFicha({ modelo: 'JAM66D46-720/LB', fabricante: 'JA Solar', especificacoes: { potencia_wp: 720, voc: 49.42, vmp: 41.38, isc: 18.42, imp: 17.4, coef_temp_voc: -0.25, ...esp } }, ja, { texto: `${ENCHE} JAM66D46 -720/LB 720 49.42 41.38 18.42 17.40` }).join('; ')
 ok(placa({}) === '' && /contas/.test(placa({ vmp: 49.42 })) && /obrigatório/.test(placa({ coef_temp_voc: null })), `placa provada entra; coluna trocada não (${placa({})})`)
-const grupos = (isc) => duv({ especificacoes: { ...ESP6, grupos_mppt: [{ mppts: 2, strings: 1, corrente_max: 16, isc_max: isc }] } })
+const grupos = (isc) => duv({ especificacoes: { ...ESP6, grupos_mppt: [{ mppts: 2, strings_por_mppt: 1, corrente_max_mppt: 16, isc_max_mppt: isc }] } })
 ok(!grupos(20).length && /44/.test(grupos(44)), 'tabela de MPPTs também é conferida no PDF')
+const soTabela = (g) => duv({ especificacoes: { ...ESP6, corrente_max_por_mppt: null, corrente_isc_max: null, grupos_mppt: [1, 2].map((_, i) => ({ mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 16, isc_max_mppt: g[i] })) } }).join('; ')
+ok(!/obrigatório|16|20/.test(soTabela([20, 20])) && /não achei.*13/.test(soTabela([20, 13])) && /obrigatório/.test(soTabela([20, null])), `tabela com correntes diferentes: cada uma é conferida (${soTabela([20, 20])})`)
 
 // ─── 4. Levas ────────────────────────────────────────────────────────────────
 const mongod = await MongoMemoryServer.create()
@@ -115,7 +117,7 @@ const { registrarUsoGemini } = await import('../../ai/filaGemini.js')
 const kws = Array.from({ length: 30 }, (_, i) => i + 1)
 const prods = kws.map((k) => P(`INV-${k}`, `INVERSOR DE CORRENTE MONOFASICO 2MPPT 220V ${k}KW SUNGROW`, 'inversor', 'Monofásico/220V', 'sungrow.png'))
 const ESP = (k) => ({ potencia_kw: k, n_mppts: 2, corrente_ac_saida: Math.round((k * 1000) / 220 * 10) / 10, tensao_ac: '220', fases: 1, tensao_max_entrada: 600, tensao_mppt_min: 40, tensao_mppt_max: 560, corrente_max_por_mppt: 16, corrente_isc_max: 20 })
-await Equipamento.create({ tipo: 'inversor', fabricante: 'Sungrow', modelo: 'SG2.0RS-S', especificacoes: { ...ESP(2), grupos_mppt: [{ mppts: 2, strings: 1, corrente_max: 16, isc_max: 20 }], tensao_partida: 50, frequencia_hz: 60 } })
+await Equipamento.create({ tipo: 'inversor', fabricante: 'Sungrow', modelo: 'SG2.0RS-S', especificacoes: { ...ESP(2), grupos_mppt: [{ mppts: 2, strings_por_mppt: 1, corrente_max_mppt: 16, isc_max_mppt: 20 }], tensao_partida: 50, frequencia_hz: 60 } })
 let leituras = 0
 const deps = {
   lista: async () => prods, esperar: true, ficha: async (p) => (p.potencia === 3 ? null : `https://belenus.com.br/api/arquivo/download/${p.sku}.pdf`),

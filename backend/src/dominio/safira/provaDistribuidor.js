@@ -20,7 +20,7 @@ const NUMEROS = {
 /** Micro não tem MPPT por string: a corrente e o curto são por entrada. */
 const NUMEROS_MICRO = ['corrente_ac_saida', 'tensao_max_entrada']
 const SE_HOUVER_MICRO = ['corrente_max_entrada', 'corrente_max_por_entrada', 'corrente_isc_max_entrada', 'corrente_isc_max', 'corrente_max_por_mppt']
-const DOS_GRUPOS = { corrente_max_por_mppt: 'corrente_max', corrente_isc_max: 'isc_max' }
+const DOS_GRUPOS = { corrente_max_por_mppt: 'corrente_max_mppt', corrente_isc_max: 'isc_max_mppt' }
 const num = (v) => { if (v === null || v === undefined || v === '' || typeof v === 'boolean' || Array.isArray(v)) return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null }
 
 /** PDF com texto (e não só imagem)? */
@@ -62,7 +62,7 @@ export function duvidasDaFicha(item, produto, { texto = '', alertas = [] } = {})
   if (tipo === 'inversor' && !micro && !(produto.mppts && num(esp.n_mppts) === produto.mppts)) out.push('o site não confirma o número de MPPTs')
   if (!temTexto(texto)) { out.push('a ficha é só imagem e não consigo conferir os números no texto'); return out }
   if (!chaveModelo(texto).includes(codigo)) out.push('o modelo não está escrito assim no PDF')
-  const valores = [...[...exigidos, ...(micro ? SE_HOUVER_MICRO : [])].map((k) => esp[k]), ...grupos.flatMap((g) => [g?.corrente_max, g?.isc_max])].map(num).filter((v) => v !== null)
+  const valores = [...[...exigidos, ...(micro ? SE_HOUVER_MICRO : [])].map((k) => esp[k]), ...grupos.flatMap((g) => [g?.corrente_max_mppt, g?.isc_max_mppt])].map(num).filter((v) => v !== null)
   const sumidos = [...new Set(valores.filter((v) => !numeroNoTexto(v, texto)))]
   if (sumidos.length) out.push(`não achei no texto do PDF: ${sumidos.join(', ').replace(/\./g, ',')}`)
   return out

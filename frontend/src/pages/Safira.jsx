@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
+import EstudoSafira from '../components/equipamentos/EstudoSafira'
 import FichasDistribuidor from '../components/equipamentos/FichasDistribuidor'
 import MedicaoSafira from '../components/equipamentos/MedicaoSafira'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
@@ -27,7 +28,7 @@ const COR_STATUS = {
 }
 const ORIGEM = {
   busca_web: 'achada na web', ficha_guardada: 'ficha já guardada', url_do_cadastro: 'link do cadastro',
-  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você', ficha_da_serie: 'da mesma série (achada para outro modelo)', correcao_interna: 'o próprio cadastro (unidade ou valor colado)',url_informada: 'link informado', distribuidor: 'publicada pela BelEnergy',
+  datasheet_do_catalogo: 'PDF guardado no cadastro', grafia_catalogo: 'grafia do catálogo', ficha_enviada: 'enviada por você', ficha_da_serie: 'da mesma série (achada para outro modelo)', correcao_interna: 'o próprio cadastro (unidade ou valor colado)',url_informada: 'link informado', distribuidor: 'publicada pela BelEnergy', descoberta: 'achada na web pela Safira',
 }
 const ABERTOS = new Set(['pendente', 'escolher_modelo'])
 const mostrar = (v) => (v == null || v === '' ? '—' : Array.isArray(v) ? v.join('/') : String(v))
@@ -419,7 +420,7 @@ export function EnviarFicha({ aoTerminar }) {
             <option value="modulo">Módulo</option>
             <option value="bateria">Bateria</option>
           </select>
-          <input aria-label="PDF da ficha" type="file" multiple accept="application/pdf,.pdf" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
+          <input aria-label="PDF da ficha" type="file" multiple className="w-full min-w-0 max-w-full" accept="application/pdf,.pdf" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
           {tipo === 'modulo' && (
             <label className="flex items-center gap-1">
               <input type="checkbox" checked={soProjetos} onChange={(e) => setSoProjetos(e.target.checked)} />
@@ -604,7 +605,7 @@ export function AnexarFicha({ tipo, orfao, aoLer }) {
   }
   return (
     <div className="mt-1 space-y-2 rounded border border-slate-200 bg-white p-2" aria-label="Anexar ficha">
-      <input aria-label={`PDF da ficha de ${orfao.modelo}`} type="file" accept="application/pdf,.pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+      <input aria-label={`PDF da ficha de ${orfao.modelo}`} className="w-full min-w-0 max-w-full" type="file" accept="application/pdf,.pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
       <input aria-label={`Link da ficha de ${orfao.modelo}`} type="url" placeholder="ou cole o link do PDF" value={link} disabled={!!arquivo}
         onChange={(e) => setLink(e.target.value)} className="w-full rounded border border-slate-300 px-2 py-1 text-sm" />
       <Button tamanho="sm" icone={Upload} carregando={lendo} disabled={lendo || (!arquivo && !/^https?:\/\/\S+$/i.test(link.trim()))} onClick={ler}>
@@ -911,6 +912,7 @@ export default function Safira() {
       {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
 
       <FichasDistribuidor aoTerminar={carregar} />
+      <EstudoSafira aoTerminar={carregar} />
       <MedicaoSafira />
 
       <Duplicatas />

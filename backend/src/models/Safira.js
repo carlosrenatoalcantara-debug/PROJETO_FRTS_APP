@@ -84,6 +84,8 @@ const ConfigSchema = new mongoose.Schema({
   aprovar_sozinha: { type: Boolean, default: false },
   alterado_por: { type: String, default: null },
   alterado_em: { type: Date, default: null },
+  // Estudo por conta própria (2027-01-01): o dono autorizou até R$ 10 por mês.
+  estudo: { ligado: { type: Boolean, default: true }, limite_mes: { type: Number, default: 10 }, por: { type: String, default: null }, em: { type: Date, default: null } },
 }, { collection: 'safira_config' })
 
 export const SafiraConfig = mongoose.models.SafiraConfig || mongoose.model('SafiraConfig', ConfigSchema)
