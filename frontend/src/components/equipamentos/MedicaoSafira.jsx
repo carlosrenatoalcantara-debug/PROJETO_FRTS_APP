@@ -78,7 +78,7 @@ export default function MedicaoSafira() {
         <div className="flex flex-wrap items-center gap-2">
           {!s.testada ? (
             <>
-              <Button tamanho="sm" carregando={ocupado} disabled={ocupado} onClick={() => agir('/api/safira/medicao', { amostra: true })}>Testar com 4 fichas</Button>
+              <Button tamanho="sm" carregando={ocupado} disabled={ocupado} onClick={() => agir('/api/safira/medicao', { amostra: true })}>Testar com {s.fichas_teste ?? 5} fichas</Button>
               <span className="text-xs text-slate-500">A leitura usa a IA paga. O teste mostra quanto custa antes de ler todas.</span>
             </>
           ) : (
@@ -101,6 +101,7 @@ export default function MedicaoSafira() {
           </span>
         </label>
         <ul className="mt-2 space-y-1 text-xs text-slate-600">
+          <li>Baterias: meço a leitura, mas a aprovação é sempre sua.</li>
           {tipos.map(([t, nome]) => <li key={t}>{nome}: {s.liberado?.[t]?.liberado ? 'liberado. ' : 'travado. '}{s.liberado?.[t]?.motivo}</li>)}
         </ul>
       </div>

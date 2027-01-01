@@ -195,32 +195,46 @@ RETORNE EXATAMENTE ESTE JSON:
     bateria: `Você é especialista em baterias de armazenamento. Analise este datasheet de bateria.
 
 INSTRUÇÕES CRÍTICAS:
-1. Identifique o tipo (LiFePO4, Li-Ion, Chumbo-ácido, etc)
-2. Procure capacidade em kWh
-3. Procure tensão nominal (V)
-4. Procure correntes (I de carga e descarga, A)
-5. Procure ciclos de vida útil
-6. Procure temperatura de operação
+1. Crie UMA entrada em "variantes" para CADA modelo de bateria (cada coluna da tabela). O mesmo PDF pode trazer inversores: IGNORE os inversores e a tabela "Battery Input Data" deles.
+2. "capacidade_kwh" é a energia NOMINAL em kWh (5120 Wh = 5.12). A energia utilizável vai em "capacidade_util_kwh". Nunca troque uma pela outra.
+3. Em sistema de módulos em série (alta tensão), use a tensão e a energia do SISTEMA daquela coluna, não as de um módulo.
+4. "tensao_min_v" e "tensao_max_v" são os limites da tensão de operação.
+5. Correntes de carga e descarga: a MÁXIMA CONTÍNUA em A. Se só houver "nominal", use a nominal. NUNCA use pico ou pulso (valor com segundos ou minutos). Se só houver "recomendada", use null.
+6. "profundidade_descarga_pct" só quando a ficha a declara como característica ou recomendação da bateria, não a condição do teste de ciclos.
+7. O que não estiver escrito na ficha é null. Não calcule e não deduza. Use ponto decimal e números sem unidade.
 
-RETORNE EXATAMENTE ESTE JSON:
+RETORNE EXATAMENTE ESTE JSON (sem markdown, sem explicação):
 {
   "tipo_documento": "bateria",
   "fabricante": "Nome exato",
-  "modelo": "Código exato",
+  "modelo": "Nome da série ou do modelo",
   "tipo": "bateria",
-  "quimica": "LiFePO4 ou Li-Ion ou similar",
-  "capacidade_kwh": número,
-  "capacidade_nominal_v": número,
-  "corrente_maxima_carga_a": número,
-  "corrente_maxima_descarga_a": número,
-  "profundidade_descarga_pct": número,
-  "ciclos_vida_uteis": número,
-  "temperatura_operacao_c": "-10~+45 ou similar",
-  "sistema_gerenciamento": "BMS type ou similar",
-  "peso_kg": número ou null,
-  "dimensoes_mm": "LxAxP ou null",
-  "garantia_anos": número,
-  "notas": "Características especiais"
+  "quimica": "LiFePO4, Li-NMC, Chumbo-Ácido ou o nome da ficha",
+  "variantes": [
+    {
+      "modelo_variante": "Código exato do modelo",
+      "capacidade_kwh": número ou null,
+      "capacidade_util_kwh": número ou null,
+      "capacidade_ah": número ou null,
+      "tensao_nominal_v": número ou null,
+      "tensao_min_v": número ou null,
+      "tensao_max_v": número ou null,
+      "corrente_carga_max_a": número ou null,
+      "corrente_descarga_max_a": número ou null,
+      "potencia_carga_max_kw": número ou null,
+      "potencia_descarga_max_kw": número ou null,
+      "profundidade_descarga_pct": número ou null,
+      "ciclos_vida": número ou null,
+      "max_em_paralelo": número ou null,
+      "comunicacao": "CAN/RS485 ou null",
+      "temperatura_operacao": "faixa ou null",
+      "peso_kg": número ou null,
+      "dimensoes": "LxAxP em mm ou null",
+      "grau_protecao_ip": "IPxx ou null",
+      "certificacoes": "normas ou null",
+      "garantia_anos": número ou null
+    }
+  ]
 }`,
 
     // PARECER DE ACESSO
@@ -264,6 +278,18 @@ RETORNE EXATAMENTE ESTE JSON:
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * A leitura guardada serve a este pedido? Um PDF da Deye traz inversor E bateria: a
+ * leitura feita como inversor não pode voltar como bateria, nem o contrário. Bateria
+ * lida antes de 2027-01-01 (sem `variantes`) também é relida.
+ */
+export function cacheServeAoTipo(resultado, pedido) {
+  const d = resultado?.dados && Object.keys(resultado.dados).length ? resultado.dados : resultado ?? {}
+  const guardado = d.tipo ?? resultado?.tipoDocumento ?? null
+  if (pedido === 'bateria') return guardado === 'bateria' && Array.isArray(d.variantes)
+  return guardado !== 'bateria' || pedido === 'auto'
+}
+
+/**
  * Extrai dados de um PDF de datasheet usando Gemini Vision.
  *
  * S2.6.3 — Cache semântico transparente:
@@ -298,7 +324,7 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
     try {
       const cached = await consultarCache(hashPdf, VERSAO_PARSER)
       // Leitura guardada sem nenhum número (nome lido, tabela não): lê de novo.
-      if (cached && temDadoEletrico(cached.resultado_extraido)) {
+      if (cached && temDadoEletrico(cached.resultado_extraido) && cacheServeAoTipo(cached.resultado_extraido, tipoDocumento)) {
         const fab    = cached.fabricante || '?'
         const mod    = cached.modelo     || '?'
         const hits   = cached.total_hits

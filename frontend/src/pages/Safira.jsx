@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
@@ -7,9 +7,10 @@ import MedicaoSafira from '../components/equipamentos/MedicaoSafira'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
 import TabelaGruposMppt from '../components/equipamentos/TabelaGruposMppt'
 import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
+import { linkEdicaoCatalogo } from '../utils/linkEdicaoCatalogo'
 
 /**
- * Safira — pesquisa a ficha técnica de módulos e inversores com dado faltando
+ * Safira — pesquisa a ficha técnica de módulos, inversores e baterias com dado faltando
  * e monta a fila de aprovação. Nada entra no catálogo sem o operador aprovar
  * campo a campo; o valor sempre vem de um PDF (link mostrado na linha).
  */
@@ -31,7 +32,8 @@ const ABERTOS = new Set(['pendente', 'escolher_modelo'])
 const mostrar = (v) => (v == null || v === '' ? '—' : Array.isArray(v) ? v.join('/') : String(v))
 /** Valor no formulário de revisão (array de entradas vira "2/1"). */
 const paraTexto = (v) => (v == null ? '' : Array.isArray(v) ? v.join('/') : String(v))
-const linkEdicao = (p) => `/equipamentos/${p.tipo === 'modulo' ? 'modulos' : 'inversores'}?editar=${p.equipamento_id}`
+const linkEdicao = (p) => linkEdicaoCatalogo({ tipo: p.tipo, id: p.equipamento_id }) ?? '/equipamentos/safira'
+const NOME_TIPO = { modulo: 'Módulo', inversor: 'Inversor', bateria: 'Bateria' }
 const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
 async function chamar(url, opcoes = {}) {
@@ -118,7 +120,7 @@ const COR_VEREDITO = {
 /** Texto para o engenheiro: equipamento, motivos e a tabela da leitura. Sem dado de cliente. */
 export function textoParaEngenheiro(p) {
   return [
-    `Conferência de ficha técnica: ${[p.fabricante, p.modelo].filter(Boolean).join(' ')} (${p.tipo === 'modulo' ? 'módulo' : 'inversor'})`,
+    `Conferência de ficha técnica: ${[p.fabricante, p.modelo].filter(Boolean).join(' ')} (${(NOME_TIPO[p.tipo] ?? 'equipamento').toLowerCase()})`,
     p.fonte?.modelo_ficha ? `Modelo na ficha: ${p.fonte.modelo_ficha}` : null,
     p.fonte?.url ? `Ficha: ${p.fonte.url}` : null,
     '', 'Por que está em dúvida:', ...(p.veredito?.porque ?? []).map((x) => `- ${x}`),
@@ -239,7 +241,7 @@ function Proposta({ p: original, aoDecidir }) {
               </div>
             ) : <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>}
             <div className="text-xs text-slate-500">
-              {p.tipo === 'modulo' ? 'Módulo' : 'Inversor'}
+              {NOME_TIPO[p.tipo] ?? 'Equipamento'}
               {p.novo ? ` · novo no catálogo${p.fonte?.usos ? ` · usado em ${p.fonte.usos} projeto(s)` : ''}` : ` · faltava: ${faltam.join(', ') || '—'}`} · {p.fonte?.origem === 'ficha_enviada' ? 'lido' : 'pesquisado'} em {dataHora(p.criada_em)}
               {p.decidida_por === 'Safira (automático)' ? ' · cadastrado automaticamente' : ''}
               {p.fonte?.arquivo ? ` · ${p.fonte.arquivo}` : ''}
@@ -371,7 +373,9 @@ export function EnviarFicha({ aoTerminar }) {
   const [arquivos, setArquivos] = useState([])
   const [soProjetos, setSoProjetos] = useState(false)
   const [feitos, setFeitos] = useState([])
-  const [tipo, setTipo] = useState('inversor')
+  // "Cadastrar por ficha" da página Baterias chega com o tipo já escolhido.
+  const [params] = useSearchParams()
+  const [tipo, setTipo] = useState(() => (NOME_TIPO[params.get('ficha')] ? params.get('ficha') : 'inversor'))
   const [lendo, setLendo] = useState(false)
   const [msg, setMsg] = useState(null)
   async function ler() {
@@ -412,6 +416,7 @@ export function EnviarFicha({ aoTerminar }) {
           <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="rounded border border-slate-300 px-2 py-1">
             <option value="inversor">Inversor / microinversor</option>
             <option value="modulo">Módulo</option>
+            <option value="bateria">Bateria</option>
           </select>
           <input aria-label="PDF da ficha" type="file" multiple accept="application/pdf,.pdf" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
           {tipo === 'modulo' && (
@@ -822,7 +827,7 @@ export default function Safira() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><Sparkles size={22} /> Safira</h1>
           <p className="text-sm text-slate-600">
-            Cuida da integridade do catálogo de módulos e inversores: pesquisa a ficha do fabricante (Gemini com Google e Claude
+            Cuida da integridade do catálogo de módulos, inversores e baterias: pesquisa a ficha do fabricante (Gemini com Google e Claude
             com busca na web), lê o PDF e propõe os dados que faltam e a marca e o modelo como o fabricante escreve — o que vai
             no formulário da concessionária. Padroniza a grafia da marca (ex.: DEYE → Deye) e unifica cadastros repetidos. Também procura a ficha dos módulos usados nos projetos (inclusive os importados do
             SolarMarket) que não estão no catálogo: cadastra sozinha quando a ficha é do mesmo modelo e os números conferem; na

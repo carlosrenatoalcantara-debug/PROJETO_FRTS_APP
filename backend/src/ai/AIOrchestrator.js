@@ -139,7 +139,8 @@ export class AIOrchestrator {
     const raw = {
       fabricante: r.dados?.fabricante ?? null,
       modelo: r.dados?.modelo ?? null,
-      tipo: r.dados?.tipo || input?.tipoEsperado || 'inversor',
+      // Bateria pedida é bateria: a ficha da Deye traz inversor junto e o leitor pode responder por ele.
+      tipo: input?.tipoEsperado === 'bateria' ? 'bateria' : (r.dados?.tipo || input?.tipoEsperado || 'inversor'),
       subtipo: meta.subtipo ?? null,
       variantes: Array.isArray(meta.variantesRaw) ? meta.variantesRaw : [],
       cabecalho: meta.cabecalhoRaw ?? {},

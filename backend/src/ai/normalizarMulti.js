@@ -14,6 +14,7 @@
  */
 
 import { criarSchemaInterno } from './schema.js'
+import { normalizarBateria } from './normalizarBateria.js'
 import { avaliarFrequencia } from '@fortesolar/fv-shared/engenharia/rede-ca'
 
 /**
@@ -284,6 +285,8 @@ export function normalizarMulti(raw = {}) {
   // Módulo: a ficha é de FAMÍLIA — uma variante por potência, e os coeficientes
   // de temperatura/NOCT valem para todas (vêm no cabeçalho). 1 item por potência.
   if (tipo === 'modulo') return normalizarModulo({ ...raw, fabricante })
+
+  if (tipo === 'bateria') return normalizarBateria({ ...raw, fabricante })
 
   // Outro não-inversor: 1 equipamento (variantes = potências, não modelos).
   if (tipo !== 'inversor') {

@@ -21,8 +21,23 @@ import { SITUACAO_CONFRONTO } from './confrontoMppt.js'
 
 export const NIVEL = Object.freeze({ VERDE: 'verde', AMARELO: 'amarelo', VERMELHO: 'vermelho' })
 
+/** Bateria. Só o que casa com o inversor, com a proteção ou com a energia prometida ao cliente. */
+const CRITICOS_BATERIA = {
+  capacidade_kwh: { nome: 'capacidade', un: 'kWh', le: true, risco: 'Ela é a energia que se promete ao cliente' },
+  capacidade_ah: { nome: 'capacidade em Ah', un: 'Ah', le: true },
+  capacidade_util_kwh: { nome: 'energia utilizável', un: 'kWh', le: true },
+  tensao_nominal_v: { nome: 'tensão da bateria', un: 'V', le: true, risco: 'Bateria de tensão diferente da que o inversor aceita não funciona ou danifica os dois' },
+  tensao_min_v: { nome: 'tensão mínima da bateria', un: 'V', le: true },
+  tensao_max_v: { nome: 'tensão máxima da bateria', un: 'V', le: true, risco: 'Se passar da que o inversor aceita, danifica o inversor' },
+  corrente_carga_max_a: { nome: 'corrente máxima de carga', un: 'A', le: true, risco: 'Carregar acima dela danifica a bateria' },
+  corrente_descarga_max_a: { nome: 'corrente máxima de descarga', un: 'A', le: true, risco: 'Ela define o cabo e o disjuntor da bateria' },
+  potencia_carga_max_kw: { nome: 'potência máxima de carga', un: 'kW', le: true },
+  potencia_descarga_max_kw: { nome: 'potência máxima de descarga', un: 'kW', le: true },
+  profundidade_descarga_pct: { nome: 'quanto da carga pode ser usado', un: '%', le: true },
+}
 /** Campos que entram no cálculo das strings e da proteção. `le` = aparece como um número só na etiqueta/ficha. */
 const CRITICOS = Object.freeze({
+  ...CRITICOS_BATERIA,
   potencia_wp: { nome: 'potência', un: 'W', le: true },
   voc: { nome: 'tensão em vazio (Voc)', un: 'V', le: true, risco: 'Se estiver errada, a soma das placas pode passar do limite do inversor e queimá-lo' },
   vmp: { nome: 'tensão de trabalho (Vmp)', un: 'V', le: true },
@@ -52,7 +67,7 @@ const CRITICOS = Object.freeze({
   entradas: { nome: 'número de entradas', un: '' },
   grupos_mppt: { nome: 'tabela de entradas (MPPTs)', un: '', risco: 'Ela define quantas placas cabem em cada entrada do inversor' },
 })
-const NOMES = { noct: 'temperatura de operação (NOCT)', dimensoes: 'dimensões' }
+const NOMES = { ciclos_vida: 'ciclos de vida', noct: 'temperatura de operação (NOCT)', dimensoes: 'dimensões' }
 /** "380", "220/380" e "230/400" são a mesma rede; "127/220" não é. Compara a maior tensão. */
 const mesmaRede = (a, b) => {
   const maior = (v) => Math.max(0, ...(String(v ?? '').match(/\d+(?:[.,]\d+)?/g) ?? []).map(num).filter((x) => x >= 100))
@@ -60,12 +75,12 @@ const mesmaRede = (a, b) => {
   return x > 0 && y > 0 && Math.abs(x - y) / Math.max(x, y) <= 0.06
 }
 /** O que a pessoa relê na ficha quando só há uma fonte. */
-const PARA_RELER = { modulo: ['voc', 'isc', 'potencia_wp'], inversor: ['potencia_kw', 'corrente_ac_saida', 'tensao_max_entrada'] }
+const PARA_RELER = { modulo: ['voc', 'isc', 'potencia_wp'], inversor: ['potencia_kw', 'corrente_ac_saida', 'tensao_max_entrada'], bateria: ['capacidade_kwh', 'tensao_nominal_v', 'corrente_descarga_max_a'] }
 /** Diferença que não muda projeto (arredondamento entre edições da ficha). */
 const PEQUENA = 0.02
 const SEGUNDA_FONTE_MIN = 2
 /** Dado que muda de um modelo para o outro da mesma família: só ele prova que li a coluna certa. */
-const DISTINTIVOS = { modulo: ['voc', 'vmp', 'isc', 'imp'], inversor: ['potencia_kw', 'corrente_ac_saida'] }
+const DISTINTIVOS = { modulo: ['voc', 'vmp', 'isc', 'imp'], inversor: ['potencia_kw', 'corrente_ac_saida'], bateria: ['capacidade_kwh', 'capacidade_ah', 'corrente_descarga_max_a'] }
 
 const num = (v) => { if (v == null || typeof v === 'boolean' || Array.isArray(v) || String(v).trim() === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null }
 const nomeDe = (k) => CRITICOS[k]?.nome ?? NOMES[k] ?? String(k).replace(/_/g, ' ')
@@ -110,6 +125,8 @@ export function contas(tipo, esp, modelo) {
     completo = [wp, voc, vmp, isc, imp].every((x) => x !== null && x > 0) && coef !== null
     if (wp > 0 && vmp > 0 && imp > 0 && Math.abs((vmp * imp) / wp - 1) > 0.03 && !campos.includes('potencia_wp')) campos.push('potencia_wp')
     if (coef !== null && (coef < -0.45 || coef > -0.15) && !campos.includes('coef_temp_voc')) campos.push('coef_temp_voc')
+  } else if (tipo === 'bateria') {
+    completo = ['capacidade_kwh', 'capacidade_ah', 'tensao_nominal_v', 'corrente_descarga_max_a'].every((k) => num(esp?.[k]) > 0)
   } else {
     completo = num(esp?.potencia_kw) > 0 && num(esp?.corrente_ac_saida) > 0 && !incompleto
       && (Array.isArray(esp?.grupos_mppt) ? esp.grupos_mppt.length > 0 : num(esp?.corrente_max_por_mppt) > 0 || num(esp?.corrente_max_entrada) > 0)
@@ -231,7 +248,7 @@ export function vereditoDaProposta(p, { catalogo = [] } = {}) {
   ]
   // O que ainda vai faltar depois de aprovar.
   const faltam = (p.novo ? lacunasDoEquipamento(p.tipo, esp).obrigatorios : (p.lacunas?.obrigatorios ?? [])).filter((k) => !chaves.includes(k))
-  if (faltam.length) notas.push(`Mesmo aprovando, ainda falta ${lista(faltam.map(nomeDe))}. Sem isso o projeto continua bloqueado.`)
+  if (faltam.length) notas.push(`Mesmo aprovando, ainda falta ${lista(faltam.map(nomeDe))}. ${p.tipo === 'bateria' ? 'Sem isso ela não aparece para escolher no projeto.' : 'Sem isso o projeto continua bloqueado.'}`)
 
   // ── Amarelo: o que ler ────────────────────────────────────────────────────
   const ler = []; const motivos = []

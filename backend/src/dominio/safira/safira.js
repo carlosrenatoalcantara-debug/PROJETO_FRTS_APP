@@ -1,7 +1,7 @@
 /**
  * safira.js — regras puras da Safira (sem banco, sem rede).
  *
- * A Safira procura a ficha técnica de módulos e inversores com campo essencial
+ * A Safira procura a ficha técnica de módulos, inversores e baterias com campo essencial
  * faltando, compara com o cadastro e monta propostas. Quem grava é o operador,
  * ao aprovar. Os valores vêm SEMPRE de um documento (PDF) lido pelo pipeline do
  * catálogo — nunca da resposta de uma IA.
@@ -9,12 +9,13 @@
 import {
   compararComFicha, lacunasDoEquipamento, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS,
 } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
+import { obterCamposEditaveis } from '@fortesolar/fv-shared/ai/campos-equipamento'
 import { foraDoSistemaDaRede } from '@fortesolar/fv-shared/engenharia/rede-ca'
 import { gruposDoTexto, validarGruposMppt, conferirCorrenteTotal, SITUACAO_TOTAL, mpptsDosGrupos } from '../../equipamentos/inversores/index.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 import { fabricanteAusente, chaveModelo, modeloLV } from '../equipamento/identidade.js'
 
-export const TIPOS_SAFIRA = Object.freeze(['modulo', 'inversor'])
+export const TIPOS_SAFIRA = Object.freeze(['modulo', 'inversor', 'bateria'])
 export const LIMITE_POR_RODADA = 15
 /**
  * Sistema de tensão da região do catálogo (RN/COSERN: 220/380 V). Inversor que só
@@ -76,6 +77,7 @@ const SEVERAS = new Set(['critico', 'alto'])
  *   • inversor: potência máxima fora de 0,9–3× a nominal (ex.: 2000 "kW" em
  *     micro de 2 kW = W gravado como kW); Iac fora de 0,85–1,5× P/V;
  *   • módulo: Vmp ≥ Voc, Imp ≥ Isc, Vmp×Imp longe da potência, coef. Voc fora de −0,6…0;
+ *   • bateria: V × Ah longe da capacidade, faixa de tensão invertida, potência acima do que V × A dá;
  *   • alertas críticos/altos do motor de qualidade do catálogo (campo apontado).
  * @returns {Array<{campo: string, motivo: string}>}
  */
@@ -160,9 +162,42 @@ export function valoresSuspeitos(eq) {
     if (wp && vmp && imp && Math.abs(vmp * imp / wp - 1) > 0.1) add('potencia_wp', `Vmp × Imp = ${(vmp * imp).toFixed(0)} W, cadastro diz ${wp} Wp`)
     if (coef !== null && (coef > 0 || coef < -0.6)) add('coef_temp_voc', `coef. Voc ${coef} %/°C fora da faixa (−0,6…0)`)
   }
+  if (eq?.tipo === 'bateria') for (const s of suspeitosDaBateria(e)) add(s.campo, s.motivo)
   for (const a of eq?.qualidade?.alertas ?? []) {
     // Só dado técnico; marca/modelo têm regra própria (camposDeIdentidade, padronização de marca).
     if (SEVERAS.has(a?.severidade) && a?.campo && !CAMPOS_IDENTIDADE[a.campo]) add(a.campo, a.mensagem || a.descricao || a.codigo || 'alerta do motor de qualidade')
+  }
+  return out
+}
+
+/** Valor do campo da bateria, com os nomes antigos do mesmo dado. */
+const CAMPOS_BATERIA = new Map(obterCamposEditaveis('bateria').map((c) => [c.key, [c.key, ...(c.aliases ?? [])]]))
+const daBateria = (e, k) => { for (const n of CAMPOS_BATERIA.get(k) ?? [k]) { const v = num(e?.[n]); if (v !== null) return v } return null }
+
+/** V × Ah tem de dar a energia (folga de 7 %: há ficha que usa 48 V para 16 células de 3,2 V). */
+const FOLGA_ENERGIA = 0.07
+
+function suspeitosDaBateria(e) {
+  const out = []
+  const add = (campo, motivo) => out.push({ campo, motivo })
+  const [kwh, util, ah, v, vmin, vmax, ic, id, pc, pd, dod] = ['capacidade_kwh', 'capacidade_util_kwh', 'capacidade_ah', 'tensao_nominal_v', 'tensao_min_v', 'tensao_max_v',
+    'corrente_carga_max_a', 'corrente_descarga_max_a', 'potencia_carga_max_kw', 'potencia_descarga_max_kw', 'profundidade_descarga_pct'].map((k) => daBateria(e, k))
+  const fmt = (x) => String(Math.round(x * 100) / 100).replace('.', ',')
+  for (const [k, x] of Object.entries({ capacidade_kwh: kwh, tensao_nominal_v: v, corrente_carga_max_a: ic, corrente_descarga_max_a: id })) {
+    if (x !== null && x < 0) add(k, `${fmt(x)} não pode ser negativo`)
+  }
+  if (kwh > 0 && v > 0 && ah > 0) {
+    const conta = (v * ah) / 1000
+    if (Math.abs(kwh / conta - 1) > FOLGA_ENERGIA) add('capacidade_kwh', `${fmt(v)} V × ${fmt(ah)} Ah = ${fmt(conta)} kWh, e está ${fmt(kwh)} kWh`)
+  } else if (kwh > 5000) add('capacidade_kwh', `${fmt(kwh)} kWh é grande demais: parece o valor em Wh`)
+  if (kwh > 0 && util > kwh * 1.01) add('capacidade_util_kwh', `energia utilizável ${fmt(util)} kWh maior que a total (${fmt(kwh)} kWh)`)
+  if (vmin > 0 && vmax > 0 && vmin >= vmax) add('tensao_min_v', `tensão mínima ${fmt(vmin)} V não pode ser ≥ máxima ${fmt(vmax)} V`)
+  else if (v > 0 && ((vmin > 0 && v < vmin) || (vmax > 0 && v > vmax))) add('tensao_nominal_v', `tensão nominal ${fmt(v)} V fora da faixa de operação (${fmt(vmin ?? 0)} a ${vmax === null ? '?' : fmt(vmax)} V)`)
+  if (dod !== null && (dod < 20 || dod > 100)) add('profundidade_descarga_pct', `profundidade de descarga ${fmt(dod)} % fora do possível (20 a 100 %)`)
+  // Potência não passa do que a maior tensão e a corrente máxima entregam.
+  const teto = vmax ?? (v ? v * 1.2 : null)
+  for (const [k, p, i] of [['potencia_carga_max_kw', pc, ic], ['potencia_descarga_max_kw', pd, id]]) {
+    if (p > 0 && i > 0 && teto > 0 && p > (teto * i * 1.05) / 1000) add(k, `${fmt(p)} kW não cabe em ${fmt(i)} A a ${fmt(teto)} V (no máximo ${fmt((teto * i) / 1000)} kW)`)
   }
   return out
 }
@@ -301,6 +336,10 @@ export function pendenciasDoCadastro(eq, { catalogo = null } = {}) {
   const base = lacunasDoEquipamento(eq.tipo, eq.especificacoes || {})
   // Dimensão do módulo: fora do motor estrito, mas a homologação precisa da área.
   if (eq.tipo === 'modulo' && !temDimensao(eq)) base.complementares = [...base.complementares, 'dimensoes']
+  // Bateria com a faixa de operação declarada: há fabricante que não publica a nominal (GoodWe Lynx A).
+  if (eq.tipo === 'bateria' && !['tensao_min_v', 'tensao_max_v'].some((k) => base.complementares.includes(k))) {
+    base.complementares = base.complementares.filter((k) => k !== 'tensao_nominal_v')
+  }
   const suspeitos = valoresSuspeitos(eq)
   if (catalogo) for (const s of foraDosPares(eq, catalogo)) if (!suspeitos.some((x) => x.campo === s.campo)) suspeitos.push(s)
   const lacunas = { ...base, suspeitos }
@@ -311,7 +350,7 @@ export function pendenciasDoCadastro(eq, { catalogo = null } = {}) {
 export function prioridade({ equipamento, lacunas, semFabricante, correcoes = [] }) {
   if (lacunas.obrigatorios.length) return 0
   if (correcoes.length || lacunas.suspeitos?.length || semFabricante) return 1
-  if (equipamento.tipo === 'inversor') return 2
+  if (equipamento.tipo !== 'modulo') return 2
   return lacunas.complementares.some((k) => k !== 'noct' && k !== 'fusivel_serie_max') ? 3 : 4
 }
 const temPendencia = ({ lacunas, semFabricante, correcoes = [] }) => semFabricante || lacunas.obrigatorios.length > 0

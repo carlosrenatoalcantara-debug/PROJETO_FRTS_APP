@@ -47,7 +47,7 @@ export async function situacaoDaMedicao() {
   const c = amostra?.custo
   const vezes = amostra?.feitas > 0 ? GABARITO.length / amostra.feitas : 0
   return {
-    rodando: ultima?.status === 'rodando', ultima, completa, liberado, fichas: GABARITO.length,
+    rodando: ultima?.status === 'rodando', ultima, completa, liberado, fichas: GABARITO.length, fichas_teste: AMOSTRA.length,
     testada: !!amostra,
     custo_previsto: c?.pedidos > 0 && vezes ? custoEstimado({ entrada: c.entrada * vezes, saida: c.saida * vezes }) : null,
   }

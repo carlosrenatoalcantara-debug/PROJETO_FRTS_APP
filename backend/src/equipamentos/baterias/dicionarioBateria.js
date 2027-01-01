@@ -20,17 +20,21 @@ export const CAMPOS_BATERIA = {
   // ── Capacidade / energia ────────────────────────────────────────────────────
   capacidade_kwh:          { grupo: 'ENERGIA', aliases: ['capacidade_kwh', 'capacidade_nominal_kwh', 'energia_kwh', 'capacidade'] },
   capacidade_util_kwh:     { grupo: 'ENERGIA', aliases: ['capacidade_util_kwh', 'energia_util_kwh'] },
+  capacidade_ah:           { grupo: 'ENERGIA', aliases: ['capacidade_ah'] },
   profundidade_descarga_pct:{ grupo: 'ENERGIA', aliases: ['profundidade_descarga_pct', 'dod_pct', 'dod', 'depth_of_discharge'] },
   // ── Potência ────────────────────────────────────────────────────────────────
   potencia_carga_max_kw:    { grupo: 'POT', aliases: ['potencia_carga_max_kw', 'potencia_carga_kw', 'max_charge_power_kw'] },
   potencia_descarga_max_kw: { grupo: 'POT', aliases: ['potencia_descarga_max_kw', 'potencia_descarga_kw', 'max_discharge_power_kw'] },
+  // ── Corrente contínua máxima ────────────────────────────────────────────────
+  corrente_carga_max_a:     { grupo: 'CC', aliases: ['corrente_carga_max_a', 'corrente_maxima_carga_a'] },
+  corrente_descarga_max_a:  { grupo: 'CC', aliases: ['corrente_descarga_max_a', 'corrente_maxima_descarga_a'] },
   // ── Tensão do banco (CC) — base da compatibilidade com o inversor híbrido ────
-  tensao_nominal_v:        { grupo: 'CC', aliases: ['tensao_nominal_v', 'tensao_banco_v', 'tensao_nominal', 'voltagem_nominal_v', 'nominal_voltage'] },
+  tensao_nominal_v:        { grupo: 'CC', aliases: ['tensao_nominal_v', 'tensao_banco_v', 'tensao_nominal', 'voltagem_nominal_v', 'nominal_voltage', 'voltagem', 'capacidade_nominal_v', 'tensao_v'] },
   tensao_min_v:            { grupo: 'CC', aliases: ['tensao_min_v', 'tensao_minima_v', 'min_voltage'] },
   tensao_max_v:            { grupo: 'CC', aliases: ['tensao_max_v', 'tensao_maxima_v', 'max_voltage'] },
   // ── Vida útil / química ──────────────────────────────────────────────────────
-  ciclos_vida:             { grupo: 'GERAL', aliases: ['ciclos_vida', 'ciclos', 'ciclos_garantidos', 'cycle_life'] },
-  quimica:                 { grupo: 'GERAL', tipo: 'enum', aliases: ['quimica', 'tecnologia', 'chemistry', 'tipo_celula'] },
+  ciclos_vida:             { grupo: 'GERAL', aliases: ['ciclos_vida', 'ciclos_vida_uteis', 'poder_ciclos', 'ciclos', 'ciclos_garantidos', 'cycle_life'] },
+  quimica:                 { grupo: 'GERAL', tipo: 'enum', aliases: ['quimica', 'tipo_quimica', 'tecnologia', 'chemistry', 'tipo_celula'] },
   acoplamento:             { grupo: 'GERAL', tipo: 'enum', aliases: ['acoplamento', 'tipo_acoplamento', 'coupling'] },
 }
 
