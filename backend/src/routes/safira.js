@@ -16,10 +16,11 @@ import { unificar, religar, catalogoParaReligar } from '../services/safiraUnific
 import { orfaosComSituacao, fichaParaFaltante } from '../services/safiraFaltantes.js'
 import { situacaoDaMedicao, iniciarMedicao, ErroMedicao } from '../services/safiraMedicao.js'
 import { lerChave, mudarChave, desfazerAutomatica } from '../services/safiraAutomatico.js'
+import { situacaoDistribuidor, iniciarLeituraDistribuidor } from '../services/fichasDistribuidor.js'
 import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 const router = Router()
-const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409, EM_BRANCO: 400, URL_RECUSADA: 400, NAO_E_PDF: 400, NAO_LIBERADO: 409 }
+const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409, EM_BRANCO: 400, URL_RECUSADA: 400, NAO_E_PDF: 400, NAO_LIBERADO: 409, NADA_A_LER: 409 }
 const quem = (req) => req.auth?.email ?? req.auth?.id ?? null
 
 function falha(res, err) {
@@ -78,6 +79,16 @@ router.post('/medicao', async (req, res) => {
 /** Liga ou desliga a aprovação automática dos verdes. Ligar exige medição aprovada. */
 router.post('/aprovacao-automatica', async (req, res) => {
   try { res.json({ ok: true, chave: await mudarChave(req.body?.ligada, quem(req)) }) } catch (err) { falha(res, err) }
+})
+
+/** Fichas do distribuidor (BelEnergy): o que falta ler e quanto custa. */
+router.get('/distribuidor', async (_req, res) => {
+  try { res.json({ ok: true, ...(await situacaoDistribuidor()) }) } catch (err) { falha(res, err) }
+})
+
+/** Lê a próxima leva (usa a IA paga). Só por pedido de quem está na tela. */
+router.post('/distribuidor', async (req, res) => {
+  try { res.status(202).json({ ok: true, ...(await iniciarLeituraDistribuidor({ por: quem(req) })) }) } catch (err) { falha(res, err) }
 })
 
 router.post('/propostas/:id/desfazer', async (req, res) => {
