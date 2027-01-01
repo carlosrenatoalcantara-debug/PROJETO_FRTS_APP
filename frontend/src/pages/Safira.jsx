@@ -108,16 +108,77 @@ export function ConfrontoMppt({ c }) {
   )
 }
 
+const COR_VEREDITO = {
+  verde: ['border-emerald-300 bg-emerald-50 text-emerald-900', '🟢'],
+  amarelo: ['border-amber-300 bg-amber-50 text-amber-900', '🟡'],
+  vermelho: ['border-red-300 bg-red-50 text-red-900', '🔴'],
+}
+
+/** Texto para o engenheiro: equipamento, motivos e a tabela da leitura. Sem dado de cliente. */
+export function textoParaEngenheiro(p) {
+  return [
+    `Conferência de ficha técnica: ${[p.fabricante, p.modelo].filter(Boolean).join(' ')} (${p.tipo === 'modulo' ? 'módulo' : 'inversor'})`,
+    p.fonte?.modelo_ficha ? `Modelo na ficha: ${p.fonte.modelo_ficha}` : null,
+    p.fonte?.url ? `Ficha: ${p.fonte.url}` : null,
+    '', 'Por que está em dúvida:', ...(p.veredito?.porque ?? []).map((x) => `- ${x}`),
+    ...(p.alertas?.length ? ['', 'Alertas da leitura:', ...p.alertas.map((x) => `- ${x}`)] : []),
+    '', 'Valores (cadastro → ficha):',
+    ...(p.campos ?? []).map((c) => `- ${c.label}: ${mostrar(c.atual)} → ${c.key === 'grupos_mppt' ? textoGrupos(c.proposto) : mostrar(c.proposto)}`),
+  ].filter((x) => x !== null).join('\n')
+}
+function textoGrupos(gs) {
+  if (!Array.isArray(gs)) return mostrar(gs)
+  return gs.map((g) => Object.entries(g ?? {}).filter(([, v]) => v != null).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('/') : v}`).join(', ')).join(' | ')
+}
+
+/** Resposta pronta da Safira (2027-01-01): o que fazer, o que olhar e por quê, sem termo técnico. */
+export function Veredito({ v }) {
+  if (!v?.nivel || !COR_VEREDITO[v.nivel]) return null
+  const [cor, bola] = COR_VEREDITO[v.nivel]
+  return (
+    <div className={`rounded border p-3 text-sm ${cor}`} data-testid="veredito" data-nivel-veredito={v.nivel}>
+      <p className="text-base font-semibold"><span aria-hidden="true">{bola}</span> {v.titulo}</p>
+      {v.acao && <p className="mt-1">{v.acao}</p>}
+      {v.pergunta?.itens?.length > 0 && (
+        <ul className="mt-1 list-disc pl-5 font-semibold" aria-label="O que conferir">{v.pergunta.itens.map((x) => <li key={x}>{x}</li>)}</ul>
+      )}
+      {v.porque?.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer underline">Por quê?</summary>
+          <ul className="mt-1 list-disc space-y-1 pl-5">{v.porque.map((x) => <li key={x}>{x}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
+/** Com veredito, a parte técnica fica recolhida; sem ele, aparece como antes. */
+function ParteTecnica({ recolher, children }) {
+  if (!recolher) return <>{children}</>
+  return (
+    <details className="rounded border border-slate-200 p-2">
+      <summary className="cursor-pointer text-sm text-slate-600">Detalhes técnicos (para o engenheiro)</summary>
+      <div className="mt-2 space-y-3 overflow-x-auto">{children}</div>
+    </details>
+  )
+}
+
 function Proposta({ p: original, aoDecidir }) {
   const p = { ...original, campos: (original.campos || []).filter((c) => !CAMPOS_OCULTOS.has(c.key)) }
   // Novo vem marcado; divergente só quando a auditoria já apontou o valor do cadastro como incoerente.
-  const [marcados, setMarcados] = useState(() => new Set(p.campos.filter((c) => c.situacao === 'novo' || c.suspeito).map((c) => c.key)))
+  // Com veredito verde/amarelo, entra o que a Safira recomenda (ela deixa de fora a diferença que não importa).
+  const v = p.veredito ?? null
+  const [marcados, setMarcados] = useState(() => new Set(v && v.nivel !== 'vermelho' && p.status === 'pendente' ? p.campos.filter((c) => v.aprovar.includes(c.key)).map((c) => c.key) : p.campos.filter((c) => c.situacao === 'novo' || c.suspeito).map((c) => c.key)))
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState(null)
   const [feito, setFeito] = useState(null)
   // Revisão: o operador corrige o que a leitura errou antes de aprovar (só o que mudou vai ao servidor).
   const [valores, setValores] = useState({})
-  const [identidade, setIdentidade] = useState({ fabricante: p.fabricante ?? '', modelo: p.modelo ?? '' })
+  // "Está igual" confirma a marca e o modelo da etiqueta: o cadastro novo nasce com eles.
+  const [identidade, setIdentidade] = useState({
+    fabricante: p.fabricante ?? (v?.pergunta ? p.fonte?.fabricante_ficha : null) ?? '', modelo: v?.pergunta?.modelo ?? p.modelo ?? '',
+  })
+  const [copiado, setCopiado] = useState(null)
   const aberta = ABERTOS.has(p.status)
   // A leitura achou a ficha da família e não soube qual coluna é: o operador escolhe aqui.
   const opcoes = p.status === 'escolher_modelo' && (p.fonte?.url || p.fonte?.opcoes?.length) ? (p.fonte.opcoes?.map((o) => o.modelo) ?? p.variantes ?? []) : []
@@ -139,6 +200,19 @@ function Proposta({ p: original, aoDecidir }) {
       if (/virou "completar/.test(e.message ?? '')) aoDecidir()
     } finally { setOcupado(false) }
   }
+  async function aprovar() {
+    if (v?.nivel === 'vermelho' && !await confirmarNaPagina(
+      `${v.porque[0]} Só aprove se o engenheiro já conferiu.`, { titulo: 'Aprovar mesmo assim?', botao: 'O engenheiro conferiu, aprovar', perigo: true })) return
+    decidir('aprovar')
+  }
+  async function enviarAoEngenheiro() {
+    const text = textoParaEngenheiro(p)
+    try {
+      if (navigator.share) { await navigator.share({ text }); return }
+      await navigator.clipboard.writeText(text)
+      setCopiado('Resumo copiado. Cole na conversa com o engenheiro.')
+    } catch (e) { if (e?.name !== 'AbortError') setCopiado('Não consegui compartilhar. Abra os detalhes técnicos e mande um print.') }
+  }
   async function escolher() {
     setOcupado(true); setErro(null)
     try {
@@ -153,13 +227,13 @@ function Proposta({ p: original, aoDecidir }) {
     <Card>
       <CardBody className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0 max-w-full">
             {p.novo && editavel ? (
               <div className="flex flex-wrap gap-2">
                 <input aria-label="Fabricante" placeholder="Fabricante" value={identidade.fabricante}
-                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                  onChange={(e) => setIdentidade((x) => ({ ...x, fabricante: e.target.value }))} className="w-56 max-w-full rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
                 <input aria-label="Modelo" placeholder="Modelo" value={identidade.modelo}
-                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
+                  onChange={(e) => setIdentidade((x) => ({ ...x, modelo: e.target.value }))} className="w-56 max-w-full rounded border border-slate-300 px-2 py-1 text-sm font-semibold" />
               </div>
             ) : <div className="font-semibold text-slate-900">{p.fabricante} {p.modelo}</div>}
             <div className="text-xs text-slate-500">
@@ -172,18 +246,13 @@ function Proposta({ p: original, aoDecidir }) {
           <span className={`text-xs px-2 py-1 rounded ${COR_STATUS[p.status] ?? ''}`}>{ROTULO_STATUS[p.status] ?? p.status}</span>
         </div>
 
+        <Veredito v={v} />
         {p.fonte?.url && (
           <a href={p.fonte.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary-700 hover:underline break-all">
             <ExternalLink size={12} /> Ficha {ORIGEM[p.fonte.origem] ?? ''}{p.fonte.modelo_ficha ? ` — modelo na ficha: ${p.fonte.modelo_ficha}` : ''}: {p.fonte.url}
           </a>
         )}
         {p.mensagem && <p className="text-sm text-slate-700">{p.mensagem}</p>}
-        {p.alertas?.length > 0 && (
-          <ul className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" aria-label="Conferir na ficha">
-            {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
-          </ul>
-        )}
-        <ConfrontoMppt c={p.confronto_mppt} />
         {p.novo && ['escolher_modelo', 'sem_ficha', 'erro'].includes(p.status) && (
           <OutroModelo p={p} aoDecidir={aoDecidir} />
         )}
@@ -197,6 +266,13 @@ function Proposta({ p: original, aoDecidir }) {
             <span className="text-xs text-slate-500">Os dados aparecem para você conferir antes de aprovar.</span>
           </div>
         )}
+        {(p.alertas?.length > 0 || p.confronto_mppt || p.campos.length > 0) && <ParteTecnica recolher={!!v}>
+        {p.alertas?.length > 0 && (
+          <ul className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" aria-label="Conferir na ficha">
+            {p.alertas.map((x) => <li key={x}>⚠ {x}</li>)}
+          </ul>
+        )}
+        <ConfrontoMppt c={p.confronto_mppt} />
         {editavel && <p className="text-xs text-slate-500">Leitura errada? Corrija o valor na coluna “Na ficha” antes de aprovar.</p>}
 
         {p.campos.length > 0 && (
@@ -248,15 +324,24 @@ function Proposta({ p: original, aoDecidir }) {
             </tbody>
           </table>
         )}
+        </ParteTecnica>}
 
         {erro && <p className="text-sm text-red-700">{erro}</p>}
+        {copiado && <p className="text-sm text-slate-700">{copiado}</p>}
         <div className="flex flex-wrap gap-2">
-          {p.status === 'pendente' && (
-            <Button tamanho="sm" icone={Check} carregando={ocupado} disabled={!marcados.size} onClick={() => decidir('aprovar')}>
-              Aprovar {marcados.size} campo(s)
+          {editavel && v?.nivel === 'vermelho' && (
+            <Button tamanho="sm" icone={Upload} disabled={ocupado} onClick={enviarAoEngenheiro}>Enviar ao engenheiro</Button>
+          )}
+          {editavel && !(v?.recomenda === 'rejeitar' && !marcados.size) && (
+            <Button tamanho="sm" variante={v?.nivel === 'vermelho' ? 'secundario' : 'primario'} icone={Check} carregando={ocupado} disabled={ocupado || !marcados.size} onClick={aprovar}>
+              {v?.nivel === 'vermelho' ? 'Aprovar mesmo assim' : v?.pergunta ? 'Está igual, aprovar' : v ? 'Aprovar' : `Aprovar ${marcados.size} campo(s)`}
             </Button>
           )}
-          {aberta && <Button tamanho="sm" variante="secundario" icone={X} disabled={ocupado} onClick={() => decidir('rejeitar')}>Rejeitar</Button>}
+          {aberta && (
+            <Button tamanho="sm" variante="secundario" icone={X} disabled={ocupado} onClick={() => decidir('rejeitar')}>
+              {v?.pergunta ? 'Não está igual, rejeitar' : 'Rejeitar'}
+            </Button>
+          )}
           {(p.equipamento_id || feito) && (
             <Link to={linkEdicao({ ...p, equipamento_id: p.equipamento_id ?? feito })} className="text-sm text-primary-700 hover:underline self-center">Abrir o cadastro</Link>
           )}

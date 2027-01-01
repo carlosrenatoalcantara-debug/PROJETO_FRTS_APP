@@ -147,6 +147,16 @@ try {
   const iniciar = async (x) => { inicios.push(x.por); await SafiraExecucao.create({ gatilho: x.gatilho, disparada_por: x.por, status: 'falhou' }); return {} }
   await retomarRodada({ iniciar }); await retomarRodada({ iniciar })
   ok(inicios.length === 1, 'retoma uma vez; queda repetida não vira laço')
+
+  // ── 7. a lista leva o veredito e não leva a leitura bruta ─────────────────
+  const idV = new mongoose.Types.ObjectId()
+  await SafiraProposta.create({ _id: idV, tipo: 'modulo', fabricante: 'JA', modelo: 'JAM-550', novo: true, status: 'pendente',
+    especificacoes_ficha: { potencia_wp: 550, voc: 49.9, vmp: 50.5, isc: 13.98, imp: 13.11, coef_temp_voc: -0.27 },
+    ficha: { especificacoes: { voc: 49.9 }, versoes_consideradas: [] }, fonte: { origem: 'busca_web', modelo_ficha: 'JAM-550' },
+    campos: [{ key: 'vmp', label: 'Vmp (V)', atual: null, proposto: 50.5, situacao: 'novo' }] })
+  const naLista = (await svc.listarPropostas()).find((p) => String(p._id) === String(idV))
+  ok(naLista?.veredito?.nivel === 'vermelho', 'lista: Vmp maior que Voc sai com veredito vermelho')
+  ok(naLista && !('especificacoes_ficha' in naLista) && !('ficha' in naLista), 'lista: a leitura bruta não vai para a tela')
 } finally { await mongoose.disconnect(); await srv.stop() }
 console.log(falhas ? `\n${falhas} falha(s)` : '\nsafiraFaltantes: ok')
 process.exit(falhas ? 1 : 0)

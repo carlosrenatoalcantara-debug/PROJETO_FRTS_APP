@@ -126,7 +126,7 @@ export function escolherModulosNovos(faltando = [], ultimas = new Map(), { agora
 }
 
 /** Nome sem a potência: "TSM-DE19 545" = "TSM-545DE19" (a potência é conferida à parte). */
-const nomeSemPotencia = (nome, potencia) => { const k = chaveDoModulo(nome); return potencia ? k.replace(String(potencia), '') : k }
+export const nomeSemPotencia = (nome, potencia) => { const k = chaveDoModulo(nome); return potencia ? k.replace(String(potencia), '') : k }
 
 /** Módulo de projeto que este modelo da ficha atende (mesmo nome e potência); null = nenhum. */
 export function moduloDaFicha(item, faltando = []) {
