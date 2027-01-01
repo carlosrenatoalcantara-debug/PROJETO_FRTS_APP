@@ -119,7 +119,7 @@ export function serieDoModelo(modelo) {
 }
 
 async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarDoc }) {
-  const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo }
+  const alvo = { fabricante: equipamento?.fabricante, modelo: equipamento?.modelo, tipo: equipamento?.tipo, potenciaWp: ctxVariante(equipamento).potenciaWp }
   const { candidatos, buscadores, indisponiveis = [] } = await localizar(alvo)
   // Nenhum buscador respondeu: não é "ficha inexistente", é busca fora do ar.
   if (!candidatos.length && buscadores.length && indisponiveis.length >= buscadores.length) {

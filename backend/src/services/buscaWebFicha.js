@@ -14,6 +14,7 @@ import { modelosBuscaGemini, ehErroDeModelo, ehErroDeCapacidade } from '../ai/ge
 import { CLAUDE_MODELO_PADRAO } from '../ai/adapters/claudeAdapter.js'
 import { urlPermitida } from '../dominio/equipamento/fichaFabricante.js'
 import { lerCota, registrarBuscas } from './cotaBuscaGemini.js'
+import { viaFotus } from './catalogoFotus.js'
 
 const TIMEOUT_MS = 45000
 const MAX_CANDIDATOS = 10
@@ -255,15 +256,16 @@ export function ordenarCandidatos(urls, { fabricante, frescas = null } = {}) {
  * @param {{buscadores?: Array<Function>}} [cfg]  injetável em teste
  * @returns {Promise<{candidatos: Array<{url,pdf,oficial}>, buscadores: string[], indisponiveis: string[]}>}
  */
-// Ordem: busca comum (Brave) → Gemini → ChatGPT → Claude. Sem chave, o buscador é pulado.
+// Ordem: catálogo da Fotus (de graça, sem IA) → busca comum (Brave) → Gemini → ChatGPT → Claude. Sem chave, o buscador é pulado.
 /** Marca do buscador que falhou na lista de buscadores da mensagem. */
 export const SEM_RESPOSTA = '(sem resposta)'
-export const BUSCADORES_PADRAO = Object.freeze([['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
+export const BUSCADORES_PADRAO = Object.freeze([['fotus', viaFotus], ['brave', viaBrave], ['gemini', viaGemini], ['openai', viaOpenAI], ['claude', viaClaude]])
 /** `pular`: nomes de buscadores que já procuraram este modelo (os PDFs deles não serviram). */
 export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO, pular = [] } = {}) {
   const usados = []
   const indisponiveis = []
   let candidatos = []
+  let firmes = []   // sem os links "parciais" (mesmo código, outra potência), que não encerram a busca
   const frescas = new Set()
   for (const [nome, buscar] of buscadores) {
     if (pular.includes(nome)) continue
@@ -283,7 +285,8 @@ export async function localizarFichaNaWeb(alvo, { buscadores = BUSCADORES_PADRAO
     // não quer dizer que o Gemini procurou (2026-12-31).
     usados.push(falhou ? `${nome} ${SEM_RESPOSTA}` : nome)
     candidatos = ordenarCandidatos([...candidatos.map((c) => c.url), ...urls], { ...alvo, frescas })
-    if (candidatos.some((c) => c.pdf)) break   // achou PDF: não gasta o segundo buscador
+    if (!urls.parcial) firmes = [...firmes, ...urls]
+    if (ordenarCandidatos(firmes, alvo).some((c) => c.pdf)) break   // achou PDF: não gasta o segundo buscador
   }
   return { candidatos, buscadores: usados, indisponiveis }
 }
