@@ -28,6 +28,39 @@ export const perguntaModelos = ({ tipo, fabricante }) => [
 ].join('\n')
 
 /** Resposta da IA → [{ modelo, potencia }]; null = resposta ilegível. Só nome de um modelo, com potência plausível. */
+/** Nome de cada número na pergunta ao Google. */
+const ROTULO = {
+  potencia_wp: 'potência máxima (Wp)', voc: 'tensão de circuito aberto Voc em STC (V)', vmp: 'tensão em máxima potência Vmp em STC (V)',
+  isc: 'corrente de curto-circuito Isc em STC (A)', imp: 'corrente em máxima potência Imp em STC (A)',
+  corrente_ac_saida: 'corrente de saída CA (A)', tensao_max_entrada: 'tensão CC máxima de entrada (V)', n_mppts: 'número de MPPTs',
+  corrente_max_por_mppt: 'corrente máxima de entrada por MPPT (A)', corrente_isc_max: 'corrente de curto-circuito máxima por MPPT (A)',
+  corrente_max_entrada: 'corrente máxima de entrada (A)', corrente_max_por_entrada: 'corrente máxima por entrada (A)',
+  corrente_isc_max_entrada: 'corrente de curto-circuito máxima por entrada (A)',
+  tensao_nominal_v: 'tensão nominal (V)', capacidade_kwh: 'energia nominal (kWh)', capacidade_ah: 'capacidade (Ah)', corrente_descarga_max_a: 'corrente máxima de descarga (A)',
+}
+
+/** Pergunta os números do datasheet SEM dizer o que a Safira leu, para não induzir a resposta. */
+export function perguntaNumeros({ tipo, fabricante, modelo }, campos) {
+  return `Procure o datasheet oficial do ${NOME_TIPO[tipo] ?? tipo} ${fabricante} modelo exato "${modelo}" e copie os valores dele, da coluna deste modelo exato, não de outro da mesma série.\n`
+    + campos.filter((k) => ROTULO[k]).map((k) => `- ${k}: ${ROTULO[k]}`).join('\n')
+    + '\nValor que você não encontrar escrito: null. Não calcule nem estime. Responda só com JSON: {"modelo": "modelo como está no datasheet", "valores": {"campo": numero ou null}}'
+}
+
+/** Resposta → valores por campo; null = ilegível ou de outro modelo. */
+export function lerNumeros(texto, { modelo }, campos) {
+  const m = String(texto ?? '').match(/\{[\s\S]*\}/)
+  let j = null
+  try { j = m ? JSON.parse(m[0]) : null } catch { return null }
+  if (!j?.valores || typeof j.valores !== 'object' || chaveModelo(j.modelo) !== chaveModelo(modelo)) return null
+  const out = {}
+  for (const k of campos) {
+    const v = j.valores[k]
+    const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d+(?:[.,]\d+)?$/.test(v.trim()) ? Number(v.trim().replace(',', '.')) : NaN
+    if (Number.isFinite(n) && n > 0) out[k] = n
+  }
+  return out
+}
+
 export function lerModelos(texto, { tipo } = {}) {
   const s = String(texto ?? '')
   const [a, b] = [s.indexOf('{'), s.lastIndexOf('}')]

@@ -1,14 +1,15 @@
 /**
  * SafiraEstudo.js — 2027-01-01
  * O que a Safira já estudou por conta própria, um documento por assunto (`_id`):
- *   mppt:<id do equipamento> · marca:<tipo>:<marca> · modelo:<tipo>:<marca>:<modelo>
+ *   mppt:<id do equipamento> · marca:<tipo>:<marca> · modelo:<tipo>:<marca>:<modelo> · fila:<id da proposta>
  */
 import mongoose from 'mongoose'
 
 const Schema = new mongoose.Schema({
   _id: { type: String },
-  assunto: { type: String, required: true, index: true },   // mppt | marca | modelo
+  assunto: { type: String, required: true, index: true },   // mppt | marca | modelo | fila
   // mppt: confere|indicio|diverge|inconclusivo · marca: lida · modelo: novo|cadastrado|fila|sem_ficha|ja_tenho|erro
+  // fila: cadastrado|fica
   estado: { type: String, required: true, index: true },
   tipo: String,
   fabricante: String,

@@ -86,8 +86,8 @@ router.post('/aprovacao-automatica', async (req, res) => {
 router.get('/estudo', async (_req, res) => {
   try { res.json({ ok: true, ...(await situacaoEstudo()) }) } catch (err) { falha(res, err) }
 })
-router.post('/estudo', async (_req, res) => {
-  try { res.status(202).json({ ok: true, ...(await estudar()) }) } catch (err) { falha(res, err) }
+router.post('/estudo', async (req, res) => {
+  try { res.status(202).json({ ok: true, ...(await estudar({ soFila: req.body?.so_fila === true })) }) } catch (err) { falha(res, err) }
 })
 /** Liga, desliga ou muda o limite de gasto por mês. */
 router.post('/estudo/config', async (req, res) => {

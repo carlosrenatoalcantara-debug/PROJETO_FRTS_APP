@@ -28,6 +28,11 @@ describe('EstudoSafira', () => {
     fireEvent.click(screen.getByRole('checkbox'))
     await waitFor(() => expect(posts()).toContainEqual(['/api/safira/estudo/config', { ligado: false }]))
   })
+  it('confirma a fila no Google', async () => {
+    servir({ fila: { a_conferir: 12, cadastrados: 0, ficaram: 0 } }); abrir()
+    fireEvent.click(await screen.findByText('Confirmar a fila no Google'))
+    await waitFor(() => expect(posts()).toContainEqual(['/api/safira/estudo', { so_fila: true }]))
+  })
   it('não começou: diz por quê', async () => {
     servir({}, { iniciado: false, motivo: 'Cheguei perto do limite.' }); abrir()
     fireEvent.click(await screen.findByText('Estudar agora'))

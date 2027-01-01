@@ -23,6 +23,12 @@ const SE_HOUVER_MICRO = ['corrente_max_entrada', 'corrente_max_por_entrada', 'co
 const DOS_GRUPOS = { corrente_max_por_mppt: 'corrente_max_mppt', corrente_isc_max: 'isc_max_mppt' }
 const num = (v) => { if (v === null || v === undefined || v === '' || typeof v === 'boolean' || Array.isArray(v)) return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null }
 
+/** Campos que o PDF ou a web têm de confirmar neste equipamento. */
+export const camposAConfirmar = (tipo, micro = false) => (micro ? [...NUMEROS_MICRO, ...SE_HOUVER_MICRO] : NUMEROS[tipo] ?? [])
+/** Mesmo valor, descontado o arredondamento das fichas (27,27 × 27,3). */
+const perto = (a, b) => num(a) > 0 && num(b) > 0 && Math.abs(num(a) / num(b) - 1) <= 0.01
+export const DUVIDA_MPPT = 'o site não confirma o número de MPPTs'
+
 /** PDF com texto (e não só imagem)? */
 export const temTexto = (texto) => String(texto ?? '').replace(/\s/g, '').length >= TEXTO_MIN
 
@@ -39,9 +45,11 @@ export function numeroNoTexto(n, texto) {
  * Motivos para NÃO cadastrar sozinho; lista vazia = provado.
  * @param {{modelo, fabricante, especificacoes}} item  variante lida pela IA
  * @param {object} produto   produto do site (marca, potência, MPPTs)
- * @param {{texto?: string, alertas?: string[]}} ctx  texto do PDF (não o da IA) e alertas da proposta
+ * @param {{texto?: string, alertas?: string[], web?: {valores: object, mppt: boolean}}} ctx
+ *   texto do PDF (não o da IA), alertas da proposta e, se houver, o que o Google respondeu
+ *   sobre este modelo SEM ver a leitura (2027-01-01): confirma o que o texto não prova.
  */
-export function duvidasDaFicha(item, produto, { texto = '', alertas = [] } = {}) {
+export function duvidasDaFicha(item, produto, { texto = '', alertas = [], web = null } = {}) {
   const tipo = produto.tipo
   const esp = item?.especificacoes ?? {}
   const modelo = String(item?.modelo ?? '').trim()
@@ -59,11 +67,21 @@ export function duvidasDaFicha(item, produto, { texto = '', alertas = [] } = {})
   const exigidos = micro ? NUMEROS_MICRO : NUMEROS[tipo]
   const lido = (k) => num(esp[k]) > 0 || (DOS_GRUPOS[k] && grupos.length > 0 && grupos.every((g) => num(g?.[DOS_GRUPOS[k]]) > 0))
   if (lacunasDoEquipamento(tipo, esp).obrigatorios.length || !exigidos.every(lido)) out.push('falta dado obrigatório')
-  if (tipo === 'inversor' && !micro && !(produto.mppts && num(esp.n_mppts) === produto.mppts)) out.push('o site não confirma o número de MPPTs')
-  if (!temTexto(texto)) { out.push('a ficha é só imagem e não consigo conferir os números no texto'); return out }
-  if (!chaveModelo(texto).includes(codigo)) out.push('o modelo não está escrito assim no PDF')
-  const valores = [...[...exigidos, ...(micro ? SE_HOUVER_MICRO : [])].map((k) => esp[k]), ...grupos.flatMap((g) => [g?.corrente_max_mppt, g?.isc_max_mppt])].map(num).filter((v) => v !== null)
-  const sumidos = [...new Set(valores.filter((v) => !numeroNoTexto(v, texto)))]
-  if (sumidos.length) out.push(`não achei no texto do PDF: ${sumidos.join(', ').replace(/\./g, ',')}`)
+  const daWeb = web?.valores ?? {}
+  const mpptsOk = (produto.mppts && num(esp.n_mppts) === produto.mppts) || web?.mppt || (num(esp.n_mppts) > 0 && num(daWeb.n_mppts) === num(esp.n_mppts))
+  if (tipo === 'inversor' && !micro && !mpptsOk) out.push(DUVIDA_MPPT)
+  // A web contradiz a leitura: nem o texto do PDF salva, alguém tem de olhar.
+  const difere = ['n_mppts', ...camposAConfirmar(tipo, micro)].filter((k) => num(esp[k]) > 0 && num(daWeb[k]) > 0 && !perto(esp[k], daWeb[k]))
+  if (difere.length) out.push(`o Google diz outro valor: ${difere.map((k) => `${k} ${daWeb[k]} (li ${esp[k]})`).join(', ').replace(/\./g, ',')}`)
+  if (!web && !temTexto(texto)) { out.push('a ficha é só imagem e não consigo conferir os números no texto'); return out }
+  if (!web && !chaveModelo(texto).includes(codigo)) out.push('o modelo não está escrito assim no PDF')
+  const pares = [
+    ...[...exigidos, ...(micro ? SE_HOUVER_MICRO : [])].map((k) => [k, esp[k]]),
+    ...grupos.flatMap((g) => Object.entries(DOS_GRUPOS).map(([k, doGrupo]) => [k, g?.[doGrupo], true])),
+  ].filter(([, v]) => num(v) !== null)
+  // Entradas com correntes diferentes: um valor só não confirma todas, é preciso a tabela inteira.
+  const provado = ([k, v, daTabela]) => numeroNoTexto(num(v), texto) || perto(v, daWeb[k]) || (web?.mppt && (daTabela || DOS_GRUPOS[k]))
+  const sumidos = [...new Set(pares.filter((p) => !provado(p)).map(([, v]) => num(v)))]
+  if (sumidos.length) out.push(`${web ? 'nem o PDF nem o Google confirmam' : 'não achei no texto do PDF'}: ${sumidos.join(', ').replace(/\./g, ',')}`)
   return out
 }

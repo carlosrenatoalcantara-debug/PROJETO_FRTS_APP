@@ -3,12 +3,13 @@
  *   1. regras: limite digitado, resposta da IA, marcas a estudar;
  *   2. conferência de MPPTs não muda cadastro e não repete;
  *   3. modelos novos: provado entra, duvidoso vai para a fila, sem ficha não suja a fila;
+ *   5. fila: o Google confirma os números sem ver a leitura;
  *   4. travas: limite em reais, cota grátis, desligado, fila cheia, serviço fora do ar.
  *   node backend/src/dominio/__checks__/safiraEstudo.check.js
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { limiteValido, lerModelos, marcasParaEstudar, perguntaModelos } from '../safira/estudo.js'
+import { limiteValido, lerModelos, marcasParaEstudar, perguntaModelos, perguntaNumeros, lerNumeros } from '../safira/estudo.js'
 
 let falhas = 0
 const ok = (c, m) => { console.log(`${c ? '✓' : '✗ FALHOU'} ${m}`); if (!c) falhas++ }
@@ -24,6 +25,12 @@ ok(/380 V trifásica/.test(perguntaModelos({ tipo: 'inversor', fabricante: 'Deye
 const mk = marcasParaEstudar({ produtos: [{ tipo: 'inversor', marca: 'SOLIS' }, { tipo: 'inversor', marca: 'LVONLY', rede_127: true }], equipamentos: [...Array(3)].map(() => ({ tipo: 'modulo', fabricante: 'Trina Solar' })).concat([{ tipo: 'modulo', fabricante: 'Rara' }, { tipo: 'inversor', fabricante: 'Não especificado' }]) })
 ok(mk.map((m) => m.chave).join() === 'marca:inversor:solis,marca:modulo:trina', 'marcas à venda primeiro; rara, sem nome e só 127/220 V ficam fora')
 ok(marcasParaEstudar({ produtos: [{ tipo: 'inversor', marca: 'SOLIS' }], estudadas: new Map([['marca:inversor:solis', new Date()]]) }).length === 0, 'marca vista há pouco não repete')
+
+const CS = ['voc', 'isc']
+const q = perguntaNumeros({ tipo: 'modulo', fabricante: 'Trina', modelo: 'TSM-550' }, CS)
+ok(/TSM-550/.test(q) && /voc/.test(q) && !/imp:/.test(q), 'pergunta ao Google: modelo exato e só os campos pedidos')
+const LN = (modelo, valores) => lerNumeros(JSON.stringify({ modelo, valores }), { modelo: 'TSM-550' }, CS)
+ok(LN('TSM 550', { voc: '49,5', isc: null }).voc === 49.5 && LN('TSM-555', { voc: 49.5 }) === null && lerNumeros('sei lá', { modelo: 'x' }, CS) === null && !Object.keys(LN('TSM-550', { voc: '45 a 50', isc: -1 })).length, 'resposta: outro modelo, faixa ou negativo não valem')
 
 const mongod = await MongoMemoryServer.create()
 await mongoose.connect(mongod.getUri())
@@ -46,7 +53,7 @@ let perguntas = 0; let mppts = 0; let buscas = 0
 const deps = {
   esperar: true, intervaloMs: 0, lista: async () => [{ tipo: 'inversor', marca: 'SUNGROW' }],
   perguntarMppts: async ({ modelo }) => { mppts++; registrarUsoGemini({ promptTokenCount: 1000, candidatesTokenCount: 500 }); return web(/SG4/.test(modelo) ? 30 : 20) },
-  perguntar: async () => { perguntas++; return { texto: J([{ modelo: 'SG6.0RS-L', potencia: 6 }, { modelo: 'SG8.0RS-L', potencia: 8 }, { modelo: 'SG9.9ZZ-L', potencia: 9.9 }, { modelo: 'SG5.0RS-L', potencia: 5 }]), fontes: [] } },
+  perguntar: async (q) => { if (/modelo exato/.test(q)) return null; perguntas++; return { texto: J([{ modelo: 'SG6.0RS-L', potencia: 6 }, { modelo: 'SG8.0RS-L', potencia: 8 }, { modelo: 'SG9.9ZZ-L', potencia: 9.9 }, { modelo: 'SG5.0RS-L', potencia: 5 }]), fontes: [] } },
   buscarFicha: async ({ equipamento: e }) => {
     buscas++
     if (/ZZ/.test(e.modelo)) throw new ErroFicha('SEM_FICHA', 'não achei')
@@ -72,6 +79,48 @@ ok(r.feito.mppt === 0 && perguntas === antes[0] && buscas === antes[1], 'de novo
 await Equipamento.updateOne({ _id: A._id }, { $set: { 'especificacoes.grupos_mppt': G(22) } })
 mppts = 0; await estudar({ deps })
 ok(mppts === 1, 'tabela do cadastro mudou: confere outra vez')
+
+// ─── 5. Fila ─────────────────────────────────────────────────────────────────
+await SafiraProposta.deleteMany({}); await SafiraEstudo.deleteMany({})
+const { propostaNova } = await import('../safira/safira.js')
+const naFila = (modelo, esp, motivo, mais = []) => SafiraProposta.create(propostaNova({ tipo: 'inversor', fabricante: 'Sungrow', modelo, especificacoes: esp },
+  { alertas: [...mais, `Não cadastrei sozinha: ${motivo}`], fonte: { origem: 'distribuidor', url: 'https://x.com/a.pdf', modelo_ficha: modelo, fabricante_ficha: 'Sungrow' } }))
+const IMG = 'a ficha é só imagem e não consigo conferir os números no texto'
+const dois = [{ mppts: 1, strings_por_mppt: 1, corrente_max_mppt: 16, isc_max_mppt: 20 }, { mppts: 1, strings_por_mppt: 2, corrente_max_mppt: 32, isc_max_mppt: 40 }]
+const DES = (kw, ca) => ({ ...ESP(kw, ca), grupos_mppt: dois, entradas_por_mppt: [1, 2], corrente_max_por_mppt: 32, corrente_isc_max: 40 })
+await naFila('SG10.0AA', ESP(10, 45.5), IMG)
+await naFila('SG10.1BB', ESP(10, 45.5), IMG)
+await naFila('SG10.2CC', ESP(10, 45.5), IMG)
+await naFila('SG10.3DD', ESP(10, 45.5), IMG)
+await naFila('SG10.4EE', ESP(10, 45.5), IMG)
+await naFila('SG10.5FF', DES(10, 45.5), IMG)
+await naFila('SG10.6GG', DES(10, 45.5), IMG)
+await naFila('SG10.7HH', ESP(10, 45.5), 'a marca da ficha não é a do site')
+await naFila('SG10.8II', ESP(10, 45.5), 'há aviso na leitura', ['Confira Voc: estranho.'])
+await naFila('SG10.9JJ', ESP(10, 45.5), `${IMG}; o site não confirma o número de MPPTs`)
+let vistas = []
+const W = { n_mppts: 2, corrente_ac_saida: 45.45, tensao_max_entrada: 600, corrente_max_por_mppt: 16, corrente_isc_max: 20 }
+const daFila = { ...deps, texto: async () => '',
+  perguntar: async (p) => {
+    vistas.push(p)
+    const modelo = p.match(/modelo exato "([^"]+)"/)[1]
+    const valores = /BB/.test(modelo) ? { ...W, corrente_isc_max: 25 } : /CC/.test(modelo) ? { ...W, corrente_isc_max: null } : /FF|GG/.test(modelo) ? { ...W, corrente_max_por_mppt: 32, corrente_isc_max: 40 } : /JJ/.test(modelo) ? { ...W, n_mppts: null } : W
+    return { texto: JSON.stringify({ modelo: /DD/.test(modelo) ? 'SG12.0DD' : modelo, valores }), fontes: /EE/.test(modelo) ? [] : ['https://sungrowpower.com/a'] }
+  },
+  perguntarMppts: async ({ modelo }) => (/GG/.test(modelo) ? { texto: JSON.stringify({ fontes: [{ url: 'https://sungrowpower.com/a', mppts: [{ strings: 1, corrente_max_a: 16, isc_max_a: 20 }, { strings: 2, corrente_max_a: 32, isc_max_a: 40 }] }] }), fontes: ['https://sungrowpower.com/a'] } : null),
+}
+ok((await situacaoEstudo()).fila.a_conferir === 8, 'marca trocada e leitura suspeita não gastam busca: são de uma pessoa')
+r = await estudar({ soFila: true, deps: daFila })
+const entrou = (await Equipamento.find({ modelo: /^SG10/ }).select('modelo').lean()).map((e) => e.modelo.slice(-2)).sort().join()
+ok(entrou === 'AA,GG' && r.feito.resolvidos === 2 && r.feito.mppt === 0, `só entra o que o Google confirma por inteiro (${entrou}, ${JSON.stringify(r.feito)})`)
+ok(vistas.length === 8 && vistas.every((p) => !/45[.,]5|\b600\b/.test(p)), 'a pergunta não mostra o que a Safira leu')
+const aviso = async (m) => (await SafiraProposta.findOne({ modelo: m }).lean()).alertas.at(-1)
+ok(/outro valor: corrente_isc_max 25 \(li 20\)/.test(await aviso('SG10.1BB')), 'número diferente: fica na fila e diz qual')
+ok(/nem o PDF nem o Google confirmam: 20/.test(await aviso('SG10.2CC')) && /modelo exato/.test(await aviso('SG10.3DD')) && /modelo exato/.test(await aviso('SG10.4EE')), 'número ausente, outro modelo ou resposta sem página: fica')
+ok(/confirmam: 16, 20/.test(await aviso('SG10.5FF')) && /MPPTs/.test(await aviso('SG10.9JJ')), 'entradas diferentes ou nº de MPPTs sem confirmação: fica')
+vistas = []; await estudar({ soFila: true, deps: daFila })
+ok(vistas.length === 0, 'não pergunta de novo o que já conferiu')
+await SafiraProposta.deleteMany({}); await SafiraEstudo.deleteMany({}); await Equipamento.deleteMany({ modelo: /^SG10/ })
 
 // ─── 4. Travas ───────────────────────────────────────────────────────────────
 const parado = async (d = {}) => { mppts = 0; perguntas = 0; buscas = 0; const x = await estudar({ deps: { ...deps, ...d } }); return !x.iniciado && mppts + perguntas + buscas === 0 ? x.motivo : null }
