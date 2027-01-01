@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Sparkles, Check, X, ExternalLink, RefreshCw, Upload } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
@@ -120,7 +120,7 @@ function Proposta({ p: original, aoDecidir }) {
   const [identidade, setIdentidade] = useState({ fabricante: p.fabricante ?? '', modelo: p.modelo ?? '' })
   const aberta = ABERTOS.has(p.status)
   // A leitura achou a ficha da família e não soube qual coluna é: o operador escolhe aqui.
-  const opcoes = p.status === 'escolher_modelo' && p.fonte?.url ? (p.fonte.opcoes?.map((o) => o.modelo) ?? p.variantes ?? []) : []
+  const opcoes = p.status === 'escolher_modelo' && (p.fonte?.url || p.fonte?.opcoes?.length) ? (p.fonte.opcoes?.map((o) => o.modelo) ?? p.variantes ?? []) : []
   const [escolha, setEscolha] = useState('')
   const editavel = p.status === 'pendente'
 
@@ -482,17 +482,56 @@ export function EscolherNoCatalogo({ tipo, orfao, aoEscolher }) {
   )
 }
 
+/** Ficha (PDF ou link) direto no equipamento do projeto: a proposta já nasce ligada a ele. */
+export function AnexarFicha({ tipo, orfao, aoLer }) {
+  const [arquivo, setArquivo] = useState(null)
+  const [link, setLink] = useState('')
+  const [lendo, setLendo] = useState(false)
+  const [erro, setErro] = useState(null)
+  async function ler() {
+    setLendo(true); setErro(null)
+    try {
+      const fd = new FormData(); fd.append('tipo', tipo); fd.append('id', orfao.id)
+      if (arquivo) fd.append('pdf', arquivo); else fd.append('url', link.trim())
+      const res = await fetch('/api/safira/orfaos/ficha', { method: 'POST', body: fd })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || j?.ok === false) throw new Error(j?.erro || `Erro ${res.status}`)
+      await aoLer(j)
+    } catch (e) { setErro(e.message) } finally { setLendo(false) }
+  }
+  return (
+    <div className="mt-1 space-y-2 rounded border border-slate-200 bg-white p-2" aria-label="Anexar ficha">
+      <input aria-label={`PDF da ficha de ${orfao.modelo}`} type="file" accept="application/pdf,.pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+      <input aria-label={`Link da ficha de ${orfao.modelo}`} type="url" placeholder="ou cole o link do PDF" value={link} disabled={!!arquivo}
+        onChange={(e) => setLink(e.target.value)} className="w-full rounded border border-slate-300 px-2 py-1 text-sm" />
+      <Button tamanho="sm" icone={Upload} carregando={lendo} disabled={lendo || (!arquivo && !/^https?:\/\/\S+$/i.test(link.trim()))} onClick={ler}>
+        {lendo ? 'Lendo a ficha (até 1 min)…' : 'Ler esta ficha'}
+      </Button>
+      {erro && <p className="text-red-700" role="alert">{erro}</p>}
+    </div>
+  )
+}
+
 /** Placa ou inversor de projeto cujo cadastro sumiu: religar ao cadastro do catálogo, com a sua confirmação. */
-export function PlacasOrfas({ tipo = 'modulo' }) {
+export function PlacasOrfas({ tipo = 'modulo', aoMudar, rodando = false, versao = '' }) {
   const t = TEXTO_ORFAOS[tipo] ?? TEXTO_ORFAOS.modulo
   const [lista, setLista] = useState(null)
   const [aviso, setAviso] = useState(null)
   const [aberto, setAberto] = useState(false)
   const [escolhendo, setEscolhendo] = useState(null)
+  const [anexando, setAnexando] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
   const carregar = useCallback(async () => {
     try { setLista((await chamar(tipo === 'inversor' ? '/api/safira/orfaos?tipo=inversor' : '/api/safira/orfaos')).orfaos ?? []) } catch (e) { setAviso(e.message) }
   }, [tipo])
   useEffect(() => { if (aberto && lista === null) carregar() }, [aberto, lista, carregar])
+  // Rodada terminou ou proposta foi decidida: o motivo de cada um mudou.
+  const versaoLida = useRef(versao)
+  useEffect(() => {
+    if (versaoLida.current === versao) return
+    versaoLida.current = versao
+    if (aberto) carregar(); else setLista(null)
+  }, [versao, aberto, carregar])
   async function religar(o, escolhido = null) {
     setAviso(null)
     try {
@@ -513,8 +552,46 @@ export function PlacasOrfas({ tipo = 'modulo' }) {
       setLista((l) => l.filter((x) => x.id !== o.id))
     } catch (e) { setAviso(e.message) }
   }
+  /** Busca na hora: todos os que faltam (sem ids) ou só um. */
+  async function pesquisar(ids = null) {
+    setOcupado(true); setAviso(null)
+    try {
+      const r = await chamar('/api/safira/orfaos/pesquisar', { method: 'POST', body: JSON.stringify({ tipo, ...(ids ? { ids } : {}) }) })
+      setAviso(r.rodada ? `Pesquisando ${r.alvos.length}: ${r.alvos.map((a) => a.rotulo).join(', ')}. Cada um leva de 1 a 3 minutos.`
+        : `Nada para pesquisar agora.${r.ignorados?.[0] ? ` ${r.ignorados[0].rotulo}: ${r.ignorados[0].motivo}` : ''}`)
+      aoMudar?.()
+    } catch (e) { setAviso(e.message) } finally { setOcupado(false) }
+  }
+  /** Mesmo modelo e mesma potência: uma confirmação só para todos. */
+  async function religarTodos(itens) {
+    const texto = [`${itens.length} modelo(s) passam a usar o cadastro de mesmo nome. Só a referência muda.`,
+      itens.map((o) => `${o.marca ?? ''} ${o.modelo} → ${o.sugestao.fabricante} ${o.sugestao.modelo} (${o.projetos} projeto(s))`.trim()).join('\n')].join('\n\n')
+    if (!(await confirmarNaPagina(texto, { titulo: t.dialogo, botao: 'Religar todos' }))) return
+    setOcupado(true); setAviso(null)
+    let projetos = 0; const feitos = new Set(); const falhas = []
+    for (const o of itens) {
+      try {
+        projetos += (await chamar('/api/safira/religar', { method: 'POST', body: JSON.stringify({ de: o.id, para: o.sugestao._id, confirmar: true }) })).trocados ?? 0
+        feitos.add(o.id)
+      } catch (e) { falhas.push(`${o.modelo}: ${e.message}`) }
+    }
+    setLista((l) => l.filter((x) => !feitos.has(x.id)))
+    setAviso(`${feitos.size} modelo(s) religado(s) em ${projetos} projeto(s).${falhas.length ? ` Não religou: ${falhas.join('; ')}` : ''}`)
+    setOcupado(false)
+  }
+  async function fichaLida(o, r) {
+    setAnexando(null)
+    setAviso(r.proposta?.status === 'escolher_modelo' ? `Ficha de ${o.modelo} lida: diga qual é o modelo em "Para você decidir".`
+      : `Ficha de ${o.modelo} lida: confira e aprove em "Para você decidir". Aprovar já religa os projetos.`)
+    aoMudar?.()
+    // O modelo da ficha já está cadastrado: falta só religar (com a sua confirmação).
+    if (r.ja_no_catalogo) await religar(o, r.ja_no_catalogo)
+    await carregar()
+  }
   const comSugestao = (lista ?? []).filter((o) => o.sugestao)
   const semSugestao = (lista ?? []).filter((o) => !o.sugestao)
+  const iguais = comSugestao.filter((o) => o.nivel === 'mesmo_modelo')
+  const aPesquisar = semSugestao.filter((o) => o.situacao?.pesquisavel && !['escolher', 'rejeitada'].includes(o.situacao.codigo))
   return (
     <section aria-label={t.titulo} className="space-y-2">
       <h2 className="font-semibold text-slate-800">{t.titulo}</h2>
@@ -527,6 +604,10 @@ export function PlacasOrfas({ tipo = 'modulo' }) {
       {aberto && lista === null && <p className="text-sm text-slate-500">Carregando…</p>}
       {aberto && lista && (
         <>
+          <div className="flex flex-wrap gap-2">
+            {iguais.length > 1 && <Button tamanho="sm" variante="secundario" disabled={ocupado} onClick={() => religarTodos(iguais)}>Religar todos os de mesmo modelo ({iguais.length})</Button>}
+            {aPesquisar.length > 0 && <Button tamanho="sm" icone={Sparkles} carregando={ocupado} disabled={ocupado || rodando} onClick={() => pesquisar()}>Pesquisar os que faltam ({aPesquisar.length})</Button>}
+          </div>
           <ul className="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-sm" aria-label="Com cadastro sugerido">
             {comSugestao.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
@@ -542,14 +623,18 @@ export function PlacasOrfas({ tipo = 'modulo' }) {
             ))}
           </ul>
           {semSugestao.length > 0 && (
-            <details className="text-sm text-slate-600">
+            <details open className="text-sm text-slate-600">
               <summary>{semSugestao.length} modelo(s) sem cadastro no catálogo ({semSugestao.reduce((n, o) => n + o.projetos, 0)} projetos) — precisam da ficha</summary>
-              <ul className="mt-1 space-y-1 text-xs">{semSugestao.map((o) => (
+              <ul className="mt-1 space-y-2 text-xs">{semSugestao.map((o) => (
                 <li key={o.id}>
-                  {o.marca} {o.modelo} · {o.projetos} projeto(s){o.candidatos ? ` · ${o.candidatos} cadastros iguais no catálogo: unifique antes` : ''}
-                  {' '}<button type="button" className="text-primary-700 underline" onClick={() => setEscolhendo((x) => (x === o.id ? null : o.id))}>
+                  {o.marca} {o.modelo} · {o.projetos} projeto(s)
+                  {o.situacao && <span className="block text-slate-700">{o.situacao.texto}</span>}
+                  {o.situacao?.pesquisavel && <><button type="button" className="text-primary-700 underline disabled:text-slate-400" disabled={ocupado || rodando} onClick={() => pesquisar([o.id])}>pesquisar agora</button>{' · '}</>}
+                  <button type="button" className="text-primary-700 underline" onClick={() => setAnexando((x) => (x === o.id ? null : o.id))}>{anexando === o.id ? 'fechar ficha' : 'anexar ficha'}</button>{' · '}
+                  <button type="button" className="text-primary-700 underline" onClick={() => setEscolhendo((x) => (x === o.id ? null : o.id))}>
                     {escolhendo === o.id ? 'fechar' : 'já está no catálogo? escolher'}</button>
                   {escolhendo === o.id && <EscolherNoCatalogo tipo={tipo} orfao={o} aoEscolher={(e) => religar(o, e)} />}
+                  {anexando === o.id && <AnexarFicha tipo={tipo} orfao={o} aoLer={(r) => fichaLida(o, r)} />}
                 </li>
               ))}</ul>
             </details>
@@ -565,6 +650,7 @@ export default function Safira() {
   const [propostas, setPropostas] = useState([])
   const [erro, setErro] = useState(null)
   const [disparando, setDisparando] = useState(false)
+  const [nada, setNada] = useState(false)
   const [verHistorico, setVerHistorico] = useState(false)
   const [atualizando, setAtualizando] = useState(false)
   const [atualizadoEm, setAtualizadoEm] = useState(null)
@@ -592,8 +678,8 @@ export default function Safira() {
   }, [estado?.rodando, carregar])
 
   async function rodar() {
-    setDisparando(true); setErro(null)
-    try { await chamar('/api/safira/rodar', { method: 'POST', body: '{}' }); await carregar() } catch (e) { setErro(e.message) } finally { setDisparando(false) }
+    setDisparando(true); setErro(null); setNada(false)
+    try { const r = await chamar('/api/safira/rodar', { method: 'POST', body: '{}' }); setNada(r?.rodada === null); await carregar() } catch (e) { setErro(e.message) } finally { setDisparando(false) }
   }
 
   // Só a proposta mais recente de cada equipamento entra na fila.
@@ -616,6 +702,7 @@ export default function Safira() {
   const abertas = recentes.filter((p) => ABERTOS.has(p.status))
   const historico = recentes.filter((p) => !ABERTOS.has(p.status))
   const r = estado?.rodada
+  const versaoFila = `${!!estado?.rodando}|${abertas.map((p) => `${p._id}:${p.status}`).join(',')}`
 
   return (
     <div className="space-y-4 max-w-5xl">
@@ -661,6 +748,7 @@ export default function Safira() {
           {estado.cota_busca.usadas >= estado.cota_busca.cota ? ' — esgotada; volta no mês que vem.' : '.'}
         </p>
       )}
+      {nada && <p className="text-sm text-slate-700" role="status">Nada a pesquisar agora: tudo já foi pesquisado há pouco ou espera a sua decisão. Para insistir num equipamento de projeto, use "pesquisar agora" na lista dele, abaixo.</p>}
       {erro && <p className="text-sm text-red-700">{erro}</p>}
 
       <EnviarFicha aoTerminar={carregar} />
@@ -689,13 +777,13 @@ export default function Safira() {
         </details>
       )}
 
+      <PlacasOrfas versao={versaoFila} rodando={!!estado?.rodando} aoMudar={carregar} />
+      <PlacasOrfas versao={versaoFila} tipo="inversor" rodando={!!estado?.rodando} aoMudar={carregar} />
+
       <button type="button" className="text-sm text-primary-700 hover:underline" onClick={() => setVerHistorico((v) => !v)}>
         {verHistorico ? 'Esconder' : 'Ver'} o histórico ({historico.length})
       </button>
       {verHistorico && historico.map((p) => <Proposta key={p._id} p={p} aoDecidir={carregar} />)}
-
-      <PlacasOrfas />
-      <PlacasOrfas tipo="inversor" />
 
       <Duplicatas />
     </div>

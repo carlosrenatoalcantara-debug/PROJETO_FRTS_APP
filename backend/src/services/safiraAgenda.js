@@ -16,6 +16,14 @@ export async function encerrarRodadasOrfas() {
   return r.modifiedCount ?? 0
 }
 
+/** Rodada cortada por deploy: recomeça minutos depois, no máximo uma vez a cada 6 h (sem laço se o servidor cair de novo). */
+export const RETOMADA_MS = 3 * 60000
+export async function retomarRodada({ iniciar = iniciarRodada, agora = new Date() } = {}) {
+  const ha6h = new Date(agora.getTime() - 6 * 3600000)
+  if (await SafiraExecucao.exists({ disparada_por: 'retomada', iniciada_em: { $gte: ha6h } })) return null
+  return iniciar({ gatilho: 'agendada', por: 'retomada' })
+}
+
 export const AGENDA_SAFIRA = '0 6,12,18 * * *'
 
 export function agendarSafira({ agenda = AGENDA_SAFIRA, env = process.env } = {}) {
@@ -23,7 +31,11 @@ export function agendarSafira({ agenda = AGENDA_SAFIRA, env = process.env } = {}
     console.log('ℹ️  Safira: rodadas automáticas desligadas (SAFIRA_AGENDA=desligada)')
     return null
   }
-  encerrarRodadasOrfas().then((n) => n && console.log(`ℹ️  Safira: ${n} rodada(s) interrompida(s) pelo reinício encerrada(s)`))
+  encerrarRodadasOrfas().then((n) => {
+    if (!n) return
+    console.log(`ℹ️  Safira: ${n} rodada(s) interrompida(s) pelo reinício; retomo em ${RETOMADA_MS / 60000} min`)
+    setTimeout(() => retomarRodada().catch((e) => console.warn('Safira: não retomou:', e?.message)), RETOMADA_MS).unref?.()
+  })
     .catch((e) => console.warn('Safira: não encerrou rodadas órfãs:', e?.message))
   const tarefa = cron.schedule(agenda, () => {
     iniciarRodada({ gatilho: 'agendada', por: 'agenda' })

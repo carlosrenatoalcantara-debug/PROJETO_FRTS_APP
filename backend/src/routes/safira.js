@@ -12,11 +12,12 @@ import {
   aprovarProposta, rejeitarProposta, escolherModelo, pesquisarModeloDigitado, religarProposta, catalogoDaProposta, ErroSafira, idsDoProjeto, propostasPorFicha,
 } from '../services/safiraService.js'
 import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
-import { unificar, listarOrfaos, religar, catalogoParaReligar } from '../services/safiraUnificar.js'
+import { unificar, religar, catalogoParaReligar } from '../services/safiraUnificar.js'
+import { orfaosComSituacao, fichaParaFaltante } from '../services/safiraFaltantes.js'
 import { guardarPdfEnviado } from '../services/fichasPdfPendentes.js'
 
 const router = Router()
-const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409 }
+const STATUS = { EM_ANDAMENTO: 409, NAO_ENCONTRADA: 404, JA_DECIDIDA: 409, SEM_CAMPOS: 400, NADA_A_APLICAR: 409, EQUIPAMENTO_SUMIU: 410, ID_INVALIDO: 400, MESMO_CADASTRO: 400, TIPOS_DIFERENTES: 422, NAO_SAO_O_MESMO: 422, REFERENCIA_RESTANTE: 409, TIPO_INVALIDO: 400, SEM_ARQUIVO: 400, EXTRACAO_VAZIA: 422, SEM_FABRICANTE: 400, SEM_MODELO: 400, JA_EXISTE: 409, EM_BRANCO: 400, URL_RECUSADA: 400, NAO_E_PDF: 400 }
 const quem = (req) => req.auth?.email ?? req.auth?.id ?? null
 
 function falha(res, err) {
@@ -115,7 +116,29 @@ router.get('/orfaos/catalogo', async (req, res) => {
 /** Placas dos projetos cujo cadastro sumiu, com a sugestão do catálogo (só leitura). */
 router.get('/orfaos', async (req, res) => {
   const tipo = req.query?.tipo === 'inversor' ? 'inversor' : 'modulo'
-  try { res.json({ ok: true, orfaos: await listarOrfaos({ tipo }) }) } catch (err) { falha(res, err) }
+  try { res.json({ ok: true, orfaos: await orfaosComSituacao({ tipo }) }) } catch (err) { falha(res, err) }
+})
+
+/** Pesquisa agora os equipamentos de projeto sem cadastro: todos, ou só os `ids`. */
+router.post('/orfaos/pesquisar', async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 200) : null
+    if (ids && !ids.length) return res.status(400).json({ ok: false, codigo: 'EM_BRANCO', erro: 'Escolha ao menos um equipamento.' })
+    const r = await iniciarRodada({ gatilho: 'manual', por: quem(req), faltantes: { tipo: req.body?.tipo === 'inversor' ? 'inversor' : 'modulo', ids } })
+    res.status(r.rodada ? 202 : 200).json({ ok: true, ...r })
+  } catch (err) { falha(res, err) }
+})
+
+/** Ficha (pdf ou url) anexada a um equipamento de projeto sem cadastro. */
+router.post('/orfaos/ficha', uploadDatasheet('pdf', 'PDF da ficha'), async (req, res) => {
+  try {
+    const tipo = req.body?.tipo === 'inversor' ? 'inversor' : 'modulo'
+    const r = await fichaParaFaltante({ tipo, id: req.body?.id, buffer: req.file?.buffer ?? null, url: req.body?.url ?? null, arquivo: req.file?.originalname ?? null })
+    if (req.file?.buffer) {
+      await guardarPdfEnviado({ buffer: req.file.buffer, nome: req.file.originalname ?? null, tipo, modelos: [r.proposta.modelo, r.proposta.fonte?.modelo_ficha, ...(r.proposta.variantes ?? [])] })
+    }
+    res.status(201).json({ ok: true, ...r })
+  } catch (err) { falha(res, err) }
 })
 
 /** Religa a placa órfã ao cadastro escolhido. Sem `confirmar: true` só conta. */

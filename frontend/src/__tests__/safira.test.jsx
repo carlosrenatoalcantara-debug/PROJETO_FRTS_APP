@@ -357,6 +357,51 @@ describe('Safira — cor da linha', () => {
     expect(corpos).toEqual([{ de: 'o5', para: 's50' }, { de: 'o5', para: 's50', confirmar: true }])
   })
 
+  it('faltantes: diz o motivo, pesquisa um ou todos e anexa a ficha por link', async () => {
+    const o = (id, modelo, codigo, texto, pesquisavel) => ({ id, marca: 'OSDA', modelo, projetos: 2, nivel: null, sugestao: null, situacao: { codigo, texto, pesquisavel } })
+    const ORF = [o('a', 'ODA575', 'nunca', 'Ainda não pesquisado.', true), o('b', 'ODA580', 'rejeitada', 'Proposta rejeitada: não pesquiso de novo sozinha.', true),
+      o('c', 'Módulo-590W', 'sem_codigo', 'O projeto não diz o código.', false)]
+    const aoMudar = vi.fn()
+    global.fetch = vi.fn((url) => {
+      if (url === '/api/safira/orfaos') return resp({ ok: true, orfaos: ORF })
+      if (url === '/api/safira/orfaos/pesquisar') return resp({ ok: true, rodada: { _id: 'r' }, alvos: [{ rotulo: 'OSDA ODA575' }], ignorados: [] }, 202)
+      if (url === '/api/safira/orfaos/ficha') return resp({ ok: true, proposta: { _id: 'n', status: 'pendente' }, ja_no_catalogo: null }, 201)
+      return resp({ ok: false }, 500)
+    })
+    render(<PlacasOrfas aoMudar={aoMudar} />)
+    fireEvent.click(screen.getByText('Ver a lista'))
+    expect(await screen.findByText('Ainda não pesquisado.')).toBeTruthy()
+    expect(screen.getAllByText('pesquisar agora')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Pesquisar os que faltam (1)' }))
+    expect(await screen.findByText(/Pesquisando 1: OSDA ODA575/)).toBeTruthy()
+    fireEvent.click(screen.getAllByText('pesquisar agora')[1])
+    await waitFor(() => expect(global.fetch.mock.calls.filter(([u]) => u === '/api/safira/orfaos/pesquisar')).toHaveLength(2))
+    expect(global.fetch.mock.calls.filter(([u]) => u === '/api/safira/orfaos/pesquisar').map(([, x]) => JSON.parse(x.body))).toEqual([{ tipo: 'modulo' }, { tipo: 'modulo', ids: ['b'] }])
+    fireEvent.click(screen.getAllByText('anexar ficha')[2])
+    const ler = screen.getByRole('button', { name: 'Ler esta ficha' })
+    expect(ler.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Link da ficha de Módulo-590W'), { target: { value: 'https://osda.example/f.pdf' } })
+    fireEvent.click(ler)
+    expect(await screen.findByText(/Ficha de Módulo-590W lida: confira e aprove/)).toBeTruthy()
+    const fd = global.fetch.mock.calls.find(([u]) => u === '/api/safira/orfaos/ficha')[1].body
+    expect([fd.get('tipo'), fd.get('id'), fd.get('url'), fd.get('pdf')]).toEqual(['modulo', 'c', 'https://osda.example/f.pdf', null])
+    expect(aoMudar).toHaveBeenCalled()
+  })
+
+  it('religar todos os de mesmo modelo: uma confirmação só; o "provável" fica de fora', async () => {
+    const s = (id, nivel) => ({ id, marca: 'JINKO', modelo: `JKM-${id}`, projetos: 3, nivel, sugestao: { _id: `c${id}`, fabricante: 'Jinko', modelo: `JKM-${id}`, potencia_wp: 460, utilizavel: true } })
+    global.fetch = vi.fn((url) => (url === '/api/safira/orfaos' ? resp({ ok: true, orfaos: [s('1', 'mesmo_modelo'), s('2', 'mesmo_modelo'), s('3', 'provavel')] })
+      : url === '/api/safira/religar' ? resp({ ok: true, trocados: 3 }) : resp({ ok: false }, 500)))
+    render(<PlacasOrfas />)
+    fireEvent.click(screen.getByText('Ver a lista'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Religar todos os de mesmo modelo (2)' }))
+    const dialogo = await screen.findByRole('dialog')
+    expect(global.fetch.mock.calls.some(([u]) => u === '/api/safira/religar')).toBe(false)
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Religar todos' }))
+    expect(await screen.findByText(/2 modelo\(s\) religado\(s\) em 6 projeto/)).toBeTruthy()
+    expect(global.fetch.mock.calls.filter(([u]) => u === '/api/safira/religar').map(([, x]) => JSON.parse(x.body).de)).toEqual(['1', '2'])
+  })
+
   it('inversores órfãos: pede a lista de inversores e mostra a potência em kW', async () => {
     const ORF = [{ id: 'i1', marca: 'Deye', modelo: 'SUN-8K-G03', projetos: 6, nivel: 'mesmo_modelo', sugestao: { _id: 'd8', fabricante: 'Deye', modelo: 'SUN-8K-G03', potencia_wp: null, potencia_kw: 8, utilizavel: true } }]
     global.fetch = vi.fn((url) => (url === '/api/safira/orfaos?tipo=inversor' ? resp({ ok: true, orfaos: ORF }) : resp({ ok: false }, 500)))
