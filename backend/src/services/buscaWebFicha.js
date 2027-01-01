@@ -297,7 +297,10 @@ export function pdfsDaPagina(html, base, modelo) {
   }
   const lista = [...links]
   const doModelo = lista.filter((u) => chave && u.toUpperCase().replace(/[^A-Z0-9]/g, '').includes(chave))
-  return (doModelo.length ? doModelo : lista.filter((u) => /datasheet|ficha|spec/i.test(u))).slice(0, 3)
+  if (doModelo.length) return doModelo.slice(0, 3)
+  const comNome = lista.filter((u) => /datasheet|ficha|spec/i.test(u))
+  // Página de um produto só (ENF Solar) linka o PDF com nome qualquer ("166-EN-144-V2.pdf").
+  return (comNome.length || lista.length > 2 ? comNome : lista).slice(0, 3)
 }
 
 /**

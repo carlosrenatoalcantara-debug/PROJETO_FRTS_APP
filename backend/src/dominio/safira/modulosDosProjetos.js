@@ -7,7 +7,7 @@
  * de quem pesquisar, do mais usado ao menos usado, e a regra que decide se o
  * cadastro pode nascer sozinho ou espera o operador.
  */
-import { chaveFabricante, chaveModelo, fabricanteAusente } from '../equipamento/identidade.js'
+import { chaveModelo, fabricanteAusente, mesmaMarca } from '../equipamento/identidade.js'
 import { esperaDaUltima, valoresSuspeitos, duvidasDosPares } from './safira.js'
 import { STATUS_PROPOSTA } from '../../models/Safira.js'
 
@@ -21,12 +21,17 @@ function ehCodigo(token) {
   return k.length >= 6 && /[A-Z]/.test(k) && (k.match(/\d/g) ?? []).length >= 2 && !/^M?DULO\d+WP?$/.test(k)
 }
 
+/** Palavra curta que descreve a placa, não o código dela. */
+const NAO_E_SIGLA = new Set(['MONO', 'POLI', 'POLY', 'PERC', 'HALF', 'CELL', 'FULL', 'BLACK', 'TIPO', 'TYPE', 'PV', 'FV', 'DE', 'COM'])
+
 /** Modelo sem o nome da linha comercial ("HIKU6 CS6W-545M" → "CS6W-545M"); null = sem código de série. */
 export function modeloLimpo(modelo, marca = '') {
   const limpar = (s) => String(s ?? '').replace(/\s+\([^)]*\)/g, ' ').replace(/\bbifacial\b/gi, ' ').trim().split(/\s+/).filter(Boolean)
   const doModelo = limpar(modelo)
   const i = doModelo.findIndex(ehCodigo)
-  if (i >= 0) return doModelo.slice(i).filter((t) => t !== '-').join(' ')
+  // "TPS 550M-144H1": o código começa por número e a sigla da série veio separada por espaço.
+  const sigla = i > 0 && /^\d/.test(doModelo[i]) && /^[A-Z]{2,4}$/.test(doModelo[i - 1]) && !NAO_E_SIGLA.has(doModelo[i - 1])
+  if (i >= 0) return doModelo.slice(sigla ? i - 1 : i).filter((t) => t !== '-').join(' ')
   // Importação que jogou o código na marca e deixou o resto do texto no modelo.
   return limpar(marca).find(ehCodigo) ?? null
 }
@@ -47,17 +52,9 @@ function fabricanteDoItem(item, modelo) {
   // "CANADIAN SOLAR HIKU6 CS6W-545M": a marca vai até o código do modelo.
   const codigo = chaveModelo(modelo)
   const tokens = String(item?.marca ?? '').trim().split(/\s+/)
-  const i = tokens.findIndex((t) => ehCodigo(t) || (chaveModelo(t).length >= 4 && codigo.startsWith(chaveModelo(t))))
+  const i = tokens.findIndex((t, n) => ehCodigo(t) || (chaveModelo(t).length >= (n > 0 ? 3 : 4) && codigo.startsWith(chaveModelo(t))))
   const nome = (i > 0 ? tokens.slice(0, i) : i === 0 ? [] : tokens).join(' ').trim()
   return fabricanteAusente(nome) ? null : nome
-}
-
-const mesmaMarca = (a, b) => {
-  const x = chaveFabricante(a); const y = chaveFabricante(b)
-  if (!x || !y) return false
-  // "Ningbo Osda Solar Co., Ltd" traz a marca no meio da razão social.
-  const temPalavra = (texto, marca) => marca.length >= 3 && String(texto).toLowerCase().split(/[^a-z0-9]+/).includes(marca)
-  return x.startsWith(y) || y.startsWith(x) || temPalavra(a, y) || temPalavra(b, x)
 }
 
 /** Grafia da marca que o catálogo já usa; sem ela, a do projeto. */

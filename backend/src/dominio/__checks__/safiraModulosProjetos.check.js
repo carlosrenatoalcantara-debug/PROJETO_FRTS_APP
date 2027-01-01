@@ -9,7 +9,7 @@
  */
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { moduloDaFicha, potenciaForaDaFicha, modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
+import { itemParaPesquisa, moduloDaFicha, potenciaForaDaFicha, modulosForaDoCatalogo, escolherModulosNovos, modeloLimpo, potenciaDoItem, motivosParaRevisar } from '../safira/modulosDosProjetos.js'
 import { SafiraProposta, SafiraExecucao, STATUS_PROPOSTA } from '../../models/Safira.js'
 import { Equipamento } from '../../models/Equipamento.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
@@ -26,6 +26,8 @@ ok(modeloLimpo('HIKU CS3W-455MS (35MM)') === 'CS3W-455MS', 'tira a linha comerci
 ok(modeloLimpo('BIFACIAL HIKU6 CS6W-540MB-AG') === 'CS6W-540MB-AG', 'tira "BIFACIAL HIKU6"')
 ok(modeloLimpo('TP6L72M(H)-445W') === 'TP6L72M(H)-445W', 'parêntese dentro do código fica')
 ok(modeloLimpo('21,33% EFICIENCI', 'JINKO JKM550M-72HL4-V TIGER PRO') === 'JKM550M-72HL4-V', 'código que caiu na marca')
+ok(modeloLimpo('TPS TPS 550M-144H1', 'TOPSOLA') === 'TPS 550M-144H1' && modeloLimpo('MONO 550M-144H1') === '550M-144H1', 'sigla da série separada por espaço fica; "MONO" não é sigla')
+ok(itemParaPesquisa({ marca: 'TOPSOLA TPS', modelo: 'TPS 550M-144H1' })?.fabricante === 'TOPSOLA', 'sigla repetida na marca não vira marca')
 ok(modeloLimpo('Módulo-620W', 'N PLUS') === null && modeloLimpo('600w Bifacial', 'X') === null, 'sem código de série: não pesquisa')
 ok(potenciaDoItem({ potencia_w: 3 }, 'CS3W-455MS') === 455 && potenciaDoItem({ potencia_w: 0 }, 'TSM-DE18') === null, 'potência absurda do projeto é ignorada')
 

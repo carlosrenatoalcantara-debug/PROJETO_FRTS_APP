@@ -6,7 +6,7 @@
  * Sem rede, sem banco, sem IA: download e extração são injetados.
  */
 import {
-  escolherVariante, urlPermitida, ehPdf, fontesDaFicha, mesclarFonteDados, ORIGEM_DOCUMENTO,
+  escolherVariante, variantesParecidas, urlPermitida, ehPdf, fontesDaFicha, mesclarFonteDados, ORIGEM_DOCUMENTO,
 } from '../equipamento/fichaFabricante.js'
 import { buscarFicha, baixarPdf } from '../../services/fichaFabricanteService.js'
 
@@ -26,6 +26,18 @@ ok(escolherVariante(FAMILIA, 'sun 2000 g3 us 220')?.modelo === 'SUN2000G3-US-220
 ok(escolherVariante(FAMILIA, 'SUN2000G-US-220') === null, 'modelo parecido mas diferente: não escolhe sozinho')
 ok(escolherVariante([{ modelo: 'X1' }], 'Y9') === null, 'variante única de outro nome NÃO é aceita')
 ok(escolherVariante(FAMILIA, 'qualquer', 'SUN1600G3-US-220')?.especificacoes.potencia_kw === 1.6, 'escolha do operador manda')
+
+// ── nome de faixa e nome parecido (2027-01-01) ──────────────────────────────
+const placa = (modelo, wp, fabricante = 'Pulling Energy Co., Ltd') => ({ modelo, fabricante, especificacoes: { potencia_wp: wp } })
+const faixa = [placa('TPS535-550M-144H1', 545), placa('TPS535-550M-144H1', 550), placa('TPS535-550M-144H1-DG', 550)]
+ok(escolherVariante(faixa, 'TPS 550M-144H1', null, { potenciaWp: 550 })?.modelo === 'TPS550M-144H1', 'título com a faixa: pega a coluna da potência, com o nome da etiqueta')
+ok(escolherVariante(faixa, 'TPS 560M-144H1', null, { potenciaWp: 560 }) === null, 'potência fora da faixa não casa')
+const alvoPU = { fabricante: 'PULLING ENERGY', modelo: 'PU-625-DNM101', potenciaWp: 625 }
+const lidasPU = [placa('PU610-625WNM101', 620), placa('PU610-625WNM101', 625), placa('XYZ-900-QQ', 625), placa('PU625DNM102', 625, 'Outra Marca')]
+ok(escolherVariante(lidasPU, alvoPU.modelo, null, { potenciaWp: 625 }) === null, 'nome parecido nunca é adotado sozinho')
+ok(variantesParecidas(lidasPU, alvoPU).map((x) => x.variante.modelo).join() === 'PU625WNM101', 'parecida: mesma marca, mesma potência, nome próximo')
+ok(variantesParecidas(lidasPU, { ...alvoPU, potenciaWp: null }).length === 0 && variantesParecidas([{ ...lidasPU[1], fabricante: null }], alvoPU).length === 0, 'sem potência ou sem marca na ficha: não sugere')
+ok(escolherVariante(lidasPU.slice(1), 'x', 'PU625WNM101')?.especificacoes.potencia_wp === 625, 'escolha do operador acha a coluna de nome em faixa')
 
 // ── URL ─────────────────────────────────────────────────────────────────────
 ok(urlPermitida('https://www.deyeinverter.com/ficha.pdf').ok, 'link https público é aceito')
