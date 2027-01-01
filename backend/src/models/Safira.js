@@ -73,7 +73,19 @@ const PropostaSchema = new mongoose.Schema({
   aplicados: { type: [String], default: [] },
   // Segunda fonte dos MPPTs (busca web × leitura da ficha), 2026-12-31: { situacao, diferencas, oficial, fonte, nao_conferidos, em }.
   confronto_mppt: { type: mongoose.Schema.Types.Mixed, default: null },
+  // Aprovada sozinha (2027-01-01): como o cadastro estava, para poder desfazer.
+  antes: { type: mongoose.Schema.Types.Mixed, default: null },
+  desfeita_em: { type: Date, default: null },
 }, { collection: 'safira_propostas' })
 
+/** Um documento só: a chave que liga a aprovação automática (desligada de fábrica). */
+const ConfigSchema = new mongoose.Schema({
+  _id: { type: String, default: 'safira' },
+  aprovar_sozinha: { type: Boolean, default: false },
+  alterado_por: { type: String, default: null },
+  alterado_em: { type: Date, default: null },
+}, { collection: 'safira_config' })
+
+export const SafiraConfig = mongoose.models.SafiraConfig || mongoose.model('SafiraConfig', ConfigSchema)
 export const SafiraExecucao = mongoose.models.SafiraExecucao || mongoose.model('SafiraExecucao', ExecucaoSchema)
 export const SafiraProposta = mongoose.models.SafiraProposta || mongoose.model('SafiraProposta', PropostaSchema)

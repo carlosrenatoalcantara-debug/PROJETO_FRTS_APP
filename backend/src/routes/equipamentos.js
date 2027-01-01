@@ -5,7 +5,7 @@ import {
   buscarEquipamento,
   criarEquipamento,
   criarInversoresLote,
-  atualizarEquipamento,
+  atualizarEquipamento, marcarFichaAproximada,
   excluirEquipamento,
   extrairDatasheet,
 } from '../controllers/equipamentosController.js'
@@ -128,6 +128,7 @@ router.get('/:id', buscarEquipamento)
 router.post('/', criarEquipamento)
 router.post('/lote-inversores', criarInversoresLote)  // P0-INV-01B
 router.put('/:id', atualizarEquipamento)
+router.put('/:id/ficha-aproximada', marcarFichaAproximada)
 // AE (modo web): lê a ficha do fabricante e PROPÕE campos — não grava.
 router.post('/:id/ficha', uploadDatasheet('pdf'), buscarFichaDoEquipamento)
 router.get('/:id/ficha.:formato(md|json)', baixarFichaTexto)

@@ -99,7 +99,7 @@ const NOME_EM_DUVIDA = /^(a ficha chama o modelo de|o projeto chama de)/
 const OUTRA_POTENCIA = /^o projeto usa (.+?) e a ficha diz (.+)$/
 
 /** Contas que não fecham na PRÓPRIA ficha (= leitura errada), e se havia dados para conferir. */
-function contas(tipo, esp, modelo) {
+export function contas(tipo, esp, modelo) {
   const erros = valoresSuspeitos({ tipo, modelo, especificacoes: esp })
   const lv = erros.some((x) => x.campo === 'tensao_ac' && /"LV"/.test(x.motivo))
   const incompleto = erros.some((x) => x.campo === 'grupos_mppt' && /não declara/.test(x.motivo))

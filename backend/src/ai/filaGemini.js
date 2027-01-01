@@ -39,3 +39,23 @@ export function esperaPedidaMs(e) {
   const m = txt.match(/retry(?:Delay)?["':\s]*(?:in\s*)?"?(\d+(?:\.\d+)?)\s*s/i)
   return m ? Math.ceil(Number(m[1]) * 1000) + 1000 : null
 }
+
+/** Uso desde que o servidor subiu: pedidos e tokens (o "pensamento" também é cobrado como saída). */
+const uso = { pedidos: 0, entrada: 0, saida: 0 }
+export function registrarUsoGemini(meta) {
+  const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
+  uso.pedidos++
+  uso.entrada += n(meta?.promptTokenCount)
+  uso.saida += n(meta?.candidatesTokenCount) + n(meta?.thoughtsTokenCount)
+}
+export const usoGemini = () => ({ ...uso })
+
+/**
+ * Estimativa em reais. Preço de tabela do 2.5 Flash por milhão de tokens (US$ 0,30 entrada,
+ * US$ 2,50 saída) com dólar a R$ 6; ajustável por ambiente. O valor cobrado é o do Google.
+ */
+export function custoEstimado({ entrada = 0, saida = 0 } = {}, env = process.env) {
+  const v = (k, padrao) => { const n = Number(env[k]); return env[k] && Number.isFinite(n) && n >= 0 ? n : padrao }
+  const reais = ((entrada * v('GEMINI_USD_ENTRADA', 0.3) + saida * v('GEMINI_USD_SAIDA', 2.5)) / 1e6) * v('DOLAR_ESTIMADO', 6)
+  return Math.round(reais * 100) / 100
+}

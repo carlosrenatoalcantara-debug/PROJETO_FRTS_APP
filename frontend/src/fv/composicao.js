@@ -92,6 +92,14 @@ export function lacunasDaComposicao(composicao) {
   return faltando
 }
 
+/** Itens escolhidos cujo cadastro usa a ficha de um modelo parecido (2027-01-01). */
+export function fichasAproximadas(composicao, catalogo) {
+  const marcados = new Map([...(catalogo?.modulos ?? []), ...(catalogo?.inversores ?? [])].filter((e) => e?.ficha_aproximada).map((e) => [String(e._id), e]))
+  if (!marcados.size) return []
+  const ids = [...(composicao?.paineis ?? []), ...(composicao?.inversores ?? [])].map((x) => String(x?.equipamento_id ?? x?.id ?? ''))
+  return [...new Set(ids)].filter((id) => marcados.has(id)).map((id) => [marcados.get(id).fabricante, marcados.get(id).modelo].filter(Boolean).join(' '))
+}
+
 /**
  * Coerência com o dimensionamento — objetivo 9.
  *

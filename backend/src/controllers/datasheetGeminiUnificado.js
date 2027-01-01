@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { modelosGemini } from '../ai/geminiModelos.js'
-import { naFilaGemini, ehErroDeCota, esperaPedidaMs } from '../ai/filaGemini.js'
+import { naFilaGemini, registrarUsoGemini, ehErroDeCota, esperaPedidaMs } from '../ai/filaGemini.js'
 import fs from 'fs'
 import path from 'path'
 
@@ -394,6 +394,7 @@ export async function extrairComGemini(pdfBuffer, tipoDocumento = 'auto', opcoes
       throw new Error('COTA_GEMINI: sem modelo disponível')
     })
     console.log('[Gemini] modelo usado:', modeloUsado)
+    registrarUsoGemini(response.response?.usageMetadata)
 
     // Extrair texto da resposta
     const responseText = response.response.text()

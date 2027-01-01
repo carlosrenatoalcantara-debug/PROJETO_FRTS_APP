@@ -5,6 +5,7 @@ import Card from '../ui/Card'
 import CamposAgrupados from './CamposAgrupados'
 import BuscaWebFicha from './BuscaWebFicha'
 import PainelFichaFabricante from './PainelFichaFabricante'
+import FichaAproximada from './FichaAproximada'
 import PdfNoOneDrive from './PdfNoOneDrive'
 import CertificadosEquipamento from './CertificadosEquipamento'
 import { aplicarFicha } from './fichaFabricante'
@@ -428,6 +429,7 @@ export default function ModalNovoModulo({ modulo, onClose, onSalvar, onMudou }) 
           {/* ── MODO MANUAL ── */}
           {modulo?._id && (
             <div className="space-y-2">
+              <FichaAproximada equipamento={modulo} />
               <PainelFichaFabricante equipamentoId={modulo._id} tipo="modulo" especAtual={formData.especificacoes || {}}
                 aoAplicar={(linhas, meta) => {
                   const r = aplicarFicha(formData.especificacoes || {}, linhas, meta)

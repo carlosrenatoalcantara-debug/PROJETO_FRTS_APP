@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bell, Eye } from 'lucide-react'
+import { Bell, Eye, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { listarNotificacoes, marcarLida, marcarTodasLidas } from '../../services/notificacoesApi'
 
@@ -116,7 +116,7 @@ export default function SinoNotificacoes({ cor = '#48887b' }) {
                     onClick={() => abrirItem(n)}
                     className={`w-full text-left flex gap-2 px-3 py-2 hover:bg-slate-50 border-b border-slate-50 ${n.lida ? '' : 'bg-primary-50/60'}`}
                   >
-                    <Eye size={16} className="mt-0.5 shrink-0 text-primary-600" />
+                    {n.tipo === 'safira_pendencias' ? <Sparkles size={16} className="mt-0.5 shrink-0 text-primary-600" /> : <Eye size={16} className="mt-0.5 shrink-0 text-primary-600" />}
                     <span className="min-w-0">
                       <span className={`block text-sm ${n.lida ? 'text-slate-700' : 'font-semibold text-slate-900'}`}>{n.titulo}</span>
                       {n.mensagem && <span className="block text-xs text-slate-600 truncate">{n.mensagem}</span>}

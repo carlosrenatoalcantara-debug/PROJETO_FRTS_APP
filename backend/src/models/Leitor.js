@@ -30,6 +30,17 @@ const PlacarSchema = new mongoose.Schema({
   com_dicas: { type: Boolean, default: false },
   resumo: mongoose.Schema.Types.Mixed,
   casos: mongoose.Schema.Types.Mixed,
+  // Medição pela tela da Safira contra o gabarito (2027-01-01); null = placar antigo, por linha de comando.
+  origem: { type: String, default: null, index: true },   // 'gabarito'
+  status: { type: String, default: null },                // rodando | concluida | falhou
+  amostra: { type: Boolean, default: false },
+  total: { type: Number, default: 0 },
+  feitas: { type: Number, default: 0 },
+  atualizado_em: { type: Date, default: null },
+  versao_leitor: { type: String, default: null },
+  custo: { type: mongoose.Schema.Types.Mixed, default: null },   // { pedidos, entrada, saida, reais }
+  por: { type: String, default: null },
+  erro: { type: String, default: null },
 }, { collection: 'leitor_placar' })
 
 export const LeitorCaso = mongoose.models.LeitorCaso || mongoose.model('LeitorCaso', CasoSchema)
