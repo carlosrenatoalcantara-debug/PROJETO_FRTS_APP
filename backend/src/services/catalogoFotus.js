@@ -16,6 +16,7 @@ const TIMEOUT_MS = 20000
 const LIMITE_HTML = 5 * 1024 * 1024
 const MAX_LINKS = 3
 const MIN_CODIGO = 5
+const MIN_CODIGO_BATERIA = 4   // "SE-F5", "W5-E6": a marca igual já restringe
 
 const chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const decodificar = (t) => String(t).replace(/&#0?38;|&amp;/g, '&').replace(/&#8211;|&ndash;/g, '-').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
@@ -71,7 +72,7 @@ export function fichasDoModelo(lista, { fabricante, modelo, tipo, potenciaWp } =
   const codigo = placa ? semPotencia(modelo) : chave(modelo)
   const p = Number(potenciaWp)
   const certas = []; const provaveis = []
-  if (codigo.length < MIN_CODIGO) return { certas, provaveis }
+  if (codigo.length < (tipo === 'bateria' ? MIN_CODIGO_BATERIA : MIN_CODIGO)) return { certas, provaveis }
   for (const f of lista ?? []) {
     if (!mesmaMarca(f.marca, fabricante) || versaoLVDiferente(f.titulo, modelo)) continue
     if (!(placa ? semPotencia(f.titulo) : chave(tituloNaPotencia(f.titulo, modelo))).includes(codigo)) continue

@@ -11,13 +11,14 @@ import { Equipamento } from '../models/Equipamento.js'
 import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from '../models/Safira.js'
 import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora, duvidasDosPares,
-  CAMPOS_IDENTIDADE, LIMITE_POR_RODADA, prioridade,
+  CAMPOS_IDENTIDADE, LIMITE_POR_RODADA, TIPOS_SAFIRA, prioridade,
   alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie, propostaDeCorrecao,
 } from '../dominio/safira/safira.js'
 import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
 import { mapaMarcaCerta, comMarcaCerta, propostaDeMarca, equipamentosDoProjeto } from '../dominio/safira/integridade.js'
 import { temDadoEletrico } from '../dominio/leitura/leituraVazia.js'
+import { ESTADOS_TEMPORARIOS, mensagemDoEstado } from '../dominio/leitura/estadoLeitura.js'
 import { chaveModelo, chaveFabricante, versaoLVDiferente } from '../dominio/equipamento/identidade.js'
 import { CAMPOS_HISTORICO } from '../dominio/safira/projetoHistorico.js'
 import { modulosForaDoCatalogo, escolherModulosNovos, motivosParaRevisar, moduloDaFicha, potenciaForaDaFicha, potenciaDoItem, modeloLimpo } from '../dominio/safira/modulosDosProjetos.js'
@@ -270,7 +271,7 @@ async function gravarNovo({ proposta, automatico }, execucaoId) {
 
 /** Catálogo (sem os PDFs em base64) + última proposta de cada equipamento. */
 async function carregarSelecao() {
-  const equipamentos = await Equipamento.find({ tipo: { $in: ['modulo', 'inversor'] } })
+  const equipamentos = await Equipamento.find({ tipo: { $in: [...TIPOS_SAFIRA] } })
     .select('tipo fabricante modelo ativo especificacoes qualidade.alertas fonte_dados ficha_fabricante.especificacoes').lean()
   const ultimas = await SafiraProposta.aggregate([
     { $sort: { criada_em: -1 } },
@@ -627,7 +628,7 @@ export async function ultimaRodada() {
  * @returns {Promise<{propostas: object[]}>}
  */
 export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'inversor', soProjetos = false, deps = {} }) {
-  if (!['modulo', 'inversor'].includes(tipo)) throw new ErroSafira('TIPO_INVALIDO', 'Tipo deve ser módulo ou inversor.')
+  if (!TIPOS_SAFIRA.includes(tipo)) throw new ErroSafira('TIPO_INVALIDO', 'Tipo deve ser módulo, inversor ou bateria.')
   if (!buffer?.length) throw new ErroSafira('SEM_ARQUIVO', 'Envie o PDF da ficha.')
   const ler = deps.extrair ?? (async (buf, t) => {
     const { extrairVariantesDoPdf } = await import('../controllers/datasheetMultiController.js')
@@ -636,6 +637,8 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
   })
   const { r, texto } = await ler(buffer, tipo)
   const itens = (r?.itens ?? []).filter((i) => String(i?.modelo ?? '').trim())
+  // IA fora do ar ou sem cota não é "ficha errada": quem enviou só precisa tentar depois.
+  if (!itens.length && ESTADOS_TEMPORARIOS.has(r?.estado)) throw new ErroSafira('LEITURA_INDISPONIVEL', mensagemDoEstado(r.estado))
   if (!itens.length) throw new ErroSafira('EXTRACAO_VAZIA', 'A Safira não identificou nenhum modelo nesta ficha. Confira se é a ficha técnica (datasheet) do equipamento.')
 
   const existentes = await Equipamento.find({ tipo }).select('tipo fabricante modelo').lean()
@@ -645,7 +648,8 @@ export async function propostasPorFicha({ buffer, arquivo = null, tipo = 'invers
   // Projetos que esperam estes modelos: aprovar religa, e o cartão antigo sai da fila.
   const { vinculoDoModelo } = await import('./safiraFaltantes.js')
   const { listarOrfaos } = await import('./safiraUnificar.js')
-  const orfaos = await listarOrfaos({ tipo }).catch((e) => { console.warn('[safira] projetos sem cadastro não lidos:', e?.message); return [] })
+  // Bateria de projeto é digitada à mão: não há cadastro sumido para religar.
+  const orfaos = tipo === 'bateria' ? [] : await listarOrfaos({ tipo }).catch((e) => { console.warn('[safira] projetos sem cadastro não lidos:', e?.message); return [] })
   for (const bruto of itens) {
     const item = { ...bruto, tipo }
     const { fabricante } = resolverFabricante({ ...item, modelo: String(item.modelo).trim() }, existentes)
@@ -896,7 +900,7 @@ export async function escolherModelo(id, modelo, { deps = {} } = {}) {
     // Outra potência = outra placa: entra com o nome da ficha e não responde pelo módulo do projeto.
     if (outra) { delete fonte.chave_projeto; delete fonte.usos; delete fonte.orfaos }
     // "SOLIS 50K" não é código: o cadastro nasce com o nome da ficha.
-    const semCodigo = proposta.tipo === 'inversor' ? inversorSemCodigo(proposta.fabricante, proposta.modelo) : !modeloLimpo(proposta.modelo)
+    const semCodigo = proposta.tipo === 'inversor' ? inversorSemCodigo(proposta.fabricante, proposta.modelo) : proposta.tipo === 'modulo' && !modeloLimpo(proposta.modelo)
     nova = propostaNova({ tipo: proposta.tipo, fabricante: proposta.fabricante, modelo: outra || semCodigo ? item.modelo : proposta.modelo, especificacoes: item.especificacoes }, { fonte, ficha, variantes: proposta.variantes })
     nova.alertas = [
       ...(outra ? [`Você escolheu ${wp} W; o projeto usa ${potencia} W. Será cadastrada como outra placa`]
@@ -952,7 +956,7 @@ const ABERTAS_NOVO = new Set([STATUS_PROPOSTA.ESCOLHER_MODELO, STATUS_PROPOSTA.S
 export async function pesquisarModeloDigitado(id, modelo, deps = {}) {
   const proposta = await SafiraProposta.findById(id)
   if (!proposta) throw new ErroSafira('NAO_ENCONTRADA', 'Proposta não encontrada.')
-  if (!proposta.novo || !ABERTAS_NOVO.has(proposta.status)) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não aceita outro modelo.')
+  if (!proposta.novo || !['modulo', 'inversor'].includes(proposta.tipo) || !ABERTAS_NOVO.has(proposta.status)) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não aceita outro modelo.')
   const digitado = String(modelo ?? '').trim().slice(0, 120)
   if (chaveModelo(digitado).length < 4) throw new ErroSafira('SEM_MODELO', 'Digite o código do modelo (como na etiqueta ou na nota).')
   const fonte = { ...(proposta.fonte ?? {}), ...(await vinculoDaProposta(proposta)) }
@@ -1033,7 +1037,7 @@ export async function idsDoProjeto(projetoId, empresaId = null) {
   const existentes = new Set((await Equipamento.find({ _id: { $in: ids } }).select('_id').lean()).map((e) => String(e._id)))
   if (semId.length) {
     const chaves = new Set(semId.map((x) => chaveModelo(x.modelo)).filter((k) => k.length >= 4))
-    const cat = await Equipamento.find({ tipo: { $in: ['modulo', 'inversor'] } }).select('modelo').lean()
+    const cat = await Equipamento.find({ tipo: { $in: [...TIPOS_SAFIRA] } }).select('modelo').lean()
     for (const e of cat) if (chaves.has(chaveModelo(e.modelo))) existentes.add(String(e._id))
   }
   return [...existentes]

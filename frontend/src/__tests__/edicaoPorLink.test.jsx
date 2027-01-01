@@ -19,10 +19,11 @@ describe('linkEdicaoCatalogo', () => {
     expect(linkEdicaoCatalogo({ tipo: 'modulo', id: 'a1' })).toBe('/equipamentos/modulos?editar=a1')
     expect(linkEdicaoCatalogo({ tipo: 'inversor', id: 'b2' })).toBe('/equipamentos/inversores?editar=b2')
     expect(linkEdicaoCatalogo({ tipo: 'microinversor', id: 'c3' })).toBe('/equipamentos/inversores?editar=c3')
+    expect(linkEdicaoCatalogo({ tipo: 'bateria', id: 'd4' })).toBe('/equipamentos/baterias?editar=d4')
   })
   it('sem id ou tipo desconhecido não gera link', () => {
     expect(linkEdicaoCatalogo({ tipo: 'modulo' })).toBeNull()
-    expect(linkEdicaoCatalogo({ tipo: 'bateria', id: 'x' })).toBeNull()
+    expect(linkEdicaoCatalogo({ tipo: 'estrutura', id: 'x' })).toBeNull()
   })
 })
 

@@ -5,7 +5,7 @@
  * o Gemini devolveu só o modelo e isso ficou em cache — toda leitura seguinte
  * repetia o vazio em 0,1 s. Leitura assim não é guardada nem reaproveitada.
  */
-const ELETRICO = /^(voc|vmp|isc|imp|pmax|pmpp|potencia|corrente|tensao)(_|$)/i
+const ELETRICO = /^(voc|vmp|isc|imp|pmax|pmpp|potencia|corrente|tensao|capacidade)(_|$)/i
 const numero = (v) => (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' && /\d/.test(v))
 
 /** Há ao menos um valor elétrico em qualquer nível do objeto lido? */

@@ -16,7 +16,9 @@ import { ProjetoFV } from '../../models/ProjetoFV.js'
 import { CongelamentoTecnico } from '../../models/CongelamentoTecnico.js'
 import { AtivoEquipamento } from '../../models/AtivoEquipamento.js'
 import User from '../../models/User.js'
-import { criarEnvio, revogarEnvio, equipamentosCampo, registrarEquipamentoCampo, ativosRegistrados, revelarSenha } from '../../services/campoService.js'
+import { criarEnvio, revogarEnvio, equipamentosCampo, registrarEquipamentoCampo, ativosRegistrados, revelarSenha, conferirModeloCampo, resolverDivergencia } from '../../services/campoService.js'
+import { Notificacao } from '../../models/Notificacao.js'
+import { mesmoModelo, limparModelo } from '../campo/conferenciaModelo.js'
 import { classificarProjetosFV } from '../../services/rbacRotas.js'
 import { descriptografar } from '../../services/ativoSeguranca.js'
 
@@ -91,7 +93,43 @@ try {
   semSenha = await tenta(() => revelarSenha({ projetoId, empresaId: new mongoose.Types.ObjectId(), ativoId: inv._id, por: 'x' }))
   ok(semSenha?.status === 404, 'outra empresa não vê a senha')
 
+  // 6. etiqueta × projeto (2027-01-01)
+  ok(mesmoModelo('SUN-5K-G05', 'deye sun 5k g05', 'Deye') && !mesmoModelo('SUN-5K-G05', 'SUN-5K-G05-LV', 'Deye') && !mesmoModelo('', '', 'Deye') && !mesmoModelo(null, null), 'mesmo modelo: ignora traço e marca; sufixo é outro produto; vazio nunca confere')
+  ok(limparModelo(' <b>a') === null && limparModelo(5) === null && limparModelo('MOD-610') === 'MOD-610', 'modelo lixo é recusado')
+  const engs = await User.collection.insertMany([
+    { nome: 'Eng', email: 'e@teste.invalid', perfil: 'engenheiro', empresa_id: EMP, ativo: true },
+    { nome: 'Eng de outra', email: 'o@teste.invalid', perfil: 'engenheiro', empresa_id: new mongoose.Types.ObjectId(), ativo: true }])
+  const { placas } = await equipamentosCampo(tA)
+  ok(placas.length === 1 && placas[0].codigo === 'MOD-01' && placas[0].quantidade === 10 && placas[0].conferencia === null, 'placas entram para conferir')
+  ok((await conferirModeloCampo(tA, inv._id, { confere: true })).equipamento.conferencia.situacao === 'confere', 'etiqueta igual: confere')
+  ok((await Notificacao.countDocuments()) === 0, 'igual não avisa ninguém')
+  e = await tenta(() => conferirModeloCampo(tA, mic._id, { confere: false }))
+  ok(e?.codigo === 'SEM_MODELO', '"não é igual" sem dizer qual: pede o modelo')
+  ok((await conferirModeloCampo(tA, mic._id, { modelo_etiqueta: 'ficticia mic 2000' })).equipamento.conferencia.situacao === 'confere', 'modelo digitado igual: confere sozinho')
+  await conferirModeloCampo(tA, placas[0]._id, { modelo_etiqueta: 'MOD-610' })
+  const av = await Notificacao.find().lean()
+  ok(av.length === 1 && String(av[0].usuario_id) === String(engs.insertedIds[0]) && /MOD-610/.test(av[0].mensagem) && av[0].link === `/fv/projetos/${projetoId}/executivo`, 'diferente: avisa só a engenharia da empresa')
+  await conferirModeloCampo(tA, inv._id, { modelo_etiqueta: 'INV-6K' })
+  ok((await Notificacao.find().lean()).length === 1 && /^2 etiquetas/.test((await Notificacao.findOne().lean()).titulo), 'segunda diferença atualiza o aviso, não empilha')
+  ok((await ativosRegistrados(projetoId, EMP)).divergencias.map((d) => d.codigo).sort().join() === 'INV-01,MOD-01', 'engenharia vê as duas')
+  e = await tenta(() => resolverDivergencia({ projetoId, empresaId: EMP, ativoId: inv._id, solucao: 'projeto_corrigido', por: 'eng' }))
+  ok(e?.codigo === 'PROJETO_NAO_CORRIGIDO', '"já corrigi" sem corrigir o projeto: recusa')
+  await ProjetoFV.collection.updateOne({ _id: projetoId }, { $set: { 'arranjos.0.inversores.0.modelo': 'INV-6K' } })
+  await resolverDivergencia({ projetoId, empresaId: EMP, ativoId: inv._id, solucao: 'projeto_corrigido', por: 'eng' })
+  const certo = await AtivoEquipamento.findById(inv._id).lean()
+  ok(certo.modelo === 'INV-6K' && certo.numero_serie === 'SN123ABC' && certo.conferencia_modelo.situacao === 'resolvida', 'projeto corrigido: registro da obra acompanha e mantém a série')
+  const { gerarAtivosProjeto } = await import('../../services/ativoService.js')
+  ok((await gerarAtivosProjeto(await ProjetoFV.findById(projetoId).lean())).criados === 0, 'gerar de novo depois da correção não duplica')
+  await resolverDivergencia({ projetoId, empresaId: EMP, ativoId: placas[0]._id, solucao: 'etiqueta_errada', por: 'eng' })
+  ok((await AtivoEquipamento.findById(placas[0]._id).lean()).modelo === 'MOD-600' && (await Notificacao.countDocuments()) === 0 && (await ativosRegistrados(projetoId, EMP)).divergencias.length === 0, 'engano: vale o projeto e o alerta some')
+  e = await tenta(() => resolverDivergencia({ projetoId, empresaId: EMP, ativoId: inv._id, solucao: 'etiqueta_errada' }))
+  ok(e?.codigo === 'SEM_DIVERGENCIA', 'não resolve duas vezes')
+  e = await tenta(() => resolverDivergencia({ projetoId, empresaId: new mongoose.Types.ObjectId(), ativoId: inv._id, solucao: 'etiqueta_errada' }))
+  ok(e?.status === 404, 'outra empresa não resolve')
+
   // 4. fora do link
+  e = await tenta(() => conferirModeloCampo(tA, eqsB[0]._id, { confere: true }))
+  ok(e?.status === 404, 'conferir equipamento de outra obra: 404')
   e = await tenta(() => registrarEquipamentoCampo(tA, eqsB[0]._id, { numero_serie: 'X1' }))
   ok(e?.status === 404, 'equipamento de outra obra pelo link desta: 404')
   const envA = (await import('../../models/EnvioCampo.js')).EnvioCampo

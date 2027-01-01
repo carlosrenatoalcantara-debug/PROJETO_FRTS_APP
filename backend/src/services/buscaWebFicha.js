@@ -19,11 +19,11 @@ import { viaFotus } from './catalogoFotus.js'
 const TIMEOUT_MS = 45000
 const MAX_CANDIDATOS = 10
 
-const pergunta = ({ fabricante, modelo, foco }) => foco === 'pagina' ? [
+const pergunta = ({ fabricante, modelo, tipo, foco }) => foco === 'pagina' ? [
   `Pesquise no Google a página oficial do produto "${modelo}" no site do fabricante "${fabricante || 'desconhecido'}", onde fica o download da ficha técnica (datasheet).`,
   'Use os resultados da pesquisa, não a sua memória. Liste os links, um por linha: a página do produto e, se aparecer, o PDF da ficha. Não invente links.',
 ].join('\n') : [
-  `Pesquise no Google a ficha técnica (datasheet) do equipamento solar "${modelo}" do fabricante "${fabricante || 'desconhecido'}".`,
+  `Pesquise no Google a ficha técnica (datasheet) ${tipo === 'bateria' ? 'da bateria de armazenamento' : 'do equipamento solar'} "${modelo}" do fabricante "${fabricante || 'desconhecido'}".`,
   'Use os resultados da pesquisa, não a sua memória: links lembrados costumam estar desatualizados.',
   'Liste, um por linha: (1) o link do PDF atual da ficha técnica e (2) a página oficial do produto no site do fabricante.',
   'Prefira o site oficial do fabricante; distribuidores só se o fabricante não publicar. Não invente links.',

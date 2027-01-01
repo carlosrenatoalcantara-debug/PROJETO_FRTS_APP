@@ -62,7 +62,7 @@ export async function extrairVariantesDoPdf(pdfBuffer, { tipoEsperado = 'inverso
   const dicas = await dicasParaLeitura({ tipo: tipoEsperado, fabricante, ligado: comDicas, excluirModelo })
   let r = await orch.extrairMulti({ pdfBuffer: pdfIA, textoOCR, tipoEsperado, origemTexto, semCache, dicas })
   // A IA achou o modelo e nenhum número: rótulos desenhados. Mostra a página como imagem e lê de novo.
-  if (['modulo', 'inversor'].includes(tipoEsperado) && r.ok && r.provider !== 'internal' && !r.itens.some((i) => temDadoEletrico(i.especificacoes))) {
+  if (['modulo', 'inversor', 'bateria'].includes(tipoEsperado) && r.ok && r.provider !== 'internal' && !r.itens.some((i) => temDadoEletrico(i.especificacoes))) {
     const imagem = await pdfComoImagem(pdfBuffer)
     const r2 = imagem ? await orch.extrairMulti({ pdfBuffer: imagem, textoOCR, tipoEsperado, origemTexto, semCache, dicas }) : null
     if (r2?.itens?.some((i) => temDadoEletrico(i.especificacoes))) r = { ...r2, relido_como_imagem: true }

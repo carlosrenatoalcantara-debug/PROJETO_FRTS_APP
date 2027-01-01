@@ -13,7 +13,7 @@ describe('Medição de acerto da Safira', () => {
   it('antes de tudo: só o teste pequeno, e a aprovação automática travada', async () => {
     servir({})
     render(<MedicaoSafira />)
-    fireEvent.click(await screen.findByText('Testar com 4 fichas'))
+    fireEvent.click(await screen.findByText('Testar com 5 fichas'))
     await waitFor(() => expect(JSON.parse(global.fetch.mock.calls.find(([, o]) => o?.method === 'POST')[1].body)).toEqual({ amostra: true }))
     expect(screen.getByRole('checkbox').disabled).toBe(true)
   })

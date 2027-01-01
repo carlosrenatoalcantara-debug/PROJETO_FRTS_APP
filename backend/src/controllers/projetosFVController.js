@@ -3585,6 +3585,11 @@ export const revogarEnvioCampo = (req, res) => _campo(req, res, async (svc, p) =
   ({ envio: await svc.revogarEnvio({ projetoId: p._id, envioId: req.params.envioId, por: _quem(req) }) }))
 export const listarAtivosCampo = (req, res) => _campo(req, res, (svc, p) =>
   svc.ativosRegistrados(p._id, req.auth?.empresa_id ?? null))
+export const resolverDivergenciaCampo = (req, res) => _campo(req, res, async (svc, p) => {
+  const r = await svc.resolverDivergencia({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, ativoId: req.params.ativoId, solucao: req.body?.solucao, por: _quem(req) })
+  await auditarCiclo(req, 'campo.etiqueta_resolvida', p._id, `ativo:${req.params.ativoId}`)
+  return r
+})
 export const revelarSenhaCampo = (req, res) => _campo(req, res, async (svc, p) => {
   const r = await svc.revelarSenha({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, ativoId: req.params.ativoId, por: _quem(req) })
   await auditarCiclo(req, 'campo.senha_datalogger_exibida', p._id, `ativo:${req.params.ativoId}`)

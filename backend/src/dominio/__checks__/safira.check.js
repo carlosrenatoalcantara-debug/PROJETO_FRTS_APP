@@ -51,7 +51,7 @@ const eqs = [
   { _id: id(3), tipo: 'inversor', fabricante: 'Fab', modelo: 'C', especificacoes: { potencia_kw: 5 } },                // obrigatório, pendente
   { _id: id(4), tipo: 'inversor', fabricante: 'Fab', modelo: 'D', especificacoes: { potencia_kw: 5 } },                // pesquisado há 5 dias
   { _id: id(5), tipo: 'inversor', fabricante: 'Fab', modelo: 'E', ativo: false, especificacoes: {} },                   // inativo
-  { _id: id(6), tipo: 'bateria', fabricante: 'Fab', modelo: 'F', especificacoes: {} },
+  { _id: id(6), tipo: 'carregador_ev', fabricante: 'Fab', modelo: 'F', especificacoes: {} },
   { _id: id(7), tipo: 'modulo', fabricante: 'Fab', modelo: 'G', especificacoes: modCompleto },                         // completo
 ]
 const agora = new Date('2026-12-06T12:00:00Z')

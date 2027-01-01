@@ -12,8 +12,9 @@ import { equivalente, rotuloDoCampo, RESULTADO } from './placar.js'
 export const CAMPOS_PERIGOSOS = Object.freeze({
   modulo: Object.freeze(['potencia_wp', 'voc', 'vmp', 'isc', 'imp', 'coef_temp_voc', 'fusivel_serie_max']),
   inversor: Object.freeze(['potencia_kw', 'corrente_ac_saida', 'fases', 'tensao_max_entrada', 'tensao_mppt_min', 'tensao_mppt_max', 'n_mppts', 'corrente_max_por_mppt', 'corrente_isc_max']),
+  bateria: Object.freeze(['capacidade_kwh', 'tensao_nominal_v', 'tensao_min_v', 'tensao_max_v', 'corrente_carga_max_a', 'corrente_descarga_max_a']),
 })
-/** Fichas lidas pela IA, por tipo, para a medição valer. */
+/** Fichas lidas pela IA, por tipo, para a medição valer. Bateria fica fora: são poucas fichas para liberar. */
 export const MINIMO = Object.freeze({ modulo: 10, inversor: 8 })
 /** Medição antiga não prova nada: o modelo de IA muda sem aviso. */
 export const VALIDADE_DIAS = 30
@@ -49,7 +50,7 @@ export function resumirMedicao(casos = []) {
     }
   }
   const de = (t) => um(casos.filter((c) => c?.tipo === t))
-  return { ...um(casos), modulo: de('modulo'), inversor: de('inversor') }
+  return { ...um(casos), modulo: de('modulo'), inversor: de('inversor'), bateria: de('bateria') }
 }
 
 /**

@@ -290,6 +290,11 @@ export function listarAtivosCampo(projetoId) {
   return obterJson(`${base(projetoId)}/campo/ativos`, 'listarAtivosCampo')
 }
 
+/** Fecha o alerta de etiqueta diferente: 'projeto_corrigido' | 'etiqueta_errada'. */
+export function resolverDivergenciaCampo(projetoId, ativoId, solucao) {
+  return enviar(`${base(projetoId)}/campo/ativos/${ativoId}/divergencia`, { method: 'POST', body: json({ solucao }) }, 'resolverDivergenciaCampo')
+}
+
 /** Senha do datalogger — exige Engenharia; cada exibição fica registrada. */
 export function revelarSenhaCampo(projetoId, ativoId) {
   return enviar(`${base(projetoId)}/campo/ativos/${ativoId}/senha`, { method: 'POST' }, 'revelarSenhaCampo')

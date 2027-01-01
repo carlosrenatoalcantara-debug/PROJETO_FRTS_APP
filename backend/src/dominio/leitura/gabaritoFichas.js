@@ -19,6 +19,7 @@ const inv = (fabricante, modelo, nome, [potencia_kw, corrente_ac_saida, fases], 
   tipo: 'inversor', fabricante, modelo, ...arq(nome), potencia_wp: null,
   valores: { potencia_kw, corrente_ac_saida, fases, tensao_max_entrada, tensao_mppt_min, tensao_mppt_max, n_mppts, corrente_max_por_mppt, corrente_isc_max },
 })
+const bat = (fabricante, modelo, nome, valores) => ({ tipo: 'bateria', fabricante, modelo, ...arq(nome), potencia_wp: null, valores })
 
 const LISTA = [
   // ── Módulos: [Wp, Voc, Vmp, Isc, Imp] em STC · [Voc, Pmax, Isc] em %/°C · fusível ──
@@ -47,9 +48,22 @@ const LISTA = [
   inv('GoodWe', 'GW6000-ES-BR20', '2025/12/goodwe-datasheet-gw6000-es-br20-220v-afci-1.pdf', [6, 27.3, 1], [600, 60, 550], [2, 16, 23]),
   inv('Solis', 'S6-EH1P6K-L-PLUS', '2025/12/solis-datasheet-s6-eh1p-l-plus5-8k.pdf', [6, [27.3, 26.1], 1], [500, 90, 435], [2, 16, 20]),
   inv('Sofar', 'SOFAR 5KTLM-G3', '2025/12/sofar-datasheet-3k6ktlm-g3-1.pdf', [5, 25, 1], [600, 80, 550], [2, 15, 22.5]),
+  // ── Baterias (2027-01-01): só medem a leitura; não liberam aprovação automática ──
+  bat('Dyness', 'DL5.0C', '2025/12/dyness-datasheet-bateria-de-litio-dl50c-950001009-1.pdf',
+    { capacidade_kwh: 5.12, capacidade_util_kwh: 4.608, capacidade_ah: 100, tensao_nominal_v: 51.2, tensao_min_v: 44.8, tensao_max_v: 57.6, corrente_carga_max_a: 75, corrente_descarga_max_a: 100, profundidade_descarga_pct: 90, ciclos_vida: 6000 }),
+  bat('Dyness', 'Powerbox G2', '2025/12/dyness-datasheet-bateria-de-litio-powerbox-g2-950001010-1.pdf',
+    { capacidade_kwh: 10.24, capacidade_util_kwh: 9.728, capacidade_ah: 200, tensao_nominal_v: 51.2, tensao_min_v: 44.8, tensao_max_v: 57.6, corrente_descarga_max_a: 200, profundidade_descarga_pct: 95, ciclos_vida: 8000 }),
+  bat('Enolt', 'W5-E6', '2025/12/enolt-datasheet-bateria-de-litio-w5-e6-950001011-1.pdf',
+    { capacidade_kwh: 5.12, capacidade_ah: 100, tensao_nominal_v: 51.2, tensao_min_v: 44.8, tensao_max_v: 57.6, corrente_carga_max_a: 100, corrente_descarga_max_a: 100, ciclos_vida: 6000 }),
+  bat('Enolt', 'R5-5A', '2025/12/enolt-datasheet-bateria-de-litio-r5-5a-950001012-1.pdf',
+    { capacidade_kwh: 5.12, capacidade_ah: 100, tensao_nominal_v: 51.2, tensao_min_v: 46.4, tensao_max_v: 57.6, corrente_carga_max_a: 75, corrente_descarga_max_a: 100, ciclos_vida: 6000 }),
+  bat('GoodWe', 'LX A5.0-30', '2025/12/goodwe-datasheet-bateria-de-litio-lynx-a-950001006-e-950001005-1.pdf',
+    { capacidade_kwh: 5.12, capacidade_util_kwh: 5, tensao_min_v: 43.2, tensao_max_v: 58.24, corrente_carga_max_a: 90, corrente_descarga_max_a: 150 }),
+  bat('Deye', 'BOS-W40', '2025/12/deye-datasheet-bateria-de-litio-hv-bos-w-512v-100a-950001002.pdf',
+    { capacidade_kwh: 40.96, capacidade_util_kwh: 36.86, capacidade_ah: 100, tensao_nominal_v: 409.6, tensao_min_v: 352, tensao_max_v: 467.2, corrente_carga_max_a: 100, corrente_descarga_max_a: 100, profundidade_descarga_pct: 90 }),
 ]
 
 export const GABARITO = Object.freeze(LISTA.map(({ arquivo, ...x }) => Object.freeze({ ...x, url: FOTUS + arquivo })))
 
-/** Amostra para conhecer o custo antes de ler tudo: duas placas e dois inversores. */
-export const AMOSTRA = Object.freeze(['HN18N-72H585W', 'PU600DNM101', 'SUN-75K-G04P3-EU-AM4', 'SG8.0RS-L2'])
+/** Amostra para conhecer o custo antes de ler tudo: duas placas, dois inversores e uma bateria. */
+export const AMOSTRA = Object.freeze(['HN18N-72H585W', 'PU600DNM101', 'SUN-75K-G04P3-EU-AM4', 'SG8.0RS-L2', 'DL5.0C'])

@@ -47,7 +47,7 @@ ok(!liberacao('modulo', med(resumirMedicao(casos('modulo', 12, bom, { pela_ia: f
 ok(!liberacao('modulo', med(r1, { em: new Date(Date.now() - 31 * 86400000) })).liberado && !liberacao('modulo', med(r1, { amostra: true })).liberado && !liberacao('modulo', med(r1, { status: 'falhou' })).liberado && !liberacao('modulo', null).liberado, 'velha, amostra, falhou ou ausente: trava')
 ok(!liberacao('modulo', med(r1, { versao_leitor: '1' }), { versaoLeitor: '2' }).liberado, 'leitor mudou: trava')
 ok(!liberacao('bateria', med(r1)).liberado, 'tipo não medido: trava')
-ok(Object.entries(CAMPOS_PERIGOSOS).every(([t, ks]) => GABARITO.filter((g) => g.tipo === t).every((g) => Object.keys(g.valores).filter((k) => ks.includes(k)).length >= 6)), 'cada ficha mede os valores perigosos')
+ok(Object.entries(CAMPOS_PERIGOSOS).every(([t, ks]) => GABARITO.filter((g) => g.tipo === t).every((g) => Object.keys(g.valores).filter((k) => ks.includes(k)).length >= (t === 'bateria' ? 5 : 6))), 'cada ficha mede os valores perigosos')
 ok(custoEstimado({ entrada: 1e6, saida: 1e6 }, {}) === 16.8 && custoEstimado({}, {}) === 0 && custoEstimado({ entrada: 1e6 }, { GEMINI_USD_ENTRADA: 'x' }) === 1.8, 'custo estimado; ambiente inválido cai no padrão')
 
 // ─── Banco ───────────────────────────────────────────────────────────────────
@@ -80,7 +80,7 @@ ok(s.completa.casos.find((x) => x.modelo.startsWith('SUN-75K')).campos.find((f) 
 const mortos = async (url) => { if (/sungrow|hanersun/.test(url)) throw new Error('404'); return url }
 await iniciarMedicao({ amostra: true, deps: { baixar: mortos, extrair: leitor(), esperar: true } })
 s = await situacaoDaMedicao()
-ok(s.ultima.status === 'concluida' && s.ultima.resumo.lidas === 2 && s.ultima.resumo.fichas === 4, 'link morto: conta como não lida e segue')
+ok(s.ultima.status === 'concluida' && s.ultima.resumo.lidas === AMOSTRA.length - 2 && s.ultima.resumo.fichas === AMOSTRA.length, 'link morto: conta como não lida e segue')
 await iniciarMedicao({ amostra: false, deps: { baixar, extrair: async () => ({ provider: 'internal', itens: [] }), esperar: true } })
 s = await situacaoDaMedicao()
 ok(s.ultima.status === 'falhou' && s.ultima.feitas === 3 && /IA de leitura/.test(s.ultima.erro), 'IA fora do ar: para na 3ª ficha')

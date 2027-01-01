@@ -42,7 +42,7 @@ import {
   anexarContaProjetoFV,       // 2026-12-22 — conta de energia do projeto
   obterParecerFV,
   listarInstaladoresCampo, listarEnviosCampo,
-  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, pdfAsBuilt, reabrirListaObra,
+  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, resolverDivergenciaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, pdfAsBuilt, reabrirListaObra,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -153,6 +153,7 @@ router.post('/:id/cotacoes-material/:cotacaoId/revogar',   revogarCotacaoMateria
 router.get('/:id/campo/ativos',                     listarAtivosCampo)
 // POST de propósito: exige Engenharia (editar) no RBAC; cada exibição vai ao histórico.
 router.post('/:id/campo/ativos/:ativoId/senha',     revelarSenhaCampo)
+router.post('/:id/campo/ativos/:ativoId/divergencia', resolverDivergenciaCampo)
 // Entrega (2026-12-08): execução da obra, comissionamento e As-Built.
 router.get('/:id/entrega',                                  obterEntrega)
 router.put('/:id/entrega/execucao',                         salvarExecucaoObra)

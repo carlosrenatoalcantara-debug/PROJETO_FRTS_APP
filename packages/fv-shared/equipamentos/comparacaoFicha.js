@@ -25,6 +25,11 @@ export const CAMPOS_ESSENCIAIS = Object.freeze({
     complementares: ['fases', 'n_mppts', 'entradas_por_mppt', 'tensao_max_entrada', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_por_mppt', 'corrente_isc_max'],
     complementaresMicro: ['entradas', 'tensao_mppt_min', 'tensao_mppt_max', 'corrente_max_entrada', 'potencia_modulo_max_w'],
   }),
+  // Bateria: só a capacidade trava a escolha no projeto (utilizavelProjeto); o resto casa com o inversor.
+  bateria: Object.freeze({
+    obrigatorios: ['capacidade_kwh'],
+    complementares: ['tensao_nominal_v', 'tensao_min_v', 'tensao_max_v', 'corrente_carga_max_a', 'corrente_descarga_max_a', 'profundidade_descarga_pct', 'ciclos_vida'],
+  }),
 })
 
 /** Microinversor pela especificação (topologia, subtipo ou nº de entradas). */

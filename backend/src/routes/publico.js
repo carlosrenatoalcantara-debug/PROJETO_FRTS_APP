@@ -50,6 +50,15 @@ router.post('/campo/:token/equipamentos/:ativoId', async (req, res) => {
   } catch (err) { falhaCampo(res, err, 'Falha ao gravar. Tente de novo.') }
 })
 
+// Modelo da etiqueta × modelo do projeto: diferença avisa a engenharia — 2027-01-01.
+router.post('/campo/:token/equipamentos/:ativoId/modelo', async (req, res) => {
+  try {
+    const { conferirModeloCampo } = await import('../services/campoService.js')
+    const { confere, modelo_etiqueta, codigo } = req.body ?? {}
+    res.json({ sucesso: true, ...(await conferirModeloCampo(String(req.params.token ?? '').slice(0, 200), req.params.ativoId, { confere, modelo_etiqueta, codigo })) })
+  } catch (err) { falhaCampo(res, err, 'Falha ao gravar. Tente de novo.') }
+})
+
 // Lista de material da obra: o instalador ajusta (texto) e fecha — 2026-12-08.
 router.put('/campo/:token/lista', async (req, res) => {
   try {

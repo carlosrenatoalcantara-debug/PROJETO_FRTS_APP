@@ -1,7 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
-import { Plus, Edit2, Trash2, ChevronDown, ChevronUp, Battery, Upload, X } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { Plus, Edit2, Trash2, ChevronDown, ChevronUp, Battery, Sparkles, X } from 'lucide-react'
 import Card, { CardBody } from '../components/ui/Card'
 import Button from '../components/ui/Button'
+import CamposAgrupados from '../components/equipamentos/CamposAgrupados'
+import { useEdicaoPorLink } from '../hooks/useEdicaoPorLink'
+import { agruparCampos, aplicarCampo, classificarCampos, errosDeCampos } from '@fortesolar/fv-shared/ai/campos-equipamento'
 
 const API_URL = '' /* URL relativa forçada — Vercel proxy → Railway. Não usar VITE_API_URL */
 
@@ -17,12 +21,14 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
   })
   const [salvando, setSalvando] = useState(false)
 
-  function setEspec(key, valor) {
-    setForm(f => ({ ...f, especificacoes: { ...f.especificacoes, [key]: valor === '' ? undefined : valor } }))
-  }
+  // Mesmos campos da Safira: o que ela lê na ficha aparece aqui, e os nomes antigos também.
+  const campos = classificarCampos('bateria', form.especificacoes || {})
+  const mudarCampo = (c, valor) => setForm(f => ({ ...f, especificacoes: aplicarCampo(f.especificacoes, c, valor) }))
 
   async function salvar() {
     if (!form.fabricante || !form.modelo) return alert('Preencha fabricante e modelo')
+    const erros = errosDeCampos(campos)
+    if (erros.length) return alert(erros.join('\n'))
     setSalvando(true)
     try {
       const url = bateria ? `${API_URL}/api/equipamentos/${bateria._id}` : `${API_URL}/api/equipamentos`
@@ -32,7 +38,7 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
         body: JSON.stringify(form),
       })
       if (res.ok) { onSalvar(); onClose() }
-      else alert('Erro ao salvar bateria')
+      else alert((await res.json().catch(() => null))?.erro || 'Erro ao salvar bateria')
     } catch { alert('Erro ao salvar bateria') }
     finally { setSalvando(false) }
   }
@@ -56,35 +62,8 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
               <label className="text-xs font-medium text-slate-600 block mb-1">Modelo *</label>
               <input value={form.modelo} onChange={e => setForm(f => ({ ...f, modelo: e.target.value }))} placeholder="Ex: Battery-Box Premium HVS" className={inp} />
             </div>
-            <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Capacidade (kWh) *</label>
-              <input type="number" step="0.1" value={form.especificacoes?.capacidade_kwh ?? ''}
-                onChange={e => setEspec('capacidade_kwh', e.target.value === '' ? '' : parseFloat(e.target.value))}
-                placeholder="Ex: 10.24" className={inp} />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Voltagem nominal (V)</label>
-              <input type="number" value={form.especificacoes?.voltagem ?? ''}
-                onChange={e => setEspec('voltagem', e.target.value === '' ? '' : parseFloat(e.target.value))}
-                placeholder="Ex: 51.2" className={inp} />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Tipo de química</label>
-              <select value={form.especificacoes?.tipo_quimica ?? ''}
-                onChange={e => setEspec('tipo_quimica', e.target.value)}
-                className={inp + ' bg-white'}>
-                <option value="">Selecionar…</option>
-                <option value="LiFePO4">LiFePO4</option>
-                <option value="Li-NMC">Li-NMC</option>
-                <option value="Chumbo-Ácido">Chumbo-Ácido</option>
-                <option value="Outra">Outra</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Garantia (anos)</label>
-              <input type="number" value={form.especificacoes?.garantia_anos ?? ''}
-                onChange={e => setEspec('garantia_anos', e.target.value === '' ? '' : parseInt(e.target.value))}
-                placeholder="Ex: 10" className={inp} />
+            <div className="col-span-2 space-y-4">
+              <CamposAgrupados tipo="bateria" campos={campos} aoMudar={mudarCampo} />
             </div>
             <div className="col-span-2">
               <label className="text-xs font-medium text-slate-600 block mb-1">Preço sugerido (R$)</label>
@@ -103,11 +82,7 @@ function ModalNovaBateria({ bateria, onClose, onSalvar }) {
   )
 }
 
-function val(v, decimais = 2, sufixo = '') {
-  if (v == null || v === '') return '—'
-  const n = typeof v === 'number' ? v.toFixed(decimais) : v
-  return sufixo ? `${n} ${sufixo}` : n
-}
+const mostra = (v) => (v == null || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : String(v))
 
 function Linha({ label, value }) {
   if (value === '—') return null
@@ -133,21 +108,23 @@ function Secao({ titulo, children }) {
 function CardBateria({ bateria, onEditar, onExcluir }) {
   const [aberto, setAberto] = useState(false)
   const e = bateria.especificacoes || {}
+  const campos = classificarCampos('bateria', e)
+  const de = Object.fromEntries(campos.map((c) => [c.key, c.valor]))
 
   return (
     <Card className="overflow-hidden transition-shadow hover:shadow-md">
-      <div className="flex items-center gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-3 px-5 py-4">
         <div className="p-2.5 bg-green-50 rounded-xl shrink-0">
           <Battery size={18} className="text-green-500" />
         </div>
 
-        <div className="flex-1 min-w-0">
-          <p className="font-bold text-slate-900 truncate">{bateria.fabricante} — {bateria.modelo}</p>
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+          <p className="font-bold text-slate-900 break-words">{bateria.fabricante} — {bateria.modelo}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5 text-xs text-slate-500">
-            {e.capacidade_kwh != null && <span className="font-semibold text-slate-700">{e.capacidade_kwh} kWh</span>}
-            {e.voltagem != null && <span>{e.voltagem} V</span>}
-            {e.tipo_quimica != null && <span>{e.tipo_quimica}</span>}
-            {e.poder_ciclos != null && <span>{e.poder_ciclos} ciclos</span>}
+            {de.capacidade_kwh != null && <span className="font-semibold text-slate-700">{mostra(de.capacidade_kwh)} kWh</span>}
+            {de.tensao_nominal_v != null && <span>{mostra(de.tensao_nominal_v)} V</span>}
+            {de.quimica != null && <span>{de.quimica}</span>}
+            {de.ciclos_vida != null && <span>{mostra(de.ciclos_vida)} ciclos</span>}
           </div>
         </div>
 
@@ -171,30 +148,15 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
       {aberto && (
         <div className="border-t border-slate-100 bg-slate-50 px-5 py-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <Secao titulo="Especificações Técnicas">
-              <Linha label="Capacidade" value={val(e.capacidade_kwh, 2, 'kWh')} />
-              <Linha label="Voltagem Nominal" value={val(e.voltagem, 1, 'V')} />
-              <Linha label="Corrente Máxima" value={val(e.corrente_max, 1, 'A')} />
-              <Linha label="Tipo de Química" value={val(e.tipo_quimica, 0)} />
-              <Linha label="Eficiência Round-trip" value={val(e.eficiencia, 1, '%')} />
-            </Secao>
-
-            <Secao titulo="Ciclos e Performance">
-              <Linha label="Número de Ciclos" value={val(e.poder_ciclos, 0)} />
-              <Linha label="Profundidade de Descarga (DoD)" value={val(e.dod, 1, '%')} />
-              <Linha label="Tempo de Carga" value={val(e.tempo_carga, 0, 'h')} />
-              <Linha label="Tempo de Descarga" value={val(e.tempo_descarga, 0, 'h')} />
-            </Secao>
-
-            <Secao titulo="Garantias e Certificações">
-              <Linha
-                label="Período de Garantia"
-                value={e.garantia_anos ? `${e.garantia_anos} anos` : '—'}
-              />
-              <Linha label="Garantia em Ciclos" value={val(e.garantia_ciclos, 0)} />
-              <Linha label="Certificações" value={val(e.certificacoes, 0)} />
-              <Linha label="Dimensões" value={val(e.dimensoes, 0)} />
-            </Secao>
+            {agruparCampos('bateria', campos.filter((c) => c.valor != null && c.valor !== '')).map((g) => (
+              <Secao key={g.id} titulo={g.titulo}>
+                {g.campos.map((c) => <Linha key={c.key} label={c.label} value={mostra(c.valor)} />)}
+              </Secao>
+            ))}
+            {/* O campo antigo não diz se é carga ou descarga, então não entra em nenhuma das duas. */}
+            {e.corrente_max != null && e.corrente_max !== '' && (
+              <Secao titulo="Cadastro antigo"><Linha label="Corrente máxima (A)" value={mostra(e.corrente_max)} /></Secao>
+            )}
           </div>
         </div>
       )}
@@ -203,12 +165,10 @@ function CardBateria({ bateria, onEditar, onExcluir }) {
 }
 
 export default function Baterias() {
-  const inputRef = useRef(null)
   const [baterias, setBaterias] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [busca, setBusca] = useState('')
   const [ordenar, setOrdenar] = useState('data')
-  const [arrastando, setArrastando] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
   const [bateriaEditar, setBateriaEditar] = useState(null)
 
@@ -239,33 +199,24 @@ export default function Baterias() {
 
   function handleNovo() { setBateriaEditar(null); setModalAberto(true) }
   function handleEditar(b) { setBateriaEditar(b); setModalAberto(true) }
+  useEdicaoPorLink({ itens: baterias, carregando, abrir: handleEditar })
   function handleSalvar() { setModalAberto(false); carregarBaterias() }
-
-  function onDragOver(e) { e.preventDefault(); setArrastando(true) }
-  function onDragLeave(e) { e.preventDefault(); setArrastando(false) }
-  function onDrop(e) {
-    e.preventDefault(); setArrastando(false)
-    const pdfs = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf')
-    if (pdfs.length) { setBateriaEditar(null); setModalAberto(true) }
-  }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Baterias</h1>
           <p className="text-slate-600 mt-1">
-            Arraste datasheets ou clique em <strong>Nova Bateria</strong> para importar
+            Envie a ficha (PDF) e a Safira preenche, ou cadastre à mão.
           </p>
         </div>
-        <Button
-          onClick={handleNovo}
-          onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
-          className={`flex items-center gap-2 transition-all ${arrastando ? 'ring-4 ring-blue-300 scale-105' : ''}`}
-        >
-          {arrastando ? <Upload size={20} /> : <Plus size={20} />}
-          {arrastando ? 'Soltar aqui' : 'Nova Bateria'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/equipamentos/safira?ficha=bateria" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
+            <Sparkles size={18} /> Cadastrar por ficha
+          </Link>
+          <Button icone={Plus} onClick={handleNovo}>Nova Bateria</Button>
+        </div>
       </div>
 
       <Card>
@@ -276,7 +227,7 @@ export default function Baterias() {
               placeholder="Buscar por fabricante ou modelo…"
               value={busca}
               onChange={e => setBusca(e.target.value)}
-              className="flex-1 min-w-48 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full min-w-0 sm:w-auto sm:flex-1 px-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <select
               value={ordenar}
@@ -297,7 +248,7 @@ export default function Baterias() {
           <div className="text-center py-10 text-slate-400">
             <Battery size={44} className="mx-auto mb-3 opacity-25" />
             <p className="font-medium text-slate-600">Nenhuma bateria cadastrada</p>
-            <p className="text-sm mt-1">Clique em <strong>Nova Bateria</strong> para cadastrar manualmente</p>
+            <p className="text-sm mt-1">Use <strong>Cadastrar por ficha</strong> ou <strong>Nova Bateria</strong></p>
           </div>
         </CardBody></Card>
       ) : (
