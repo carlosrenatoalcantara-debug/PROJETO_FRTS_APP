@@ -24,8 +24,42 @@ export const ORIGEM_DOCUMENTO = Object.freeze({
   FICHA_GUARDADA: 'ficha_guardada',        // ficha_fabricante (texto) já gravada no equipamento                  // achado pelo AE na web (Gemini/Google, Claude)
 })
 
-import { versaoLVDiferente } from './identidade.js'
+import { versaoLVDiferente, mesmaMarca } from './identidade.js'
 const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+/** Diferença de potência que ainda é a mesma placa (W). */
+const potenciaIgual = (v, p) => Number(p) > 0 && Number(v?.especificacoes?.potencia_wp) > 0 && Math.abs(Number(v.especificacoes.potencia_wp) - Number(p)) <= 0.5
+/** "PU610-625SNM101" com 620 W → "PU620SNM101". Só troca se a potência está dentro da faixa. */
+const nomeNaPotencia = (m, p) => String(m ?? '').replace(/(?<!\d)([2-9]\d{2})\s*[-~–/]\s*([2-9]\d{2})(?!\d)/, (t, a, b) => (Number(a) < Number(b) && p >= Number(a) && p <= Number(b) ? String(Math.round(p)) : t))
+
+/** Variante com o nome da potência dela no lugar da faixa (é o que está na etiqueta). */
+const comNomeDaPotencia = (v) => { const modelo = nomeNaPotencia(v?.modelo, Number(v?.especificacoes?.potencia_wp)); return modelo === v?.modelo ? v : { ...v, modelo } }
+
+/** Semelhança dos códigos sem a potência (0 a 1, pares de caracteres em comum). */
+function semelhanca(a, b, p) {
+  const pares = (m) => { const k = _chave(m).replace(String(Math.round(p)), ''); return Array.from({ length: Math.max(0, k.length - 1) }, (_, i) => k.slice(i, i + 2)) }
+  const x = pares(a); const resto = pares(b); const total = x.length + resto.length
+  let comuns = 0
+  for (const s of x) { const i = resto.indexOf(s); if (i >= 0) { comuns++; resto.splice(i, 1) } }
+  return total ? (2 * comuns) / total : 0
+}
+export const MIN_SEMELHANCA = 0.5
+
+/**
+ * Placas da MESMA marca e potência com nome parecido ("HN18-72H" × "HN18N-72HT").
+ * Não é o modelo: serve para perguntar ao operador o que está na etiqueta, em vez
+ * de jogar fora a ficha lida. Nunca é adotada sozinha. Mais parecida primeiro.
+ */
+export function variantesParecidas(variantes = [], { fabricante, modelo, potenciaWp } = {}) {
+  const p = Number(potenciaWp)
+  if (!(p > 0) || !modelo) return []
+  const vistos = new Set()
+  return (Array.isArray(variantes) ? variantes : [])
+    .filter((v) => potenciaIgual(v, p) && mesmaMarca(v?.fabricante, fabricante) && !versaoLVDiferente(v?.modelo, modelo))
+    .map(comNomeDaPotencia).map((v) => ({ v, s: semelhanca(v.modelo, modelo, p) })).filter((x) => x.s >= MIN_SEMELHANCA).sort((a, b) => b.s - a.s)
+    .filter(({ v }) => { const k = _chave(v.modelo); if (vistos.has(k)) return false; vistos.add(k); return true })
+    .map(({ v, s }) => ({ variante: v, semelhanca: s }))
+}
 
 /**
  * Variante do PDF que corresponde ao modelo cadastrado. Um datasheet de família
@@ -41,12 +75,16 @@ const _chave = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export function escolherVariante(variantes = [], modeloAlvo, escolhaDoOperador = null, { potenciaWp = null } = {}) {
   const lista = Array.isArray(variantes) ? variantes : []
   if (escolhaDoOperador) {
-    return lista.find((v) => _chave(v?.modelo) === _chave(escolhaDoOperador)) ?? null
+    const k = _chave(escolhaDoOperador)
+    return lista.find((v) => _chave(v?.modelo) === k) ?? lista.map(comNomeDaPotencia).find((v) => _chave(v?.modelo) === k) ?? null
   }
   // "ZXNR-BD132 Séries 620W" = "ZXNR-BD132-620W": a palavra série não faz parte do modelo.
   const _chaveV = (m) => _chave(String(m ?? '').replace(/s[ée]ries?/gi, ''))
   const alvo = _chaveV(modeloAlvo)
   if (!alvo || !lista.length) return null
+  // "TPS535-550M-144H1": o título da ficha diz a faixa; a coluna lida é a da potência do cadastro.
+  const daFaixa = lista.filter((v) => potenciaIgual(v, potenciaWp)).map(comNomeDaPotencia).filter((v) => _chaveV(v.modelo) === alvo)
+  if (daFaixa.length === 1) return daFaixa[0]
   // "SUN-35K-G" ⊂ "SUN-35K-G-LV", mas LV (rede 127/220) é outro produto.
   return escolherNaRede(lista.filter((v) => !versaoLVDiferente(v?.modelo, modeloAlvo)), alvo, _chaveV, potenciaWp)
 }

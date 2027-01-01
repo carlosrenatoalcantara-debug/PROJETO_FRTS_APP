@@ -13,7 +13,7 @@
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { buscarFicha, ErroFicha } from '../../services/fichaFabricanteService.js'
-import { localizarFichaNaWeb } from '../../services/buscaWebFicha.js'
+import { localizarFichaNaWeb, pdfsDaPagina } from '../../services/buscaWebFicha.js'
 import { esperaDaUltima, geminiProcurou } from '../safira/safira.js'
 import { escolherModulosNovos } from '../safira/modulosDosProjetos.js'
 import { inversorSemCodigo, situacaoDoOrfao } from '../safira/orfaos.js'
@@ -41,6 +41,16 @@ ok(msg === 'LEITURA_INDISPONIVEL' && lidas === 1, 'leitura sem cota: não gasta 
 const so530 = async (b) => ({ itens: [{ modelo: String(b).includes('certo') ? 'HY-M10/144H 575W' : 'HY-M10/144H 530W', especificacoes: { potencia_wp: String(b).includes('certo') ? 575 : 530 } }] })
 const r2 = await buscarFicha({ equipamento: { ...eq, modelo: 'HY-M10/144H 575W' }, soWeb: true, extrair: so530, localizar: comGemini, baixarDoc })
 ok(r2.especificacoes?.potencia_wp === 575, 'ficha da família sem a potência: continua procurando')
+
+const hn = { tipo: 'modulo', fabricante: 'Hanersun', modelo: 'HN18-72H 585W', especificacoes: { potencia_wp: 585 } }
+const lerHn = (fabricante) => async () => ({ itens: [575, 585].map((w) => ({ modelo: `HN18N-72HT${w}W`, fabricante, especificacoes: { potencia_wp: w } })) })
+const r3 = await buscarFicha({ equipamento: hn, soWeb: true, extrair: lerHn('Hanersun Technology'), localizar: comGemini, baixarDoc })
+ok(r3.especificacoes === null && r3.variantes.join() === 'HN18N-72HT585W', 'só achou nome parecido: devolve para perguntar, sem adotar')
+msg = ''
+try { await buscarFicha({ equipamento: hn, soWeb: true, extrair: lerHn('Outra Marca'), localizar: comGemini, baixarDoc }) } catch (e) { msg = e.codigo }
+ok(msg === 'SEM_FICHA', 'nome parecido de outra marca continua sem ficha')
+ok(pdfsDaPagina('<a href="/z/pp/166-EN-144-V2.pdf">', 'https://www.enfsolar.com/pv/x', 'TPS 550M').length === 1, 'página de um produto só: pega o PDF mesmo sem nome de ficha')
+ok(pdfsDaPagina('<a href="/a.pdf"><a href="/b.pdf"><a href="/c.pdf">', 'https://x.com', 'TPS 550M').length === 0, 'página com vários PDFs sem nome: não chuta')
 
 // ── 2. espera e ordem ────────────────────────────────────────────────────────
 const sf = (n) => ({ status: 'sem_ficha', mensagem: 'x (brave)', tentativas: n })
@@ -147,6 +157,19 @@ try {
   const iniciar = async (x) => { inicios.push(x.por); await SafiraExecucao.create({ gatilho: x.gatilho, disparada_por: x.por, status: 'falhou' }); return {} }
   await retomarRodada({ iniciar }); await retomarRodada({ iniciar })
   ok(inicios.length === 1, 'retoma uma vez; queda repetida não vira laço')
+
+  // ── Nome parecido: da busca até o projeto religado ───────────────────────
+  await projeto('HN', 'paineis', { marca: 'HANERSUN HN18-72H', modelo: 'HN18-72H 585W', potencia_w: 585 })
+  const lerParecida = async () => ({ itens: [{ modelo: 'HN18N-72HT585W', fabricante: 'Hanersun', especificacoes: { ...placa, potencia_wp: 585, vmp: 43.4, imp: 13.48 } }] })
+  const ph = await svc.iniciarRodada({ gatilho: 'manual', faltantes: { tipo: 'modulo', ids: [String(ids.HN)] },
+    deps: { lerCota, intervaloMs: 0, extrair: lerParecida, buscarFicha: (x) => buscarFicha({ ...x, localizar: comGemini, baixarDoc }) } })
+  await esperar(ph.rodada._id)
+  const hnP = (await svc.listarPropostas()).find((x) => /^HN18/.test(x.modelo ?? ''))
+  ok(hnP?.status === 'pendente' && hnP.veredito?.nivel === 'amarelo' && hnP.veredito.pergunta.modelo === 'HN18N-72HT585W', `nome parecido: pergunta o que está na etiqueta (${hnP?.status}, ${hnP?.veredito?.nivel})`)
+  const antesHn = await Equipamento.countDocuments({ modelo: /^HN18/ })
+  const apH = await svc.aprovarProposta(hnP._id, hnP.veredito.aprovar, 'teste', { identidade: { fabricante: 'Hanersun', modelo: hnP.veredito.pergunta.modelo } })
+  const novoHn = await Equipamento.findById(apH.equipamento_id).lean()
+  ok(antesHn === 0 && novoHn?.modelo === 'HN18N-72HT585W' && apH.religados === 1 && await refDe('HN') === String(apH.equipamento_id), 'confirmado: cadastra com o nome da etiqueta e religa o projeto')
 
   // ── 7. a lista leva o veredito e não leva a leitura bruta ─────────────────
   const idV = new mongoose.Types.ObjectId()

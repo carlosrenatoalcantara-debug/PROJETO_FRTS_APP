@@ -37,6 +37,15 @@ export const chaveFabricante = (f) => {
   return sem.length >= 3 ? sem : base.replace(/[^a-z0-9]/g, '')
 }
 
+/** Mesma marca com outra grafia ou razão social. Sem marca em um dos lados: false. */
+export const mesmaMarca = (a, b) => {
+  const x = chaveFabricante(a); const y = chaveFabricante(b)
+  if (!x || !y) return false
+  // "Ningbo Osda Solar Co., Ltd" traz a marca no meio da razão social.
+  const temPalavra = (texto, marca) => marca.length >= 3 && String(texto).toLowerCase().split(/[^a-z0-9]+/).includes(marca)
+  return x.startsWith(y) || y.startsWith(x) || temPalavra(a, y) || temPalavra(b, x)
+}
+
 const numeros = (chave) => (chave.match(/\d+/g) ?? [])
 
 /** Diferença só por inserção/remoção de UM trecho contíguo curto (≤ 2 caracteres). */

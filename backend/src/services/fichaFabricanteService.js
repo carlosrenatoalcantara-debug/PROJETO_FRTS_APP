@@ -9,7 +9,7 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import {
-  ORIGEM_DOCUMENTO, escolherVariante, urlPermitida, ehPdf, fontesDaFicha,
+  ORIGEM_DOCUMENTO, escolherVariante, variantesParecidas, urlPermitida, ehPdf, fontesDaFicha,
 } from '../dominio/equipamento/fichaFabricante.js'
 import { localizarFichaNaWeb, pdfsDaPagina } from './buscaWebFicha.js'
 import { createHash } from 'node:crypto'
@@ -175,6 +175,7 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
   let adotada = null
   const outras = []
   let reserva = null
+  let parecida = null   // mesma marca e potência, nome parecido: só para perguntar ao operador
   let extracoes = 0
   const estados = []
   let leuAlgum = false
@@ -203,6 +204,12 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
           reserva = { documento: d, variantes: daRede, escolhida: null }
         }
       }
+      if (!escolhida) {
+        const achadas = variantesParecidas(variantes, { ...alvo, potenciaWp: wp })
+        if (achadas.length && achadas[0].semelhanca > (parecida?.semelhanca ?? 0)) {
+          parecida = { documento: d, variantes: achadas.map((x) => x.variante), escolhida: null, semelhanca: achadas[0].semelhanca }
+        }
+      }
     }
   }
   await lerPdfs(MAX_EXTRACOES_WEB)
@@ -223,6 +230,8 @@ async function fichaPelaWeb({ equipamento, variante, extrair, localizar, baixarD
     } catch { /* busca extra é bônus */ }
   }
   const r = adotada ?? reserva
+  // Reserva sem a potência da placa não ajuda: a parecida, que tem, vale mais.
+  if (parecida && (!r || (!adotada && !temPotencia(r.variantes)))) return { documento: parecida.documento, variantes: parecida.variantes, escolhida: null, outras: [], buscadores }
   if (r) return { ...r, outras, buscadores }
   const via = buscadores.join(' + ') || 'indisponível'
   // Separar os casos: quem lê a falha decide o que fazer (tentar mais tarde × anexar PDF).
