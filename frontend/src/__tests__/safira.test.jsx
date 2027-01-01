@@ -457,6 +457,32 @@ describe('Safira — tabela de MPPTs', () => {
   })
 })
 
+describe('Safira — strings por preencher', () => {
+  it('a árvore fica fora da tabela larga e só aprova com as strings', async () => {
+    const P = { _id: 'n1', novo: true, tipo: 'inversor', fabricante: 'Solis', modelo: 'XX-8K', status: 'pendente', criada_em: '2027-01-01T10:00:00Z', lacunas: {}, fonte: {},
+      campos: [{ key: 'grupos_mppt', label: 'MPPTs', atual: null, proposto: [{ mppts: 2, strings_por_mppt: null, corrente_max_mppt: null, isc_max_mppt: null }], situacao: 'novo' }] }
+    global.fetch = vi.fn((url, op = {}) => {
+      if (url === '/api/safira/estado') return resp({ ok: true, rodando: false, rodada: null })
+      if (url.startsWith('/api/safira/propostas?')) return resp({ ok: true, propostas: [P] })
+      if (op.method === 'POST') return resp({ ok: true })
+      return resp({ ok: false, erro: 'inesperado' }, 500)
+    })
+    render(<MemoryRouter><Safira /></MemoryRouter>)
+    const bloco = await screen.findByLabelText('MPPTs do inversor')
+    expect(bloco.closest('table')).toBeNull()
+    const botao = () => screen.getByText('Aprovar 1 campo(s)').closest('button')
+    expect(botao().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('MPPT 1 Strings'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('MPPT 2 Strings'), { target: { value: '2' } })
+    expect(botao().disabled).toBe(false)
+    fireEvent.click(botao())
+    await waitFor(() => {
+      const c = global.fetch.mock.calls.find(([u]) => u === '/api/safira/propostas/n1/aprovar')
+      expect(JSON.parse(c[1].body).valores.grupos_mppt.map((g) => g.strings_por_mppt)).toEqual([1, 2])
+    })
+  })
+})
+
 describe('Safira — conferência dos MPPTs na web', () => {
   it('confere / indício / diverge / nada', () => {
     const { rerender, container } = render(<ConfrontoMppt c={{ situacao: 'confere', fonte: 'https://saj-electric.com/r5.pdf', nao_conferidos: 1 }} />)

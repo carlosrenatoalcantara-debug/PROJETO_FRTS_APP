@@ -7,7 +7,7 @@ import EstudoSafira from '../components/equipamentos/EstudoSafira'
 import FichasDistribuidor from '../components/equipamentos/FichasDistribuidor'
 import MedicaoSafira from '../components/equipamentos/MedicaoSafira'
 import PainelRepetidos from '../components/equipamentos/PainelRepetidos'
-import TabelaGruposMppt from '../components/equipamentos/TabelaGruposMppt'
+import TabelaGruposMppt, { linhasDoValor } from '../components/equipamentos/TabelaGruposMppt'
 import { confirmarNaPagina } from '../components/ui/confirmarNaPagina'
 import { linkEdicaoCatalogo } from '../utils/linkEdicaoCatalogo'
 
@@ -227,6 +227,9 @@ function Proposta({ p: original, aoDecidir }) {
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
   }
   const alternar = (k) => setMarcados((m) => { const n = new Set(m); n.has(k) ? n.delete(k) : n.add(k); return n })
+  const arvore = p.campos.find((c) => c.key === 'grupos_mppt') ?? null
+  const gruposMppt = 'grupos_mppt' in valores ? valores.grupos_mppt : arvore?.proposto
+  const faltamStrings = !!arvore && marcados.has('grupos_mppt') && !(linhasDoValor(gruposMppt)?.every((l) => l.strings > 0))
   const faltam = [...(p.lacunas?.obrigatorios ?? []), ...(p.lacunas?.complementares ?? [])]
 
   return (
@@ -281,6 +284,20 @@ function Proposta({ p: original, aoDecidir }) {
         <ConfrontoMppt c={p.confronto_mppt} />
         {editavel && <p className="text-xs text-slate-500">Leitura errada? Corrija o valor na coluna “Na ficha” antes de aprovar.</p>}
 
+        {/* MPPTs em árvore, fora da tabela larga: no celular ela ficava cortada (2027-01-01). */}
+        {arvore && (
+          <section aria-label="MPPTs do inversor" data-nivel={nivelDaLinha(p, arvore) ?? undefined} className={`rounded border border-slate-200 p-2 ${COR_LINHA[nivelDaLinha(p, arvore)] ?? ''}`}>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              {editavel && <input type="checkbox" aria-label={`Aprovar ${arvore.label}`} checked={marcados.has('grupos_mppt')} onChange={() => alternar('grupos_mppt')} />}
+              MPPTs do inversor: strings, corrente e Isc de cada um
+            </label>
+            <TabelaGruposMppt id={`safira-${p._id}`} valor={gruposMppt} referencia={arvore.atual ?? null} editavel={editavel}
+              aoMudar={(g) => setValores((v) => ({ ...v, grupos_mppt: g }))} />
+            {nivelDaLinha(p, arvore) === 'duvida' && motivoDuvida(p, arvore) && <p className="text-xs font-medium text-amber-800">? {motivoDuvida(p, arvore)}</p>}
+            {arvore.outra_versao_diz && <p className="text-xs text-amber-700">outra versão da ficha diz {textoGrupos(arvore.outra_versao_diz.valor)}</p>}
+            {arvore.suspeito && <p className="text-xs text-red-700">cadastro incoerente: {arvore.suspeito}</p>}
+          </section>
+        )}
         {p.campos.length > 0 && (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-slate-500">
@@ -288,31 +305,22 @@ function Proposta({ p: original, aoDecidir }) {
               <th>Campo</th><th>No cadastro</th><th>Na ficha</th><th>Situação</th>
             </tr></thead>
             <tbody>
-              {p.campos.map((c) => (
+              {p.campos.filter((c) => c.key !== 'grupos_mppt').map((c) => (
                 <tr key={c.key} className={`border-t border-slate-100 ${COR_LINHA[nivelDaLinha(p, c)] ?? ''}`} data-nivel={nivelDaLinha(p, c) ?? undefined}>
                   {aberta && p.status === 'pendente' && (
                     <td><input type="checkbox" aria-label={`Aprovar ${c.label}`} checked={marcados.has(c.key)} onChange={() => alternar(c.key)} /></td>
                   )}
                   <td className="py-1">{c.label}</td>
-                  {c.key === 'grupos_mppt' ? (
-                    // MPPTs: um por linha, o que a ficha muda destacado célula a célula (com o valor do cadastro embaixo).
-                    <td colSpan={2} className="py-1">
-                      <TabelaGruposMppt id={`safira-${p._id}`} valor={'grupos_mppt' in valores ? valores.grupos_mppt : c.proposto}
-                        referencia={c.atual ?? null} editavel={editavel}
-                        aoMudar={(g) => setValores((v) => ({ ...v, grupos_mppt: g }))} />
-                    </td>
-                  ) : <>
                   <td>{mostrar(c.atual)}</td>
                   <td className="font-medium">
                     {editavel
-                      ? <input aria-label={`Valor ${c.label}`} className="w-36 rounded border border-slate-300 px-1 py-0.5 text-sm"
+                      ? <input aria-label={`Valor ${c.label}`} className="w-24 rounded border border-slate-300 px-1 py-0.5 text-sm sm:w-36"
                           value={c.key in valores ? valores[c.key] : paraTexto(c.proposto)}
                           onChange={(e) => setValores((v) => ({ ...v, [c.key]: e.target.value }))} />
                       : mostrar(c.proposto)}
                     {c.outra_versao_diz && <div className="text-xs text-amber-700">outra versão da ficha diz {mostrar(c.outra_versao_diz.valor)}</div>}
                   </td>
-                  </>}
-                  <td>
+                  <td className="min-w-40 pl-2">
                     {c.situacao === 'novo' ? 'novo' : 'diferente do cadastro'}
                     {campoCerto(p, c) && <div className="text-xs font-medium text-emerald-700">✓ garantido pela {p.fonte?.origem === 'correcao_interna' ? 'correção do próprio cadastro' : 'ficha do fabricante'}</div>}
                     {nivelDaLinha(p, c) === 'duvida' && motivoDuvida(p, c) && <div className="text-xs font-medium text-amber-800">? {motivoDuvida(p, c)}</div>}
@@ -339,6 +347,7 @@ function Proposta({ p: original, aoDecidir }) {
               {aproximada && <span className="block text-xs text-amber-800">O cadastro fica marcado como “ficha aproximada”: serve para estudo e não passa na homologação.</span>}</span>
           </label>
         )}
+        {editavel && faltamStrings && <p className="text-sm text-amber-800">Abra os detalhes técnicos e preencha quantas strings tem cada MPPT para poder aprovar.</p>}
         {erro && <p className="text-sm text-red-700">{erro}</p>}
         {copiado && <p className="text-sm text-slate-700">{copiado}</p>}
         <div className="flex flex-wrap gap-2">
@@ -346,7 +355,7 @@ function Proposta({ p: original, aoDecidir }) {
             <Button tamanho="sm" icone={Upload} disabled={ocupado} onClick={enviarAoEngenheiro}>Enviar ao engenheiro</Button>
           )}
           {editavel && !(v?.recomenda === 'rejeitar' && !marcados.size) && (
-            <Button tamanho="sm" variante={v?.nivel === 'vermelho' ? 'secundario' : 'primario'} icone={Check} carregando={ocupado} disabled={ocupado || !marcados.size} onClick={aprovar}>
+            <Button tamanho="sm" variante={v?.nivel === 'vermelho' ? 'secundario' : 'primario'} icone={Check} carregando={ocupado} disabled={ocupado || !marcados.size || faltamStrings} onClick={aprovar}>
               {v?.nivel === 'vermelho' ? 'Aprovar mesmo assim' : v?.pergunta ? 'Está igual, aprovar' : v ? 'Aprovar' : `Aprovar ${marcados.size} campo(s)`}
             </Button>
           )}

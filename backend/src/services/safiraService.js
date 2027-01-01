@@ -12,7 +12,7 @@ import { SafiraExecucao, SafiraProposta, STATUS_EXECUCAO, STATUS_PROPOSTA } from
 import {
   escolherAlvos, montarProposta, propostaDeFalha, lacunasCobertas, resumir, motivoDeFora, duvidasDosPares,
   CAMPOS_IDENTIDADE, LIMITE_POR_RODADA, TIPOS_SAFIRA, prioridade,
-  alertasDaFicha, propostaNova, valorRevisado, pendenciasDoCadastro, urlDaSerie, propostaDeCorrecao,
+  alertasDaFicha, propostaNova, comArvoreMppt, valorRevisado, pendenciasDoCadastro, urlDaSerie, propostaDeCorrecao,
 } from '../dominio/safira/safira.js'
 import { resolverFabricante, acharExistente } from '../dominio/equipamento/loteCatalogo.js'
 import { fabricanteAusente } from '../dominio/equipamento/identidade.js'
@@ -29,9 +29,9 @@ import { lerCota } from './cotaBuscaGemini.js'
 import { getGoogleKey } from '../ai/aiKeys.js'
 import { perguntarMpptsNaWeb } from './buscaWebFicha.js'
 import { confrontarMppts, lerRespostaMppt, alertaDoConfronto } from '../dominio/safira/confrontoMppt.js'
-import { sincronizarGruposMppt } from '../equipamentos/inversores/index.js'
+import { sincronizarGruposMppt, validarGruposMppt, gruposDoLegado } from '../equipamentos/inversores/index.js'
 import { registrarCaso, registrarDecisaoPlacar } from './leitorAprendizado.js'
-import { compararComFicha, aplicarFicha, SITUACAO } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
+import { compararComFicha, aplicarFicha, SITUACAO, CAMPOS_COBERTOS_POR_GRUPOS } from '@fortesolar/fv-shared/equipamentos/comparacao-ficha'
 import { validarFichaTexto, sucederFicha, montarFichaTexto } from '../dominio/equipamento/fichaTexto.js'
 import { marcaAproximada } from '../dominio/equipamento/fichaAproximada.js'
 import { ORIGEM_DOCUMENTO } from '../dominio/equipamento/fichaFabricante.js'
@@ -584,6 +584,17 @@ async function converterSeJaExiste(proposta, existentes = null) {
   return true
 }
 
+/** Pendentes lidas antes da árvore de MPPTs: troca os campos soltos pela tabela. */
+async function arvoreNasPendentes() {
+  const ps = await SafiraProposta.find({ tipo: 'inversor', status: STATUS_PROPOSTA.PENDENTE,
+    $and: [{ 'campos.key': { $in: ['strings_por_mppt', ...CAMPOS_COBERTOS_POR_GRUPOS] } }, { 'campos.key': { $ne: 'grupos_mppt' } }] }).select('-ficha').lean()
+  for (const p of ps) {
+    const eq = p.equipamento_id ? await Equipamento.findById(p.equipamento_id).select('especificacoes').lean() : null
+    const n = comArvoreMppt(p, eq?.especificacoes)
+    if (n !== p) await SafiraProposta.updateOne({ _id: p._id, status: STATUS_PROPOSTA.PENDENTE }, { $set: { campos: n.campos, especificacoes_ficha: n.especificacoes_ficha, alertas: n.alertas } })
+  }
+}
+
 export async function listarPropostas({ status = null, limite = 100 } = {}) {
   // Antes de listar: cadastro novo cujo modelo já entrou no catálogo vira "completar".
   const novas = await SafiraProposta.find({ novo: true, status: { $in: [STATUS_PROPOSTA.PENDENTE, STATUS_PROPOSTA.ESCOLHER_MODELO] } })
@@ -596,6 +607,7 @@ export async function listarPropostas({ status = null, limite = 100 } = {}) {
   }
   const filtro = status ? { status: { $in: String(status).split(',') } } : {}
   const maximo = Math.min(Number(limite) || 100, 500)
+  await arvoreNasPendentes().catch((e) => console.warn('Safira: não montei a árvore de MPPTs', e?.message))
   const ler = (f, n) => SafiraProposta.find(f).sort({ criada_em: -1 }).limit(n).select('-ficha.especificacoes -fonte.opcoes.especificacoes').lean()
   let propostas = await ler(filtro, maximo)
   if (!status) {
@@ -743,6 +755,7 @@ async function fichaDosProjetos({ itens, arquivo = null, buffer = null, texto = 
 }
 
 /** Valores corrigidos na revisão entram por cima do que a ficha disse (só chaves da proposta). */
+const MPPT_SOLTOS = new Set(['strings_por_mppt', ...CAMPOS_COBERTOS_POR_GRUPOS])
 function comRevisao(proposta, valores) {
   const base = { ...(proposta.especificacoes_ficha || {}) }
   const chaves = new Set(proposta.campos.map((c) => c.key))
@@ -750,6 +763,12 @@ function comRevisao(proposta, valores) {
     if (!chaves.has(k) || CAMPOS_IDENTIDADE[k]) continue
     const val = valorRevisado(k, v)
     if (val !== null) base[k] = val
+  }
+  // Tela aberta antes da árvore manda os campos soltos: remonta a tabela com eles, nunca ignora.
+  const soltos = Object.keys(valores && typeof valores === 'object' ? valores : {}).filter((k) => !chaves.has(k) && MPPT_SOLTOS.has(k))
+  if (chaves.has('grupos_mppt') && soltos.length && !valores.grupos_mppt) {
+    const { grupos_mppt: _g, ...antes } = base
+    base.grupos_mppt = gruposDoLegado({ ...antes, ...Object.fromEntries(soltos.map((k) => [k, valorRevisado(k, valores[k])])) }).grupos
   }
   return base
 }
@@ -821,6 +840,8 @@ export async function aprovarProposta(id, campos, por = null, { valores = null, 
   if (proposta.status !== STATUS_PROPOSTA.PENDENTE) throw new ErroSafira('JA_DECIDIDA', 'Esta proposta não está pendente.')
   const escolhidos = new Set((Array.isArray(campos) ? campos : []).map(String))
   if (!escolhidos.size) throw new ErroSafira('SEM_CAMPOS', 'Marque ao menos um campo para aprovar.')
+  if (proposta.campos.some((c) => c.key === 'grupos_mppt') && [...escolhidos].some((k) => MPPT_SOLTOS.has(k))) escolhidos.add('grupos_mppt')
+  if (escolhidos.has('grupos_mppt') && !validarGruposMppt(comRevisao(proposta, valores).grupos_mppt).ok) throw new ErroSafira('SEM_CAMPOS', 'Preencha quantas strings tem cada MPPT antes de aprovar.')
   if (proposta.novo) return aprovarNovo(proposta, escolhidos, { valores, identidade, aproximada }, por)
 
   const equipamento = await Equipamento.findById(proposta.equipamento_id)
