@@ -33,7 +33,7 @@ const r2 = (n) => Math.round(n * 100) / 100
 
 export const PROPOSTA_VAZIA = Object.freeze({
   topologia: null, modulos: [], inversores: [], estrutura: null, cabos: null, protecoes: null,
-  kwp_informado: null, valor_kit: null, frete: null, total: null, prazo_dias: null, validade_em: null, emitido_em: null,
+  kwp_informado: null, valor_kit: null, frete: null, total: null, valor_avista: null, prazo_dias: null, validade_em: null, emitido_em: null,
   numero: null, observacao: null,
 })
 
@@ -89,6 +89,7 @@ export function normalizarProposta(entrada) {
     valor_kit: num(d.valor_kit, 'Valor do kit', { acimaDeZero: true }),
     frete: num(d.frete, 'Frete'),
     total: num(d.total, 'Total', { acimaDeZero: true }),
+    valor_avista: num(d.valor_avista, 'Total à vista', { acimaDeZero: true }),
     prazo_dias: num(d.prazo_dias, 'Prazo', { max: 365, inteiro: true }),
     validade_em: data(d.validade_em, 'Validade'), emitido_em: data(d.emitido_em, 'Emissão'),
     numero: texto(d.numero, 40), observacao: texto(d.observacao, 500),
@@ -101,13 +102,16 @@ export function contasDaProposta(dados) {
   const m = dados?.modulos ?? []
   const completo = m.length > 0 && m.every((x) => x.quantidade && x.potencia_wp)
   const kwp = completo ? Math.round(m.reduce((s, x) => s + x.quantidade * x.potencia_wp, 0)) / 1000 : null
-  const { valor_kit: kit = null, frete = null, total = null } = dados ?? {}
-  // O que o cliente paga: o total do papel; sem ele, kit + frete; sem o frete, o kit.
-  const valor = total ?? (kit !== null ? r2(kit + (frete ?? 0)) : null)
+  const { valor_kit: kit = null, frete = null, total = null, valor_avista: avista = null } = dados ?? {}
+  // A prazo (preço de tabela): o total do papel; sem ele, kit + frete; sem o frete, o kit.
+  const prazo = total ?? (kit !== null ? r2(kit + (frete ?? 0)) : null)
+  const valor = prazo ?? avista
+  const porWp = (v) => (v !== null && kwp ? r2(v / (kwp * 1000)) : null)
   return {
-    kwp, valor,
+    kwp, valor, prazo, avista,
     frete_em_aberto: frete === null,
-    r_wp: valor !== null && kwp ? r2(valor / (kwp * 1000)) : null,
+    r_wp: porWp(valor),
+    r_wp_avista: porWp(avista),
     faltantes: INCLUSOS.filter(([k]) => dados?.[k] === false).map(([, r]) => r),
     nao_informados: INCLUSOS.filter(([k]) => (dados?.[k] ?? null) === null).map(([, r]) => r),
   }
@@ -120,7 +124,7 @@ export function faltaParaAprovar(dados) {
   if (!d.topologia) falta.push('Diga se o kit é string ou microinversor.')
   if (!d.modulos?.length || d.modulos.some((m) => !m.marca || !m.modelo || !m.potencia_wp || !m.quantidade)) falta.push('Módulo: marca, modelo, potência e quantidade.')
   if (!d.inversores?.length || d.inversores.some((i) => !i.marca || !i.modelo || !i.quantidade)) falta.push('Inversor: marca, modelo e quantidade.')
-  if (contasDaProposta(d).valor === null) falta.push('Preço: o valor do kit ou o total.')
+  if (contasDaProposta(d).valor === null) falta.push('Preço: o valor do kit, o total ou o preço à vista.')
   return falta
 }
 
@@ -135,6 +139,7 @@ export function avisosDaProposta(dados, pedido = null) {
   if (d.valor_kit !== null && d.frete !== null && d.total !== null && Math.abs(d.valor_kit + d.frete - d.total) > 0.05) {
     a.push(`Kit + frete dá ${reais(r2(d.valor_kit + d.frete))}, mas o total é ${reais(d.total)}.`)
   }
+  if (c.avista !== null && c.prazo !== null && c.avista > c.prazo) a.push(`O preço à vista (${reais(c.avista)}) está maior que o a prazo (${reais(c.prazo)}): confira se não trocou.`)
   if (d.frete === null) a.push('Frete não informado: pergunte ao distribuidor.')
   if (c.faltantes.length) a.push(`Não vem no kit: ${c.faltantes.join(', ')}. O preço não pode ser comparado direto.`)
   if (c.nao_informados.length) a.push(`Não achei se vem no kit: ${c.nao_informados.join(', ')}.`)
@@ -159,4 +164,57 @@ export function confirmacoesNecessarias({ dados, mudou = [], recebida_em: recebi
   }
   if (mudou.length) lista.push({ codigo: 'desatualizada', texto: `O projeto mudou depois do pedido: ${mudou.join(', ')}.` })
   return lista
+}
+
+// ─── Central de propostas ───────────────────────────────────────────────────
+const chaveEq = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  // Foto lida troca letra por número parecido (61O = 610). Aqui só serve para PERGUNTAR se é o mesmo kit.
+  .replace(/[OQ]/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2')
+const assinatura = (d) => {
+  const itens = [...(d?.modulos ?? []), ...(d?.inversores ?? [])]
+  if (!d?.modulos?.length || !d?.inversores?.length || itens.some((i) => !i.modelo || !i.quantidade)) return null
+  return itens.map((i) => `${i.quantidade}x${chaveEq(i.modelo)}`).sort().join('+')
+}
+/** Mesmos equipamentos, nas mesmas quantidades. Faltou modelo ou quantidade, não dá para afirmar. */
+export const mesmoKit = (a, b) => assinatura(a) !== null && assinatura(a) === assinatura(b)
+
+/**
+ * Por que o preço não pode ser comparado direto: barato por faltar item não é barato.
+ * Vazio = comparável.
+ */
+export function motivosNaoComparavel(dados, { vencida = false } = {}) {
+  const c = contasDaProposta(dados)
+  const m = []
+  if (c.valor === null) m.push('sem preço')
+  if (c.kwp === null) m.push('sem potência')
+  if (dados?.estrutura === false) m.push('sem estrutura')
+  else if ((dados?.estrutura ?? null) === null) m.push('estrutura não informada')
+  if (dados?.cabos === false) m.push('sem cabos')
+  if (c.frete_em_aberto) m.push('frete não informado')
+  if (vencida) m.push('vencida')
+  return m
+}
+
+/**
+ * Propostas lado a lado: um grupo por tipo de kit, do menor para o maior R$/Wp, as
+ * incompletas no fim. Ordena pelo menor preço de cada uma (à vista, quando existe).
+ * `menor_preco` só existe com duas ou mais comparáveis no grupo.
+ * @param {Array<{ _id, dados, vencida? }>} propostas
+ */
+export function compararPropostas(propostas) {
+  const linhas = (propostas ?? []).map((p) => {
+    const c = contasDaProposta(p.dados)
+    const precos = [c.r_wp, c.r_wp_avista].filter((x) => x !== null)
+    return { id: p._id, topologia: p.dados?.topologia ?? null, kwp: c.kwp, r_wp: precos.length ? Math.min(...precos) : null, motivos: motivosNaoComparavel(p.dados, p) }
+  })
+  return [...TOPOLOGIAS_KIT.map((t) => t.valor), null].map((topologia) => {
+    const l = linhas.filter((x) => x.topologia === topologia)
+      .sort((a, b) => (a.motivos.length > 0) - (b.motivos.length > 0) || (a.r_wp ?? Infinity) - (b.r_wp ?? Infinity))
+    const boas = l.filter((x) => x.motivos.length === 0)
+    const maxKwp = Math.max(...l.map((x) => x.kwp ?? 0))
+    return {
+      topologia, rotulo: topologia ? nomeDaTopologia(topologia) : 'tipo não informado',
+      linhas: l.map((x) => ({ ...x, menor_preco: boas.length > 1 && x.motivos.length === 0 && x.r_wp === boas[0].r_wp, maior_potencia: l.length > 1 && x.kwp !== null && x.kwp === maxKwp && l.some((y) => y.kwp !== null && y.kwp < maxKwp) })),
+    }
+  }).filter((g) => g.linhas.length)
 }

@@ -205,11 +205,21 @@ export function lerKit(linhasBrutas, { modulos = [], inversores = [] } = {}, { o
     const v = depois.length ? depois : linhas[i + 1]?.pagina === l.pagina && /^(R\$\s*)?[\d.,\s]+$/.test(linhas[i + 1].texto) ? dinheiros(linhas[i + 1].texto) : []
     return v.length ? [{ valor: v.at(-1), l }] : []
   })
+  // À vista no Pix/depósito: "R$ 11.708,49 à vista no Pix" ou "Pix: R$ 11.708,49". Desconto, entrada e parcela não são o preço.
+  const RE_AVISTA = /(?<![\p{L}])[àáa]\s+vista(?![\p{L}])|(?<![\p{L}])pix(?![\p{L}])|dep[óo]sito\s+(?:banc|em\s+conta)/iu
+  const ehAvista = (l) => RE_AVISTA.test(l.texto) && !/descont|economi|entrada|parcela|sinal|chave|multa|juros|(?<!\d)\d{1,2}\s?x(?![\p{L}\d])/iu.test(l.texto) && dinheiros(l.texto).length > 0
+  const avista = linhas.filter(ehAvista).flatMap((l) => {
+    const v = [...new Set(dinheiros(l.texto))]
+    return v.length === 1 ? [{ valor: v[0], l }] : []
+  })
   const ROTULO_TOTAL = /(?:valor|pre[çc]o)\s+total|total\s+(?:geral|final|l[íi]quido|a\s+pagar|do\s+(?:or[çc]amento|pedido|kit|sistema|gerador)|da\s+proposta)|^\s*total\b/i
-  unico('total', comValor(ROTULO_TOTAL, /sub\s?-?total|produtos|mercadoria|pot[êe]ncia|unit|m[óo]dulo|placa|quant|qtd|kWp?\b|\bicms\b|\bipi\b|\bst\b|imposto|seguro|frete|desconto|al[íi]quota/i), 'o total')
+  const totais = comValor(ROTULO_TOTAL, /sub\s?-?total|produtos|mercadoria|pot[êe]ncia|unit|m[óo]dulo|placa|quant|qtd|kWp?\b|\bicms\b|\bipi\b|\bst\b|imposto|seguro|frete|desconto|al[íi]quota/i)
+  // "Total à vista" não é o total a prazo.
+  unico('total', totais.filter((t) => !avista.some((a) => a.l === t.l)), 'o total')
   unico('valor_kit', comValor(/(?:valor|pre[çc]o)\s+d[oe]\s+(?:kit|gerador|sistema|equipamentos?)|sub\s?-?total|total\s+(?:d[eo]s?\s+)?(?:produtos|mercadorias?|itens|equipamentos)|valor\s+d[eo]s?\s+(?:produtos|mercadorias?)/i), 'o kit')
+  unico('valor_avista', avista, 'o preço à vista')
   // Um valor em dinheiro só no arquivo inteiro, sozinho na linha: é o total sem rótulo.
-  if (dados.total === null && dados.valor_kit === null && !avisos.some((a) => /para o (?:total|kit)/.test(a))) {
+  if (dados.total === null && dados.valor_kit === null && dados.valor_avista === null && !avisos.some((a) => /para o (?:total|kit)/.test(a))) {
     const comCifrao = linhas.filter((l) => /R\$/.test(l.texto))
     if (tabela.length && comCifrao.length === 1 && /^R\$\s*[\d.]+,\d{2}$/.test(comCifrao[0].texto)) {
       guardar('total', dinheiros(comCifrao[0].texto)[0], comCifrao[0])
@@ -218,6 +228,12 @@ export function lerKit(linhasBrutas, { modulos = [], inversores = [] } = {}, { o
   }
   // Só rótulo ("Frete: CIF", "Tipo de Entrega: CIF"); cláusula de contrato não diz nada deste pedido.
   const clausula = (t) => t.length > 90 || /em caso|todos os|quando|pode(?:m|r[áa])?\s/i.test(t)
+  // Papel de outro valor perto de "Pix": à vista muito abaixo ou acima do preço de tabela não é o mesmo kit.
+  const tabelado = dados.total ?? dados.valor_kit
+  if (dados.valor_avista !== null && tabelado !== null && (dados.valor_avista > tabelado * 1.001 || dados.valor_avista < tabelado * 0.5)) {
+    avisos.push(`Achei ${dados.valor_avista.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} perto de "à vista", mas não combina com o total. Confira.`)
+    dados.valor_avista = null; delete origens.valor_avista
+  }
   const freteDito = linhas.find((l) => /frete|tipo\s+de\s+entrega/i.test(l.texto) && /gr[áa]tis|inclu[sí]|cortesia|\bCIF\b/i.test(l.texto) && !/n[ãa]o\s+inclu/i.test(l.texto) && !clausula(l.texto))
   const freteFob = linhas.some((l) => /frete|tipo\s+de\s+entrega/i.test(l.texto) && /\bFOB\b/.test(l.texto) && !clausula(l.texto))
   const freteValor = comValor(/frete/i, /n[ãa]o\s+inclu/i)
@@ -252,10 +268,16 @@ export function lerKit(linhasBrutas, { modulos = [], inversores = [] } = {}, { o
   const num = linhas.map((l) => ({ l, m: /(?:or[çc]amento|proposta|cota[çc][ãa]o|pedido)\s*(?:n[º°o.]*|#|:)\s*:?\s*([A-Z0-9][A-Z0-9./-]{2,20})(?![A-Za-z])/i.exec(l.texto) })).find((x) => x.m && /\d/.test(x.m[1]) && !/^KIT-/i.test(x.m[1]))
   const solto = num ? null : linhas.slice(0, 15).map((l) => ({ l, m: /^(?:or[çc]amento|proposta|cota[çc][ãa]o)\s+([A-Z]{2,5}-?\d{4,15})\b/i.exec(l.texto) })).find((x) => x.m)
   if (num ?? solto) guardar('numero', (num ?? solto).m[1], (num ?? solto).l)
-  if (tabela.some((l) => /somente\s+pix|s[óo]\s+(?:no\s+)?pix/i.test(l.texto))) avisos.push('O preço vale só para pagamento no Pix.')
+  if (tabela.some((l) => /somente\s+pix|s[óo]\s+(?:no\s+)?pix/i.test(l.texto))) {
+    avisos.push('O preço vale só para pagamento no Pix.')
+    if (dados.valor_avista === null && dados.valor_kit === null && dados.total !== null) {
+      dados.valor_avista = dados.total; origens.valor_avista = origens.total
+      dados.total = null; delete origens.total
+    }
+  }
   const vezes = tabela.map((l) => /\b(\d{1,2})\s*(?:vezes|x\s+sem\s+juros)\b/i.exec(l.texto)).find(Boolean)
   if (vezes) avisos.push(`O arquivo fala em ${vezes[1]} vezes: confirme se este preço é o à vista ou o parcelado.`)
   if (ocr && (dados.modulos.length || dados.inversores.length)) avisos.push('Lido de imagem: confira letra por letra o modelo e as quantidades.')
-  if (!dados.modulos.length && !dados.inversores.length && dados.total === null && dados.valor_kit === null) avisos.push('Não reconheci equipamento nem preço neste arquivo. Digite os dados olhando o arquivo.')
-  return { dados, origens, avisos: [...new Set(avisos)], achou: dados.modulos.length + dados.inversores.length > 0 || dados.total !== null || dados.valor_kit !== null }
+  if (!dados.modulos.length && !dados.inversores.length && dados.total === null && dados.valor_kit === null && dados.valor_avista === null) avisos.push('Não reconheci equipamento nem preço neste arquivo. Digite os dados olhando o arquivo.')
+  return { dados, origens, avisos: [...new Set(avisos)], achou: dados.modulos.length + dados.inversores.length > 0 || dados.total !== null || dados.valor_kit !== null || dados.valor_avista !== null }
 }

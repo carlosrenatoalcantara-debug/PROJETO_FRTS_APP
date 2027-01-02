@@ -26,8 +26,8 @@ const Marcar = ({ marcado, aoMudar, children, ...resto }) => (
 )
 const alternar = (lista, v) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v])
 
-function FormDistribuidor({ inicial, aoSalvar, aoFechar }) {
-  const [f, setF] = useState(inicial ? { ...inicial, contato: inicial.contato ?? '', whatsapp: inicial.whatsapp ?? '', marcas: inicial.marcas.join(', ') } : VAZIO)
+function FormDistribuidor({ inicial, comMargem, aoSalvar, aoFechar }) {
+  const [f, setF] = useState(inicial ? { ...inicial, ...(comMargem ? { retencao_margem_pct: String(inicial.retencao_margem_pct ?? '').replace('.', ',') } : {}), contato: inicial.contato ?? '', whatsapp: inicial.whatsapp ?? '', marcas: inicial.marcas.join(', ') } : { ...VAZIO, ...(comMargem ? { retencao_margem_pct: '' } : {}) })
   const [erro, setErro] = useState(null)
   const [salvando, setSalvando] = useState(false)
   const campo = (k) => ({ className: inp, value: f[k], onChange: (e) => setF((x) => ({ ...x, [k]: e.target.value })) })
@@ -42,6 +42,7 @@ function FormDistribuidor({ inicial, aoSalvar, aoFechar }) {
         <Campo rotulo="Contato (opcional)"><input {...campo('contato')} /></Campo>
         <Campo rotulo="WhatsApp (DDD + número)"><input inputMode="tel" {...campo('whatsapp')} /></Campo>
         <Campo rotulo="Marcas que vende (opcional)"><input placeholder="Deye, Growatt" {...campo('marcas')} /></Campo>
+        {comMargem && <Campo rotulo="Desconta da minha margem (%)"><input inputMode="decimal" placeholder="imposto, opcional" {...campo('retencao_margem_pct')} /></Campo>}
       </div>
       <div className="flex flex-wrap gap-4">
         {TOPOLOGIAS_KIT.map((t) => <Marcar key={t.valor} marcado={f.topologias.includes(t.valor)} aoMudar={() => setF((x) => ({ ...x, topologias: alternar(x.topologias, t.valor) }))}>Vende {t.rotulo.toLowerCase()}</Marcar>)}
@@ -74,9 +75,9 @@ const ACOES = {
 function RespostaDoPedido({ p, envio, ocupado, aoGerarLink, aoAnexar, aoDigitar }) {
   return (
     <>
-      <label className={`${botao} cursor-pointer ${ocupado ? 'opacity-50' : ''}`}>Anexar resposta
-        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.xlsx" className="sr-only" disabled={ocupado} aria-label={`Anexar resposta de ${p.distribuidor.nome}`}
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) aoAnexar(p, f) }} />
+      <label className={`${botao} cursor-pointer ${ocupado ? 'opacity-50' : ''}`}>{p.estado === 'respondido' ? 'Anexar mais' : 'Anexar respostas'}
+        <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.xlsx" className="sr-only" disabled={ocupado} aria-label={`Anexar resposta de ${p.distribuidor.nome}`}
+          onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) aoAnexar(p, l) }} />
       </label>
       <button type="button" disabled={ocupado} className={botao} onClick={() => aoDigitar(p)}>Digitar resposta</button>
       {!envio && !['rascunho', 'whatsapp_aberto'].includes(p.estado) && <button type="button" disabled={ocupado} className={botao}
@@ -200,10 +201,23 @@ export default function CotarKit({ projetoId }) {
   const daResposta = (p) => ({
     envio: envios[p._id] ?? null,
     aoGerarLink: (x) => comResultado(async () => { const r = await novoLinkKit(id, x._id); setEnvios((y) => ({ ...y, [x._id]: r.envio })); setAviso('Link pronto. Toque em "Enviar no WhatsApp".') }),
-    aoAnexar: (x, f) => comResultado(async () => {
-      if (f.size > 10 * 1024 * 1024) throw new Error('O arquivo passa de 10 MB.')
-      const r = await anexarRespostaKit(id, x._id, f); setRespostas(r.respostas); await carregar()
-      setAviso(r.repetida ? 'Este arquivo já tinha sido recebido.' : 'Arquivo recebido. Confira em "Propostas recebidas" quando a leitura terminar.')
+    // Um por vez, na ordem: um arquivo ruim não derruba os outros.
+    aoAnexar: (x, arquivos) => comResultado(async () => {
+      let novos = 0; let repetidos = 0; const falhas = []
+      for (const f of arquivos) {
+        try {
+          if (f.size > 10 * 1024 * 1024) throw new Error('O arquivo passa de 10 MB.')
+          const r = await anexarRespostaKit(id, x._id, f); setRespostas(r.respostas)
+          if (r.repetida) repetidos++; else novos++
+        } catch (e) { falhas.push(arquivos.length > 1 ? `${f.name}: ${e.message}` : e.message) }
+      }
+      await carregar()
+      setAviso([
+        novos === 1 && 'Arquivo recebido. Confira na "Central de propostas" quando a leitura terminar.',
+        novos > 1 && `${novos} arquivos recebidos. Confira na "Central de propostas" quando a leitura terminar.`,
+        repetidos > 0 && (repetidos === 1 ? 'Este arquivo já tinha sido recebido.' : `${repetidos} arquivos já tinham sido recebidos.`),
+      ].filter(Boolean).join(' ') || null)
+      if (falhas.length) setErro(falhas.join(' '))
     }),
     aoDigitar: (x) => comResultado(async () => { const r = await digitarRespostaKit(id, x._id, novaChave()); setRespostas(r.respostas); setAbrirResposta(r.resposta_id); await carregar() }),
   })
@@ -213,7 +227,7 @@ export default function CotarKit({ projetoId }) {
   }
 
   return (
-    <section className="mx-auto max-w-[96rem] px-3 pb-6 sm:px-6" aria-label="Cotar kit com distribuidor">
+    <section id="cotar-kit" className="mx-auto max-w-[96rem] scroll-mt-4 px-3 pb-6 sm:px-6" aria-label="Cotar kit com distribuidor">
       <div className="rounded border border-slate-300 bg-white p-4">
         <h2 className="text-lg font-semibold text-slate-900">Cotar kit com distribuidor</h2>
         <p className="mt-1 text-sm text-slate-700">
@@ -234,7 +248,7 @@ export default function CotarKit({ projetoId }) {
         {projeto.recursos?.lista_kit === true && dados && requisitos.kwp && (
           <ListasKit projetoId={id} requisitos={requisitos} uf={f.uf} distribuidores={distribuidores}
             aoPedir={pendencias.length === 0 ? () => { setAberto(true); setAviso(null) } : null}
-            aoUsar={comResposta ? async (kit) => { const r = await usarKitDeLista(id, kit); setRespostas(r.respostas); setAbrirResposta(r.resposta_id); await carregar(); setAviso('O kit entrou em "Propostas recebidas". Confira e aprove.') } : null} />
+            aoUsar={comResposta ? async (kit) => { const r = await usarKitDeLista(id, kit); setRespostas(r.respostas); setAbrirResposta(r.resposta_id); await carregar(); setAviso('O kit entrou na "Central de propostas". Confira e aprove.') } : null} />
         )}
 
         {pendencias.length === 0 && !aberto && dados && (
@@ -281,7 +295,7 @@ export default function CotarKit({ projetoId }) {
               {!editando && <button type="button" className="mt-2 text-sm text-slate-700 underline" onClick={() => setEditando('novo')}>+ Cadastrar distribuidor</button>}
             </fieldset>
             {editando && (
-              <FormDistribuidor key={editando?._id ?? 'novo'} inicial={editando === 'novo' ? null : editando} aoFechar={() => setEditando(null)}
+              <FormDistribuidor key={editando?._id ?? 'novo'} inicial={editando === 'novo' ? null : editando} comMargem={comResposta} aoFechar={() => setEditando(null)}
                 aoSalvar={async (r) => {
                   setEditando(null); setMarcados((m) => [...new Set([...m, r.distribuidor._id])]); setChave(novaChave())
                   setAviso(r.ja_existia ? `${r.distribuidor.nome} já era fornecedor; agora também vende kit.` : null)

@@ -93,8 +93,19 @@ export default function SecaoPreco() {
   const [rasc, setRasc] = useState({})
   const editar = (campo, valor) => { setRasc((r) => ({ ...r, [campo]: valor })); setMensagem(null) }
   // P1-COT-RESP-01: sem orçamento salvo, parte do kit cotado e aprovado desta opção.
-  const cotado = projeto?.recursos?.resposta_kit && !orcamentos.vigente ? projeto.kit_cotado : null
+  const comCentral = projeto?.recursos?.resposta_kit === true
+  const kitCotado = comCentral ? projeto.kit_cotado ?? null : null
+  const cotado = kitCotado && !orcamentos.vigente ? kitCotado : null
+  // Preço do distribuidor por forma de pagamento. Sem escolha, o a prazo: é o maior, não vende barato sem querer.
+  const precosDoKit = { prazo: kitCotado?.valor_prazo_r ?? null, avista: kitCotado?.valor_avista_r ?? null }
+  const doisPrecos = precosDoKit.prazo !== null && precosDoKit.avista !== null
+  const pagamento = 'pagamento' in rasc ? rasc.pagamento : salvo.kitPagamento ?? (cotado ? (precosDoKit.prazo !== null ? 'prazo' : precosDoKit.avista !== null ? 'avista' : null) : null)
   const valorKit = rasc.kit ?? (salvo.valorKitR === null ? String(cotado?.valor_r ?? '') : String(salvo.valorKitR))
+  const margemTexto = rasc.margemKit ?? textoDoDesconto(salvo.kitMargem)
+  const margemKit = lerDesconto(margemTexto)
+  const retencaoTexto = rasc.retencao ?? String(salvo.kitRetencaoPct ?? kitCotado?.retencao_pct ?? '').replace('.', ',')
+  const retencao = retencaoTexto.trim() === '' ? 0 : Number(retencaoTexto.replace('%', '').replace(',', '.'))
+  const margemInvalida = Number.isNaN(margemKit) || !(retencao >= 0 && retencao <= 100)
   const fornecedor = rasc.fornecedor ?? (salvo.fornecedor || cotado?.distribuidor || salvo.fornecedor)
   const travaDoKit = projeto?.kit_situacao?.liberado === false ? projeto.kit_situacao.motivos : null
   const pctTexto = rasc.pct ?? (salvo.ajustePacotePct === null ? '' : String(salvo.ajustePacotePct))
@@ -120,9 +131,10 @@ export default function SecaoPreco() {
     if (pctDigitado !== null && !pctInvalido) ajustes.pacote_pct = pctDigitado
     if (desconto && !descontoInvalido) ajustes.desconto = desconto
     if (custosExtras.length) ajustes.custos_extras = custosExtras
+    if (margemKit && !margemInvalida) { ajustes.kit_margem = margemKit; ajustes.kit_retencao_pct = retencao }
     return precoDaOpcao({ projeto, valorKitR: valorKit, politica, ajustes })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projeto, politica, valorKit, pctTexto, descontoTexto, comissaoAtiva, custosExtras])
+  }, [projeto, politica, valorKit, pctTexto, descontoTexto, comissaoAtiva, custosExtras, margemTexto, retencaoTexto])
 
   const [salvando, setSalvando] = useState(false)
   const [mensagem, setMensagem] = useState(null)
@@ -140,7 +152,7 @@ export default function SecaoPreco() {
   const temComissao = typeof politica?.comissao_pct === 'number' && politica.comissao_pct > 0
   const alterado = Object.keys(rasc).length > 0
     || (preco?.total_r != null && totalSalvo !== null && Math.abs(preco.total_r - totalSalvo) > 0.005)
-  const podeSalvar = podeEditar && !travaDoKit && !salvando && !pctInvalido && !descontoInvalido
+  const podeSalvar = podeEditar && !travaDoKit && !salvando && !pctInvalido && !descontoInvalido && !margemInvalida
     && extrasInvalidos.length === 0 && preco?.total_r != null
 
   async function salvar() {
@@ -155,6 +167,7 @@ export default function SecaoPreco() {
         precificacao: precificacaoDoPreco(preco, {
           valorKitR: valorKit, fornecedor: fornecedor ?? '', desconto: desconto || null,
           comissaoAtiva, ajustePacotePct: pctDigitado, custosExtras,
+          kitMargem: margemKit || null, kitRetencaoPct: retencao, kitPagamento: pagamento,
         }),
       })
       if (passos[0]?.tipo === 'bloqueado') { setErroAcao(passos[0].motivo); return }
@@ -218,9 +231,9 @@ export default function SecaoPreco() {
             onChange={(e) => editar('fornecedor', e.target.value)} />
         </label>
         <label className="text-sm">
-          <span className="text-slate-600">Valor do kit (R$)</span>
+          <span className="text-slate-600">{comCentral ? 'Preço do distribuidor (R$)' : 'Valor do kit (R$)'}</span>
           <input aria-label="Valor do kit" inputMode="decimal" value={valorKit}
-            onChange={(e) => editar('kit', e.target.value)} className={`${entrada} text-lg font-semibold`} />
+            onChange={(e) => { editar('kit', e.target.value); if (doisPrecos) editar('pagamento', null) }} className={`${entrada} text-lg font-semibold`} />
         </label>
         <label className="text-sm">
           <span className="text-slate-600">% Forte Solar nesta opção</span>
@@ -241,6 +254,38 @@ export default function SecaoPreco() {
           </label>
         )}
       </fieldset>
+      {doisPrecos && (
+        <fieldset disabled={!podeEditar} className="mt-3">
+          <legend className="text-sm text-slate-600">O cliente vai pagar o kit como?</legend>
+          <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+            {[['avista', 'À vista (Pix, depósito, financiamento)'], ['prazo', 'A prazo (cartão, boleto, financiamento)']].map(([v, r]) => (
+              <label key={v} className="flex items-center gap-2 text-sm text-slate-800">
+                <input type="radio" name="pagamento-kit" checked={pagamento === v} onChange={() => { editar('pagamento', v); editar('kit', String(precosDoKit[v])) }} />
+                {r}: <strong>{reais(precosDoKit[v])}</strong>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {comCentral && veCusto && (
+        <fieldset disabled={!podeEditar} className="mt-4 min-w-0 rounded border border-slate-200 p-3" data-testid="margem-do-kit">
+          <legend className="px-1 text-sm font-medium text-slate-700">Margem sobre o kit (interno)</legend>
+          <p className="text-xs text-slate-500">O distribuidor cobra o kit já com a margem e repassa a diferença para você, descontando o imposto dele. O cliente vê só o preço final.</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            <label className="text-sm"><span className="text-slate-600">Margem (% ou R$)</span>
+              <input aria-label="Margem sobre o kit" value={margemTexto} placeholder="ex.: 10% ou 1000" onChange={(e) => editar('margemKit', e.target.value)} className={entrada} /></label>
+            <label className="text-sm"><span className="text-slate-600">O distribuidor desconta da margem (%)</span>
+              <input aria-label="Desconto do distribuidor sobre a margem" inputMode="decimal" value={retencaoTexto} placeholder="0" onChange={(e) => editar('retencao', e.target.value)} className={entrada} /></label>
+          </div>
+          {margemInvalida && <p role="alert" className="mt-2 text-xs text-red-600">Margem: use “10%” ou um valor em R$. O desconto do distribuidor vai de 0 a 100%.</p>}
+          {memoria?.kit_margem && (
+            <p className="mt-2 text-sm text-slate-800" data-testid="conta-da-margem">
+              {reais(memoria.kit_margem.kit_distribuidor_r)} + margem {reais(memoria.kit_margem.margem_r)} = <strong>{reais(memoria.kit_margem.kit_distribuidor_r + memoria.kit_margem.margem_r)}</strong> para o cliente.
+              {' '}O distribuidor fica com {reais(memoria.kit_margem.retido_r)}; você recebe <strong>{reais(memoria.kit_margem.liquida_r)}</strong>.
+            </p>
+          )}
+        </fieldset>
+      )}
       <fieldset disabled={!podeEditar} className="mt-4" data-testid="custos-extras">
         <legend className="text-sm font-medium text-slate-700">Custos extras desta opção</legend>
         <p className="text-xs text-slate-500">

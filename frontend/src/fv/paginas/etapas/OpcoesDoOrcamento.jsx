@@ -160,6 +160,12 @@ export default function OpcoesDoOrcamento({ formulario }) {
           className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50 disabled:text-slate-400">
           {criando ? 'Criando…' : '+ Nova opção'}
         </button>
+        {projeto?.recursos?.resposta_kit === true && (
+          <button type="button" onClick={() => document.getElementById('cotar-kit')?.scrollIntoView({ behavior: 'smooth' })}
+            className="ml-2 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
+            Pedir mais propostas
+          </button>
+        )}
         <p className="mt-1 text-xs text-slate-500">
           Outro kit para o mesmo cliente: a necessidade vem junto; você escolhe os equipamentos e o preço.
         </p>

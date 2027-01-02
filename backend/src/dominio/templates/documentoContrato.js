@@ -84,7 +84,8 @@ export function resolverCampos({
     : null
 
   // Serviço — receitas do previsto (entrada + parcelas por marco).
-  const receitas = (previsto?.lancamentos ?? []).filter((l) => l.tipo === 'receita')
+  // Margem do kit é repasse do distribuidor: interna, o cliente não paga à empresa nem vê.
+  const receitas = (previsto?.lancamentos ?? []).filter((l) => l.tipo === 'receita' && l.categoria !== 'margem_kit')
   const totalServico = receitas.length ? receitas.reduce((s, l) => s + (num(l.valor_r) ?? 0), 0) : null
   const entrada = receitas.find((l) => l.categoria === 'entrada') ?? null
   const parcelas = receitas.filter((l) => l.categoria !== 'entrada')

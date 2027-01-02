@@ -172,6 +172,7 @@ router.put('/:id/cotacoes-kit/respostas/:rid',                ...respostaKit.con
 router.post('/:id/cotacoes-kit/respostas/:rid/aprovar',       ...respostaKit.aprovar)
 router.post('/:id/cotacoes-kit/respostas/:rid/rejeitar',      ...respostaKit.rejeitar)
 router.post('/:id/cotacoes-kit/respostas/:rid/reabrir',       ...respostaKit.reabrir)
+router.post('/:id/cotacoes-kit/respostas/:rid/substituir',    ...respostaKit.substituir)
 router.post('/:id/cotacoes-kit/respostas/:rid/outro-kit',     ...respostaKit.outroKit)
 router.post('/:id/cotacoes-kit/respostas/:rid/aplicar',       ...respostaKit.aplicar)
 router.post('/:id/cotacoes-kit/:cotacaoId/link',              ...respostaKit.novoLink)

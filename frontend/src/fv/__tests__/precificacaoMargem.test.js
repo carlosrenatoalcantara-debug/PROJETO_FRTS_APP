@@ -128,3 +128,26 @@ describe('salvaguardas', () => {
     expect(r.lacunas.join()).toMatch(/impossível|inválido/)
   })
 })
+
+describe('margem sobre o kit, repassada pelo distribuidor', () => {
+  const com = (ajustes, politica = POL) => precificarOpcao({ ...BASE, politica, ajustes })
+  it('soma no preço do kit; o distribuidor desconta a parte dele; o % Forte Solar não incide sobre ela', () => {
+    const r = com({ kit_margem: { tipo: 'pct', valor: 10 }, kit_retencao_pct: 20 })
+    expect(r.linhas.map((l) => l.valor_r)).toEqual([11000, 3400]); expect(r.total_r).toBe(14400)
+    expect(r.memoria.kit_margem).toEqual({ kit_distribuidor_r: 10000, margem_r: 1000, retencao_pct: 20, retido_r: 200, liquida_r: 800 })
+    expect(r.margem.lucro_r).toBe(2800); expect(r.margem.custo_base_r).toBe(11600)   // 11.600 + 2.800 = 14.400
+    expect(r.visao_cliente.kit_r).toBe(11000)
+  })
+  it('em reais, sem desconto do distribuidor', () => { expect(com({ kit_margem: { tipo: 'r', valor: 500 } }).margem.lucro_r).toBe(2500) })
+  it('com imposto e comissão, lucro + custo + comissão fecham o total', () => {
+    const r = com({ kit_margem: { tipo: 'pct', valor: 7.5 }, kit_retencao_pct: 12 }, { ...POL, impostos_pct: 8, comissao_pct: 3 })
+    expect(Math.abs(r.margem.custo_base_r + r.margem.lucro_r + r.memoria.comissao_r - r.total_r)).toBeLessThan(0.011)
+    expect(Math.abs(r.margem.lucro_r - 2000 - r.memoria.kit_margem.liquida_r)).toBeLessThan(0.03)
+  })
+  it('zero ou ausente: igual a antes', () => {
+    const antes = JSON.stringify(com({})); expect(JSON.stringify(com({ kit_margem: { tipo: 'pct', valor: 0 }, kit_retencao_pct: 20 }))).toBe(antes); expect(JSON.stringify(com({ kit_margem: null }))).toBe(antes)
+  })
+  it('inválida: sem preço, com o motivo', () => {
+    for (const a of [{ kit_margem: { tipo: 'pct', valor: -1 } }, { kit_margem: { tipo: 'pct', valor: 10 }, kit_retencao_pct: 120 }]) { const r = com(a); expect(r.total_r).toBeNull(); expect(r.lacunas.length).toBeGreaterThan(0) }
+  })
+})

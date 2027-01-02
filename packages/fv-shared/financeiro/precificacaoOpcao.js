@@ -13,6 +13,8 @@
  *              cliente paga direto à distribuidora) — embutido na linha Forte Solar
  * − desconto = só sobre a linha Forte Solar (R$ ou %)
  * + comissão = % sobre o total vendido após o desconto; nunca aparece ao cliente
+ *   margem do kit = quanto o distribuidor cobra a mais do cliente e repassa à Forte
+ *              Solar, menos o que ele retém de imposto. Entra no preço do kit.
  *   margem   = lucro × piso (custo × (1 + lucro mínimo)); só AVISA, nunca trava
  *
  * O % e os R$/módulo vêm de Configurações; cada proposta pode sobrescrever.
@@ -127,6 +129,9 @@ export function parcelarPagamento({ valorR, entradaR = 0, marcos = [] } = {}) {
  *   extra_estrutura_r_por_modulo?, custos_adicionais?, custos_extras?, pagamento? }.
  *   `pacote_valor_r` põe o pacote em modo FIXO. `custos_extras` [{descricao, base, valor}]
  *   SOMA aos custos da política (não os substitui) e entra no preço do cliente.
+ *   `kit_margem` { tipo: 'pct'|'r', valor } soma ao preço do kit; `kit_retencao_pct` é o
+ *   que o distribuidor desconta DESSA margem antes de repassar. O % Forte Solar continua
+ *   calculado sobre o preço do distribuidor, sem margem sobre margem.
  */
 export function precificarOpcao({
   valorKitR, quantidadeModulos, tipoEstrutura = null, politica = {}, ajustes = {},
@@ -134,8 +139,23 @@ export function precificarOpcao({
   const lacunas = []
   const pol = { ...(politica ?? {}), ...(ajustes ?? {}) }
 
-  const kit = paraCentavos(valorKitR)
-  if (kit === null || kit < 0) lacunas.push('Valor do kit ausente ou inválido.')
+  const kitCusto = paraCentavos(valorKitR)
+  if (kitCusto === null || kitCusto < 0) lacunas.push('Valor do kit ausente ou inválido.')
+
+  // ── Margem sobre o kit (faturada pelo distribuidor e repassada) ───────────
+  let margemKit = 0
+  const mk = ajustes?.kit_margem
+  if (mk && mk.valor !== null && mk.valor !== undefined && mk.valor !== '') {
+    const v = _num(mk.valor)
+    if (v === null || v < 0) { lacunas.push('Margem sobre o kit inválida.'); margemKit = null }
+    else if (kitCusto !== null) margemKit = mk.tipo === 'pct' ? _fracaoCentavos(kitCusto, v / 100) : paraCentavos(v)
+  }
+  const retPct = _num(ajustes?.kit_retencao_pct) ?? 0
+  const retencaoOk = retPct >= 0 && retPct <= 100
+  if (!retencaoOk) lacunas.push('% que o distribuidor desconta da margem é inválido.')
+  const retido = margemKit === null || !retencaoOk ? null : _fracaoCentavos(margemKit, retPct / 100)
+  // Daqui em diante `kit` é o que o CLIENTE paga ao distribuidor.
+  const kit = kitCusto === null || margemKit === null || retido === null ? null : kitCusto + margemKit
 
   const qtdBruta = _num(quantidadeModulos)
   const qtd = qtdBruta !== null && Number.isInteger(qtdBruta) && qtdBruta > 0 ? qtdBruta : null
@@ -156,7 +176,7 @@ export function precificarOpcao({
   const extra = qtd === null ? null : extraPorModuloC * qtd
 
   // ── Pacote Forte Solar ────────────────────────────────────────────────────
-  const baseC = kit === null || extra === null ? null : kit + extra
+  const baseC = kit === null || extra === null ? null : kitCusto + extra
   const fixo = _num(pol.pacote_valor_r)
   const pct = _num(pol.pacote_pct)
   let modo = null
@@ -251,8 +271,8 @@ export function precificarOpcao({
   // Piso = custo × (1 + lucro mínimo). Nunca trava: é aviso ao operador.
   let margem = null
   if (vendaSemComissao !== null) {
-    const custoBase = kit + extra + custosC + impostos
-    const lucro = pacote - desconto - custosC - impostos
+    const custoBase = kitCusto + retido + extra + custosC + impostos
+    const lucro = pacote - desconto - custosC - impostos + (margemKit - retido)
     const lucroPiso = lucroMin === null ? null : _fracaoCentavos(custoBase, lucroMin / 100)
     const faixa = lucro <= 0 ? 'vermelho' : (lucroPiso !== null && lucro < lucroPiso ? 'laranja' : 'ok')
     margem = {
@@ -341,6 +361,10 @@ export function precificarOpcao({
       extra_estrutura_r_por_modulo: extraPorModulo,
       tipo_estrutura: tipoEstrutura,
       quantidade_modulos: qtd,
+      ...(margemKit > 0 && retido !== null ? { kit_margem: {
+        kit_distribuidor_r: paraReais(kitCusto), margem_r: paraReais(margemKit), retencao_pct: retPct,
+        retido_r: paraReais(retido), liquida_r: paraReais(margemKit - retido),
+      } } : {}),
     },
     lacunas,
   }

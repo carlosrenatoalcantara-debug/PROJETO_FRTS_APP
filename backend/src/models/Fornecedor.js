@@ -19,6 +19,8 @@ const FornecedorSchema = new mongoose.Schema({
   topologias: { type: [{ type: String, enum: ['string', 'micro'] }], default: undefined },
   ufs:        { type: [String], default: undefined },      // vazio = não informado (atende todas)
   marcas:     { type: [String], default: undefined },
+  // % que o distribuidor desconta (imposto) da margem que cobra a mais do cliente e repassa à empresa.
+  retencao_margem_pct: { type: Number, default: undefined },
 }, { collection: 'fornecedores', timestamps: { createdAt: 'criado_em', updatedAt: 'atualizado_em' } })
 
 export const Fornecedor = mongoose.model('Fornecedor', FornecedorSchema)

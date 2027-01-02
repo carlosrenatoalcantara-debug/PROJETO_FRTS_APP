@@ -26,7 +26,7 @@ export const SITUACOES = Object.freeze(['previsto', 'realizado'])
 
 export const CATEGORIAS = Object.freeze({
   receita: [
-    ['entrada', 'Entrada'], ['parcela', 'Parcela'], ['avulsa', 'Receita avulsa'],
+    ['entrada', 'Entrada'], ['parcela', 'Parcela'], ['margem_kit', 'Margem do kit (repasse do distribuidor)'], ['avulsa', 'Receita avulsa'],
   ],
   despesa: [
     ['kit', 'Kit / equipamentos'], ['estrutura', 'Estrutura'], ['mao_de_obra', 'Mão de obra'],
@@ -139,10 +139,14 @@ export function previstoDoOrcamento({ orcamento, quantidadeModulos = null, tipoE
   if (prec.ajuste_pacote_pct != null) ajustes.pacote_pct = prec.ajuste_pacote_pct
   if (prec.desconto) ajustes.desconto = prec.desconto
   if (Array.isArray(prec.custos_extras) && prec.custos_extras.length) ajustes.custos_extras = prec.custos_extras
+  if (prec.kit_margem) { ajustes.kit_margem = prec.kit_margem; ajustes.kit_retencao_pct = prec.kit_retencao_pct ?? 0 }
   const preco = precificarOpcao({
     valorKitR: prec.valor_kit_r ?? (kit ? paraReais(valorItem(kit)) : null),
     quantidadeModulos, tipoEstrutura, politica: politica ?? {}, ajustes,
   })
+  // O distribuidor cobra a margem do cliente junto com o kit e repassa, já sem a parte dele.
+  const repasse = preco.memoria?.kit_margem?.liquida_r ?? null
+  if (repasse > 0) out.push({ tipo: 'receita', categoria: 'margem_kit', descricao: 'Margem do kit (repasse do distribuidor)', valor_c: paraCentavos(repasse), fornecedor: prec.fornecedor ?? null })
   for (const c of preco.memoria?.custos_adicionais ?? []) {
     if (c.valor_r == null || c.valor_r <= 0) continue
     out.push({ tipo: 'despesa', categoria: categoriaDoCusto(c.descricao), descricao: c.descricao, valor_c: paraCentavos(c.valor_r) })
@@ -249,9 +253,9 @@ export function montarEstorno(lanc, { motivo, agora = new Date() } = {}) {
 /** Ativos = não estornados e não estornos (o par se anula). */
 const ativo = (l) => !l.estornado && l.origem !== 'estorno'
 
-/** Receitas previstas ainda não recebidas (alvo da quitação). */
+/** Receitas previstas ainda não recebidas do CLIENTE (alvo da quitação). A margem do kit quem paga é o distribuidor. */
 export const receitasPendentes = (lancs) => lancs.filter((l) => ativo(l) && l.tipo === 'receita'
-  && l.situacao === 'previsto' && !l.fora_do_caixa)
+  && l.situacao === 'previsto' && !l.fora_do_caixa && l.categoria !== 'margem_kit')
 
 /**
  * Quitação à vista: valida e devolve o plano — quais parcelas viram recebidas

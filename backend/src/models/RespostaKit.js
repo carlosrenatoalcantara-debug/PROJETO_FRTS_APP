@@ -14,7 +14,7 @@ const Dados = new mongoose.Schema({
   modulos: { type: [new mongoose.Schema({ marca: txt, modelo: txt, potencia_wp: num, quantidade: num, equipamento_id: id }, { _id: false })], default: [] },
   inversores: { type: [new mongoose.Schema({ marca: txt, modelo: txt, potencia_kw: num, quantidade: num, equipamento_id: id }, { _id: false })], default: [] },
   estrutura: sn, cabos: sn, protecoes: sn,
-  kwp_informado: num, valor_kit: num, frete: num, total: num, prazo_dias: num,
+  kwp_informado: num, valor_kit: num, frete: num, total: num, valor_avista: num, prazo_dias: num,
   validade_em: txt, emitido_em: txt, numero: txt, observacao: txt,
 }, { _id: false })
 
@@ -34,6 +34,8 @@ const s = new mongoose.Schema({
   paginas:     num,
   lido:        { origens: { type: mongoose.Schema.Types.Mixed, default: null }, avisos: { type: [String], default: [] } },
   dados:       { type: Dados, default: () => ({}) },
+  // Preço novo do MESMO kit: a pessoa disse qual ficou no lugar. Arquivo novo, sozinho, não substitui nada.
+  substituida_por: id,
   recebida_em: { type: Date, default: Date.now },
   aprovada:    { em: { type: Date, default: null }, por: txt, confirmou: { type: [String], default: [] } },
   aplicada:    { inicio: { type: Date, default: null }, em: { type: Date, default: null }, por: txt, projeto_id: id, rotulo: txt },

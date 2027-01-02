@@ -682,6 +682,9 @@ const projetoFVSchema = new mongoose.Schema({
       cotacao_id:  { type: mongoose.Schema.Types.ObjectId, ref: 'CotacaoMaterial', required: true },
       codigo: String, distribuidor: String,
       valor_r: Number,                                       // o que se paga, com frete quando informado
+      valor_prazo_r: { type: Number, default: null },        // cartão, boleto
+      valor_avista_r: { type: Number, default: null },       // Pix, depósito
+      retencao_pct: { type: Number, default: null },         // imposto que o distribuidor desconta da margem
       frete_informado: { type: Boolean, default: false },
       validade_em: { type: String, default: null },          // AAAA-MM-DD
       aplicado_em: { type: Date, default: null },

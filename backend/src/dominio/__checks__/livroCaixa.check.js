@@ -18,8 +18,10 @@ import express from 'express'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import {
-  previstoDoOrcamento, validarLancamento, montarEstorno, planejarQuitacao, resumoDoCaixa, passosConcluidosPeloCaixa,
+  previstoDoOrcamento, validarLancamento, montarEstorno, planejarQuitacao, resumoDoCaixa, passosConcluidosPeloCaixa, receitasPendentes,
 } from '../caixa/livroCaixa.js'
+import { resolverCampos } from '../templates/documentoContrato.js'
+import { validarPrecificacao } from '../orcamento/precificacao.js'
 import { classificarProjetosFV } from '../../services/rbacRotas.js'
 import * as caixa from '../../controllers/caixaController.js'
 import { ProjetoFV } from '../../models/ProjetoFV.js'
@@ -60,6 +62,15 @@ ok(prev.find((l) => l.categoria === 'impostos')?.valor_r === 900 && prev.find((l
   'impostos e comissão do orçamento congelado')
 ok(lacunas.some((x) => /regra de pagamento/.test(x)), 'avisa que usou a regra padrão de pagamento')
 ok(prev.every((l) => l.situacao === 'previsto' && l.origem === 'orcamento'), 'tudo previsto, origem orçamento')
+
+// ── 1b. Margem do kit: repasse do distribuidor ──────────────────────────────
+const comMargem = previstoDoOrcamento({ quantidadeModulos: 16, politica: POLITICA, orcamento: { ...ORC, itens: [{ ...ORC.itens[0], valor_unitario_r: 22000 }, ORC.itens[1]], precificacao: { ...ORC.precificacao, kit_margem: { tipo: 'pct', valor: 10 }, kit_retencao_pct: 15 } } }).lancamentos
+const mk = comMargem.find((l) => l.categoria === 'margem_kit')
+ok(mk?.valor_r === 1700 && mk.tipo === 'receita' && mk.fornecedor === 'TVI' && !mk.fora_do_caixa, 'margem do kit entra no caixa já sem a parte do distribuidor (2.000 − 15%)')
+ok(receitasPendentes(comMargem).every((l) => l.categoria !== 'margem_kit') && soma(receitasPendentes(comMargem)) === 11680, 'quitação do cliente não inclui a margem do kit')
+const campos = (l) => resolverCampos({ previsto: { lancamentos: l } }); const txtCampos = (x) => JSON.stringify(x)
+ok(txtCampos(campos(comMargem)) === txtCampos(campos(prev)) && /11\.680,00/.test(txtCampos(campos(comMargem))), 'contrato do cliente: mesmo valor de serviço, sem citar a margem')
+ok(validarPrecificacao({ valor_kit_r: 1, kit_margem: { tipo: 'pct', valor: 10 }, kit_retencao_pct: 15, kit_pagamento: 'avista' }).length === 0 && [{ kit_margem: { tipo: 'x', valor: 1 } }, { kit_margem: { tipo: 'r', valor: -1 } }, { kit_retencao_pct: 101 }, { kit_pagamento: 'fiado' }].every((x) => validarPrecificacao({ valor_kit_r: 1, ...x }).length === 1), 'servidor confere margem, desconto do distribuidor e forma de pagamento')
 
 // ── 2. Validações ───────────────────────────────────────────────────────────
 ok(!validarLancamento({ tipo: 'despesa', categoria: 'estorno', valor_r: 10 }).ok, 'categoria do sistema recusada no manual')

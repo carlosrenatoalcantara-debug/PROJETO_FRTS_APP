@@ -144,7 +144,7 @@ export const textoDoDesconto = (d) => (!d ? '' : d.tipo === 'pct' ? `${d.valor}%
 /** Memória do preço gravada no Orçamento (ver backend dominio/orcamento/precificacao). */
 export function precificacaoDoPreco(preco, {
   valorKitR, fornecedor = '', desconto = null, comissaoAtiva = true, ajustePacotePct = null,
-  custosExtras = [], em = new Date(),
+  custosExtras = [], kitMargem = null, kitRetencaoPct = null, kitPagamento = null, em = new Date(),
 } = {}) {
   const m = preco?.margem ?? null
   const mem = preco?.memoria ?? {}
@@ -155,6 +155,9 @@ export function precificacaoDoPreco(preco, {
     comissao_ativa: comissaoAtiva !== false,
     ajuste_pacote_pct: ajustePacotePct ?? null,
     custos_extras: custosExtras.length ? custosExtras : null,
+    // Só quando usados: orçamento sem margem de kit grava o mesmo de antes.
+    ...(kitMargem ? { kit_margem: kitMargem, kit_retencao_pct: kitRetencaoPct ?? 0 } : {}),
+    ...(kitPagamento ? { kit_pagamento: kitPagamento } : {}),
     resultado: {
       faixa: m?.faixa ?? null,
       lucro_r: m?.lucro_r ?? null,
@@ -165,6 +168,7 @@ export function precificacaoDoPreco(preco, {
       impostos_r: mem.impostos_r ?? null,
       comissao_r: mem.comissao_r ?? null,
       desconto_r: mem.desconto_r ?? null,
+      ...(mem.kit_margem ? { margem_kit_r: mem.kit_margem.margem_r, retencao_kit_r: mem.kit_margem.retido_r } : {}),
     },
     calculado_em: em.toISOString(),
   }
@@ -184,6 +188,7 @@ export function kitDoOrcamento(orcamento) {
       comissaoAtiva: p.comissao_ativa !== false,
       ajustePacotePct: p.ajuste_pacote_pct ?? null,
       custosExtras: Array.isArray(p.custos_extras) ? p.custos_extras : [],
+      kitMargem: p.kit_margem, kitRetencaoPct: p.kit_retencao_pct, kitPagamento: p.kit_pagamento,   // ausentes em orçamento sem margem de kit
     }
   }
   const vazio = { valorKitR: null, fornecedor: '', desconto: null, comissaoAtiva: true, ajustePacotePct: null, custosExtras: [] }
