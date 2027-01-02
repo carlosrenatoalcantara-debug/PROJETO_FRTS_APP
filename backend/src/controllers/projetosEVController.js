@@ -72,7 +72,7 @@ export const vincularCarregadorEV = async (req, res) => {
   }
 }
 
-export const listarProjetosEV = async (_req, res) => {
+export const listarProjetosEV = async (req, res) => {
   try {
     let projetos
 
@@ -86,14 +86,10 @@ export const listarProjetosEV = async (_req, res) => {
     console.log(`✓ GET /api/projetos-ev - Listando ${projetos.length} projetos EV`)
     res.json(projetos)
   } catch (err) {
+    // Erro aparece como erro. Até 2027-01-02 caía nos projetos de exemplo da
+    // memória, e a lista vazia de dados reais passou despercebida.
     console.error('❌ Erro ao listar projetos EV:', err)
-    // Fallback para memória em caso de erro
-    try {
-      const projetos = memoryStore.findAllProjetoEV()
-      res.json(projetos)
-    } catch (memErr) {
-      res.status(500).json({ erro: err.message })
-    }
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo })
   }
 }
 
