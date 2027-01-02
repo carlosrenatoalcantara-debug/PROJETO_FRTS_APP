@@ -118,9 +118,9 @@ export function validarFvPadroes(grupo) {
     const r = validarPoliticaComercial(grupo.comercial)
     if (!r.ok) return r
   }
-  // P1-FV-LOCAL-01: liga o telhado na Necessidade. Desligado (padrão) = como sempre foi.
-  if ('telhado_na_necessidade' in grupo && typeof grupo.telhado_na_necessidade !== 'boolean') {
-    return { ok: false, erro: 'telhado_na_necessidade deve ser verdadeiro ou falso.' }
+  // Chaves de função nova (P1-FV-LOCAL-01, P1-COT-KIT-01). Desligada (padrão) = como sempre foi.
+  for (const chave of ['telhado_na_necessidade', 'cotacao_kit']) {
+    if (chave in grupo && typeof grupo[chave] !== 'boolean') return { ok: false, erro: `${chave} deve ser verdadeiro ou falso.` }
   }
   if ('eficiencia_padrao' in grupo) {
     const v = grupo.eficiencia_padrao

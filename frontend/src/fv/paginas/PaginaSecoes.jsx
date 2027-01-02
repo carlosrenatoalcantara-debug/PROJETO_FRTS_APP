@@ -7,6 +7,7 @@ import EtapaMppt from './etapas/EtapaMppt'
 import SecaoPreco from './etapas/SecaoPreco'
 import OpcoesDoOrcamento from './etapas/OpcoesDoOrcamento'
 import EtapaProposta from './etapas/EtapaProposta'
+import CotarKit from '../componentes/CotarKit'
 import TelhadoDaInstalacao from '../componentes/TelhadoDaInstalacao'
 import { useProjetoOpcional } from '../providers/ProjetoProvider'
 import { telhadoLigado } from '../telhado'
@@ -86,13 +87,15 @@ const FormularioDaOpcao = () => (
 /**
  * P1-FV-LOCAL-01: com a chave ligada, o telhado é informado junto da Necessidade
  * (a âncora `/estrutura` abre aqui). Desligada, a seção é a de sempre.
+ * P1-COT-KIT-01: idem para a cotação de kit, logo antes das opções.
  */
 function Necessidade() {
-  const ligado = telhadoLigado(useProjetoOpcional()?.projeto)
+  const projeto = useProjetoOpcional()?.projeto
   return (
     <>
       <EtapaDimensionamento />
-      {ligado && <div id="secao-estrutura" className="scroll-mt-12"><TelhadoDaInstalacao /></div>}
+      {telhadoLigado(projeto) && <div id="secao-estrutura" className="scroll-mt-12"><TelhadoDaInstalacao /></div>}
+      {projeto?.recursos?.cotacao_kit === true && <CotarKit />}
     </>
   )
 }

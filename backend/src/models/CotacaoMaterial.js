@@ -6,6 +6,9 @@ import mongoose from 'mongoose'
  * (só o hash do token fica no banco). O fornecedor preenche preço por item,
  * prazo e frete; a engenharia compara os fornecedores lado a lado.
  *
+ * P1-COT-KIT-01: `tipo: 'kit_fv'` é o pedido de KIT a um distribuidor, feito antes
+ * do Executivo. Registro sem `tipo` é material (os de antes).
+ *
  * Não confundir com `Cotacao` (premissas comerciais da proposta FV).
  */
 const ItemSchema = new mongoose.Schema({
@@ -29,11 +32,40 @@ const PrecoSchema = new mongoose.Schema({
   quantidade_cotada:{ type: Number, default: null },
 }, { _id: false })
 
+const KitSchema = new mongoose.Schema({
+  numero:     { type: Number, required: true },
+  codigo:     { type: String, required: true },          // KIT-1042-A
+  chave:      { type: String, required: true },          // do envio: o segundo toque não duplica
+  grupo_id:   { type: mongoose.Schema.Types.ObjectId, default: null },
+  // Retrato do que foi pedido. Comparado com o projeto na leitura para dizer se mudou.
+  requisitos: {
+    kwp:      { type: Number, required: true },
+    fases:    { type: String, required: true },
+    tensao_v: { type: Number, required: true },
+    telhado:  { tipo: { type: String, required: true }, descricao: { type: String, default: '' }, apoio: { type: String, default: null } },
+  },
+  topologias: { type: [String], default: [] },
+  kwp_min:    { type: Number, default: null },
+  kwp_max:    { type: Number, default: null },
+  marca:      { type: String, default: null },
+  aceita_equivalente: { type: Boolean, default: true },
+  cidade:     { type: String, required: true },
+  uf:         { type: String, required: true },
+  mensagem:   { type: String, required: true },
+  estado:     { type: String, default: 'rascunho',
+    enum: ['rascunho', 'whatsapp_aberto', 'enviado_confirmado', 'respondido', 'sem_resposta', 'recusado', 'cancelado'] },
+  historico:  { type: [new mongoose.Schema({ estado: String, em: Date, por: String }, { _id: false })], default: [] },
+}, { _id: false })
+
+const deMaterial = function () { return this.tipo !== 'kit_fv' }
+
 const CotacaoMaterialSchema = new mongoose.Schema({
+  tipo:            { type: String, enum: ['material', 'kit_fv'], default: 'material' },
+  kit:             { type: KitSchema, default: undefined },
   empresa_id:      { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', default: null, index: true },
   projeto_id:      { type: mongoose.Schema.Types.ObjectId, ref: 'ProjetoFV', required: true, index: true },
-  congelamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'CongelamentoTecnico', required: true },
-  revisao:         { type: Number, required: true },
+  congelamento_id: { type: mongoose.Schema.Types.ObjectId, ref: 'CongelamentoTecnico', required: deMaterial },
+  revisao:         { type: Number, required: deMaterial },
   fornecedor: {
     fornecedor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Fornecedor', required: true },
     nome:          { type: String, required: true },
@@ -69,5 +101,10 @@ const CotacaoMaterialSchema = new mongoose.Schema({
   acessos:          { type: Number, default: 0 },
   ultimo_acesso_em: { type: Date, default: null },
 }, { collection: 'cotacoes_material', timestamps: { createdAt: 'criado_em', updatedAt: false } })
+
+// Só para kit: o índice parcial não toca nas cotações de material.
+const SO_KIT = { unique: true, partialFilterExpression: { tipo: 'kit_fv' } }
+CotacaoMaterialSchema.index({ empresa_id: 1, 'kit.codigo': 1 }, SO_KIT)
+CotacaoMaterialSchema.index({ projeto_id: 1, 'kit.chave': 1, 'fornecedor.fornecedor_id': 1 }, SO_KIT)
 
 export const CotacaoMaterial = mongoose.model('CotacaoMaterial', CotacaoMaterialSchema)

@@ -43,6 +43,8 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
   if (seg.length === 0 || ['preparar-com-fatura', 'finalizar-com-fatura', 'cliente'].includes(seg[0])) {
     return um('fv.cadastro', acaoBase)
   }
+  // P1-COT-KIT-01: distribuidor de kit é do Comercial, como o pedido.
+  if (seg[0] === 'distribuidores') return um('fv.comercial', acaoBase)
   // Excluir o projeto (ou uma opção, que é um projeto).
   if (m === 'DELETE' && seg.length === 1) return um('fv.cadastro', 'administrar')
 
@@ -56,7 +58,7 @@ export function classificarProjetosFV({ method = 'GET', path = '/', body = null 
     case 'financeiro':
       // Indicadores (payback, VPL, TIR): cálculo puro, não grava — basta ver.
       return um('fv.comercial', seg[2] === 'calcular' ? 'visualizar' : acao)
-    case 'proposta': case 'opcoes': case 'orcamentos': case 'cotacoes':
+    case 'proposta': case 'opcoes': case 'orcamentos': case 'cotacoes': case 'cotacoes-kit':
       return um('fv.comercial', acao)
     case 'governanca':
       return um(seg[2] === 'comercial' ? 'fv.comercial' : 'fv.engenharia', acao)

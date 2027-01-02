@@ -291,6 +291,23 @@ export function revogarCotacaoMaterial(projetoId, cotacaoId) {
   return enviar(`${base(projetoId)}/cotacoes-material/${cotacaoId}/revogar`, { method: 'POST' }, 'revogarCotacaoMaterial')
 }
 
+// ─── Cotação de kit FV com distribuidor (P1-COT-KIT-01) ───
+export function listarCotacoesKit(projetoId) {
+  return obterJson(`${base(projetoId)}/cotacoes-kit`, 'listarCotacoesKit')
+}
+export function pedirCotacoesKit(projetoId, corpo) {
+  return enviar(`${base(projetoId)}/cotacoes-kit`, { method: 'POST', body: json(corpo) }, 'pedirCotacoesKit')
+}
+export function mudarEstadoCotacaoKit(projetoId, cotacaoId, estado) {
+  return enviar(`${base(projetoId)}/cotacoes-kit/${cotacaoId}/estado`, { method: 'POST', body: json({ estado }) }, 'mudarEstadoCotacaoKit')
+}
+export function salvarDistribuidorKit(dados, id = null) {
+  return enviar(`/api/projetos-fv/distribuidores${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json(dados) }, 'salvarDistribuidorKit')
+}
+export function removerDistribuidorKit(id) {
+  return enviar(`/api/projetos-fv/distribuidores/${id}`, { method: 'DELETE' }, 'removerDistribuidorKit')
+}
+
 export function listarEnviosCampo(projetoId) {
   return obterJson(`${base(projetoId)}/campo/envios`, 'listarEnviosCampo')
 }
