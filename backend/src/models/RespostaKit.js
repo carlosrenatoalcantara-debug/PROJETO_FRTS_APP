@@ -22,7 +22,7 @@ const s = new mongoose.Schema({
   empresa_id:  { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', default: null, index: true },
   cotacao_id:  { type: mongoose.Schema.Types.ObjectId, ref: 'CotacaoMaterial', required: true },
   versao:      { type: Number, required: true },
-  origem:      { type: String, enum: ['link', 'anexo', 'digitada'], required: true },
+  origem:      { type: String, enum: ['link', 'anexo', 'digitada', 'lista'], required: true },
   arquivo_id:  { type: mongoose.Schema.Types.ObjectId, ref: 'ArquivoCotacao', default: null },
   // Um arquivo pode trazer mais de um kit: 1 = o primeiro, 2 = "outro kit deste arquivo"…
   parte:       { type: Number, default: 1 },

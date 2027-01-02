@@ -119,7 +119,7 @@ export function validarFvPadroes(grupo) {
     if (!r.ok) return r
   }
   // Chaves de função nova (P1-FV-LOCAL-01, P1-COT-KIT-01). Desligada (padrão) = como sempre foi.
-  for (const chave of ['telhado_na_necessidade', 'cotacao_kit', 'resposta_kit']) {
+  for (const chave of ['telhado_na_necessidade', 'cotacao_kit', 'resposta_kit', 'lista_kit']) {
     if (chave in grupo && typeof grupo[chave] !== 'boolean') return { ok: false, erro: `${chave} deve ser verdadeiro ou falso.` }
   }
   if ('eficiencia_padrao' in grupo) {

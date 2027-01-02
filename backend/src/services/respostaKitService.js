@@ -339,6 +339,12 @@ export async function digitarResposta({ chave, por, ...onde }) {
   if (nova) await marcarRespondido(cotacao, por)
   return { resposta_id: String(r._id) }
 }
+/** Kit da lista de preços: entra como proposta para conferir, com os valores COPIADOS. Lista nova não mexe nela. */
+export async function respostaDaLista({ cotacao, dados, chave, recebida_em }) {
+  const cat = await catalogoReduzido()
+  const { r } = await criarResposta(cotacao, { origem: 'lista', chave, estado: 'em_conferencia', dados: ligarExatos(normalizarProposta(dados).dados, cat), recebida_em })
+  return { resposta_id: String(r._id) }
+}
 /** O mesmo arquivo traz outro kit (ex.: string e micro): mais uma proposta, preenchida à mão. */
 export async function outroKitDoArquivo(onde) {
   const { r, cotacao } = await umaResposta(onde)

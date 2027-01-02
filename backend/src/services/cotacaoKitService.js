@@ -195,6 +195,44 @@ function envioComLink(c, raw) {
   return { link, mensagem, whatsapp: linkWhatsApp(c.fornecedor.whatsapp, mensagem), expira_em: c.expira_em }
 }
 
+/**
+ * Kit escolhido na lista de preços (P1-COT-LISTA-01): o mesmo registro de um
+ * pedido, já respondido, para a proposta seguir o caminho de sempre. A mensagem
+ * serve para confirmar preço e estoque. `chave` é do kit: escolher duas vezes não duplica.
+ */
+export async function pedidoDaLista({ projetoId, empresaId, distribuidor, kit, chave, por = null }) {
+  const p = await projetoDoPedido({ projetoId, empresaId })
+  const requisitos = requisitosDoKit(p)
+  const v = validarPedidoKit({ topologias: [kit.tipo], cidade: p.localizacao?.cidade, uf: p.localizacao?.estado }, requisitos)
+  if (!v.ok) throw Object.assign(new ErroCotacao(422, 'PEDIDO_INCOMPLETO', v.erros[0]), { erros: v.erros })
+  const filtro = { tipo: 'kit_fv', empresa_id: emp(empresaId), projeto_id: p._id, 'kit.chave': { $regex: `^${chave}(-\\d+)?$` } }
+  for (let i = 0; i < 5; i++) {
+    const ja = await CotacaoMaterial.find(filtro).lean()
+    const viva = ja.find((c) => c.kit.estado !== 'cancelado')
+    if (viva) return viva
+    const numero = await proximoNumero(empresaId)
+    const codigo = codigoDoKit(numero, 0)
+    const agora = new Date()
+    const equip = [kit.qtd_modulos && `${kit.qtd_modulos} módulos`, kit.marca_modulo, kit.modelo_modulo].filter(Boolean).join(' ')
+    const inv = [kit.marca_inversor, kit.modelo_inversor].filter(Boolean).join(' ')
+    try {
+      return (await CotacaoMaterial.create({
+        tipo: 'kit_fv', empresa_id: emp(empresaId), projeto_id: p._id,
+        fornecedor: { fornecedor_id: distribuidor._id, nome: distribuidor.nome, whatsapp: distribuidor.whatsapp ?? null, email: distribuidor.email ?? null },
+        token_hash: gerarToken().hash, expira_em: new Date(agora.getTime() + VALIDADE_DIAS * 86400000), criado_por: por,
+        kit: {
+          numero, codigo, chave: ja.length ? `${chave}-${ja.length}` : chave, grupo_id: p.proposta_grupo_id ?? null, requisitos, ...v.pedido,
+          mensagem: `Olá! Quero confirmar preço, frete e estoque de um kit da sua lista. Pedido ${codigo}.\n`
+            + `Kit ${kit.tipo === 'micro' ? 'microinversor' : 'string'} de ${kit.kwp.toLocaleString('pt-BR')} kWp${equip ? `: ${equip}` : ''}${inv ? ` + ${inv}` : ''}.\n`
+            + `Entrega em ${v.pedido.cidade}/${v.pedido.uf}.`,
+          estado: 'respondido', historico: [{ estado: 'respondido', em: agora, por }],
+        },
+      })).toObject()
+    } catch (e) { if (e?.code !== 11000) throw e }
+  }
+  throw new ErroCotacao(409, 'TENTE_DE_NOVO', 'Outro toque chegou ao mesmo tempo. Tente de novo.')
+}
+
 /** Token novo para um pedido vivo. O link anterior para de valer na hora. */
 export async function novoLinkDoKit({ projetoId, empresaId, cotacaoId }) {
   const p = await projetoDoPedido({ projetoId, empresaId })
