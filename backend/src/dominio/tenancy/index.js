@@ -40,6 +40,7 @@ export const TENANCY = {
     'Material', 'CategoriaMaterial', 'Tecnico', 'Vendedor', 'User',
     'ContaEnergiaCliente',   // conta de energia anexada ao cliente
     'Notificacao',           // avisos do sino (ex.: cliente abriu a proposta)
+    'ListaKit',              // tabela de preços do distribuidor (P1-COT-LISTA-01)
     'RespostaKit', 'ArquivoCotacao',   // proposta do distribuidor e o arquivo dela (P1-COT-RESP-01)
   ],
   GLOBAL: [

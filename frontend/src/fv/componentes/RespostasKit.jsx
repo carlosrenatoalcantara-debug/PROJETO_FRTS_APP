@@ -28,7 +28,7 @@ function Arquivo({ projetoId, r }) {
   const [erro, setErro] = useState(null)
   const planilha = r.arquivo?.ext === 'xlsx'
   useEffect(() => { if (planilha) planilhaDaRespostaKit(projetoId, r._id).then((x) => setAbas(x.abas)).catch((e) => setErro(e.message)) }, [planilha, projetoId, r._id])
-  if (!r.arquivo) return <p className="text-sm text-slate-500">Sem arquivo: resposta digitada por você.</p>
+  if (!r.arquivo) return <p className="text-sm text-slate-500">{r.origem === 'lista' ? 'Sem arquivo: valores copiados da lista de preços. Confirme frete e estoque.' : 'Sem arquivo: resposta digitada por você.'}</p>
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">

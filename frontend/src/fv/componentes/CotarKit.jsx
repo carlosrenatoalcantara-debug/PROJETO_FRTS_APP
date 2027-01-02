@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useProjeto } from '../providers/ProjetoProvider'
 import {
   listarCotacoesKit, pedirCotacoesKit, mudarEstadoCotacaoKit, salvarDistribuidorKit, removerDistribuidorKit,
-  listarRespostasKit, novoLinkKit, anexarRespostaKit, digitarRespostaKit,
+  listarRespostasKit, novoLinkKit, anexarRespostaKit, digitarRespostaKit, usarKitDeLista,
 } from '../api/agregadosFvApi'
 import {
   ESTADOS_KIT, TOPOLOGIAS_KIT, UFS, compatibilidadeDoDistribuidor, mensagemDoKit, pendenciasDoKit, requisitosDoKit, validarPedidoKit,
@@ -10,6 +10,7 @@ import {
 import { textoDoTelhado } from '../telhado'
 import { avisarMudancaDeOpcoes } from '../eventosAceite'
 import RespostasKit, { esperando } from './RespostasKit'
+import ListasKit from './ListasKit'
 
 const inp = 'mt-0.5 w-full rounded border border-slate-300 px-2 py-1.5 text-sm'
 const botao = 'rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50'
@@ -229,6 +230,12 @@ export default function CotarKit({ projetoId }) {
         )}
         {erro && <p role="alert" className="mt-2 text-sm text-red-700">{erro}</p>}
         {aviso && <p role="status" className="mt-2 text-sm text-emerald-700">{aviso}</p>}
+
+        {projeto.recursos?.lista_kit === true && dados && requisitos.kwp && (
+          <ListasKit projetoId={id} requisitos={requisitos} uf={f.uf} distribuidores={distribuidores}
+            aoPedir={pendencias.length === 0 ? () => { setAberto(true); setAviso(null) } : null}
+            aoUsar={comResposta ? async (kit) => { const r = await usarKitDeLista(id, kit); setRespostas(r.respostas); setAbrirResposta(r.resposta_id); await carregar(); setAviso('O kit entrou em "Propostas recebidas". Confira e aprove.') } : null} />
+        )}
 
         {pendencias.length === 0 && !aberto && dados && (
           <button type="button" onClick={() => { setAberto(true); setAviso(null) }} className="mt-3 rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">Novo pedido de kit</button>

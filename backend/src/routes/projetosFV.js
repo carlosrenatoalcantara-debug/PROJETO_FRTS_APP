@@ -59,6 +59,7 @@ import {
 } from '../controllers/projetosFVController.js'
 import { listarCotacoesKit, pedirCotacoesKit, mudarEstadoCotacaoKit, salvarDistribuidor, removerDistribuidor } from '../controllers/cotacaoKitController.js'
 import * as respostaKit from '../controllers/respostaKitController.js'
+import * as listaKit from '../controllers/listaKitController.js'
 import {
   prepararComFatura,
   finalizarComFatura,
@@ -161,6 +162,9 @@ router.post('/:id/cotacoes-material/:cotacaoId/revogar',   revogarCotacaoMateria
 router.get('/:id/cotacoes-kit',                     listarCotacoesKit)
 router.post('/:id/cotacoes-kit',                    pedirCotacoesKit)
 router.post('/:id/cotacoes-kit/:cotacaoId/estado',  mudarEstadoCotacaoKit)
+// Kit mais próximo nas tabelas de preço (P1-COT-LISTA-01)
+router.get('/:id/kits-de-lista',         ...listaKit.buscar)
+router.post('/:id/kits-de-lista/usar',   ...listaKit.usar)
 // Resposta do distribuidor (P1-COT-RESP-01)
 router.get('/:id/cotacoes-kit/respostas',                     ...respostaKit.listar)
 router.get('/:id/cotacoes-kit/respostas/:rid/planilha',       ...respostaKit.planilha)
@@ -253,6 +257,12 @@ router.delete('/fornecedores/:fid',  desativarFornecedor)
 router.post('/distribuidores',         salvarDistribuidor)
 router.put('/distribuidores/:fid',     salvarDistribuidor)
 router.delete('/distribuidores/:fid',  removerDistribuidor)
+// Tabela de preços do distribuidor (P1-COT-LISTA-01) — da empresa, não de um projeto.
+router.get('/listas-kit',                 ...listaKit.listar)
+router.post('/listas-kit',                ...listaKit.importar)
+router.put('/listas-kit/:lid/previa',     ...listaKit.previa)
+router.post('/listas-kit/:lid/publicar',  ...listaKit.publicar)
+router.post('/listas-kit/:lid/retirar',   ...listaKit.retirar)
 router.get('/:id',                 buscarProjetoFV)
 router.get('/:id/totais',          totaisProjetoFV)
 router.get('/:id/telhado',         obterTelhado)

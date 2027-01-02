@@ -22,6 +22,8 @@ const CHAVES = [
     'Mostra, depois da Necessidade, o pedido de preço de kit FV pelo WhatsApp. Não envia dado do cliente.'],
   ['resposta_kit', 'Receber a resposta do distribuidor',
     'Ele manda o orçamento por um link, ou você anexa. O sistema lê, você confere e aprova. Precisa de "Cotar kit com distribuidor" ligado.'],
+  ['lista_kit', 'Lista de preços do distribuidor',
+    'Você importa a planilha de kits dele (XLSX ou CSV) e o projeto mostra o kit mais próximo. Precisa de "Cotar kit com distribuidor" ligado.'],
 ]
 
 export default function FvPadroesConfig() {

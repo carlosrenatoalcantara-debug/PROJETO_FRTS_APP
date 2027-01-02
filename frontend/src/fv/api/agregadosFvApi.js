@@ -316,6 +316,23 @@ export async function acaoNaRespostaKit(projetoId, id, acao, corpo = {}) {
   const salvar = acao === 'salvar'
   return lerOuErro(await apiFetch(`${baseKit(projetoId)}/respostas/${id}${salvar ? '' : `/${acao}`}`, { method: salvar ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: json(corpo) }))
 }
+// ─── Tabela de preços do distribuidor (P1-COT-LISTA-01) ───
+const baseLista = '/api/projetos-fv/listas-kit'
+export function listarListasKit() { return obterJson(baseLista, 'listarListasKit') }
+export async function importarListaKit({ distribuidor_id, escopo, arquivo }) {
+  const fd = new FormData(); fd.append('distribuidor_id', distribuidor_id); fd.append('escopo', escopo); fd.append('arquivo', arquivo)
+  return lerOuErro(await apiFetch(baseLista, { method: 'POST', body: fd }))
+}
+const comCorpo = async (url, method, corpo) => lerOuErro(await apiFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: json(corpo) }))
+export function previaListaKit(id, corpo) { return comCorpo(`${baseLista}/${id}/previa`, 'PUT', corpo) }
+export function publicarListaKit(id, sem_erros) { return comCorpo(`${baseLista}/${id}/publicar`, 'POST', { sem_erros }) }
+export function retirarListaKit(id) { return comCorpo(`${baseLista}/${id}/retirar`, 'POST', {}) }
+/** Filtro vazio = qualquer. */
+export function buscarKitsDeLista(projetoId, filtros) {
+  const q = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== '' && v !== null && v !== undefined))
+  return obterJson(`${base(projetoId)}/kits-de-lista?${q}`, 'buscarKitsDeLista')
+}
+export function usarKitDeLista(projetoId, kit) { return comCorpo(`${base(projetoId)}/kits-de-lista/usar`, 'POST', kit) }
 async function lerOuErro(r) {
   const corpo = await r.json().catch(() => null)
   if (!r.ok) throw Object.assign(new Error(corpo?.erro || `Não foi possível concluir (${r.status}).`), { corpo })

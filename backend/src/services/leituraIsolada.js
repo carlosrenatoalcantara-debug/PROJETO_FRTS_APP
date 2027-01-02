@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads'
 export class ErroLeitura extends Error { constructor(codigo, msg) { super(msg); this.codigo = codigo } }
 const PADRAO = 'Não consegui abrir este arquivo.'
 
-/** @param {'linhas'|'pagina'|'planilha'|'abas'|'kit'} acao */
+/** @param {'linhas'|'pagina'|'planilha'|'abas'|'csv'|'kit'} acao */
 export function lerIsolado(acao, entrada, { limiteMs = 30000 } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./leituraWorker.js', import.meta.url), {

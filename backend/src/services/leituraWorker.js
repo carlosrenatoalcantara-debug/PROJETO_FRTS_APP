@@ -6,6 +6,7 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { agruparLinhas } from '../dominio/cotacao/leitorOrcamento.js'
 import { lerKit } from '../dominio/cotacao/leitorKit.js'
 import { lerXlsx, textoDaCelula } from '../dominio/arquivos/xlsx.js'
+import { lerCsv } from '../dominio/arquivos/csv.js'
 
 const MAX_PAGINAS = 10
 const LARGURA_MAX = 2400   // px: basta para o OCR e para a tela
@@ -47,6 +48,7 @@ const acoes = {
     return { paginas: abas.length, abas: abas.map((a) => ({ nome: a.nome, linhas: a.linhas.slice(0, 1000).map((l) => l.map(textoDaCelula)) })) }
   },
   async abas(e) { return lerXlsx(Buffer.from(e.dados)) },
+  async csv(e) { return lerCsv(Buffer.from(e.dados)) },
   async kit(e) { return lerKit(e.linhas, e.catalogo) },
 }
 

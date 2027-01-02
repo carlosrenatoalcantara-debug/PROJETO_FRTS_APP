@@ -76,6 +76,7 @@ export function criarAliases(path, dirname) {
     '@fortesolar/fv-shared/engenharia/tensao-rede':           path.resolve(dirname, '../packages/fv-shared/engenharia/tensaoRede.js'),
     '@fortesolar/fv-shared/projeto/cotacao-kit':              path.resolve(dirname, '../packages/fv-shared/projeto/cotacaoKit.js'),
     '@fortesolar/fv-shared/projeto/resposta-kit':              path.resolve(dirname, '../packages/fv-shared/projeto/respostaKit.js'),
+    '@fortesolar/fv-shared/projeto/lista-kit':                 path.resolve(dirname, '../packages/fv-shared/projeto/listaKit.js'),
     '@fortesolar/fv-shared/numero-br':                        path.resolve(dirname, '../packages/fv-shared/utils/numeroBr.js'),
     '@fortesolar/fv-shared/engenharia/rede-ca':               path.resolve(dirname, '../packages/fv-shared/engenharia/redeCA.js'),
     '@fortesolar/fv-shared/engenharia/entrada-micro':         path.resolve(dirname, '../packages/fv-shared/engenharia/entradaMicro.js'),
