@@ -92,8 +92,11 @@ export default function SecaoPreco() {
   const salvo = useMemo(() => kitDoOrcamento(orcamentos.vigente), [orcamentos.vigente])
   const [rasc, setRasc] = useState({})
   const editar = (campo, valor) => { setRasc((r) => ({ ...r, [campo]: valor })); setMensagem(null) }
-  const valorKit = rasc.kit ?? (salvo.valorKitR === null ? '' : String(salvo.valorKitR))
-  const fornecedor = rasc.fornecedor ?? salvo.fornecedor
+  // P1-COT-RESP-01: sem orçamento salvo, parte do kit cotado e aprovado desta opção.
+  const cotado = projeto?.recursos?.resposta_kit && !orcamentos.vigente ? projeto.kit_cotado : null
+  const valorKit = rasc.kit ?? (salvo.valorKitR === null ? String(cotado?.valor_r ?? '') : String(salvo.valorKitR))
+  const fornecedor = rasc.fornecedor ?? (salvo.fornecedor || cotado?.distribuidor || salvo.fornecedor)
+  const travaDoKit = projeto?.kit_situacao?.liberado === false ? projeto.kit_situacao.motivos : null
   const pctTexto = rasc.pct ?? (salvo.ajustePacotePct === null ? '' : String(salvo.ajustePacotePct))
   const descontoTexto = rasc.desconto ?? textoDoDesconto(salvo.desconto)
   const comissaoAtiva = rasc.comissao ?? salvo.comissaoAtiva
@@ -137,7 +140,7 @@ export default function SecaoPreco() {
   const temComissao = typeof politica?.comissao_pct === 'number' && politica.comissao_pct > 0
   const alterado = Object.keys(rasc).length > 0
     || (preco?.total_r != null && totalSalvo !== null && Math.abs(preco.total_r - totalSalvo) > 0.005)
-  const podeSalvar = podeEditar && !salvando && !pctInvalido && !descontoInvalido
+  const podeSalvar = podeEditar && !travaDoKit && !salvando && !pctInvalido && !descontoInvalido
     && extrasInvalidos.length === 0 && preco?.total_r != null
 
   async function salvar() {
@@ -193,6 +196,13 @@ export default function SecaoPreco() {
         <Link to="/configuracoes" className="underline hover:text-slate-800">Configurações</Link>.
       </p>
       <ResumoOpcao className="mt-3 block" />
+      {cotado && <p className="mt-3 text-sm text-emerald-800">Preenchido com a proposta {cotado.codigo} de {cotado.distribuidor}{cotado.frete_informado ? ', frete incluído' : '. O frete não foi informado: confirme com o distribuidor'}.</p>}
+      {travaDoKit && (
+        <div role="alert" className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="font-medium">O orçamento deste kit ainda não pode sair:</p>
+          <ul className="list-disc pl-5">{travaDoKit.map((m) => <li key={m}>{m}</li>)}</ul>
+        </div>
+      )}
 
       {politicaVazia && (
         <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">

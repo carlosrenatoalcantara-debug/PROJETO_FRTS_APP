@@ -24,6 +24,7 @@ import { validarEstrutura } from '../dominio/estrutura/index.js'
 // P1-FV-LOCAL-01: telhado informado na Necessidade, atrás de chave desligada por padrão.
 import { camposDoTelhado, estruturaDoTelhado, telhadoDoProjeto, validarTelhado } from '@fortesolar/fv-shared/telhado'
 import { chavesFvLigadas, telhadoNaNecessidade } from '../services/chavesFv.js'
+import { situacaoDaOpcao } from '../services/kitNoProjetoService.js'
 // FV-DOM-002: convergência do domínio comercial para Cotacao/Orcamento/Baseline.
 import { obterOrcamentoProjeto, totaisDeItens } from '../dominio/orcamento/obterOrcamentoProjeto.js'
 import { OrcamentoService, ErroDominioOrcamento } from '../services/OrcamentoService.js'
@@ -175,6 +176,7 @@ export const buscarProjetoFV = async (req, res) => {
     // Só aparece com alguma chave ligada: sem nenhuma, a resposta é idêntica à de sempre.
     const recursos = await chavesFvLigadas()
     if (Object.keys(recursos).length) base.recursos = recursos
+    if (recursos.resposta_kit && plano.kit_cotado) base.kit_situacao = await situacaoDaOpcao(plano)
     // FV-DOM-002: o orçamento vem do agregado `Orcamento` (fonte operacional),
     // projetado na forma legada para não alterar a UX nesta sprint. Projetos
     // históricos, sem agregado, continuam devolvendo o subdoc como está.
@@ -496,7 +498,7 @@ export function semEstadoDeVenda(doc) {
     proposta_grupo_id, opcao_numero, opcao_rotulo, proposta_aceite, proposta_aceite_historico,
     trilhas_execucao, trilhas_historico, caixa_quitacoes, compartilhamentos,
     orcamento, proposta, proposta_sm, workflow, unifilar, unifilar_opcoes, engenharia_eletrica,
-    parecer_extracao, documentacao_externa, instalacao_ref, homologacao,
+    parecer_extracao, documentacao_externa, instalacao_ref, homologacao, kit_cotado,
     ...resto
   } = doc
   const { motivo, ...dados } = homologacao?.folha?.dados && typeof homologacao.folha.dados === 'object'
@@ -2613,7 +2615,7 @@ const _NAO_HERDADOS_POR_OPCAO = [
   'financeiro', 'equipamentos', 'arranjos',
   'engenharia_eletrica', 'unifilar', 'strings', 'layout_solar',
   'homologacao', 'proposta', 'proposta_aceite', 'workflow',
-  'instalacao_ref', 'orcamento',
+  'instalacao_ref', 'orcamento', 'kit_cotado',
 ]
 
 /** Rótulo estável da opção. "Opção 01", "Opção 02"… */

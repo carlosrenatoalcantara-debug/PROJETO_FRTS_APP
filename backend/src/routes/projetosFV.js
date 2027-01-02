@@ -58,6 +58,7 @@ import {
   alterarStatusCiclo,
 } from '../controllers/projetosFVController.js'
 import { listarCotacoesKit, pedirCotacoesKit, mudarEstadoCotacaoKit, salvarDistribuidor, removerDistribuidor } from '../controllers/cotacaoKitController.js'
+import * as respostaKit from '../controllers/respostaKitController.js'
 import {
   prepararComFatura,
   finalizarComFatura,
@@ -160,6 +161,18 @@ router.post('/:id/cotacoes-material/:cotacaoId/revogar',   revogarCotacaoMateria
 router.get('/:id/cotacoes-kit',                     listarCotacoesKit)
 router.post('/:id/cotacoes-kit',                    pedirCotacoesKit)
 router.post('/:id/cotacoes-kit/:cotacaoId/estado',  mudarEstadoCotacaoKit)
+// Resposta do distribuidor (P1-COT-RESP-01)
+router.get('/:id/cotacoes-kit/respostas',                     ...respostaKit.listar)
+router.get('/:id/cotacoes-kit/respostas/:rid/planilha',       ...respostaKit.planilha)
+router.put('/:id/cotacoes-kit/respostas/:rid',                ...respostaKit.conferir)
+router.post('/:id/cotacoes-kit/respostas/:rid/aprovar',       ...respostaKit.aprovar)
+router.post('/:id/cotacoes-kit/respostas/:rid/rejeitar',      ...respostaKit.rejeitar)
+router.post('/:id/cotacoes-kit/respostas/:rid/reabrir',       ...respostaKit.reabrir)
+router.post('/:id/cotacoes-kit/respostas/:rid/outro-kit',     ...respostaKit.outroKit)
+router.post('/:id/cotacoes-kit/respostas/:rid/aplicar',       ...respostaKit.aplicar)
+router.post('/:id/cotacoes-kit/:cotacaoId/link',              ...respostaKit.novoLink)
+router.post('/:id/cotacoes-kit/:cotacaoId/anexo',             ...respostaKit.anexar)
+router.post('/:id/cotacoes-kit/:cotacaoId/digitar',           ...respostaKit.digitar)
 router.get('/:id/campo/ativos',                     listarAtivosCampo)
 // POST de propósito: exige Engenharia (editar) no RBAC; cada exibição vai ao histórico.
 router.post('/:id/campo/ativos/:ativoId/senha',     revelarSenhaCampo)

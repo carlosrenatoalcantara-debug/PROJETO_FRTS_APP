@@ -20,6 +20,7 @@ import { OrcamentoRepository } from '../repositories/OrcamentoRepository.js'
 import { BaselineRepository } from '../repositories/BaselineRepository.js'
 import { montarConteudoBaseline } from '../dominio/baseline/congelarOrcamento.js'
 import { validarPrecificacao } from '../dominio/orcamento/precificacao.js'
+import { exigirKitLiberado } from './kitNoProjetoService.js'
 import {
   conteudoTravado, validarTransicaoOrcamento, ehEstadoOrcamentoValido,
 } from '@fortesolar/fv-shared/estados/orcamento'
@@ -90,6 +91,7 @@ export const OrcamentoService = {
 
   /** Cria um orçamento em RASCUNHO. Não substitui nenhum orçamento anterior. */
   async criar(dados) {
+    await exigirKitLiberado(dados)
     const plano = { ...dados, estado: 'RASCUNHO', baseline_ref: null }
     const erros = await this.validar(plano)
     if (erros.length) throw new ErroValidacaoOrcamento(erros)
@@ -145,6 +147,7 @@ export const OrcamentoService = {
 
     const r = validarTransicaoOrcamento(doc.estado, novoEstado)
     if (!r.ok) throw new ErroDominioOrcamento('TRANSICAO_INVALIDA', r.motivo, 422)
+    if (novoEstado === 'EMITIDO') await exigirKitLiberado(doc)
 
     const agora = new Date()
     const anterior = doc.estado

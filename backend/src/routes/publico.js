@@ -5,6 +5,8 @@ import {
   aceitarPropostaFVPublica,
   obterPdfPropostaFVPublica,
 } from '../controllers/projetosFVController.js'
+import { limitarPorIp } from '../security/limitePorChave.js'
+import * as respostaKit from '../controllers/respostaKitController.js'
 
 /**
  * Rotas PÚBLICAS (sem auth) — S5.
@@ -87,6 +89,13 @@ router.put('/cotacao/:token', async (req, res) => {
     res.json({ sucesso: true, cotacao: await responderCotacao(req.params.token, req.body ?? {}) })
   } catch (err) { falhaCampo(res, err, 'Falha ao gravar a cotação. Tente de novo.') }
 })
+
+// Pedido de kit: o distribuidor vê o pedido e manda o orçamento, sem login — P1-COT-RESP-01.
+// Abrir não muda nada. Enviar tem limite próprio, mais baixo que o da rota pública.
+router.get('/kit/:token', ...respostaKit.pedidoPublico)
+router.post('/kit/:token/arquivo', limitarPorIp({ max: 20, janelaMs: 10 * 60 * 1000 }), ...respostaKit.responderPublico)
+// Arquivo recebido, por endereço assinado que vence em minutos (a tela logada é quem o gera).
+router.get('/arquivo-kit/:assinado', ...respostaKit.arquivoPublico)
 
 /**
  * FV-UX-035 — proposta do fluxo canônico: um link por GRUPO, com todas as

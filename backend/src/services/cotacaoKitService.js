@@ -13,6 +13,7 @@ import { CotacaoMaterial } from '../models/CotacaoMaterial.js'
 import { Contador } from '../models/Contador.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
 import { gerarToken } from './mailService.js'
+import { urlPublica } from '../config/origens.js'
 import { ErroCotacao, fornecedorValido, linkWhatsApp } from '../dominio/cotacao/cotacaoMaterial.js'
 import {
   MAX_DISTRIBUIDORES, TOPOLOGIAS_KIT, UFS, codigoDoKit, compatibilidadeDoDistribuidor, destinosDoEstado, listaDeMarcas,
@@ -85,14 +86,14 @@ export async function removerDistribuidor({ empresaId, id }) {
 const CAMPOS = 'proposta_grupo_id dimensionamento.potencia_kwp local_instalacao equipamentos.estrutura localizacao.cidade localizacao.estado '
   + 'fatura_extracao.tipo_ligacao fatura_extracao.tensao_v fatura_extracao.concessionaria'
 
-async function projetoDoPedido({ projetoId, empresaId }) {
+export async function projetoDoPedido({ projetoId, empresaId }) {
   const p = oid(projetoId) && await ProjetoFV.findOne({ _id: oid(projetoId), empresa_id: emp(empresaId), excluido: { $ne: true } }).select(CAMPOS).lean()
   if (!p) throw new ErroCotacao(404, 'PROJETO_NAO_ENCONTRADO', 'Projeto não encontrado.')
   return p
 }
 
 /** Pedidos do cliente: os desta opção e os das outras do mesmo grupo. */
-const doProjeto = (p, empresaId) => ({
+export const doProjeto = (p, empresaId) => ({
   tipo: 'kit_fv', empresa_id: emp(empresaId),
   ...(p.proposta_grupo_id ? { $or: [{ projeto_id: p._id }, { 'kit.grupo_id': p.proposta_grupo_id }] } : { projeto_id: p._id }),
 })
@@ -138,7 +139,7 @@ async function doMesmoEnvio(filtro, esperados, tentativas) {
  * Um registro por distribuidor marcado, com a mensagem já pronta. `chave` é do
  * envio (a tela gera uma por formulário): o segundo toque devolve o mesmo pedido.
  */
-export async function pedirCotacaoDeKit({ projetoId, empresaId, corpo = {}, por = null }) {
+export async function pedirCotacaoDeKit({ projetoId, empresaId, corpo = {}, por = null, comLink = false }) {
   const chave = typeof corpo.chave === 'string' ? corpo.chave.trim() : ''
   if (!/^[\w.-]{8,80}$/.test(chave)) throw new ErroCotacao(400, 'SEM_CHAVE', 'Recarregue a página e peça de novo.')
   const ids = [...new Set((Array.isArray(corpo.distribuidor_ids) ? corpo.distribuidor_ids : []).map(String))].sort().map(oid).filter(Boolean)
@@ -161,13 +162,15 @@ export async function pedirCotacaoDeKit({ projetoId, empresaId, corpo = {}, por 
 
   const numero = await proximoNumero(empresaId)
   const agora = new Date()
+  const tokens = new Map()
   const docs = destinos.map(({ f, c }, i) => {
     const codigo = codigoDoKit(numero, i)
+    const token = gerarToken()
+    tokens.set(codigo, token.raw)
     return {
       tipo: 'kit_fv', empresa_id: emp(empresaId), projeto_id: p._id,
       fornecedor: { fornecedor_id: f._id, nome: f.nome, whatsapp: f.whatsapp, email: f.email ?? null },
-      // O link de resposta é da próxima sprint e gera token novo; este nunca é revelado.
-      token_hash: gerarToken().hash, expira_em: new Date(agora.getTime() + VALIDADE_DIAS * 86400000), criado_por: por,
+      token_hash: token.hash, expira_em: new Date(agora.getTime() + VALIDADE_DIAS * 86400000), criado_por: por,
       kit: {
         numero, codigo, chave, grupo_id: p.proposta_grupo_id ?? null, requisitos, ...v.pedido, topologias: c.topologias,
         mensagem: mensagemDoKit({ codigo, distribuidor: f, requisitos, pedido: v.pedido, topologias: c.topologias }),
@@ -181,7 +184,25 @@ export async function pedirCotacaoDeKit({ projetoId, empresaId, corpo = {}, por 
     if (e?.code !== 11000) throw e   // 11000 = o outro toque chegou antes (índice único da chave)
     return { repetido: true, pedidos: (await doMesmoEnvio(mesmoEnvio, ids.length, 20)).map((c) => vistaPedido(c, requisitos)) }
   }
-  return { repetido: false, pedidos: (await doMesmoEnvio(mesmoEnvio, docs.length, 0)).map((c) => vistaPedido(c, requisitos)) }
+  // O link só existe nesta resposta: no banco fica o hash. Depois disso, é gerar outro.
+  return { repetido: false, pedidos: (await doMesmoEnvio(mesmoEnvio, docs.length, 0)).map((c) => ({ ...vistaPedido(c, requisitos), ...(comLink ? { envio: envioComLink(c, tokens.get(c.kit.codigo)) } : {}) })) }
+}
+
+// ─── Link de resposta (P1-COT-RESP-01) ──────────────────────────────────────
+function envioComLink(c, raw) {
+  const link = urlPublica(`/kit/${raw}`)
+  const mensagem = `${c.kit.mensagem}\nEnvie o orçamento por aqui (PDF, foto ou planilha), sem senha: ${link}`
+  return { link, mensagem, whatsapp: linkWhatsApp(c.fornecedor.whatsapp, mensagem), expira_em: c.expira_em }
+}
+
+/** Token novo para um pedido vivo. O link anterior para de valer na hora. */
+export async function novoLinkDoKit({ projetoId, empresaId, cotacaoId }) {
+  const p = await projetoDoPedido({ projetoId, empresaId })
+  const { raw, hash } = gerarToken()
+  const c = await CotacaoMaterial.findOneAndUpdate({ ...doProjeto(p, empresaId), _id: oid(cotacaoId), 'kit.estado': { $ne: 'cancelado' } },
+    { $set: { token_hash: hash, expira_em: new Date(Date.now() + VALIDADE_DIAS * 86400000), revogado_em: null } }, { returnDocument: 'after' }).lean()
+  if (!c) throw new ErroCotacao(404, 'COTACAO_NAO_ENCONTRADA', 'Pedido não encontrado ou cancelado.')
+  return { envio: envioComLink(c, raw) }
 }
 
 /** Muda a situação de um pedido. Repetir a mesma situação não faz nada. */
