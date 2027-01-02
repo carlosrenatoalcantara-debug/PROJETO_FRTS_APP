@@ -36,6 +36,11 @@ import { ROTULO_CANAL, congelada, passosDaSituacao } from '../../situacaoPropost
  * envio mais recente rege o aceite: depois dele, só essa opção é aceitável
  * até um novo envio completo.
  *
+ * ── Enviar só as marcadas ───────────────────────────────────────────────────
+ * Com a central de propostas ligada e mais de uma opção, cada cartão tem uma
+ * caixa: o PDF e o envio levam só as marcadas. Começa com as do último envio
+ * ou, sem envio, com todas as que já têm preço.
+ *
  * Quem decide é o servidor; a tela só espelha o que ele respondeu.
  */
 const CANAIS = [
@@ -112,6 +117,7 @@ export default function EtapaProposta() {
   const [envio, setEnvio] = useState(null)
   const [envioDaOpcao, setEnvioDaOpcao] = useState(null)        // id do cartão com os canais abertos
   const [linkDaOpcao, setLinkDaOpcao] = useState(null)          // { opcaoId, url } gerado nesta tela
+  const [marcadas, setMarcadas] = useState(null)               // null = ainda não mexeu
   const [cancelandoAceite, setCancelandoAceite] = useState(false)
   const [motivoCancelamento, setMotivoCancelamento] = useState('')
 
@@ -142,6 +148,17 @@ export default function EtapaProposta() {
 
   useEffect(() => { recarregarGrupo() }, [recarregarGrupo])
 
+  // ── Quais opções vão ao cliente ──
+  const todasOpcoes = grupo?.opcoes ?? []
+  const escolhe = projeto?.recursos?.resposta_kit === true && todasOpcoes.length > 1 && !grupo?.aceita
+  const comPreco = todasOpcoes.filter((o) => o.orcamento).map((o) => String(o._id))
+  const doUltimo = (envio?.enviada && envio?.ultimo?.opcoes?.length ? envio.ultimo.opcoes.map(String) : []).filter((x) => comPreco.includes(x))
+  const escolhidas = !escolhe ? todasOpcoes.map((o) => String(o._id))
+    : marcadas ? comPreco.filter((x) => marcadas.includes(x)) : doUltimo.length ? comPreco.filter((x) => doUltimo.includes(x)) : comPreco
+  const parcial = escolhe && escolhidas.length < todasOpcoes.length
+  const marcar = (x) => setMarcadas(escolhidas.includes(x) ? escolhidas.filter((y) => y !== x) : [...escolhidas, x])
+  const corpoDoEnvio = () => ({ enviar_email: false, ...(parcial ? { opcao_ids: escolhidas } : {}) })
+
   const falha = (e) => setErroAcao(e.codigo ? `${e.message} (${e.codigo})` : e.message)
   const [avisoFoto, setAvisoFoto] = useState(null)
 
@@ -156,7 +173,7 @@ export default function EtapaProposta() {
     setErroAcao(null)
     let url = null
     try {
-      const blob = await baixarPdfDoGrupo(id, opcaoId ? [opcaoId] : null)
+      const blob = await baixarPdfDoGrupo(id, opcaoId ? [opcaoId] : parcial ? escolhidas : null)
       setAvisoFoto(textoSemFoto(blob?.fotoLocal))
       url = URL.createObjectURL(blob)
       const janela = window.open(url, '_blank', 'noopener')
@@ -181,7 +198,7 @@ export default function EtapaProposta() {
     setErroAcao(null)
     setMensagem(null)
     try {
-      await enviarProposta(id, { enviar_email: false })
+      await enviarProposta(id, corpoDoEnvio())
       await recarregarGrupo()
     } catch (e) {
       falha(e)
@@ -196,8 +213,12 @@ export default function EtapaProposta() {
     if (!opcao) {
       // Depois do aceite registra-se sobre o último link, sem gerar outro.
       if (envio?.enviada && grupo?.aceita && ult?.url) return ult.url
-      if (envio?.enviada && envio?.vigente && ult?.escopo !== 'opcao' && ult?.url) return ult.url
-      return (await enviarProposta(id, { enviar_email: false }))?.url ?? null
+      if (escolhe) {
+        // O link vigente serve se leva exatamente as marcadas.
+        const nele = (ult?.opcoes ?? []).map(String)
+        if (envio?.enviada && envio?.vigente && ult?.url && nele.length === escolhidas.length && nele.every((x) => escolhidas.includes(x))) return ult.url
+      } else if (envio?.enviada && envio?.vigente && ult?.escopo !== 'opcao' && ult?.url) return ult.url
+      return (await enviarProposta(id, corpoDoEnvio()))?.url ?? null
     }
     if (linkDaOpcao?.opcaoId === opcao._id) return linkDaOpcao.url
     const soEla = ult?.escopo === 'opcao' && ult?.opcoes?.length === 1 && String(ult.opcoes[0]) === String(opcao._id)
@@ -223,7 +244,7 @@ export default function EtapaProposta() {
       if (!url) throw new Error('O servidor não devolveu o link da proposta.')
 
       const cliente = projeto?.clienteId ?? {}
-      const n = grupo?.opcoes?.length ?? 1
+      const n = escolhe ? escolhidas.length : grupo?.opcoes?.length ?? 1
       const oque = opcao ? ` (${opcao.opcao_rotulo ?? opcao.nome})` : n > 1 ? ` (${n} opções)` : ''
       const texto = `Olá${cliente.nome ? `, ${cliente.nome.split(' ')[0]}` : ''}! `
         + `Segue a sua proposta de energia solar${oque}: ${url}`
@@ -317,11 +338,12 @@ export default function EtapaProposta() {
           <p className="mt-1 text-sm text-slate-500">Envie ao cliente, acompanhe e registre a opção aceita.</p>
         </div>
         {opcoes.length > 0 && (
-          <button type="button" onClick={() => abrirPdf(null, 'completa')} disabled={ocupado !== null}
+          <button type="button" onClick={() => abrirPdf(null, 'completa')} disabled={ocupado !== null || escolhidas.length === 0}
             data-testid="pdf-proposta-grupo"
             className="shrink-0 rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white
               hover:bg-emerald-800 disabled:bg-slate-400">
             {ocupado === 'pdf:grupo' ? 'Gerando…'
+              : parcial ? `PDF das marcadas (${escolhidas.length} de ${opcoes.length} opções)`
               : opcoes.length > 1 ? `PDF da proposta completa (${opcoes.length} opções)` : 'PDF da proposta completa'}
           </button>
         )}
@@ -350,13 +372,13 @@ export default function EtapaProposta() {
             </p>
             {!envio?.enviada && (
               <p className="mt-1 text-xs text-slate-600">
-                O aceite só é possível depois do envio. O link cobre as {opcoes.length} opções de uma vez.
+                O aceite só é possível depois do envio. {escolhe ? 'O link leva as opções marcadas abaixo.' : `O link cobre as ${opcoes.length} opções de uma vez.`}
               </p>
             )}
             {envio?.enviada && ult && (
               <div className="mt-2 space-y-1 text-xs text-slate-600">
                 <p>
-                  {soUmaNoEnvio ? 'Último envio (só uma opção): ' : 'Link do cliente: '}
+                  {soUmaNoEnvio ? (ult.opcoes?.length > 1 ? `Último envio (${ult.opcoes.length} opções): ` : 'Último envio (só uma opção): ') : 'Link do cliente: '}
                   <a href={ult.url} target="_blank" rel="noreferrer"
                     className="break-all font-mono text-sky-800 underline">{ult.url}</a>
                 </p>
@@ -374,11 +396,13 @@ export default function EtapaProposta() {
             {(!aceita || envio?.enviada) && (
               <>
                 <p className="mt-3 text-xs font-medium text-slate-700">
-                  {aceita ? 'Registrar envio por' : 'Enviar a proposta completa por'}
+                  {aceita ? 'Registrar envio por' : parcial
+                    ? `Enviar ${escolhidas.length === 1 ? 'a opção marcada' : `as ${escolhidas.length} opções marcadas`} por` : 'Enviar a proposta completa por'}
                 </p>
-                <Canais prefixo="canal:" ocupado={ocupado} aoEscolher={(c) => enviarPor(c)} testid="canais-completa" />
+                {escolhe && escolhidas.length === 0 && <p role="alert" className="text-xs text-red-700">Marque ao menos uma opção com preço salvo.</p>}
+                <Canais prefixo="canal:" ocupado={escolhe && escolhidas.length === 0 ? 'nada' : ocupado} aoEscolher={(c) => enviarPor(c)} testid="canais-completa" />
                 {!aceita && (
-                  <button type="button" onClick={gerarLink} disabled={ocupado !== null}
+                  <button type="button" onClick={gerarLink} disabled={ocupado !== null || escolhidas.length === 0}
                     className={envio?.enviada
                       ? 'mt-2 block text-xs text-sky-800 underline disabled:text-slate-400'
                       : 'mt-3 rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 disabled:bg-slate-400'}>
@@ -414,6 +438,13 @@ export default function EtapaProposta() {
                         <span className="shrink-0 rounded bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">aceita</span>
                       )}
                     </div>
+                    {escolhe && (o.orcamento ? (
+                      <label className="mt-1 flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" className="h-4 w-4" checked={escolhidas.includes(String(o._id))} disabled={ocupado !== null}
+                          onChange={() => marcar(String(o._id))} aria-label={`Enviar ${rotulo} ao cliente`} />
+                        Vai para o cliente
+                      </label>
+                    ) : <p className="mt-1 text-xs text-amber-800">Sem preço salvo: não vai para o cliente. Toque em “Editar orçamento”.</p>)}
                     <KitDaOpcao opcao={o} className="mt-1" />
                     {/* Retorno financeiro da opção (era a página Financeiro). Sem
                         orçamento salvo não há investimento: nada a calcular. */}

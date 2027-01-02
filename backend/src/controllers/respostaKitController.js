@@ -40,6 +40,7 @@ export const conferir = [ligada, comLista((req, c) => svc.conferirResposta({ ...
 export const aprovar = [ligada, comLista((req, c) => svc.aprovarResposta({ ...c, dados: req.body?.dados, confirmou: req.body?.confirmou }))]
 export const rejeitar = [ligada, comLista((_req, c) => svc.rejeitarResposta(c))]
 export const reabrir = [ligada, comLista((_req, c) => svc.reabrirResposta(c))]
+export const substituir = [ligada, comLista((req, c) => svc.substituirResposta({ ...c, antigaId: req.body?.antiga_id }))]
 export const planilha = [ligada, rota((_req, c) => svc.textoDaPlanilha(c))]
 
 /** Roda um handler que já existe, com as MESMAS regras (congelamento, telhado, grupo), sem repetir nada aqui. */

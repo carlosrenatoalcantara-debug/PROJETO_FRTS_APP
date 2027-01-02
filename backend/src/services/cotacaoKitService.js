@@ -14,6 +14,7 @@ import { Contador } from '../models/Contador.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
 import { gerarToken } from './mailService.js'
 import { urlPublica } from '../config/origens.js'
+import { lerNumeroBr } from '@fortesolar/fv-shared/numero-br'
 import { ErroCotacao, fornecedorValido, linkWhatsApp } from '../dominio/cotacao/cotacaoMaterial.js'
 import {
   MAX_DISTRIBUIDORES, TOPOLOGIAS_KIT, UFS, codigoDoKit, compatibilidadeDoDistribuidor, destinosDoEstado, listaDeMarcas,
@@ -29,6 +30,7 @@ const emp = (e) => e ?? null
 const vistaDistribuidor = (f) => ({
   _id: String(f._id), nome: f.nome, contato: f.contato ?? null, whatsapp: f.whatsapp ?? null, email: f.email ?? null,
   topologias: f.topologias ?? [], ufs: f.ufs ?? [], marcas: f.marcas ?? [],
+  ...(Number.isFinite(f.retencao_margem_pct) ? { retencao_margem_pct: f.retencao_margem_pct } : {}),
 })
 const ATIVO_KIT = { ativo: { $ne: false }, 'topologias.0': { $exists: true } }
 
@@ -45,7 +47,11 @@ function distribuidorValido(d = {}) {
   const ufs = [...new Set((Array.isArray(d.ufs) ? d.ufs : []).map((u) => String(u).toUpperCase()))]
   const errada = ufs.find((u) => !UFS.includes(u))
   if (errada) throw new ErroCotacao(400, 'UF_INVALIDA', `UF inválida: "${errada.slice(0, 10)}".`)
-  return { ...base, topologias, ufs, marcas: listaDeMarcas(d.marcas) }
+  // Campo que a tela não mandou não mexe no gravado; vazio limpa.
+  const mandou = Object.hasOwn(d, 'retencao_margem_pct')
+  const ret = mandou ? lerNumeroBr(d.retencao_margem_pct) : null
+  if (ret !== null && !(ret >= 0 && ret <= 100)) throw new ErroCotacao(400, 'RETENCAO_INVALIDA', 'Desconto sobre a margem: escreva um % de 0 a 100.')
+  return { ...base, topologias, ufs, marcas: listaDeMarcas(d.marcas), ...(mandou ? { retencao_margem_pct: ret } : {}) }
 }
 
 /**

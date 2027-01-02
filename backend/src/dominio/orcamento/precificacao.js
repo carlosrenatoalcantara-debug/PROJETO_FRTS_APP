@@ -14,15 +14,19 @@
  *   ajuste_pacote_pct    número ≥ 0 ou null   (% Forte Solar só desta opção)
  *   custos_extras        [{ descricao, base: 'fixo'|'por_modulo'|'pct', valor ≥ 0 }] ou null
  *                        (custos só desta opção; entram no preço do cliente)
+ *   kit_margem           { tipo: 'pct'|'r', valor ≥ 0 } ou null  (somada ao preço do kit; o
+ *                        distribuidor fatura e repassa)
+ *   kit_retencao_pct     0 a 100 ou null  (o que ele desconta dessa margem, de imposto)
+ *   kit_pagamento        'avista' | 'prazo' | null  (qual preço do distribuidor foi usado)
  *   resultado            { faixa, lucro_r, lucro_pct, lucro_minimo_pct, custo_base_r,
  *                          piso_r, impostos_r, comissao_r, desconto_r } — números ou null
  *   calculado_em         data ISO
  */
 export const FAIXAS_MARGEM = Object.freeze(['ok', 'laranja', 'vermelho'])
-const CHAVES = ['valor_kit_r', 'fornecedor', 'desconto', 'comissao_ativa', 'ajuste_pacote_pct', 'custos_extras', 'resultado', 'calculado_em']
+const CHAVES = ['valor_kit_r', 'fornecedor', 'desconto', 'comissao_ativa', 'ajuste_pacote_pct', 'custos_extras', 'kit_margem', 'kit_retencao_pct', 'kit_pagamento', 'resultado', 'calculado_em']
 const BASES_CUSTO_EXTRA = ['fixo', 'por_modulo', 'pct']
 const LIMITE_CUSTOS_EXTRAS = 30
-const NUMEROS_RESULTADO = ['lucro_r', 'lucro_pct', 'lucro_minimo_pct', 'custo_base_r', 'piso_r', 'impostos_r', 'comissao_r', 'desconto_r']
+const NUMEROS_RESULTADO = ['lucro_r', 'lucro_pct', 'lucro_minimo_pct', 'custo_base_r', 'piso_r', 'impostos_r', 'comissao_r', 'desconto_r', 'margem_kit_r', 'retencao_kit_r']
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v)
 const objeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -45,6 +49,12 @@ export function validarPrecificacao(p) {
       erros.push(e("desconto deve ser { tipo: 'pct' | 'r', valor ≥ 0 }."))
     } else if (d.tipo === 'pct' && d.valor > 100) erros.push(e('desconto em % não passa de 100.'))
   }
+  if (p.kit_margem != null) {
+    const m = p.kit_margem
+    if (!objeto(m) || !['pct', 'r'].includes(m.tipo) || !(num(m.valor) && m.valor >= 0)) erros.push(e("kit_margem deve ser { tipo: 'pct' | 'r', valor ≥ 0 }."))
+  }
+  if (p.kit_retencao_pct != null && !(num(p.kit_retencao_pct) && p.kit_retencao_pct >= 0 && p.kit_retencao_pct <= 100)) erros.push(e('kit_retencao_pct deve ser um número de 0 a 100.'))
+  if (p.kit_pagamento != null && !['avista', 'prazo'].includes(p.kit_pagamento)) erros.push(e("kit_pagamento deve ser 'avista' ou 'prazo'."))
   if ('comissao_ativa' in p && typeof p.comissao_ativa !== 'boolean') erros.push(e('comissao_ativa deve ser booleano.'))
   if (p.ajuste_pacote_pct != null && !(num(p.ajuste_pacote_pct) && p.ajuste_pacote_pct >= 0)) {
     erros.push(e('ajuste_pacote_pct deve ser número ≥ 0.'))

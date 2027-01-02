@@ -11,6 +11,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import mongoose from 'mongoose'
 import { CotacaoMaterial } from '../models/CotacaoMaterial.js'
+import { Fornecedor } from '../models/Fornecedor.js'
 import { RespostaKit } from '../models/RespostaKit.js'
 import { ArquivoCotacao } from '../models/ArquivoCotacao.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
@@ -29,7 +30,7 @@ import { tipoReal } from '../dominio/arquivos/tipoReal.js'
 import { potenciaDoCatalogo, tipoDoCatalogo } from '../dominio/cotacao/kitNoProjeto.js'
 import { mudancasDesdeOPedido, requisitosDoKit } from '@fortesolar/fv-shared/projeto/cotacao-kit'
 import {
-  EDITAVEIS, avisosDaProposta, confirmacoesNecessarias, contasDaProposta, faltaParaAprovar, normalizarProposta,
+  EDITAVEIS, avisosDaProposta, confirmacoesNecessarias, contasDaProposta, faltaParaAprovar, mesmoKit, normalizarProposta,
 } from '@fortesolar/fv-shared/projeto/resposta-kit'
 
 export const LIMITE_MB = 10
@@ -267,7 +268,20 @@ function errosDeLigacao(dados, cat) {
 
 const pedidoDe = (c) => ({ topologias: c.kit.topologias, kwp_min: c.kit.kwp_min, kwp_max: c.kit.kwp_max, requisitos: c.kit.requisitos })
 
-function vista(r, { cotacao: c, atuais, cat, arquivo, atual, vivas }) {
+const vale = (r) => r.estado !== 'rejeitada' && !r.substituida_por
+const doMesmo = (a, b, cotacoes) => {
+  const de = (r) => String(cotacoes.find((c) => c._id.equals(r.cotacao_id))?.fornecedor?.fornecedor_id ?? '')
+  return de(a) !== '' && de(a) === de(b)
+}
+/** Proposta anterior do mesmo distribuidor com os mesmos equipamentos: pode ser só preço novo. A pessoa decide. */
+function igualMaisAntiga(r, valem, cotacoes, vivas) {
+  if (!vale(r) || !r.dados) return null
+  const usada = (x) => x.aplicada?.em && vivas.has(String(x.aplicada.projeto_id))
+  const i = valem.find((x) => String(x._id) < String(r._id) && !usada(x) && !x.aplicada?.inicio && doMesmo(x, r, cotacoes) && mesmoKit(x.dados, r.dados))
+  return i ? { _id: String(i._id), codigo: cotacoes.find((c) => c._id.equals(i.cotacao_id)).kit.codigo, versao: i.versao, recebida_em: i.recebida_em, valor: contasDaProposta(i.dados).valor } : null
+}
+
+function vista(r, { cotacao: c, atuais, cat, arquivo, atual, igual, vivas }) {
   const edita = EDITAVEIS.includes(r.estado)
   const { dados } = normalizarProposta({ ...r.dados, modulos: r.dados?.modulos, inversores: r.dados?.inversores })
   const comSugestao = (itens, lista, campo) => itens.map((i) => {
@@ -276,7 +290,7 @@ function vista(r, { cotacao: c, atuais, cat, arquivo, atual, vivas }) {
   })
   return {
     _id: String(r._id), cotacao_id: String(c._id), codigo: c.kit.codigo, distribuidor: c.fornecedor.nome, versao: r.versao, parte: r.parte, origem: r.origem,
-    estado: r.estado, motivo: r.motivo, recebida_em: r.recebida_em, atual,
+    estado: r.estado, motivo: r.motivo, recebida_em: r.recebida_em, atual, igual, substituida: !!r.substituida_por,
     arquivo: arquivo ? { ext: arquivo.ext, nome: arquivo.nome, paginas: arquivo.ext === 'xlsx' ? 0 : Math.min(r.paginas ?? 1, 10), url: linkDoArquivo(arquivo._id) } : null,
     dados: { ...dados, modulos: comSugestao(dados.modulos, cat.modulos, 'potencia_wp'), inversores: comSugestao(dados.inversores, cat.inversores, 'potencia_kw') },
     origens: r.lido?.origens ?? {}, lidos: r.lido?.avisos ?? [],
@@ -306,12 +320,11 @@ export async function listarRespostas({ projetoId, empresaId }) {
   if (!respostas.length) return { respostas: [] }
   if (respostas.some((r) => ['recebida', 'processando'].includes(r.estado))) acordarFila()   // servidor reiniciou no meio: retoma
   const [cat, vivas, arquivos] = await Promise.all([catalogoReduzido(), opcoesVivas(respostas), ArquivoCotacao.find({ _id: { $in: respostas.map((r) => r.arquivo_id).filter(Boolean) } }).lean()])
-  const envio = (r) => String(r.arquivo_id ?? r._id)
-  const ultimo = new Map()   // último ENVIO de cada pedido; todas as partes dele valem
-  for (const r of respostas.filter((x) => x.estado !== 'rejeitada' && x.parte === 1).sort((a, b) => a.versao - b.versao)) ultimo.set(String(r.cotacao_id), envio(r))
+  // Cada arquivo é uma proposta: o distribuidor pode mandar string e micro. Só sai da lista o que foi rejeitado ou substituído.
+  const valem = respostas.filter(vale)
   return {
     respostas: respostas.map((r) => vista(r, {
-      cotacao: cotacoes.find((c) => c._id.equals(r.cotacao_id)), atuais, cat, vivas, atual: r.estado !== 'rejeitada' && ultimo.get(String(r.cotacao_id)) === envio(r),
+      cotacao: cotacoes.find((c) => c._id.equals(r.cotacao_id)), atuais, cat, vivas, atual: vale(r), igual: igualMaisAntiga(r, valem, cotacoes, vivas),
       arquivo: arquivos.find((a) => r.arquivo_id && a._id.equals(r.arquivo_id)),
     })),
   }
@@ -390,13 +403,13 @@ function exigirConfirmacao({ dados, r, cotacao, atuais, confirmou }) {
 
 export async function aprovarResposta({ dados: corpo, confirmou, por, ...onde }) {
   const { r, cotacao, atuais } = await umaResposta(onde)
-  if (!EDITAVEIS.includes(r.estado)) throw mudou()
+  if (!EDITAVEIS.includes(r.estado) || r.substituida_por) throw mudou()
   if (cotacao.kit.estado === 'cancelado') throw erro(409, 'PEDIDO_CANCELADO', 'O pedido foi cancelado.')
   const dados = await dadosConferidos(corpo)
   const falta = faltaParaAprovar(dados)
   if (falta.length) throw erro(422, 'PROPOSTA_INCOMPLETA', falta[0], { erros: falta })
   const aceitas = exigirConfirmacao({ dados, r, cotacao, atuais, confirmou })
-  const ok = await RespostaKit.updateOne({ _id: r._id, estado: { $in: EDITAVEIS } }, { $set: { dados, estado: 'aprovada', aprovada: { em: new Date(), por, confirmou: aceitas } } })
+  const ok = await RespostaKit.updateOne({ _id: r._id, estado: { $in: EDITAVEIS }, substituida_por: null }, { $set: { dados, estado: 'aprovada', aprovada: { em: new Date(), por, confirmou: aceitas } } })
   if (!ok.matchedCount) throw mudou()
   return {}
 }
@@ -407,10 +420,20 @@ export async function rejeitarResposta(onde) {
   if (!ok.matchedCount) throw mudou()
   return {}
 }
+/** "É o mesmo kit com preço novo": a antiga sai da comparação. Nada é apagado; a já usada no projeto não sai. */
+export async function substituirResposta({ antigaId, ...onde }) {
+  const { r, cotacoes } = await umaResposta(onde)
+  const antiga = (await umaResposta({ ...onde, respostaId: antigaId })).r
+  if (!vale(r)) throw mudou()
+  if (antiga._id.equals(r._id) || !doMesmo(antiga, r, cotacoes)) throw erro(422, 'NAO_SUBSTITUI', 'Só dá para substituir outra proposta do mesmo distribuidor.')
+  const ok = await RespostaKit.updateOne({ _id: antiga._id, estado: { $in: [...EDITAVEIS, 'aprovada'] }, substituida_por: null, 'aplicada.inicio': null }, { $set: { substituida_por: r._id } })
+  if (!ok.matchedCount) throw mudou()
+  return {}
+}
 /** Volta para a conferência. Já aplicada ao projeto não volta. */
 export async function reabrirResposta(onde) {
   const { r } = await umaResposta(onde)
-  const ok = await RespostaKit.updateOne({ _id: r._id, estado: { $in: ['aprovada', 'rejeitada'] }, 'aplicada.inicio': null }, { $set: { estado: 'em_conferencia', aprovada: { em: null, por: null, confirmou: [] } } })
+  const ok = await RespostaKit.updateOne({ _id: r._id, $or: [{ estado: { $in: ['aprovada', 'rejeitada'] } }, { substituida_por: { $ne: null } }], 'aplicada.inicio': null }, { $set: { estado: 'em_conferencia', substituida_por: null, aprovada: { em: null, por: null, confirmou: [] } } })
   if (!ok.matchedCount) throw mudou()
   return {}
 }
@@ -431,19 +454,20 @@ export async function reservarAplicacao({ confirmou, por, ...onde }) {
     if ((await opcoesVivas([r])).size) return { pronta: true, r }
     await RespostaKit.updateOne({ _id: r._id, 'aplicada.em': r.aplicada.em }, { $set: { aplicada: { inicio: null, em: null, por: null, projeto_id: null, rotulo: null } } })
   }
-  if (r.estado !== 'aprovada') throw erro(409, 'NAO_APROVADA', 'Aprove a proposta antes de usar no projeto.')
+  if (r.estado !== 'aprovada' || r.substituida_por) throw erro(409, 'NAO_APROVADA', 'Aprove a proposta antes de usar no projeto.')
   exigirConfirmacao({ dados: r.dados, r, cotacao, atuais, confirmou: [...(Array.isArray(confirmou) ? confirmou : [])] })
   const agora = new Date()
-  const meu = await RespostaKit.findOneAndUpdate({ _id: r._id, estado: 'aprovada', 'aplicada.em': null,
+  const meu = await RespostaKit.findOneAndUpdate({ _id: r._id, estado: 'aprovada', substituida_por: null, 'aplicada.em': null,
     $or: [{ 'aplicada.inicio': null }, { 'aplicada.inicio': { $lt: new Date(agora.getTime() - APLICACAO_PRESA_MS) } }] },
   { $set: { 'aplicada.inicio': agora, 'aplicada.por': por } }, { returnDocument: 'after' }).lean()
   if (!meu) throw erro(409, 'APLICANDO', 'Já estou aplicando esta proposta. Aguarde e recarregue a página.')
   const contas = contasDaProposta(meu.dados)
+  const loja = cotacao.fornecedor.fornecedor_id ? await Fornecedor.findOne({ _id: cotacao.fornecedor.fornecedor_id, empresa_id: emp(onde.empresaId) }).select('retencao_margem_pct').lean() : null
   return {
     pronta: false, r: meu, p, inicio: agora,
     catalogo: await catalogoDe([...meu.dados.modulos, ...meu.dados.inversores].map((i) => i.equipamento_id)),
     kit: { resposta_id: meu._id, cotacao_id: cotacao._id, codigo: cotacao.kit.codigo, distribuidor: cotacao.fornecedor.nome,
-      valor_r: contas.valor, frete_informado: !contas.frete_em_aberto, validade_em: meu.dados.validade_em ?? null, aplicado_em: agora },
+      valor_r: contas.valor, valor_prazo_r: contas.prazo, valor_avista_r: contas.avista, retencao_pct: loja?.retencao_margem_pct ?? null, frete_informado: !contas.frete_em_aberto, validade_em: meu.dados.validade_em ?? null, aplicado_em: agora },
   }
 }
 const SEM_EQUIPAMENTO = {

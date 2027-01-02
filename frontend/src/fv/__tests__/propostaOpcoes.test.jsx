@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -443,6 +443,39 @@ describe('Proposta · envio completo por canal', () => {
     fireEvent.click(canalCompleto('Em mãos'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Sem orçamento vigente/))
     expect(registrarCanalDaProposta).not.toHaveBeenCalled()
+  })
+})
+
+describe('Proposta · escolher quais opções vão ao cliente', () => {
+  const com = (o, n) => ({ ...o, _id: `p${n}`, opcao_rotulo: `Opção 0${n}`, orcamento: { total_venda_r: 1000, estado: 'RASCUNHO' } })
+  const QUATRO = [com(OP1, 1), com(OP1, 2), com(OP1, 3), { ...com(OP1, 4), orcamento: null }]
+  beforeEach(() => {
+    PROJETO.recursos = { resposta_kit: true }
+    listarOpcoes.mockResolvedValue({ proposta_grupo_id: 'g1', opcoes: QUATRO, aceita: null })
+    enviarProposta.mockResolvedValue({ url: 'http://app/proposta/n' }); registrarCanalDaProposta.mockResolvedValue({ sucesso: true })
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue() } })
+  })
+  afterEach(() => { delete PROJETO.recursos })
+
+  it('sem envio: começa com todas as que têm preço; desmarcar tira do envio e do PDF', async () => {
+    obterEnvioDaProposta.mockResolvedValue(NAO_ENVIADA)
+    await montar(); expect(screen.getByText('PDF das marcadas (3 de 4 opções)')).toBeTruthy(); expect(screen.getByText(/Sem preço salvo: não vai/)).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Enviar Opção 02 ao cliente'))
+    fireEvent.click(within(screen.getByTestId('canais-completa')).getByText('Copiar link'))
+    await waitFor(() => expect(enviarProposta).toHaveBeenCalledWith('p1', { enviar_email: false, opcao_ids: ['p1', 'p3'] }))
+  })
+  it('já enviadas 1 e 3: abre com elas marcadas e não gera outro link', async () => {
+    obterEnvioDaProposta.mockResolvedValue({ ...ENVIADA, ultimo: { ...ENVIADA.ultimo, escopo: 'opcao', opcoes: ['p1', 'p3'] } })
+    await montar(); expect(screen.getByText(/Último envio \(2 opções\)/)).toBeTruthy()
+    fireEvent.click(within(screen.getByTestId('canais-completa')).getByText('Copiar link'))
+    await waitFor(() => expect(registrarCanalDaProposta).toHaveBeenCalled()); expect(enviarProposta).not.toHaveBeenCalled()
+  })
+  it('nenhuma marcada: não envia', async () => {
+    await montar(); for (const n of [1, 2]) fireEvent.click(screen.getByLabelText(`Enviar Opção 0${n} ao cliente`))
+    expect(screen.getByText('Marque ao menos uma opção com preço salvo.')).toBeTruthy(); expect(within(screen.getByTestId('canais-completa')).getByText('WhatsApp').disabled).toBe(true)
+  })
+  it('central desligada: sem caixas, como antes', async () => {
+    delete PROJETO.recursos; await montar(); expect(screen.queryByText('Vai para o cliente')).toBeNull(); expect(screen.getByText('PDF da proposta completa (4 opções)')).toBeTruthy()
   })
 })
 
