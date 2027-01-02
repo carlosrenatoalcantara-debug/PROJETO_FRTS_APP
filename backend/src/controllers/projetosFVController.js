@@ -16,6 +16,7 @@ import mongoose from 'mongoose'
 import { tokenPublicoAleatorio } from '../utils/tokenPublico.js'
 import { memoryStore } from '../config/memoryStorage.js'
 import { montarSnapshotRT } from '../utils/snapshotRT.js'
+import { governancaSemImagens, identificacaoSemImagens } from '../dominio/empresa/arquivosReservados.js'
 import { montarArranjosAmpliacao, composicaoDoProjeto, garantirIdentidade } from '../services/arranjosService.js'
 import { removerMicrosOrfaos } from '../dominio/topologia/microsOrfaos.js'
 import { obterLocalProjeto } from '../dominio/local/index.js'
@@ -88,6 +89,7 @@ async function auditarCiclo(req, acao, projetoId, detalhe = null) {
 function enriquecer(p) {
   if (!p) return p
   const obj = typeof p.toObject === 'function' ? p.toObject() : { ...p }
+  if (obj.governanca) obj.governanca = governancaSemImagens(obj.governanca)
   const av = avaliarLegacy(obj)
   obj.status_display = derivarStatusSeguro(obj)
   obj.legacy = obj.legacy || av.legacy
@@ -2569,7 +2571,8 @@ export const obterPropostaPublica = async (req, res) => {
       projeto_nome: projeto.nome,
       // S7.1: identidade institucional congelada (logo/nome/RT)
       empresa: projeto.governanca?.snapshot_empresa ?? null,
-      responsavel_tecnico: projeto.governanca?.snapshot_tecnico_identificacao ?? null,
+      // Página sem login: a imagem da assinatura e o carimbo nunca saem daqui.
+      responsavel_tecnico: identificacaoSemImagens(projeto.governanca?.snapshot_tecnico_identificacao),
       // S7.2.1: equipe responsável (técnico/vendedor do projeto)
       vendedor: projeto.vendedor_id ? { nome: projeto.vendedor_id.nome } : null,
       tecnico: projeto.tecnico_principal_id ? {

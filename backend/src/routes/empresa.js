@@ -6,6 +6,7 @@ import { validarFvPadroes } from '../dominio/empresa/fvPadroes.js'
 import { validarTextosProposta, SECOES, MARCADORES, TEXTOS_PADRAO, VALORES_PADRAO } from '../dominio/proposta/textosProposta.js'
 import { MATRIZ_RBAC, PERFIS, MODULOS, mesclarMatriz } from '../services/rbac.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
+import { ARQUIVO_OMITIDO, podeVerArquivosReservados, uploadsLeves } from '../dominio/empresa/arquivosReservados.js'
 import { validarConfigNotificacoes } from '../dominio/notificacoes/visualizacaoProposta.js'
 
 /**
@@ -54,19 +55,17 @@ async function auditarEmpresa(req, acao, detalhe) {
  * marcador; quem precisa do arquivo (Configurações, snapshot do RT) pede
  * `GET /uploads`. A assinatura (~216 KB) ia para toda tela de todo usuário.
  * O PUT nunca grava o marcador por cima do arquivo real.
+ *
+ * 2027-01-02 — assinatura e carimbo só para quem vê Configurações: `/uploads`
+ * responde 403 aos demais e as outras leituras trazem o marcador.
  */
-export const ARQUIVO_OMITIDO = '__arquivo_omitido__'
-const LIMITE_LEVE = 1024
-function uploadsLeves(uploads) {
-  const saida = {}
-  for (const [k, v] of Object.entries(uploads ?? {})) {
-    saida[k] = typeof v === 'string' && v.length > LIMITE_LEVE ? ARQUIVO_OMITIDO : v
-  }
-  return saida
-}
+export { ARQUIVO_OMITIDO }
 
-router.get('/uploads', async (_req, res) => {
+router.get('/uploads', async (req, res) => {
   try {
+    if (!podeVerArquivosReservados(req.permissoes)) {
+      return res.status(403).json({ erro: 'Assinatura e arquivos da empresa: só para quem vê Configurações.', codigo: 'RBAC_NEGADO', blocos: ['configuracoes'], acao: 'visualizar' })
+    }
     if (!_dbOk(res)) return
     const doc = await EmpresaConfig.findOne({ chave: 'default' }).select('uploads').lean()
     res.json({ sucesso: true, uploads: doc?.uploads ?? {} })
@@ -80,9 +79,10 @@ router.get('/', async (req, res) => {
   try {
     if (!_dbOk(res)) return
     const doc = await obterSingleton()
-    if (['1', 'true'].includes(String(req.query?.leve || ''))) {
+    const reservar = !podeVerArquivosReservados(req.permissoes)
+    if (reservar || ['1', 'true'].includes(String(req.query?.leve || ''))) {
       const leve = doc.toObject()
-      leve.uploads = uploadsLeves(leve.uploads)
+      leve.uploads = uploadsLeves(leve.uploads, { reservar })
       return res.json({ sucesso: true, config: leve })
     }
     res.json({ sucesso: true, config: doc })

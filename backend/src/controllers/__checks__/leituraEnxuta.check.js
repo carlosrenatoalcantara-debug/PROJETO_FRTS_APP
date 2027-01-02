@@ -104,7 +104,8 @@ ok(Object.keys((await chamar(listarOpcoesLoteFV, { empresa_id, query: {} })).bod
 secao('3 · empresa: arquivos fora da leitura comum')
 const app = express()
 app.use(express.json({ limit: '5mb' }))
-app.use('/api/empresa', rotasEmpresa)
+// Quem vê Configurações (a permissão vem do guard EMPRESA em produção).
+app.use('/api/empresa', (req, _res, next) => { req.permissoes = { configuracoes: 'editar' }; next() }, rotasEmpresa)
 const servidor = http.createServer(app)
 await new Promise((r) => servidor.listen(0, '127.0.0.1', r))
 const base = `http://127.0.0.1:${servidor.address().port}/api/empresa`

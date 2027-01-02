@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 // FV-UX-006 (F3.1): vocabulário de freeze_status — fonte única compartilhada.
+import { governancaSemImagens } from '../dominio/empresa/arquivosReservados.js'
 import { FREEZE_STATUS } from '@fortesolar/fv-shared/estados/governanca-freeze'
 
 // ─── Subdoc schemas v3 ────────────────────────────────────────────────────────
@@ -600,7 +601,11 @@ const governancaV3Schema = new mongoose.Schema({
 
   /** Comercial enterprise (S4.2). */
   comercial: { type: comercialV3Schema, default: null },
-}, { _id: false })
+}, {
+  _id: false,
+  // Toda resposta JSON sai sem a imagem da assinatura do RT; o banco a mantém.
+  toJSON: { transform: (_doc, ret) => governancaSemImagens(ret) },
+})
 
 // ─── Schema principal ─────────────────────────────────────────────────────────
 

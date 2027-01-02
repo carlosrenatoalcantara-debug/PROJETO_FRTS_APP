@@ -66,10 +66,10 @@ describe('Painel exige sessão', () => {
     expect(auth.login).toHaveBeenCalledWith('novo', { nome: 'X' })
   })
 
-  it('volta para fora do sistema é ignorada (vai ao dashboard)', async () => {
+  it.each(['%2F%2Fsite-malicioso.example', '%2F%5Csite-malicioso.example', '%2F%09%2Fsite-malicioso.example'])('volta para fora do sistema é ignorada: %s', async (volta) => {
     global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ accessToken: 'novo', user: {} }) }))
     auth.login.mockImplementation((t) => { auth.token = t })
-    montar('/login?volta=%2F%2Fsite-malicioso.example')
+    montar(`/login?volta=${volta}`)
     fireEvent.change(document.querySelector('input[type="email"]'), { target: { value: 'a@teste.invalid' } })
     fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'x' } })
     fireEvent.submit(document.querySelector('form'))

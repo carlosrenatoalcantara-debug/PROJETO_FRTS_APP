@@ -322,7 +322,7 @@ router.put('/empresas/:id', empresas.atualizar)
 router.delete('/empresas/:id', empresas.remover)
 
 // ── Técnicos ────────────────────────────────────────────────────────────────
-const tecnicos = crud(Tecnico, { evento: 'TECNICO_EDITADO' })
+const tecnicos = crud(Tecnico, { selecionar: '-assinatura', evento: 'TECNICO_EDITADO' })
 router.get('/tecnicos', tecnicos.listar)
 router.post('/tecnicos', tecnicos.criar)
 router.put('/tecnicos/:id', tecnicos.atualizar)
