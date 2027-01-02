@@ -20,7 +20,7 @@ const ACAO_POR_METODO = {
 /** Etapa salva por `PUT /:id/etapa` → bloco dono do dado. */
 export const BLOCO_DA_ETAPA_FV = Object.freeze({
   // A página Orçamento (necessidade, kit, MPPT, preço) é do Comercial.
-  localizacao: 'fv.comercial', dimensionamento: 'fv.comercial', equipamentos: 'fv.comercial',
+  localizacao: 'fv.comercial', local_instalacao: 'fv.comercial', dimensionamento: 'fv.comercial', equipamentos: 'fv.comercial',
   orcamento: 'fv.comercial', proposta: 'fv.comercial', workflow: 'fv.comercial', arranjos: 'fv.comercial',
   // Engenharia e operação.
   layout_solar: 'fv.engenharia', protecoes: 'fv.engenharia', unifilar: 'fv.engenharia',

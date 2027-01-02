@@ -60,4 +60,14 @@ describe('Configurações — eficiência padrão do FV', () => {
     fireEvent.click(screen.getByText('Salvar'))
     expect((await screen.findByRole('alert')).textContent).toMatch(/entre 0.5 e 1/)
   })
+
+  it('telhado na Necessidade nasce desligado e grava só a chave', async () => {
+    render(<FvPadroesConfig />)
+    await waitFor(() => expect(campo().disabled).toBe(false))
+    const chave = screen.getByLabelText(/Informar o telhado na Necessidade/)
+    expect(chave.checked).toBe(false)
+    fireEvent.click(chave)
+    await waitFor(() => expect(salvarFvPadroes).toHaveBeenCalledWith({ telhado_na_necessidade: true }))
+    await waitFor(() => expect(chave.checked).toBe(true))
+  })
 })

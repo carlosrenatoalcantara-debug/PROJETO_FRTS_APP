@@ -118,6 +118,10 @@ export function validarFvPadroes(grupo) {
     const r = validarPoliticaComercial(grupo.comercial)
     if (!r.ok) return r
   }
+  // P1-FV-LOCAL-01: liga o telhado na Necessidade. Desligado (padrão) = como sempre foi.
+  if ('telhado_na_necessidade' in grupo && typeof grupo.telhado_na_necessidade !== 'boolean') {
+    return { ok: false, erro: 'telhado_na_necessidade deve ser verdadeiro ou falso.' }
+  }
   if ('eficiencia_padrao' in grupo) {
     const v = grupo.eficiencia_padrao
     // null limpa a configuração (volta ao padrão do sistema).
