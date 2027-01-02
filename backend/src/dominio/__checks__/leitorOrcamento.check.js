@@ -31,7 +31,7 @@ const comcel = lerOrcamento(papel(`
 300:VALOR LIQUIDO | 500:837,00
 20:Orçamento válido por 48 horas.`))
 ok(comcel.loja === 'Comcel' && comcel.numero === '900001' && comcel.emitido_em === '2026-12-20' && comcel.validade_dias === 2, 'Comcel: loja, número, data e validade')
-ok(comcel.linhas.length === 3 && comcel.linhas[0].valor_unitario === 9 && comcel.linhas.every((l) => l.confere) && comcel.fecha, 'Comcel: preço LÍQUIDO (9,00), não o de tabela (10,00)')
+ok(comcel.linhas.length === 3 && comcel.linhas[0].valor_unitario === 10 && comcel.linhas.every((l) => l.confere) && comcel.fecha && comcel.desconto_compra.valor === 93 && comcel.desconto_compra.percentual === 10, 'Comcel: mesma % em todas as linhas é desconto da compra: vale o preço do item (10,00)')
 
 // ── Ivanlux: descrição em duas linhas, preço já com desconto; "Total Produtos" é o bruto ──
 const ivan = lerOrcamento(papel(`
@@ -47,9 +47,9 @@ const ivan = lerOrcamento(papel(`
 473:Desconto: | 544:90,00
 473:Liquido: | 544:780,00`))
 ok(ivan.linhas[0].descricao === 'CABO FLEXIVEL 10.MM2 PRETO 0,6/1KV HEPR' && ivan.linhas[1].valor_unitario === 20, 'Ivanlux: descrição continua na linha de baixo; preço com desconto')
-ok(ivan.fecha && ivan.desconto_geral === null && ivan.validade_dias === 2 && ivan.frete === 0, 'Ivanlux: desconto que já está no preço não é tirado duas vezes')
+ok(ivan.fecha && ivan.desconto_compra === null && ivan.validade_dias === 2 && ivan.frete === 0, 'Ivanlux: desconto só de um item faz parte do preço dele')
 
-// ── Alphatronic: desconto só no fim → rateado ──
+// ── Alphatronic: desconto só no fim → fora do preço ──
 const alfa = lerOrcamento(papel(`
 20:02.162.198/0001-35
 20:Nº Orçamento: 900003 | 300:Emissão: 22/12/2026
@@ -58,7 +58,15 @@ const alfa = lerOrcamento(papel(`
 440:Total: | 528:800,00
 440:Desconto: | 528:80,00
 440:Liquido: | 528:720,00`))
-ok(alfa.desconto_geral === 80 && alfa.linhas[0].valor_unitario === 9 && alfa.linhas[1].valor_unitario === 90, 'Alphatronic: desconto do fim dividido entre os itens')
+ok(alfa.fecha && alfa.desconto_compra.valor === 80 && alfa.linhas[0].valor_unitario === 10 && alfa.linhas[1].valor_unitario === 100, 'Alphatronic: desconto do fim não mexe no preço do item')
+
+// Pedido da Alphatronic: 5% espalhados nas linhas (desconto da linha em R$, preço já menor).
+const ped = lerOrcamento(papel(`
+38:12729 | 68:2,00 | 106:UND | 125:CANALETA 80X80 | 323:MARCA | 477:10,00 | 508:95,00 | 541:190,00
+38:13055 | 68:15,00 | 106:UN | 125:DISJUNTOR 1PC 40A 3KA | 323:MARCA | 480:7,50 | 512:9,50 | 541:142,50
+300:Desconto: %5,00 | 541:17,50
+300:Liquido: | 541:332,50`))
+ok(ped.fecha && ped.linhas[0].valor_unitario === 100 && ped.linhas[1].valor_unitario === 10 && ped.desconto_compra.valor === 17.5, 'Alphatronic (pedido): 5% em tudo volta ao preço do item')
 
 // ── soma que não fecha ──
 const furo = lerOrcamento(papel(`
@@ -77,7 +85,7 @@ ok(agruparLinhas([{ x: 9, y: 11, texto: 'b' }, { x: 1, y: 10, texto: 'a' }, { x:
 const ITENS = [['Cabo 10mm² 450/750', 'm', 50], ['Cabo 10mm² 450/750 verde/amarelo', 'm', 25], ['Disjuntor 1P 25 A', 'un', 1], ['Eletroduto PVC rígido 3/4" (barra 3 m)', 'barra', 9]]
   .map(([descricao, unidade, quantidade], i) => ({ id: `i${i + 1}`, descricao, unidade, quantidade }))
 const c1 = casarOrcamento(ITENS, comcel.linhas)
-ok(c1.itens[0].valor_unitario === 9 && c1.itens[0].linhas[0] === 0 && c1.itens[1].linhas[0] === 1, 'cabo verde vai para o aterramento, preto para a fase')
+ok(c1.itens[0].valor_unitario === 10 && c1.itens[0].linhas[0] === 0 && c1.itens[1].linhas[0] === 1, 'cabo verde vai para o aterramento, preto para a fase')
 ok(c1.itens[3].situacao === 'certo', 'vara = barra')
 ok(c1.faltaram.join() === 'i3', 'acusa o que a loja não cotou (disjuntor)')
 ok(comparar('Cabo 10mm² 450/750', 'CABO FLEX 6MM2 PRETO').perigo && casarOrcamento([ITENS[0]], [{ n: 0, descricao: 'CABO FLEX 6MM2 PRETO', unidade: 'MT', quantidade: 50, valor_unitario: 5, confere: true }]).faltaram.length === 1, 'cabo mais fino nunca é sugerido')

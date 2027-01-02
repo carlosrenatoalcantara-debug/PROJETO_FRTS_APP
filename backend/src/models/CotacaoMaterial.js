@@ -61,6 +61,7 @@ const CotacaoMaterialSchema = new mongoose.Schema({
       numero:     { type: String, default: null },
       emitido_em: { type: Date, default: null },
       total:      { type: Number, default: null },
+      desconto:   { type: Number, default: null },   // R$ na compra inteira: informado, fora da comparação
       por:        { type: String, default: null },
     },
   },

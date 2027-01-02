@@ -51,7 +51,7 @@ export default function ConferirOrcamento({ projetoId, dados, aoCancelar, aoSalv
         precos: itens.map((i) => { const x = v[i.id]; return { id: i.id, valor_unitario: String(x.valor).trim(), disponivel: true, alternativa: x.alternativa,
           descricao_loja: nomeDaLoja(x) || null, quantidade_cotada: x.quantidade } }),
         frete, validade_dias: leitura.validade_dias, atualizar_catalogo: catalogo,
-        orcamento: { numero: leitura.numero, emitido_em: leitura.emitido_em, total: leitura.total },
+        orcamento: { numero: leitura.numero, emitido_em: leitura.emitido_em, total: leitura.total, desconto: leitura.desconto_compra?.valor ?? null },
       }))
     } catch (e) { setErro(e.message); setSalvando(false) }
   }
@@ -63,6 +63,7 @@ export default function ConferirOrcamento({ projetoId, dados, aoCancelar, aoSalv
         {[leitura.numero && `nº ${leitura.numero}`, leitura.emitido_em && leitura.emitido_em.split('-').reverse().join('/'), `total ${moeda(leitura.total)}`, `${leitura.linhas.length} item(ns) lido(s)`].filter(Boolean).join(' · ')}
       </p>
       {leitura.fecha && !leitura.nao_lidas && <p className="text-xs text-emerald-700">✓ A soma do que li bate com o total do papel.</p>}
+      {leitura.desconto_compra && <p className="mt-1 text-xs text-slate-700">A loja deu {moeda(leitura.desconto_compra.valor)} ({qtd(leitura.desconto_compra.percentual)}%) de desconto na compra inteira. Os preços abaixo são os de cada item, sem esse desconto.</p>}
       {leitura.avisos.map((a) => <p key={a} className="mt-1 text-sm text-amber-800">⚠️ {a}</p>)}
       {faltam.length > 0 && (
         <div role="alert" className="mt-2 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800">

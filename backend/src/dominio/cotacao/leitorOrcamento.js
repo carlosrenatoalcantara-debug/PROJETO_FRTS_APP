@@ -3,12 +3,14 @@
  *
  * Entrada: linhas do papel, cada uma com células { x, texto } (PDF digital) ou
  * uma célula só (foto/escaneado lido pelo OCR local). Saída: itens com o preço
- * LÍQUIDO, conferidos na conta (quantidade × preço = total da linha) e a soma
+ * INDIVIDUAL, conferidos na conta (quantidade × preço = total da linha) e a soma
  * conferida com o total do papel. O que não fecha é avisado, nunca corrigido
  * em silêncio. Nada do cliente (nome, CPF, endereço) sai daqui.
  *
- * O desconto vem de três jeitos: por linha em R$ (Comcel), já no preço unitário
- * (Ivanlux) ou só no fim do papel (Alphatronic) — neste caso é rateado.
+ * Desconto (regra do usuário, 2027-01-02): vale o preço de cada item. Desconto
+ * DAQUELE item (Ivanlux: uns têm, outros não) já faz parte do preço. Desconto na
+ * COMPRA (Comcel: mesma % em todas as linhas; Alphatronic: só no fim) depende do
+ * dia e da forma de pagamento: fica fora do preço e é só informado.
  */
 const UNIDADES = 'UND|UNID|UN|PÇ|PC|PCS|MTS|MT|M|VA|VR|BR|BARRA|RL|ROLO|CX|KG|JG|PR|PAR|CT|CENTO|L|LT|SC|KIT|M2'
 const N = '\\d{1,3}(?:\\.\\d{3})+,\\d{2,3}|\\d+,\\d{2,3}'
@@ -59,8 +61,15 @@ function itemDigital(celulas) {
   const direto = outros.some((u) => fecha(u * q, total, q))
   // Comcel: preço, total bruto, desconto da linha em R$, líquido.
   const comDesconto = outros.length === 3 && fecha(outros[0] * q, outros[1], q) && fecha(outros[1] - outros[2], total)
+  // Total da linha antes do desconto, em cada layout.
+  const [a, b, c] = outros
+  const bruto = comDesconto ? b
+    : outros.length === 3 && Math.abs(a - b - c) < 0.011 && fecha(c * q, total, q) ? a * q
+      : outros.length === 2 && fecha(b * q, total, q) ? total + a
+        : outros.length === 2 && !direto && (fecha(a * q - b, total, q) || fecha((a - b) * q, total, q)) ? a * q : total
   const inicio = celulas.find((c) => c.texto.includes(item.descricao))
-  return { ...item, x: inicio?.x ?? null, total, confere: total > 0 && (direto || comDesconto) }
+  return { ...item, x: inicio?.x ?? null, total, bruto: r2(bruto), descontoNaCompra: comDesconto,
+    confere: total > 0 && (direto || comDesconto || bruto !== total) }
 }
 
 /** OCR: "40417: 5,000: UN : 2 INTERRUPTOR … : 85365090 : 680101: 15,40: 77,00". A loja sempre imprime centavos: sem vírgula, ela se perdeu na foto. */
@@ -94,6 +103,7 @@ function cabecalho(textos) {
     frete: ultimo(new RegExp(`frete\\W+(${N})`, 'i')),
     total: ultimo(new RegExp(`(?<!peso\\s)l[ií]quido\\W+(${N})`, 'i'))
       ?? ultimo(new RegExp(`(?:valor\\s*\\W?\\s*total|total\\s+mercadoria)\\W+(${N})`, 'i')),
+    percentual: /desconto[^\n]*%/i.test(tudo),
     descontos: textos.filter((t) => /desconto/i.test(t)).flatMap((t) => [...t.matchAll(new RegExp(N, 'g'))].map((m) => numeroBR(m[0]))),
   }
 }
@@ -122,8 +132,7 @@ export function lerOrcamento(linhas, { ocr = false } = {}) {
 
   const soma = r2(itens.reduce((s, x) => s + x.total, 0))
   const avisos = []
-  let fator = 1
-  let descontoGeral = null
+  let descontoCompra = null
   let falta = null
   // Uns somam o frete no líquido, outros não: serve o que fechar.
   const alvos = cab.total === null ? [] : [cab.total, r2(cab.total - (cab.frete ?? 0))]
@@ -131,7 +140,7 @@ export function lerOrcamento(linhas, { ocr = false } = {}) {
   if (cab.total === null) avisos.push('Não achei o total do orçamento no papel: confira os preços.')
   else if (!alvos.some((a) => Math.abs(soma - a) <= tol)) {
     const alvo = alvos.find((a) => cab.descontos.some((d) => d > 0 && Math.abs(soma - a - d) <= tol))
-    if (alvo !== undefined && !naoLidas && alvo > 0) { descontoGeral = r2(soma - alvo); fator = alvo / soma }
+    if (alvo !== undefined && !naoLidas && alvo > 0) descontoCompra = r2(soma - alvo)
     else {
       falta = r2(cab.total - soma)
       avisos.push(falta > 0
@@ -140,11 +149,19 @@ export function lerOrcamento(linhas, { ocr = false } = {}) {
     }
   }
   if (naoLidas) avisos.push(`${naoLidas} linha(s) do papel eu não consegui ler.`)
-  if (descontoGeral) avisos.push(`A loja deu R$ ${descontoGeral.toFixed(2).replace('.', ',')} de desconto no total: dividi entre os itens.`)
+  // Mesma % em todas as linhas = desconto da compra espalhado nas linhas: volta ao preço do item.
+  const taxas = itens.map((x) => ({ t: x.bruto > x.total ? 1 - x.total / x.bruto : 0, erro: 0.011 / (x.bruto || 1) }))
+  const media = soma && itens.length ? 1 - soma / itens.reduce((s, x) => s + (x.bruto ?? x.total), 0) : 0
+  const espalhado = media > 0.001 && taxas.every((x) => Math.abs(x.t - media) <= x.erro + 0.0006)
+    && (itens.length > 1 || itens[0].descontoNaCompra || cab.percentual)
+  if (espalhado) descontoCompra = r2((descontoCompra ?? 0) + itens.reduce((s, x) => s + x.bruto - x.total, 0))
+  const valorLinha = (x) => (espalhado ? x.bruto : x.total)
+  const somaItens = r2(itens.reduce((s, x) => s + valorLinha(x), 0))
+  const pct = descontoCompra ? Math.round((descontoCompra / somaItens) * 1000) / 10 : null
   return {
     loja: cab.loja, numero: cab.numero, emitido_em: cab.emitido_em, validade_dias: cab.validade_dias, frete: cab.frete,
-    total: cab.total, soma, fecha: cab.total !== null && falta === null, desconto_geral: descontoGeral, nao_lidas: naoLidas, ocr, avisos,
+    total: cab.total, soma, fecha: cab.total !== null && falta === null, desconto_compra: descontoCompra ? { valor: descontoCompra, percentual: pct } : null, nao_lidas: naoLidas, ocr, avisos,
     linhas: itens.map((x, n) => ({ n, codigo: x.codigo, descricao: x.descricao.replace(/\s+/g, ' ').trim().slice(0, 300), unidade: x.unidade.toUpperCase(),
-      quantidade: x.quantidade, valor_unitario: r4((x.total * fator) / x.quantidade), total: r2(x.total * fator), confere: x.confere })),
+      quantidade: x.quantidade, valor_unitario: r4(valorLinha(x) / x.quantidade), total: r2(valorLinha(x)), confere: x.confere })),
   }
 }

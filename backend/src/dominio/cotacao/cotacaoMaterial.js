@@ -117,7 +117,7 @@ export function aplicarOrcamento(itens, corpo = {}, por = null) {
   }
   if (!base.precos.some((p) => p.valor_unitario !== null)) throw new ErroCotacao(400, 'SEM_PRECO', 'Nenhum item ficou com preço.')
   const o = corpo.orcamento ?? {}
-  return { ...base, orcamento: { numero: texto(o.numero, 40), emitido_em: dataISO(o.emitido_em, 'Data do orçamento'), total: num(o.total, 'Total'), por } }
+  return { ...base, orcamento: { numero: texto(o.numero, 40), emitido_em: dataISO(o.emitido_em, 'Data do orçamento'), total: num(o.total, 'Total'), desconto: num(o.desconto, 'Desconto'), por } }
 }
 
 /** Mensagem para a loja completar o que faltou. */

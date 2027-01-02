@@ -76,6 +76,7 @@ function Loja({ c, total }) {
             c.validade_dias != null && `validade ${c.validade_dias} dia(s)`, c.orcamento?.numero && `orçamento nº ${c.orcamento.numero}`, c.antigo && '⚠️ mais de 30 dias'].filter(Boolean).join(' · ')}
         </p>
       )}
+      {c.orcamento?.desconto > 0 && <p className="text-xs text-slate-600">Ofereceu {moeda(c.orcamento.desconto)} de desconto na compra inteira (não entra na comparação).</p>}
       {c.observacao && <p className="text-xs text-slate-600">{c.observacao}</p>}
     </li>
   )
