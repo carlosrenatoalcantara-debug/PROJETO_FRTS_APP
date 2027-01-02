@@ -7,6 +7,7 @@
  * item a item e no total; item sem preço NÃO entra como zero — o total diz
  * quantos itens ficaram sem cotação.
  */
+import { createHash } from 'node:crypto'
 import { numeroCampo } from '../obra/listaObra.js'
 
 export class ErroCotacao extends Error {
@@ -20,20 +21,66 @@ const num = (v, campo, max = MAX_VALOR) => {
   try { return numeroCampo(v, campo, max) } catch (e) { throw new ErroCotacao(400, 'NUMERO_INVALIDO', e.message) }
 }
 
-/** Lista congelada (CongelamentoTecnico.lista_material) → itens do pedido. */
-export function itensParaCotar(lista) {
-  return (lista?.itens ?? [])
-    .filter((i) => i && i.kit !== true)
-    .map((i, k) => ({
-      id: `i${k + 1}`,
+/**
+ * Lista congelada (CongelamentoTecnico.lista_material) → tudo que o projeto usa,
+ * para a pessoa escolher o que pedir. O que costuma vir no kit FV é marcado
+ * `kit` e fica fora por padrão; tem id próprio (k1…) para não mexer nos ids
+ * dos pedidos já feitos (i1…).
+ */
+export function itensDaLista(lista) {
+  const conta = { i: 0, k: 0 }
+  return (lista?.itens ?? []).filter(Boolean).map((i) => {
+    const kit = i.kit === true
+    const letra = kit ? 'k' : 'i'
+    return {
+      id: `${letra}${++conta[letra]}`, kit,
       grupo: i.grupo ?? null,
       descricao: String(i.material?.descricao ?? i.descricao ?? '').trim(),
       unidade: i.unidade ?? null,
       quantidade: Number.isFinite(Number(i.quantidade)) && i.quantidade !== null ? Number(i.quantidade) : null,
-      nota: i.nota ?? null,
+      // A frase do kit é para nós; para a loja ela diria "não comprar".
+      nota: (kit ? String(i.nota ?? '').replace('Vem no kit fotovoltaico (não comprar).', '').trim() : i.nota) || null,
       ...(i.material?._id ? { material_id: String(i.material._id) } : {}),
-    }))
-    .filter((i) => i.descricao)
+    }
+  }).filter((i) => i.descricao)
+}
+
+/** Mesmo item avulso pedido a duas lojas tem o mesmo id: a comparação junta. */
+const idAvulso = (descricao, unidade) => `x${createHash('sha256')
+  .update(`${descricao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ')}|${unidade}`).digest('hex').slice(0, 12)}`
+
+/**
+ * Itens do pedido. `escolha` null = tudo que não é do kit, na quantidade da lista.
+ * Senão: [{ id, quantidade }] da lista — a quantidade é a que vai COMPRAR (do kit,
+ * só o que faltou) — e avulsos [{ descricao, unidade, quantidade }] (estrutura…).
+ */
+export function itensParaCotar(lista, escolha = null) {
+  const todos = itensDaLista(lista)
+  if (escolha === null) return todos.filter((t) => !t.kit).map(({ kit: _k, ...t }) => t)
+  if (!Array.isArray(escolha) || !escolha.length) throw new ErroCotacao(400, 'SEM_ITEM', 'Marque ao menos um item para pedir.')
+  if (escolha.length > 300) throw new ErroCotacao(400, 'ITENS_DEMAIS', 'São itens demais em um pedido só.')
+  const saida = new Map()
+  for (const e of escolha) {
+    const avulso = !e?.id || String(e.id).startsWith('x')
+    const t = avulso ? null : todos.find((y) => y.id === String(e.id))
+    if (!avulso && !t) throw new ErroCotacao(409, 'ITEM_INVALIDO', 'A lista de material mudou. Recarregue a página e escolha de novo.')
+    const descricao = avulso ? texto(e.descricao, 200)?.replace(/\s+/g, ' ') : t.descricao
+    if (!descricao) throw new ErroCotacao(400, 'SEM_DESCRICAO', 'Escreva o nome do item que você acrescentou.')
+    const q = num(e.quantidade, `Quantidade de "${descricao}"`, 1e6)
+    // Item da lista que já não tinha quantidade pode ir sem; do kit e avulso, não.
+    if (q === 0 || (q === null && (avulso || t.kit || t.quantidade !== null))) throw new ErroCotacao(400, 'SEM_QUANTIDADE', `Digite quanto vai pedir de "${descricao}".`)
+    if (avulso) {
+      const unidade = texto(e.unidade, 12)?.toLowerCase() ?? 'un'
+      const id = idAvulso(descricao, unidade)
+      if (saida.has(id)) throw new ErroCotacao(400, 'ITEM_REPETIDO', `"${descricao}" está duas vezes no pedido.`)
+      saida.set(id, { id, grupo: 'Acrescentado', descricao, unidade, quantidade: q, nota: null })
+    } else {
+      const { kit: _k, ...resto } = t
+      // A nota explica a metragem da lista inteira: com outra quantidade, confundiria a loja.
+      saida.set(t.id, { ...resto, quantidade: q, nota: q === t.quantidade ? t.nota : null })
+    }
+  }
+  return [...saida.values()]
 }
 
 /** WhatsApp: só dígitos; número nacional (10–11 dígitos) ganha o DDI 55. */
@@ -136,7 +183,12 @@ export function textoFaltantes({ fornecedor, numero = null, itens }) {
  * não concorre até a pessoa escolher.
  */
 export function quadroComparativo(cotacoes = [], { agora = new Date() } = {}) {
-  const base = cotacoes.find((c) => c.itens?.length)?.itens ?? []
+  // Cada pedido pode ter itens diferentes: a comparação junta todos os pedidos abertos.
+  const porId = new Map()
+  // Quantidade diferente entre pedidos: vale a do último.
+  for (const c of cotacoes) for (const it of c.itens ?? []) porId.set(it.id, it)
+  const base = [...porId.values()]
+  const pedidos = new Map(cotacoes.map((c) => [String(c._id), new Set((c.itens ?? []).map((i) => i.id))]))
   const precosDe = new Map(cotacoes.map((c) => [String(c._id), new Map((c.resposta?.precos ?? []).map((p) => [p.id, p]))]))
   const velho = (c) => {
     const d = c.resposta?.orcamento?.emitido_em ?? c.resposta?.respondido_em
@@ -150,7 +202,7 @@ export function quadroComparativo(cotacoes = [], { agora = new Date() } = {}) {
       return {
         cotacao_id: String(c._id), fornecedor: c.fornecedor?.nome ?? '—', valor_unitario: valor,
         disponivel: p ? p.disponivel !== false : null, observacao: p?.observacao ?? null,
-        motivo: valor !== null ? null : !respondeu ? 'aguardando' : p?.disponivel === false ? 'nao_tem' : 'nao_cotou',
+        motivo: valor !== null ? null : !pedidos.get(String(c._id)).has(it.id) ? 'nao_pedido' : !respondeu ? 'aguardando' : p?.disponivel === false ? 'nao_tem' : 'nao_cotou',
         alternativa: p?.alternativa === true, descricao_loja: p?.descricao_loja ?? null, antigo: valor !== null && velho(c),
         escolhida: valor !== null && (c.escolhidos ?? []).includes(it.id),
       }
@@ -165,11 +217,12 @@ export function quadroComparativo(cotacoes = [], { agora = new Date() } = {}) {
     const respondeu = !!c.resposta?.respondido_em
     const frete = c.resposta?.frete ?? null
     let total = 0; let completa = 0
-    const faltantes = []; const ninguem = []
+    const faltantes = []; const naoPedidos = []; const ninguem = []
     for (const l of linhas) {
       const v = l.valores[k]
       if (v.valor_unitario !== null && (!v.alternativa || v.escolhida)) { total += vezes(v.valor_unitario, l); continue }
-      faltantes.push({ id: l.id, descricao: l.descricao, unidade: l.unidade, quantidade: l.quantidade, diferente: v.valor_unitario !== null })
+      if (v.motivo === 'nao_pedido') naoPedidos.push({ id: l.id, descricao: l.descricao })
+      else faltantes.push({ id: l.id, descricao: l.descricao, unidade: l.unidade, quantidade: l.quantidade, diferente: v.valor_unitario !== null })
       if (l.menor === null) ninguem.push(l.id); else completa += vezes(l.menor, l)
     }
     const totalC = total + (frete ?? 0)
@@ -178,8 +231,8 @@ export function quadroComparativo(cotacoes = [], { agora = new Date() } = {}) {
       respondido_em: c.resposta?.respondido_em ?? null, antigo: respondeu && velho(c),
       orcamento: c.resposta?.orcamento?.por || c.resposta?.orcamento?.numero ? c.resposta.orcamento : null,
       subtotal: respondeu ? r2(total) : null, frete, total: respondeu ? r2(totalC) : null,
-      faltando: respondeu ? faltantes.length : null, faltantes: respondeu ? faltantes : [],
-      total_completado: respondeu && faltantes.length && !ninguem.length ? r2(totalC + completa) : null,
+      faltando: respondeu ? faltantes.length : null, faltantes: respondeu ? faltantes : [], nao_pedidos: naoPedidos, pedidos: pedidos.get(String(c._id)).size,
+      total_completado: respondeu && (faltantes.length || naoPedidos.length) && !ninguem.length ? r2(totalC + completa) : null,
       cobranca: respondeu && faltantes.length ? (() => {
         const t = textoFaltantes({ fornecedor: c.fornecedor?.nome ?? '', numero: c.resposta?.orcamento?.numero, itens: faltantes })
         return { texto: t, whatsapp: c.fornecedor?.whatsapp ? linkWhatsApp(c.fornecedor.whatsapp, t) : null }
@@ -188,7 +241,7 @@ export function quadroComparativo(cotacoes = [], { agora = new Date() } = {}) {
     }
   })
   // Melhor total só entre quem cotou TODOS os itens (comparar total incompleto engana).
-  const completos = colunas.filter((c) => c.respondeu && c.faltando === 0)
+  const completos = colunas.filter((c) => c.respondeu && c.faltando === 0 && !c.nao_pedidos.length)
   const melhor = completos.length ? completos.reduce((a, b) => (b.total < a.total ? b : a)) : null
   // Compra dividida: cada item na loja que vale, mais o frete de cada loja usada.
   const usadas = new Set(linhas.map((l) => l.vale).filter(Boolean))

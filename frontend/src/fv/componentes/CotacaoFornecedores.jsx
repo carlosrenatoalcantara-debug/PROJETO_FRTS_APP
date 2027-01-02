@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import QuadroCotacao from './QuadroCotacao'
+import EscolherItens, { linhasIniciais, pedidoDasLinhas } from './EscolherItens'
 import ConferirOrcamento from './ConferirOrcamento'
 import {
   listarFornecedores, salvarFornecedor, desativarFornecedor,
@@ -15,7 +16,8 @@ import {
  * próprio: o WhatsApp abre com a mensagem pronta (quem envia é o operador) e o
  * e-mail sai pelo sistema. A resposta vem pelo link ou pelo orçamento em PDF/foto
  * que a loja devolve (2027-01-02), e cai na comparação item a item.
- * Itens do kit FV não vão para cotação.
+ * Ao marcar a loja, a pessoa escolhe os itens (2027-01-02); o que costuma vir no
+ * kit FV começa desmarcado.
  */
 const quando = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 const inp = 'rounded border border-slate-300 px-2 py-1 text-sm'
@@ -50,6 +52,7 @@ export default function CotacaoFornecedores({ projetoId }) {
   const [fornecedores, setFornecedores] = useState(null)
   const [estado, setEstado] = useState(null)
   const [marcados, setMarcados] = useState([])
+  const [itens, setItens] = useState(null)   // linhas do pedido; null = sugestão do app
   const [porEmail, setPorEmail] = useState(true)
   const [enviando, setEnviando] = useState(false)
   const [pedidos, setPedidos] = useState(null)
@@ -68,11 +71,15 @@ export default function CotacaoFornecedores({ projetoId }) {
 
   const alternar = (id) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]))
 
+  const lista = estado?.itens ?? []
+  const linhas = itens ?? linhasIniciais(lista, estado?.ultimos_itens)
+  const pedido = pedidoDasLinhas(linhas)
+
   async function pedir() {
     setEnviando(true); setErro(null)
     try {
-      const r = await pedirCotacoesMaterial(projetoId, { fornecedor_ids: marcados, enviar_email: porEmail })
-      setPedidos(r?.pedidos ?? []); setMarcados([]); await carregar()
+      const r = await pedirCotacoesMaterial(projetoId, { fornecedor_ids: marcados, enviar_email: porEmail, ...(lista.length ? { itens: pedido.itens } : {}) })
+      setPedidos(r?.pedidos ?? []); setMarcados([]); setItens(null); await carregar()
     } catch (e) { setErro(e.message) } finally { setEnviando(false) }
   }
   async function cancelar(id) {
@@ -101,7 +108,7 @@ export default function CotacaoFornecedores({ projetoId }) {
       <h3 className="text-sm font-semibold text-slate-900">Cotação com fornecedores</h3>
       <p className="mt-1 text-xs text-slate-600">
         Marque os fornecedores e peça cotação da lista de material{estado?.revisao != null ? ` da Rev ${String(estado.revisao).padStart(2, '0')}` : ''}.
-        Itens que vêm no kit fotovoltaico não vão. Cada fornecedor recebe um link para preencher os preços.
+        Depois de marcar, escolha os itens que vai pedir. Cada fornecedor recebe um link para preencher os preços.
       </p>
       {erro && <p role="alert" className="mt-2 text-sm text-red-700">{erro}</p>}
       {fornecedores === null && !erro && <p className="mt-2 text-sm text-slate-500">Carregando…</p>}
@@ -120,9 +127,13 @@ export default function CotacaoFornecedores({ projetoId }) {
             ))}
           </ul>
           <div className="mt-2"><NovoFornecedor aoSalvar={(f) => { setMarcados((m) => [...m, f._id]); carregar() }} /></div>
+          {marcados.length > 0 && lista.length > 0 && (
+            <EscolherItens linhas={linhas} aoMudar={setItens}
+              repetidas={fornecedores.filter((f) => marcados.includes(f._id) && abertas.some((c) => String(c.fornecedor.fornecedor_id) === f._id)).map((f) => f.nome)} />
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={porEmail} onChange={(e) => setPorEmail(e.target.checked)} /> enviar também por e-mail</label>
-            <button type="button" onClick={pedir} disabled={enviando || marcados.length === 0}
+            <button type="button" onClick={pedir} disabled={enviando || marcados.length === 0 || (lista.length > 0 && !pedido.ok)}
               className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
               {enviando ? 'Gerando…' : `Pedir cotação (${marcados.length})`}
             </button>

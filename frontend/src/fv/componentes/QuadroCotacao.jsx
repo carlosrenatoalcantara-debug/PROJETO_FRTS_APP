@@ -7,7 +7,7 @@ import { useState } from 'react'
  */
 export const moeda = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 export const qtd = (v) => (v === null || v === undefined ? '—' : String(v).replace('.', ','))
-const MOTIVO = { aguardando: 'ainda não respondeu', nao_tem: 'não tem', nao_cotou: 'não cotou este item' }
+const MOTIVO = { aguardando: 'ainda não respondeu', nao_tem: 'não tem', nao_cotou: 'não cotou este item', nao_pedido: 'você não pediu a esta loja' }
 
 function Alertas({ v }) {
   return (<>
@@ -62,13 +62,16 @@ function Loja({ c, total }) {
       </div>
       {c.faltando > 0 && (
         <div className="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800">
-          <p className="font-semibold">⚠️ Orçamento incompleto: faltam {c.faltando} de {total} itens. Não compare este total.</p>
+          <p className="font-semibold">⚠️ Orçamento incompleto: faltam {c.faltando} de {c.pedidos ?? total} itens. Não compare este total.</p>
           <ul className="mt-1 list-disc pl-4">{c.faltantes.map((f) => <li key={f.id}>{f.descricao}{f.diferente ? ' (cotou produto diferente)' : ''}</li>)}</ul>
           {c.total_completado != null && <p className="mt-1">Comprando o que falta nas outras lojas, o total fica <strong>{moeda(c.total_completado)}</strong>.</p>}
           {c.cobranca && (c.cobranca.whatsapp
             ? <a className="mt-1 inline-block rounded bg-emerald-700 px-2 py-1 text-white" href={c.cobranca.whatsapp} target="_blank" rel="noopener noreferrer">Pedir o que faltou no WhatsApp</a>
             : <button type="button" className="mt-1 underline" onClick={() => navigator.clipboard?.writeText(c.cobranca.texto).catch(() => {})}>copiar mensagem pedindo o que faltou</button>)}
         </div>
+      )}
+      {c.nao_pedidos?.length > 0 && (
+        <p className="mt-1 text-xs text-amber-800">⚠️ A esta loja você não pediu: {c.nao_pedidos.map((f) => f.descricao).join('; ')}. O total dela não concorre com o das outras.{c.respondeu && !c.faltando && c.total_completado != null ? ` Comprando isso nas outras lojas, fica ${moeda(c.total_completado)}.` : ''}</p>
       )}
       {c.respondeu && (
         <p className="mt-0.5 text-xs text-slate-500">

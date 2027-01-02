@@ -17,7 +17,7 @@ import { casarOrcamento } from '../dominio/cotacao/casarOrcamento.js'
 import { gerarToken, hashToken, enviarEmail } from './mailService.js'
 import { urlPublica } from '../config/origens.js'
 import {
-  ErroCotacao, itensParaCotar, fornecedorValido, linkWhatsApp, textoPedido, aplicarResposta, aplicarOrcamento, quadroComparativo, PRECO_VALE_DIAS,
+  ErroCotacao, itensDaLista, itensParaCotar, fornecedorValido, linkWhatsApp, textoPedido, aplicarResposta, aplicarOrcamento, quadroComparativo, PRECO_VALE_DIAS,
 } from '../dominio/cotacao/cotacaoMaterial.js'
 
 export const VALIDADE_DIAS = 15
@@ -71,11 +71,14 @@ async function executivoVigente(projetoId) {
 /** Cotações da revisão vigente + quadro comparativo (e as de revisões antigas, só listadas). */
 export async function cotacoesDoProjeto({ projetoId, empresaId }) {
   const todas = await CotacaoMaterial.find({ projeto_id: projetoId, empresa_id: emp(empresaId) }).sort({ criado_em: 1 }).lean()
-  const rev = await CongelamentoTecnico.findOne({ projeto_id: projetoId, marco: 'executivo_emitido' }).sort({ revisao: -1 }).select('revisao').lean()
+  const rev = await CongelamentoTecnico.findOne({ projeto_id: projetoId, marco: 'executivo_emitido' }).sort({ revisao: -1 }).select('revisao lista_material').lean()
   const vigentes = todas.filter((c) => c.revisao === rev?.revisao && !c.revogado_em)
   return {
     revisao: rev?.revisao ?? null,
     cotacoes: todas.map(vistaCotacao).reverse(),
+    // Para escolher o que pedir; começa igual ao último pedido aberto desta revisão.
+    itens: rev?.lista_material?.impedimento ? [] : itensDaLista(rev?.lista_material),
+    ultimos_itens: vigentes.length ? vigentes.at(-1).itens.map(({ id, descricao, unidade, quantidade }) => ({ id, descricao, unidade, quantidade })) : null,
     quadro: vigentes.length ? quadroComparativo(vigentes) : null,
   }
 }
@@ -91,14 +94,14 @@ async function nomeEmpresa(empresaId) {
  * existe aqui), o texto e o link do WhatsApp — quem aperta "enviar" no
  * WhatsApp é o operador.
  */
-export async function pedirCotacoes({ projetoId, empresaId, fornecedorIds = [], enviarPorEmail = false, por = null }) {
+export async function pedirCotacoes({ projetoId, empresaId, fornecedorIds = [], escolha = null, enviarPorEmail = false, por = null }) {
   const ids = [...new Set((Array.isArray(fornecedorIds) ? fornecedorIds : []).map(String))].map(oid).filter(Boolean)
   if (!ids.length) throw new ErroCotacao(400, 'SEM_FORNECEDOR', 'Marque ao menos um fornecedor.')
   const projeto = await ProjetoFV.findOne({ _id: projetoId, empresa_id: emp(empresaId) }).select('_id').lean()
   if (!projeto) throw new ErroCotacao(404, 'PROJETO_NAO_ENCONTRADO', 'Projeto não encontrado.')
   const rev = await executivoVigente(projeto._id)
   if (rev.lista_material?.impedimento) throw new ErroCotacao(409, 'LISTA_IMPEDIDA', `A lista de material desta revisão está impedida: ${rev.lista_material.impedimento}`)
-  const itens = itensParaCotar(rev.lista_material)
+  const itens = itensParaCotar(rev.lista_material, escolha)
   if (!itens.length) throw new ErroCotacao(409, 'LISTA_VAZIA', 'A revisão vigente não tem lista de material para cotar. Emita uma nova revisão do Executivo.')
   const fornecedores = await Fornecedor.find({ _id: { $in: ids }, empresa_id: emp(empresaId), ativo: { $ne: false } }).lean()
   if (fornecedores.length !== ids.length) throw new ErroCotacao(422, 'FORNECEDOR_INVALIDO', 'Fornecedor inexistente ou desativado.')

@@ -12,7 +12,11 @@ const n = (t) => Number(String(t).replace(',', '.'))
 const FAMILIAS = [
   ['prensa_cabo', /prensa.?cabo/], ['cabo', /\bcabo\b|\bfio\b/], ['disjuntor', /disjuntor/], ['dps', /\bdps\b|protetor de surto/], ['fusivel', /fusivel/],
   ['eletrocalha', /eletrocalha/], ['sealtubo', /sealtub|corrugad/], ['eletroduto', /eletroduto/], ['curva', /\bcurva\b/], ['luva', /\bluva\b/],
-  ['abracadeira', /abracadeira/], ['bucha', /\bbucha\b/], ['parafuso', /parafuso/], ['string_box', /string.?box/],
+  ['abracadeira', /abracadeira/], ['bucha', /\bbucha\b/],
+  // Estrutura de fixação dos módulos: cada parafuso e cada terminal é uma peça diferente.
+  ['parafuso_martelo', /parafuso\D{0,12}martelo/], ['parafuso_estrutural', /parafuso.{0,4}estrutural/], ['parafuso', /parafuso/],
+  ['grampo_intermediario', /(terminal|grampo) intermed/], ['grampo_final', /(terminal|grampo) final/], ['emenda', /\bemenda\b|\bjuncao\b/],
+  ['perfil', /\bperfil\b/], ['porca', /\bporca\b/], ['gancho', /\bgancho\b/], ['string_box', /string.?box/],
   ['pente', /barramento pente/], ['barra_terra', /barra(mento)?\b.{0,12}(aterr|terra|neutro)/], ['quadro', /\bquadro\b|\bqdc\b|centro de distrib/],
   ['haste', /\bhaste\b/], ['fita', /\bfita\b/], ['terminal', /\bterminal\b/], ['conector', /conector/], ['tomada', /tomada/], ['canaleta', /canaleta/],
 ]
@@ -62,7 +66,14 @@ export function medidas(texto) {
 /** Diferenças entre o pedido e a linha da loja. `null` = famílias diferentes. */
 export function comparar(pedido, loja) {
   const a = medidas(pedido); const b = medidas(loja)
-  if (!a.familia || a.familia !== b.familia) return null
+  // Item acrescentado à mão que o app não conhece: só pela semelhança do nome, sempre para conferir.
+  if (!a.familia) {
+    const palavras = limpo(pedido).split(/[^a-z0-9]+/).filter((w) => w.length > 2)
+    const tem = new Set(limpo(loja).split(/[^a-z0-9]+/))
+    const iguais = palavras.filter((w) => tem.has(w)).length
+    return palavras.length && iguais / palavras.length >= 0.6 ? { difere: [], conferir: ['confira se é o mesmo produto'], perigo: false, nota: 5 } : null
+  }
+  if (a.familia !== b.familia) return null
   const difere = []; const conferir = []
   const ver = (k, nome, un = '') => {
     if (a[k] == null) return
