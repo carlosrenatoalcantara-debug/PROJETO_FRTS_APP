@@ -23,7 +23,7 @@ import { hashToken } from './mailService.js'
 import { doProjeto, projetoDoPedido } from './cotacaoKitService.js'
 import { catalogoDe } from './kitNoProjetoService.js'
 import { lerIsolado } from './leituraIsolada.js'
-import { extrairTextoImagem, encerrarOCRImagem } from '../ai/ocrImagem.js'
+import { extrairPecasImagem, encerrarOCRImagem } from '../ai/ocrImagem.js'
 import { ErroCotacao } from '../dominio/cotacao/cotacaoMaterial.js'
 import { tipoReal } from '../dominio/arquivos/tipoReal.js'
 import { potenciaDoCatalogo, tipoDoCatalogo } from '../dominio/cotacao/kitNoProjeto.js'
@@ -142,14 +142,13 @@ const comPrazo = (promessa, ms) => {
   let t
   return Promise.race([promessa, new Promise((_, nao) => { t = setTimeout(() => nao(new Error('demorou')), ms) })]).finally(() => clearTimeout(t))
 }
-async function textoDaImagem(png) {
+async function pecasDaImagem(folha, menor, coluna) {
   try {
-    const { texto, erro: falha } = await comPrazo(extrairTextoImagem(Buffer.from(png)), 90000)
-    if (falha) throw new Error(falha)
-    return texto
+    return await comPrazo(extrairPecasImagem(folha, menor, coluna), 90000)
   } catch (e) { await encerrarOCRImagem().catch(() => {}); throw e }
 }
 
+const DPI_OCR = 250
 async function linhasDoArquivo({ dados, ext, mime }) {
   if (ext === 'xlsx') {
     const { abas, paginas } = await lerIsolado('planilha', { dados })
@@ -157,16 +156,21 @@ async function linhasDoArquivo({ dados, ext, mime }) {
   }
   let paginas = 1
   if (ext === 'pdf') {
-    const r = await lerIsolado('linhas', { dados, mime })
+    const r = await lerIsolado('linhasKit', { dados, mime })
     if (r.linhas.map((l) => l.texto).join('').replace(/\s/g, '').length >= 80) return r
     paginas = r.paginas
   }
-  const linhas = []
+  const folhas = []
+  let coluna = null
   for (let p = 1; p <= Math.min(paginas, 3); p++) {
-    const png = await lerIsolado('pagina', { dados, mime, pagina: p, dpi: 200 })
-    for (const t of (await textoDaImagem(png)).split('\n')) if (t.trim()) linhas.push({ pagina: p, texto: t.trim() })
+    const pedir = (reducao) => lerIsolado('pagina', { dados, mime, pagina: p, dpi: DPI_OCR, paraOcr: true, reducao })
+    const [folha, menor] = [await pedir(1), await pedir(0.8)]
+    if (!folha) { folhas.push([]); continue }
+    const r = await pecasDaImagem(folha, menor, coluna)
+    coluna = r.coluna
+    folhas.push(r.pecas)
   }
-  return { paginas, linhas }
+  return { paginas, linhas: await lerIsolado('montar', { folhas }), ocr: true }
 }
 
 const reduzir = (e) => ({ _id: String(e._id), fabricante: e.fabricante, modelo: e.modelo, potencia: potenciaDoCatalogo(e), tipo: e.tipo === 'inversor' ? tipoDoCatalogo(e) : null })
@@ -189,8 +193,8 @@ async function lerProxima() {
       const arq = await ArquivoCotacao.findById(r.arquivo_id).select('+dados').lean()
       if (!arq) fim = falhou('O arquivo não foi encontrado.')
       else {
-        const { linhas, paginas } = await linhasDoArquivo({ ...arq, dados: arq.dados.buffer ?? arq.dados })
-        const lido = await lerIsolado('kit', { linhas, catalogo: await catalogoReduzido() })
+        const { linhas, paginas, ocr } = await linhasDoArquivo({ ...arq, dados: arq.dados.buffer ?? arq.dados })
+        const lido = await lerIsolado('kit', { linhas, ocr, catalogo: await catalogoReduzido() })
         // A mesma validação da tela: número fora do esperado vira vazio, não palpite.
         const { dados, erros } = normalizarProposta(lido.dados)
         fim = { dados, paginas, lido: { origens: lido.origens, avisos: [...lido.avisos, ...erros] },
