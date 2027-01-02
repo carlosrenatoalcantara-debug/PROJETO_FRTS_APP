@@ -165,7 +165,9 @@ function deGrupos(doc) {
   if (br.corPrimaria != null) flat.corPrimaria = corDaMarca(br.corPrimaria)
   if (br.corSecundaria != null) flat.corSecundaria = corDaMarca(br.corSecundaria)
   if (Object.keys(up).length) flat.uploads = { ...PADRAO_EMPRESA.uploads, ...up }
-  if (Array.isArray(doc.dados_bancarios)) flat.dadosBancarios = doc.dados_bancarios
+  // Sem o campo = este usuário não pode ver as contas. Zera a cópia que o
+  // navegador tenha guardado (localStorage) antes da restrição ou de outro login.
+  flat.dadosBancarios = Array.isArray(doc.dados_bancarios) ? doc.dados_bancarios : []
   return flat
 }
 

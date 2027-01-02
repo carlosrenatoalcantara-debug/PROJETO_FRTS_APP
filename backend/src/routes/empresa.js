@@ -6,7 +6,7 @@ import { validarFvPadroes } from '../dominio/empresa/fvPadroes.js'
 import { validarTextosProposta, SECOES, MARCADORES, TEXTOS_PADRAO, VALORES_PADRAO } from '../dominio/proposta/textosProposta.js'
 import { MATRIZ_RBAC, PERFIS, MODULOS, mesclarMatriz } from '../services/rbac.js'
 import { ipDoCliente } from '../security/ipDoCliente.js'
-import { ARQUIVO_OMITIDO, podeVerArquivosReservados, uploadsLeves } from '../dominio/empresa/arquivosReservados.js'
+import { ARQUIVO_OMITIDO, podeVerArquivosReservados, podeVerDadosBancarios, uploadsLeves } from '../dominio/empresa/arquivosReservados.js'
 import { validarConfigNotificacoes } from '../dominio/notificacoes/visualizacaoProposta.js'
 
 /**
@@ -83,6 +83,8 @@ router.get('/', async (req, res) => {
     if (reservar || ['1', 'true'].includes(String(req.query?.leve || ''))) {
       const leve = doc.toObject()
       leve.uploads = uploadsLeves(leve.uploads, { reservar })
+      // Contas bancárias: o campo some da resposta para quem não pode ver.
+      if (!podeVerDadosBancarios(req.permissoes)) delete leve.dados_bancarios
       return res.json({ sucesso: true, config: leve })
     }
     res.json({ sucesso: true, config: doc })

@@ -25,7 +25,8 @@ const mongo = await MongoMemoryServer.create()
 await mongoose.connect(mongo.getUri())
 const app = express()
 app.use(express.json())
-app.use('/api/empresa', rotasEmpresa)
+// Quem vê Configurações (a permissão vem do guard EMPRESA em produção).
+app.use('/api/empresa', (req, _res, next) => { req.permissoes = { configuracoes: 'editar' }; next() }, rotasEmpresa)
 const servidor = http.createServer(app)
 await new Promise((r) => servidor.listen(0, '127.0.0.1', r))
 const base = `http://127.0.0.1:${servidor.address().port}/api/empresa`

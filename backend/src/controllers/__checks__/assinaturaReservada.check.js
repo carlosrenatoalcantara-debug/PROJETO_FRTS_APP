@@ -5,7 +5,8 @@
  *   1. /api/empresa (completa, leve e /uploads), pelo guard real, por perfil;
  *   2. projeto FV: nenhuma resposta traz a imagem do snapshot do RT;
  *   3. proposta pública antiga (sem login) não traz a imagem;
- *   4. o banco mantém o snapshot intacto.
+ *   4. o banco mantém o snapshot intacto;
+ *   5. contas bancárias da empresa: só Configurações ou Financeiro.
  *
  *   node backend/src/controllers/__checks__/assinaturaReservada.check.js
  */
@@ -32,7 +33,7 @@ const mongod = await MongoMemoryServer.create()
 await mongoose.connect(mongod.getUri())
 const GRANDE = 'data:image/png;base64,' + 'SEGREDO'.repeat(3000)
 const PEQUENA = 'data:image/png;base64,SEGREDO'
-await EmpresaConfig.create({ chave: 'default', uploads: { assinatura: GRANDE, carimbo: PEQUENA, art_padrao: 'curto' }, branding: { corPrimaria: '#48887b' } })
+await EmpresaConfig.create({ chave: 'default', uploads: { assinatura: GRANDE, carimbo: PEQUENA, art_padrao: 'curto' }, branding: { corPrimaria: '#48887b' }, dados_bancarios: [{ banco: 'Banco Teste', conta: 'CONTA-SECRETA' }] })
 
 const app = express()
 app.use((req, _res, next) => { if (req.headers['x-perfil']) req.auth = { perfil: req.headers['x-perfil'] }; next() })
@@ -58,6 +59,14 @@ for (const p of ['administrador', 'diretor']) {
   ok(u.status === 200 && JSON.parse(u.texto).uploads.assinatura === GRANDE, `${p}: recebe a assinatura`)
 }
 ok((await ler(null, '/uploads')).status === 401, 'sem login: 401')
+for (const p of ['comercial', 'engenheiro', 'tecnico', 'visualizador']) {
+  const rs = await Promise.all(['', '?leve=1', '/uploads'].map((s) => ler(p, s)))
+  ok(rs.every((r) => !r.texto.includes('CONTA-SECRETA')) && !('dados_bancarios' in JSON.parse(rs[0].texto).config), `${p}: sem as contas bancárias`)
+}
+for (const p of ['administrador', 'diretor', 'financeiro']) {
+  const rs = await Promise.all(['', '?leve=1'].map((s) => ler(p, s)))
+  ok(rs.every((r) => JSON.parse(r.texto).config.dados_bancarios[0].conta === 'CONTA-SECRETA'), `${p}: recebe as contas bancárias`)
+}
 
 // Projeto congelado com a imagem dentro do snapshot do RT.
 const empresa_id = new mongoose.Types.ObjectId()
