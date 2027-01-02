@@ -15,6 +15,7 @@ const ItemSchema = new mongoose.Schema({
   unidade:    { type: String, default: null },
   quantidade: { type: Number, default: null },
   nota:       { type: String, default: null },
+  material_id:{ type: String, default: null },   // Catálogo Mestre (2027-01-02)
 }, { _id: false })
 
 const PrecoSchema = new mongoose.Schema({
@@ -22,6 +23,10 @@ const PrecoSchema = new mongoose.Schema({
   valor_unitario: { type: Number, default: null },
   disponivel:     { type: Boolean, default: true },
   observacao:     { type: String, default: null },
+  // Do orçamento anexado (2027-01-02): `alternativa` = produto diferente do pedido.
+  alternativa:      { type: Boolean, default: false },
+  descricao_loja:   { type: String, default: null },
+  quantidade_cotada:{ type: Number, default: null },
 }, { _id: false })
 
 const CotacaoMaterialSchema = new mongoose.Schema({
@@ -51,7 +56,16 @@ const CotacaoMaterialSchema = new mongoose.Schema({
     validade_dias: { type: Number, default: null },
     observacao:    { type: String, default: null },
     respondido_em: { type: Date, default: null },
+    // Orçamento em PDF/foto lido e confirmado pela engenharia (o arquivo não é guardado).
+    orcamento: {
+      numero:     { type: String, default: null },
+      emitido_em: { type: Date, default: null },
+      total:      { type: Number, default: null },
+      desconto:   { type: Number, default: null },   // R$ na compra inteira: informado, fora da comparação
+      por:        { type: String, default: null },
+    },
   },
+  escolhidos:       { type: [String], default: [] },   // itens que a pessoa decidiu comprar nesta loja
   acessos:          { type: Number, default: 0 },
   ultimo_acesso_em: { type: Date, default: null },
 }, { collection: 'cotacoes_material', timestamps: { createdAt: 'criado_em', updatedAt: false } })

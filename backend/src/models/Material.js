@@ -34,6 +34,13 @@ const CompraSchema = new mongoose.Schema({
   observacao: { type: String, default: null, trim: true },
 }, { _id: false })
 
+// Último preço que cada loja cotou (um por loja) — orçamento confirmado, FV ou EV.
+const PrecoLojaSchema = new mongoose.Schema({
+  fornecedor: { type: String, required: true, trim: true },
+  valor:      { type: Number, required: true, min: 0 },
+  data:       { type: Date, required: true },
+}, { _id: false })
+
 const PrecoReferenciaSchema = new mongoose.Schema({
   valor:        { type: Number, default: null, min: 0 },
   moeda:        { type: String, default: 'BRL' },
@@ -74,6 +81,8 @@ const MaterialSchema = new mongoose.Schema(
 
     // Histórico bounded (máx. 5) — append via $push/$slice:-5 na camada de serviço.
     historicoCompras: { type: [CompraSchema], default: [] },
+
+    precosLojas: { type: [PrecoLojaSchema], default: [] },
 
     // Estado único (substitui ativo:Boolean). Default 'ativo' p/ criação manual.
     status: { type: String, required: true, enum: STATUS_MATERIAL, default: 'ativo', index: true },

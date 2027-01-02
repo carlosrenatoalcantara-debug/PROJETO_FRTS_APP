@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 const api = vi.hoisted(() => ({
   listarFornecedores: vi.fn(), salvarFornecedor: vi.fn(), desativarFornecedor: vi.fn(),
   listarCotacoesMaterial: vi.fn(), pedirCotacoesMaterial: vi.fn(), revogarCotacaoMaterial: vi.fn(),
+  lerOrcamentoMaterial: vi.fn(), confirmarOrcamentoMaterial: vi.fn(), escolherLojaMaterial: vi.fn(),
 }))
 vi.mock('../fv/api/agregadosFvApi', async (orig) => ({
   ...(await orig()),
@@ -17,12 +18,15 @@ import CotacaoPublica from '../pages/CotacaoPublica'
 const LAMP = { _id: 'f1', nome: 'Lampadinha', whatsapp: '5584999990001', email: null }
 const ALPHA = { _id: 'f2', nome: 'Alphatronic', whatsapp: null, email: 'v@a.invalid' }
 const QUADRO = {
-  linhas: [{ id: 'i1', descricao: 'Cabo 6 mm²', unidade: 'm', quantidade: 75, menor: 9,
-    valores: [{ cotacao_id: 'c1', valor_unitario: 9.5, disponivel: true }, { cotacao_id: 'c2', valor_unitario: 9, disponivel: true }] }],
+  linhas: [{ id: 'i1', descricao: 'Cabo 6 mm²', unidade: 'm', quantidade: 75, menor: 9, vale: 'c2', valor: 9,
+    valores: [{ cotacao_id: 'c1', fornecedor: 'Lampadinha', valor_unitario: 9.5, disponivel: true }, { cotacao_id: 'c2', fornecedor: 'Alphatronic', valor_unitario: 9, disponivel: true },
+      { cotacao_id: 'c3', fornecedor: 'Ivanlux', valor_unitario: null, motivo: 'nao_cotou' }] }],
   fornecedores: [
-    { cotacao_id: 'c1', fornecedor: 'Lampadinha', respondeu: true, subtotal: 712.5, frete: 30, total: 742.5, faltando: 0, melhor: true },
-    { cotacao_id: 'c2', fornecedor: 'Alphatronic', respondeu: true, subtotal: 675, frete: null, total: 675, faltando: 1, melhor: false },
+    { cotacao_id: 'c1', fornecedor: 'Lampadinha', respondeu: true, subtotal: 712.5, frete: 30, total: 742.5, faltando: 0, faltantes: [], melhor: true },
+    { cotacao_id: 'c2', fornecedor: 'Alphatronic', respondeu: true, subtotal: 675, frete: null, total: 675, faltando: 1, melhor: false,
+      faltantes: [{ id: 'i2', descricao: 'Disjuntor 1P 25 A' }], total_completado: 700, cobranca: { texto: 'T', whatsapp: 'https://wa.me/55?text=T' } },
   ],
+  compra: { total: 675, lojas: 1, sem_preco: [], sem_quantidade: [], economia: null },
 }
 
 beforeEach(() => {
@@ -59,6 +63,58 @@ describe('CotacaoFornecedores', () => {
     fireEvent.change(screen.getByLabelText('WhatsApp (DDD + número)'), { target: { value: '84 98888-0000' } })
     fireEvent.click(screen.getByText('Salvar fornecedor'))
     await waitFor(() => expect(api.salvarFornecedor).toHaveBeenCalledWith({ nome: 'Comcel', contato: '', whatsapp: '84 98888-0000', email: '' }))
+  })
+})
+
+describe('Comparação e orçamento anexado (2027-01-02)', () => {
+  const PEDIDO = { _id: 'c2', revisao: 2, fornecedor: { nome: 'Alphatronic' }, criado_em: '2027-01-02' }
+  it('mostra só a mais barata; a seta abre as outras e escolhe a loja', async () => {
+    api.escolherLojaMaterial.mockResolvedValue({ revisao: 2, cotacoes: [], quadro: QUADRO })
+    render(<CotacaoFornecedores projetoId="p1" />)
+    const item = await screen.findByRole('button', { name: /Cabo 6 mm²/ })
+    expect(item.textContent).toMatch(/9,00\/m.*Alphatronic/)
+    expect(screen.queryByText(/não cotou este item/)).toBeNull()
+    fireEvent.click(item)
+    expect(screen.getByText(/não cotou este item/)).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Comprar Cabo 6 mm² na Lampadinha'))
+    await waitFor(() => expect(api.escolherLojaMaterial).toHaveBeenCalledWith('p1', 'i1', 'c1'))
+  })
+
+  it('orçamento incompleto é acusado pelo nome do item', async () => {
+    render(<CotacaoFornecedores projetoId="p1" />)
+    expect(await screen.findByText(/Orçamento incompleto: faltam 1 de 1 itens/)).toBeTruthy()
+    expect(screen.getByText('Disjuntor 1P 25 A')).toBeTruthy()
+    expect(screen.getByText('Pedir o que faltou no WhatsApp').getAttribute('href')).toMatch(/^https:\/\/wa\.me/)
+  })
+
+  it('anexa, avisa o que faltou, deixa corrigir e só grava no botão', async () => {
+    api.listarCotacoesMaterial.mockResolvedValue({ revisao: 2, cotacoes: [PEDIDO], quadro: null })
+    api.lerOrcamentoMaterial.mockResolvedValue({
+      fornecedor: 'Alphatronic', itens: [{ id: 'i1', descricao: 'Cabo 10mm²', unidade: 'm', quantidade: 75 }, { id: 'i2', descricao: 'Disjuntor 1P 25 A', unidade: 'un', quantidade: 1 }],
+      leitura: { numero: '9', emitido_em: '2027-01-02', total: 760, soma: 760, fecha: true, nao_lidas: 0, avisos: [], frete: null, validade_dias: 5,
+        linhas: [{ n: 0, descricao: 'CABO FLEX 10MM2', unidade: 'MT', quantidade: 75, valor_unitario: 10 }, { n: 1, descricao: 'DISJUNTOR 1PC 40A', unidade: 'UN', quantidade: 1, valor_unitario: 10 }] },
+      sugestao: { faltaram: ['i2'], sobras: [1],
+        itens: [{ id: 'i1', situacao: 'certo', linhas: [0], valor_unitario: 10, quantidade_cotada: 75, motivos: [], alternativa: false }, { id: 'i2', situacao: 'faltou', linhas: [], valor_unitario: null, motivos: [], alternativa: false }],
+        pares: { i1: [], i2: [{ n: 0 }, { n: 1, valor_unitario: 10, quantidade_cotada: 1, alternativa: true, motivos: ['a corrente: pediu 25 A, a loja cotou 40 A'] }] } },
+      atual: [],
+    })
+    api.confirmarOrcamentoMaterial.mockResolvedValue({ faltaram: ['Disjuntor 1P 25 A'], catalogo: null })
+    render(<CotacaoFornecedores projetoId="p1" />)
+    fireEvent.change(await screen.findByLabelText('Anexar orçamento de Alphatronic'), { target: { files: [new File(['x'], 'o.pdf', { type: 'application/pdf' })] } })
+    expect((await screen.findByRole('alert')).textContent).toMatch(/não cotou 1 de 2 itens.*Disjuntor 1P 25 A/)
+    expect(api.confirmarOrcamentoMaterial).not.toHaveBeenCalled()
+    // Ligar à mão o disjuntor errado: avisa a diferença e continua contando como faltante.
+    fireEvent.change(screen.getByLabelText('Linha do orçamento para Disjuntor 1P 25 A'), { target: { value: '1' } })
+    expect(screen.getByText(/pediu 25 A, a loja cotou 40 A/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toMatch(/cotou produto diferente/)
+    fireEvent.change(screen.getByLabelText('Preço de Cabo 10mm²'), { target: { value: '9,80' } })
+    fireEvent.click(screen.getByText('Conferi, salvar com 1 faltando'))
+    await waitFor(() => expect(api.confirmarOrcamentoMaterial).toHaveBeenCalled())
+    const [, cot, corpo] = api.confirmarOrcamentoMaterial.mock.calls[0]
+    expect(cot).toBe('c2')
+    expect(corpo.atualizar_catalogo).toBe(false)
+    expect(corpo.precos).toMatchObject([{ id: 'i1', valor_unitario: '9,80', alternativa: false, descricao_loja: 'CABO FLEX 10MM2' }, { id: 'i2', valor_unitario: '10', alternativa: true }])
+    expect(await screen.findByText(/Alphatronic não cotou 1 item/)).toBeTruthy()
   })
 })
 
