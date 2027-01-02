@@ -7,6 +7,9 @@ import EtapaMppt from './etapas/EtapaMppt'
 import SecaoPreco from './etapas/SecaoPreco'
 import OpcoesDoOrcamento from './etapas/OpcoesDoOrcamento'
 import EtapaProposta from './etapas/EtapaProposta'
+import TelhadoDaInstalacao from '../componentes/TelhadoDaInstalacao'
+import { useProjetoOpcional } from '../providers/ProjetoProvider'
+import { telhadoLigado } from '../telhado'
 
 /**
  * PaginaSecoes — etapas que se complementam numa página só (2026-11-22).
@@ -80,12 +83,25 @@ const FormularioDaOpcao = () => (
     <div id="secao-orcamentos" className="scroll-mt-12 border-t border-slate-100"><SecaoPreco /></div>
   </>
 )
+/**
+ * P1-FV-LOCAL-01: com a chave ligada, o telhado é informado junto da Necessidade
+ * (a âncora `/estrutura` abre aqui). Desligada, a seção é a de sempre.
+ */
+function Necessidade() {
+  const ligado = telhadoLigado(useProjetoOpcional()?.projeto)
+  return (
+    <>
+      <EtapaDimensionamento />
+      {ligado && <div id="secao-estrutura" className="scroll-mt-12"><TelhadoDaInstalacao /></div>}
+    </>
+  )
+}
 const Opcoes = () => <OpcoesDoOrcamento formulario={<FormularioDaOpcao />} />
 
 export function PaginaOrcamento({ foco = null }) {
   return (
     <PaginaSecoes largura="max-w-[96rem]" foco={FOCO_ORCAMENTO[foco] ?? foco} secoes={[
-      { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: EtapaDimensionamento },
+      { chave: 'dimensionamento', rotulo: '1 · Necessidade', Componente: Necessidade },
       { chave: 'equipamentos', rotulo: '2 · Opções e equipamentos', Componente: Opcoes },
     ]} atalhos={[
       { chave: 'mppt', rotulo: '3 · MPPT e strings' },

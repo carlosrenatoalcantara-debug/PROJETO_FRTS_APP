@@ -20,8 +20,9 @@ import {
 } from '../../composicao'
 import {
   TIPOS_ESTRUTURA, TIPO_OUTRO, daEquipamentos, exigeDescricao,
-  paraEquipamentos, tipoForaDaLista, validarEstrutura,
+  paraEquipamentos, rotuloDaEstrutura, tipoForaDaLista, validarEstrutura,
 } from '../../estrutura'
+import { telhadoDoProjeto, telhadoLigado, textoDoTelhado } from '../../telhado'
 import {
   LIGACOES, STATUS_OTIMIZADOR, avaliarOtimizador, comQuantidadeAtual, otimizadorDoCatalogo, textoDaAvaliacao,
 } from '../../otimizadores'
@@ -436,7 +437,8 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
   // Só bloqueia pelo que está sendo ALTERADO: projeto antigo com inversor
   // incompatível continua podendo salvar a estrutura, por exemplo.
   const mexeuNaComposicao = composicao !== null || tipoRasc !== null
-  const bloqueioSalvar = !validacaoEstrutura.valida || (mexeuNaComposicao && avaliacaoOt?.status === STATUS_OTIMIZADOR.INCOMPATIVEL)
+  const telhadoDoGrupo = telhadoLigado(projeto)   // P1-FV-LOCAL-01: informado na Necessidade
+  const bloqueioSalvar = (!telhadoDoGrupo && !validacaoEstrutura.valida) || (mexeuNaComposicao && avaliacaoOt?.status === STATUS_OTIMIZADOR.INCOMPATIVEL)
     || (mexeuNaComposicao && avaliacaoLinha.some(
     (a) => a?.status === STATUS_SUGESTAO.SEM_SOLUCAO
       || (a?.status === 'tecnologia' && tipoRasc !== null)))
@@ -757,6 +759,15 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
 
       {/* ── ESTRUTURA ─────────────────────────────────────────────────────── */}
       <div className="grid items-start gap-x-8 xl:grid-cols-2">
+      {telhadoDoGrupo ? (
+      <div className="mt-6" data-testid="resumo-telhado">
+        <h3 className="text-sm font-semibold text-slate-900">Telhado</h3>
+        <p className="mt-1 text-sm text-slate-700">
+          {textoDoTelhado(telhadoDoProjeto(projeto)) ?? (rotuloDaEstrutura(estruturaPersistida.tipo) || 'Ainda não informado.')}{' '}
+          <a href="#secao-estrutura" className="text-sky-700 underline">Editar na Necessidade</a>
+        </p>
+      </div>
+      ) : (
       <fieldset id="secao-estrutura" className="mt-6 scroll-mt-12">
         <legend className="text-sm font-semibold text-slate-900">Estrutura</legend>
         <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -793,6 +804,7 @@ export default function EtapaEquipamentos({ embutida = false } = {}) {
           <p key={m} role="alert" className="mt-2 text-xs text-red-700">{m}</p>
         ))}
       </fieldset>
+      )}
 
       {/* ── TOTAIS ────────────────────────────────────────────────────────── */}
       {/* Três linhas (2026-12-20): o que foi montado; o que era necessário; e, só

@@ -11,6 +11,7 @@ import { aplicarEscopo, tenantDoReq } from '../dominio/tenancy/index.js'
 import { resolverCongelamento } from '../dominio/congelamento/resolverCongelamento.js'
 import { dimensionamentoDoGrupo, localizacaoDoGrupo } from '../dominio/necessidade/index.js'
 import { CotacaoService } from './CotacaoService.js'
+import { camposDoTelhado } from '@fortesolar/fv-shared/telhado'
 
 /** Irmãs do grupo (sem a própria), separadas entre editáveis e congeladas. */
 async function irmasDoGrupo({ projeto, req }) {
@@ -20,7 +21,7 @@ async function irmasDoGrupo({ projeto, req }) {
     _id: { $ne: projeto._id },
     excluido: { $ne: true },
   }, req, { contexto: 'projetoFV.necessidadeDoGrupo' }))
-    .select('_id empresa_id opcao_rotulo nome governanca dimensionamento localizacao').lean()
+    .select('_id empresa_id opcao_rotulo nome governanca dimensionamento localizacao equipamentos.estrutura').lean()
   const editaveis = []
   const congeladas = []
   for (const i of irmas) {
@@ -78,4 +79,24 @@ async function propagarCotacao({ projeto, req, rotulo, tecnologia, premissas, cr
   return { atualizadas: rotulos(editaveis), congeladas: rotulos(congeladas) }
 }
 
-export const NecessidadeDoGrupoService = { propagarEtapa, propagarCotacao }
+/**
+ * P1-FV-LOCAL-01 — o telhado é do grupo: grava nas irmãs editáveis a fonte e o
+ * espelho. `mudaram` traz as opções que tinham OUTRO tipo gravado: o preço extra
+ * da estrutura delas precisa ser conferido, e a tela diz quais são.
+ */
+async function propagarTelhado({ projeto, telhado, req }) {
+  if (!projeto?.proposta_grupo_id) return null
+  const { editaveis, congeladas } = await irmasDoGrupo({ projeto, req })
+  const campos = camposDoTelhado(telhado)
+  const mudaram = []
+  for (const irma of editaveis) {
+    const antes = irma.equipamentos?.estrutura?.tipo
+    if (antes && antes !== campos.local_instalacao.tipo) mudaram.push(`${irma.opcao_rotulo ?? irma.nome} (era ${antes})`)
+    const filtro = aplicarEscopo({ _id: irma._id }, req, { contexto: 'projetoFV.telhadoDoGrupo' })
+    await ProjetoFV.updateOne({ ...filtro, equipamentos: null }, { $set: { equipamentos: {} } })
+    await ProjetoFV.updateOne(filtro, { $set: campos })
+  }
+  return { atualizadas: rotulos(editaveis), congeladas: rotulos(congeladas), mudaram }
+}
+
+export const NecessidadeDoGrupoService = { propagarEtapa, propagarCotacao, propagarTelhado }

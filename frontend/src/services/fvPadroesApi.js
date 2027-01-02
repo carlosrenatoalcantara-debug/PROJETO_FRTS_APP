@@ -11,11 +11,12 @@ async function _f(path, options = {}) {
   return res.json()
 }
 
-/** `{ eficiencia_padrao: number|null }`. Falha de rede propaga — quem usa decide o fallback. */
+/** `{ eficiencia_padrao: number|null, telhado_na_necessidade: boolean }`. Falha de rede propaga — quem usa decide o fallback. */
 export async function buscarFvPadroes() {
   const d = await _f('/api/empresa')
   const v = d?.config?.fv_padroes?.eficiencia_padrao
-  return { eficiencia_padrao: typeof v === 'number' ? v : null }
+  return { eficiencia_padrao: typeof v === 'number' ? v : null,
+    telhado_na_necessidade: d?.config?.fv_padroes?.telhado_na_necessidade === true }
 }
 
 /** `eficiencia_padrao: null` limpa e volta ao padrão do sistema. */

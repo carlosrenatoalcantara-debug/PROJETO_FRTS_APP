@@ -21,6 +21,9 @@ import { removerMicrosOrfaos } from '../dominio/topologia/microsOrfaos.js'
 import { obterLocalProjeto } from '../dominio/local/index.js'
 // FV-UX-038 (D2): regra da estrutura no domínio, não só na interface.
 import { validarEstrutura } from '../dominio/estrutura/index.js'
+// P1-FV-LOCAL-01: telhado informado na Necessidade, atrás de chave desligada por padrão.
+import { camposDoTelhado, estruturaDoTelhado, telhadoDoProjeto, validarTelhado } from '@fortesolar/fv-shared/telhado'
+import { telhadoNaNecessidade } from '../services/telhadoService.js'
 // FV-DOM-002: convergência do domínio comercial para Cotacao/Orcamento/Baseline.
 import { obterOrcamentoProjeto, totaisDeItens } from '../dominio/orcamento/obterOrcamentoProjeto.js'
 import { OrcamentoService, ErroDominioOrcamento } from '../services/OrcamentoService.js'
@@ -169,6 +172,8 @@ export const buscarProjetoFV = async (req, res) => {
     // importava obterLocalProjeto direto de backend/src/dominio — o Core não sai
     // do backend. Derivado (INV-58): só na resposta, nunca persistido.
     base.local_resolvido = obterLocalProjeto(plano)
+    // Só aparece com a chave ligada: desligada, a resposta é idêntica à de sempre.
+    if (await telhadoNaNecessidade()) base.recursos = { telhado_na_necessidade: true }
     // FV-DOM-002: o orçamento vem do agregado `Orcamento` (fonte operacional),
     // projetado na forma legada para não alterar a UX nesta sprint. Projetos
     // históricos, sem agregado, continuam devolvendo o subdoc como está.
@@ -382,11 +387,18 @@ export function corpoSemSobrescreverFolha(body) {
   return { ...resto, ...pontuais }
 }
 
+/** O telhado tem etapa própria, validada: o documento inteiro devolvido pela tela não o regrava. */
+export function corpoSemTelhado(body) {
+  if (!body || typeof body !== 'object' || !('local_instalacao' in body)) return body
+  const { local_instalacao: _t, ...resto } = body
+  return resto
+}
+
 export const atualizarProjetoFV = async (req, res) => {
   try {
     let projeto
     if (mongoose.connection.readyState === 1) {
-      projeto = await ProjetoFV.findOneAndUpdate(aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV.atualizar' }), corpoSemSobrescreverFolha(req.body), { new: true }).populate('clienteId')
+      projeto = await ProjetoFV.findOneAndUpdate(aplicarEscopo({ _id: req.params.id }, req, { contexto: 'projetoFV.atualizar' }), corpoSemSobrescreverFolha(corpoSemTelhado(req.body)), { new: true }).populate('clienteId')
     } else {
       // Memory storage fallback
       projeto = memoryStore.updateProjetoFV(req.params.id, req.body)
@@ -822,6 +834,7 @@ export const obterTelhado = async (req, res) => {
  *   workflow       → projeto.workflow
  *   unifilar       → projeto.unifilar
  *   fatura         → projeto.fatura_extracao (somente campos seguros)
+ *   local_instalacao → telhado do grupo + espelho na opção (só com a chave ligada)
  */
 export const salvarEtapaProjetoFV = async (req, res) => {
   try {
@@ -846,6 +859,8 @@ export const salvarEtapaProjetoFV = async (req, res) => {
       'arranjos',             // P1-UX-FRONT-CONNECT-01 — múltiplos arranjos de componentes
       'instalacao_ref',       // S4C-0 — vínculo persistente ProjetoFV → Instalacao (só o link)
     ]
+    const comTelhado = ['local_instalacao', 'equipamentos'].includes(etapa) && await telhadoNaNecessidade()
+    if (comTelhado) ETAPAS_PERMITIDAS.push('local_instalacao')
     if (!ETAPAS_PERMITIDAS.includes(etapa)) {
       return res.status(400).json({
         erro: `Etapa "${etapa}" não reconhecida.`,
@@ -1008,9 +1023,25 @@ export const salvarEtapaProjetoFV = async (req, res) => {
         break
       }
 
+      case 'local_instalacao': {
+        const antes = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' }))
+          .select('local_instalacao equipamentos.estrutura').lean()
+        const v = validarTelhado(dados, telhadoDoProjeto(antes).tipo)
+        if (!v.valido) return res.status(400).json({ erro: v.erros[0], erros: v.erros, codigo: 'TELHADO_INVALIDO' })
+        Object.assign($set, camposDoTelhado(v.telhado))
+        break
+      }
+
       default:
         // equipamentos, protecoes, proposta, workflow, unifilar — set direto
         $set[etapa] = dados
+        // Com a chave ligada, o telhado é do projeto: o que a opção mandar não vale.
+        if (comTelhado && etapa === 'equipamentos') {
+          const p = await ProjetoFV.findOne(aplicarEscopo({ _id: id }, req, { contexto: 'projetoFV' }))
+            .select('local_instalacao equipamentos.estrutura').lean()
+          const t = telhadoDoProjeto(p)
+          if (t.origem === 'local') $set[etapa] = { ...dados, estrutura: estruturaDoTelhado(t) }
+        }
     }
 
     // ⚠️ FIX defensivo: garantir que `workflow` não seja null antes de tocar subcampos.
@@ -1059,6 +1090,11 @@ export const salvarEtapaProjetoFV = async (req, res) => {
       await ProjetoFV.updateOne(aplicarEscopo({ _id: id, engenharia_eletrica: null }, req, { contexto: 'projetoFV.engenharia' }), { $set: { engenharia_eletrica: {} } })
     }
 
+    // Mesmo null-guard para o espelho do telhado, que grava um subcampo de `equipamentos`.
+    if (etapa === 'local_instalacao') {
+      await ProjetoFV.updateOne(aplicarEscopo({ _id: id, equipamentos: null }, req, { contexto: 'projetoFV.telhado' }), { $set: { equipamentos: {} } })
+    }
+
     // Sempre atualiza ultima_atividade + schema_version.
     // Quando etapa === 'workflow', o switch default já fez $set.workflow = dados (objeto inteiro);
     // nesse caso, embutimos ultima_atividade dentro do objeto para evitar conflito de path
@@ -1102,6 +1138,14 @@ export const salvarEtapaProjetoFV = async (req, res) => {
       } catch (e) {
         console.error('⚠️ necessidade do grupo não replicada:', e.message)
         grupo = { erro: 'Não foi possível replicar nas outras opções.' }
+      }
+    }
+    if (etapa === 'local_instalacao') {
+      try {
+        grupo = await NecessidadeDoGrupoService.propagarTelhado({ projeto, telhado: $set.local_instalacao, req })
+      } catch (e) {
+        console.error('⚠️ telhado do grupo não replicado:', e.message)
+        grupo = { erro: 'O telhado foi salvo aqui, mas não chegou a todas as outras opções. Salve de novo.' }
       }
     }
 
@@ -2615,6 +2659,7 @@ export const criarOpcaoFV = async (req, res) => {
     for (const campo of _NAO_HERDADOS_POR_OPCAO) delete heranca[campo]
 
     const nomeBase = String(orig.nome || 'Projeto').replace(/\s*—\s*Opção \d+\s*$/i, '')
+    const telhado = await telhadoNaNecessidade() ? orig.equipamentos?.estrutura : null
     const nova = {
       ...heranca,                       // cliente, fatura, consumo, concessionária, localização
       nome: `${nomeBase} — ${_rotuloDaOpcao(numero)}`,
@@ -2632,6 +2677,9 @@ export const criarOpcaoFV = async (req, res) => {
       excluido: false, excluido_em: null, excluido_por: null,
       arquivado_em: null, arquivado_por: null, motivo_arquivamento: null,
       legacy: false, necessita_revisao: false,
+      // P1-FV-LOCAL-01: com a chave ligada o telhado é do grupo, como a necessidade
+      // — a opção nova continua sem equipamento, mas já sabe em que telhado vai.
+      ...(telhado ? { equipamentos: { paineis: [], inversor: {}, estrutura: telhado } } : {}),
     }
 
     const criada = await ProjetoFV.create(

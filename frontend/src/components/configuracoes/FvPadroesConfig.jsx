@@ -1,6 +1,7 @@
 /**
  * FvPadroesConfig.jsx — padrões do módulo FV da empresa.
  * Eficiência padrão (%) com que um projeto NOVO nasce. Não altera projeto salvo.
+ * P1-FV-LOCAL-01: chave do telhado na Necessidade (desligada por padrão).
  */
 import { useEffect, useState } from 'react'
 import { Save } from 'lucide-react'
@@ -20,10 +21,12 @@ export default function FvPadroesConfig() {
   const [salvando, setSalvando] = useState(false)
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState(null)
+  const [telhado, setTelhado] = useState(false)
 
   useEffect(() => {
     buscarFvPadroes()
-      .then(({ eficiencia_padrao: e }) => {
+      .then(({ eficiencia_padrao: e, telhado_na_necessidade: t }) => {
+        setTelhado(t === true)
         if (e !== null) { setValor(pct(e)); setConfigurada(true) }
       })
       .catch((e) => setErro(e.message))
@@ -33,6 +36,18 @@ export default function FvPadroesConfig() {
   const n = valor.trim() === '' ? null : Number(valor)
   const invalido = n !== null
     && (!Number.isFinite(n) || n < EFICIENCIA_MIN * 100 || n > EFICIENCIA_MAX * 100)
+
+  async function ligarTelhado(ligado) {
+    setSalvando(true); setErro(null); setSalvo(false)
+    try {
+      await salvarFvPadroes({ telhado_na_necessidade: ligado })
+      setTelhado(ligado); setSalvo(true)
+    } catch (e) {
+      setErro(e.message)
+    } finally {
+      setSalvando(false)
+    }
+  }
 
   async function salvar(limpar = false) {
     setSalvando(true); setErro(null); setSalvo(false)
@@ -86,6 +101,16 @@ export default function FvPadroesConfig() {
             Informe um valor entre {EFICIENCIA_MIN * 100} e {EFICIENCIA_MAX * 100}.
           </p>
         )}
+        <label className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700">
+          <input type="checkbox" className="mt-0.5" checked={telhado} disabled={carregando || salvando}
+            onChange={(e) => ligarTelhado(e.target.checked)} />
+          <span>
+            Informar o telhado na Necessidade
+            <span className="block text-xs text-slate-500">
+              O telhado é escolhido uma vez e vale para todas as opções do cliente. Desligado, continua dentro de cada opção.
+            </span>
+          </span>
+        </label>
         {erro && <p role="alert" className="mt-1 text-xs text-red-600">{erro}</p>}
         {salvo && <p className="mt-1 text-xs text-emerald-700">Padrão salvo.</p>}
       </CardBody>

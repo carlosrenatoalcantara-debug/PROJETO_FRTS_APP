@@ -16,6 +16,7 @@ import { lerPreliminar } from '../../topologiaPreliminar'
 import GraficoHspMensal from '../../componentes/GraficoHspMensal'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { pontoConfirmado, localExigido } from '../../localDoProjeto'
+import { telhadoDoProjeto, telhadoLigado } from '../../telhado'
 
 /**
  * EtapaDimensionamento — potência, geração e nº de módulos — FV-UX-020.
@@ -384,9 +385,11 @@ export default function EtapaDimensionamento() {
     if (!avancar || salvando || carregando) return
     setAvancar(false)
     if (avisoGrupo || erroAcao) return
-    const alvo = document.getElementById('secao-equipamentos')
+    // P1-FV-LOCAL-01: telhado ainda por informar vem antes do kit.
+    const faltaTelhado = telhadoLigado(projeto) && telhadoDoProjeto(projeto).origem !== 'local'
+    const alvo = document.getElementById(faltaTelhado ? 'secao-estrutura' : 'secao-equipamentos')
     if (typeof alvo?.scrollIntoView === 'function') alvo.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [avancar, salvando, carregando, avisoGrupo, erroAcao])
+  }, [avancar, salvando, carregando, avisoGrupo, erroAcao, projeto])
 
   async function salvar() {
     const r = resultado?.resultado

@@ -837,6 +837,18 @@ const projetoFVSchema = new mongoose.Schema({
     },
   },
 
+  // P1-FV-LOCAL-01 — telhado da instalação, do GRUPO de opções. Fonte; o campo
+  // `estrutura` de cada opção vira espelho do tipo. Ausente = projeto que ainda
+  // não informou pela Necessidade (fv-shared/telhado lê o valor antigo).
+  local_instalacao: {
+    type: new mongoose.Schema({
+      tipo:      { type: String, default: '' },
+      descricao: { type: String, default: '' },
+      apoio:     { type: String, enum: ['madeira', 'perfil_metalico', 'concreto', null], default: null },
+    }, { _id: false }),
+    default: undefined,
+  },
+
   // P1-UX-CORE-EVOLUTION-01 (FASE 3): múltiplos arranjos de componentes.
   // ADITIVO e retrocompatível — `equipamentos.paineis/inversor` (arranjo único legado)
   // continua válido. Quando `arranjos` está vazio, o sistema trata `equipamentos`
