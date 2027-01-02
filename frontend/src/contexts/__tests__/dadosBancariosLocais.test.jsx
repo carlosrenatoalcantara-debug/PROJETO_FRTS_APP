@@ -14,16 +14,16 @@ const montar = (config) => {
   render(<EmpresaProvider><Mostra /></EmpresaProvider>)
 }
 
-describe('contas bancárias guardadas no navegador', () => {
+describe('contas bancárias e CPF do representante guardados no navegador', () => {
   beforeEach(() => {
     cleanup()
-    localStorage.setItem(CHAVE, JSON.stringify({ nomeFantasia: 'Antiga', dadosBancarios: [{ conta: 'CONTA-SECRETA' }] }))
+    localStorage.setItem(CHAVE, JSON.stringify({ nomeFantasia: 'Antiga', representanteCpf: 'CPF-SECRETO', dadosBancarios: [{ conta: 'CONTA-SECRETA' }] }))
   })
 
   it('servidor não manda o campo: a cópia local é apagada', async () => {
     montar({ empresa_config: { nomeFantasia: 'Nova' } })
     await waitFor(() => expect(screen.getByTestId('x').textContent).toBe('lido:Nova:0'))
-    expect(localStorage.getItem(CHAVE)).not.toContain('CONTA-SECRETA')
+    expect(localStorage.getItem(CHAVE)).not.toMatch(/CONTA-SECRETA|CPF-SECRETO/)
   })
 
   it('servidor manda as contas: seguem disponíveis', async () => {

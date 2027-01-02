@@ -85,6 +85,11 @@ router.get('/', async (req, res) => {
       leve.uploads = uploadsLeves(leve.uploads, { reservar })
       // Contas bancárias: o campo some da resposta para quem não pode ver.
       if (!podeVerDadosBancarios(req.permissoes)) delete leve.dados_bancarios
+      // CPF do representante: só quem vê Configurações. O contrato lê direto do banco.
+      if (reservar && leve.empresa_config) {
+        leve.empresa_config = { ...leve.empresa_config }
+        delete leve.empresa_config.representante_cpf
+      }
       return res.json({ sucesso: true, config: leve })
     }
     res.json({ sucesso: true, config: doc })

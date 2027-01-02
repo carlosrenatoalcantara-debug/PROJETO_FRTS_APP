@@ -157,7 +157,8 @@ function deGrupos(doc) {
   if (ec.email != null) flat.email = ec.email
   if (ec.website != null) flat.site = ec.website
   if (ec.representante_nome != null) flat.representanteNome = ec.representante_nome
-  if (ec.representante_cpf != null) flat.representanteCpf = ec.representante_cpf
+  // Sem o campo, apaga a cópia local (mesma regra das contas bancárias, abaixo).
+  flat.representanteCpf = ec.representante_cpf ?? ''
   if (ec.representante_cargo != null) flat.representanteCargo = ec.representante_cargo
   if (Object.keys(rt).length) flat.responsavelTecnico = { ...PADRAO_EMPRESA.responsavelTecnico, ...rt }
   if (br.logo != null) flat.logo = br.logo

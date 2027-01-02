@@ -6,7 +6,8 @@
  *   2. projeto FV: nenhuma resposta traz a imagem do snapshot do RT;
  *   3. proposta pública antiga (sem login) não traz a imagem;
  *   4. o banco mantém o snapshot intacto;
- *   5. contas bancárias da empresa: só Configurações ou Financeiro.
+ *   5. contas bancárias da empresa: só Configurações ou Financeiro;
+ *   6. CPF do representante da empresa: só Configurações.
  *
  *   node backend/src/controllers/__checks__/assinaturaReservada.check.js
  */
@@ -33,7 +34,8 @@ const mongod = await MongoMemoryServer.create()
 await mongoose.connect(mongod.getUri())
 const GRANDE = 'data:image/png;base64,' + 'SEGREDO'.repeat(3000)
 const PEQUENA = 'data:image/png;base64,SEGREDO'
-await EmpresaConfig.create({ chave: 'default', uploads: { assinatura: GRANDE, carimbo: PEQUENA, art_padrao: 'curto' }, branding: { corPrimaria: '#48887b' }, dados_bancarios: [{ banco: 'Banco Teste', conta: 'CONTA-SECRETA' }] })
+await EmpresaConfig.create({ chave: 'default', uploads: { assinatura: GRANDE, carimbo: PEQUENA, art_padrao: 'curto' }, branding: { corPrimaria: '#48887b' }, dados_bancarios: [{ banco: 'Banco Teste', conta: 'CONTA-SECRETA' }],
+  empresa_config: { nomeFantasia: 'Empresa Teste', representante_nome: 'Representante Teste', representante_cpf: 'CPF-SECRETO' } })
 
 const app = express()
 app.use((req, _res, next) => { if (req.headers['x-perfil']) req.auth = { perfil: req.headers['x-perfil'] }; next() })
@@ -66,6 +68,15 @@ for (const p of ['comercial', 'engenheiro', 'tecnico', 'visualizador']) {
 for (const p of ['administrador', 'diretor', 'financeiro']) {
   const rs = await Promise.all(['', '?leve=1'].map((s) => ler(p, s)))
   ok(rs.every((r) => JSON.parse(r.texto).config.dados_bancarios[0].conta === 'CONTA-SECRETA'), `${p}: recebe as contas bancárias`)
+}
+
+for (const p of ['comercial', 'engenheiro', 'tecnico', 'visualizador', 'financeiro']) {
+  const rs = await Promise.all(['', '?leve=1'].map((s) => ler(p, s)))
+  ok(rs.every((r) => !r.texto.includes('CPF-SECRETO') && JSON.parse(r.texto).config.empresa_config.representante_nome === 'Representante Teste'), `${p}: sem o CPF do representante, resto igual`)
+}
+for (const p of ['administrador', 'diretor']) {
+  const rs = await Promise.all(['', '?leve=1'].map((s) => ler(p, s)))
+  ok(rs.every((r) => r.texto.includes('CPF-SECRETO')), `${p}: recebe o CPF do representante`)
 }
 
 // Projeto congelado com a imagem dentro do snapshot do RT.
