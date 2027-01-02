@@ -23,7 +23,7 @@ import { obterLocalProjeto } from '../dominio/local/index.js'
 import { validarEstrutura } from '../dominio/estrutura/index.js'
 // P1-FV-LOCAL-01: telhado informado na Necessidade, atrás de chave desligada por padrão.
 import { camposDoTelhado, estruturaDoTelhado, telhadoDoProjeto, validarTelhado } from '@fortesolar/fv-shared/telhado'
-import { telhadoNaNecessidade } from '../services/telhadoService.js'
+import { chavesFvLigadas, telhadoNaNecessidade } from '../services/chavesFv.js'
 // FV-DOM-002: convergência do domínio comercial para Cotacao/Orcamento/Baseline.
 import { obterOrcamentoProjeto, totaisDeItens } from '../dominio/orcamento/obterOrcamentoProjeto.js'
 import { OrcamentoService, ErroDominioOrcamento } from '../services/OrcamentoService.js'
@@ -172,8 +172,9 @@ export const buscarProjetoFV = async (req, res) => {
     // importava obterLocalProjeto direto de backend/src/dominio — o Core não sai
     // do backend. Derivado (INV-58): só na resposta, nunca persistido.
     base.local_resolvido = obterLocalProjeto(plano)
-    // Só aparece com a chave ligada: desligada, a resposta é idêntica à de sempre.
-    if (await telhadoNaNecessidade()) base.recursos = { telhado_na_necessidade: true }
+    // Só aparece com alguma chave ligada: sem nenhuma, a resposta é idêntica à de sempre.
+    const recursos = await chavesFvLigadas()
+    if (Object.keys(recursos).length) base.recursos = recursos
     // FV-DOM-002: o orçamento vem do agregado `Orcamento` (fonte operacional),
     // projetado na forma legada para não alterar a UX nesta sprint. Projetos
     // históricos, sem agregado, continuam devolvendo o subdoc como está.

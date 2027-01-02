@@ -1,6 +1,6 @@
 {
   "name": "@fortesolar/fv-shared",
-  "version": "0.1.91",
+  "version": "0.1.92",
   "description": "Lógica pura compartilhada entre backend e frontend (catálogo, plausibilidade elétrica, rateio de beneficiárias, apresentação de engenharia). Sem I/O, sem Mongoose, sem Express — FV-UX-003 (F2).",
   "type": "module",
   "exports": {
@@ -33,6 +33,7 @@
     "./engenharia/condutor-cc": "./engenharia/dimensionamentoCondutorCC.js",
     "./engenharia/corrente-micro": "./engenharia/correnteMicro.js",
     "./engenharia/rede-ca": "./engenharia/redeCA.js",
+    "./engenharia/tensao-rede": "./engenharia/tensaoRede.js",
     "./engenharia/entrada-micro": "./engenharia/entradaMicro.js",
     "./engenharia/unifilar-svg": "./engenharia/unifilarSVG.js",
     "./engenharia/unifilar-micro-svg": "./engenharia/unifilarMicroSVG.js",
@@ -45,6 +46,7 @@
     "./equipamentos/comparacao-ficha": "./equipamentos/comparacaoFicha.js",
     "./projeto/identidade-arranjo": "./projeto/identidadeArranjo.js",
     "./projeto/responsabilidade-tecnica": "./projeto/responsabilidadeTecnica.js",
+    "./projeto/cotacao-kit": "./projeto/cotacaoKit.js",
     "./estrutura": "./equipamentos/estrutura.js",
     "./telhado": "./equipamentos/telhado.js",
     "./inversores/conflitos": "./equipamentos/inversores/conflitosInversor.js",

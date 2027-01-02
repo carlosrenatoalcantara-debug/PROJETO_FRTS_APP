@@ -1,7 +1,8 @@
 /**
  * FvPadroesConfig.jsx — padrões do módulo FV da empresa.
  * Eficiência padrão (%) com que um projeto NOVO nasce. Não altera projeto salvo.
- * P1-FV-LOCAL-01: chave do telhado na Necessidade (desligada por padrão).
+ * Chaves de função nova, desligadas por padrão: telhado na Necessidade
+ * (P1-FV-LOCAL-01) e cotação de kit (P1-COT-KIT-01).
  */
 import { useEffect, useState } from 'react'
 import { Save } from 'lucide-react'
@@ -14,6 +15,13 @@ import {
 
 const pct = (f) => String(Math.round(f * 100))
 
+const CHAVES = [
+  ['telhado_na_necessidade', 'Informar o telhado na Necessidade',
+    'O telhado é escolhido uma vez e vale para todas as opções do cliente. Desligado, continua dentro de cada opção.'],
+  ['cotacao_kit', 'Cotar kit com distribuidor',
+    'Mostra, depois da Necessidade, o pedido de preço de kit FV pelo WhatsApp. Não envia dado do cliente.'],
+]
+
 export default function FvPadroesConfig() {
   const [valor, setValor] = useState('')       // em %, texto do input
   const [configurada, setConfigurada] = useState(false)
@@ -21,12 +29,12 @@ export default function FvPadroesConfig() {
   const [salvando, setSalvando] = useState(false)
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState(null)
-  const [telhado, setTelhado] = useState(false)
+  const [chaves, setChaves] = useState({})
 
   useEffect(() => {
     buscarFvPadroes()
-      .then(({ eficiencia_padrao: e, telhado_na_necessidade: t }) => {
-        setTelhado(t === true)
+      .then(({ eficiencia_padrao: e, ...resto }) => {
+        setChaves(resto)
         if (e !== null) { setValor(pct(e)); setConfigurada(true) }
       })
       .catch((e) => setErro(e.message))
@@ -37,11 +45,11 @@ export default function FvPadroesConfig() {
   const invalido = n !== null
     && (!Number.isFinite(n) || n < EFICIENCIA_MIN * 100 || n > EFICIENCIA_MAX * 100)
 
-  async function ligarTelhado(ligado) {
+  async function ligar(chave, ligado) {
     setSalvando(true); setErro(null); setSalvo(false)
     try {
-      await salvarFvPadroes({ telhado_na_necessidade: ligado })
-      setTelhado(ligado); setSalvo(true)
+      await salvarFvPadroes({ [chave]: ligado })
+      setChaves((c) => ({ ...c, [chave]: ligado })); setSalvo(true)
     } catch (e) {
       setErro(e.message)
     } finally {
@@ -101,16 +109,13 @@ export default function FvPadroesConfig() {
             Informe um valor entre {EFICIENCIA_MIN * 100} e {EFICIENCIA_MAX * 100}.
           </p>
         )}
-        <label className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700">
-          <input type="checkbox" className="mt-0.5" checked={telhado} disabled={carregando || salvando}
-            onChange={(e) => ligarTelhado(e.target.checked)} />
-          <span>
-            Informar o telhado na Necessidade
-            <span className="block text-xs text-slate-500">
-              O telhado é escolhido uma vez e vale para todas as opções do cliente. Desligado, continua dentro de cada opção.
-            </span>
-          </span>
-        </label>
+        {CHAVES.map(([chave, rotulo, explicacao]) => (
+          <label key={chave} className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700">
+            <input type="checkbox" className="mt-0.5" checked={chaves[chave] === true} disabled={carregando || salvando}
+              onChange={(e) => ligar(chave, e.target.checked)} />
+            <span>{rotulo}<span className="block text-xs text-slate-500">{explicacao}</span></span>
+          </label>
+        ))}
         {erro && <p role="alert" className="mt-1 text-xs text-red-600">{erro}</p>}
         {salvo && <p className="mt-1 text-xs text-emerald-700">Padrão salvo.</p>}
       </CardBody>

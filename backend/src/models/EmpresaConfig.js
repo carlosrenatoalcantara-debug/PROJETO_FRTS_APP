@@ -38,7 +38,7 @@ const empresaConfigSchema = new mongoose.Schema({
   // A personalização de um projeto NUNCA altera isto (fica no ProjetoEV).
   politica_comercial_ev: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
 
-  // Padrões do módulo FV: { eficiencia_padrao: 0.50–1.00 | null, telhado_na_necessidade: bool }. Valida em
+  // Padrões do módulo FV: { eficiencia_padrao: 0.50–1.00 | null, telhado_na_necessidade: bool, cotacao_kit: bool }. Valida em
   // dominio/empresa/fvPadroes.js. Só vale para projeto NOVO — nada retroativo.
   fv_padroes: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
 

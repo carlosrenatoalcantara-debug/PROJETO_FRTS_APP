@@ -23,13 +23,15 @@ import {
 export const VALIDADE_DIAS = 15
 const oid = (x) => (mongoose.Types.ObjectId.isValid(x) ? new mongoose.Types.ObjectId(String(x)) : null)
 const emp = (e) => e ?? null
+// Pedido de kit FV mora na mesma coleção e tem serviço próprio (cotacaoKitService).
+const MATERIAL = { tipo: { $ne: 'kit_fv' } }
 
 // ─── Fornecedores ───────────────────────────────────────────────────────────
 const vistaFornecedor = (f) => ({ _id: String(f._id), nome: f.nome, contato: f.contato ?? null,
   whatsapp: f.whatsapp ?? null, email: f.email ?? null, ativo: f.ativo !== false })
 
 export async function listarFornecedores(empresaId, { incluirInativos = false } = {}) {
-  const filtro = { empresa_id: emp(empresaId), ...(incluirInativos ? {} : { ativo: { $ne: false } }) }
+  const filtro = { empresa_id: emp(empresaId), vende_material: { $ne: false }, ...(incluirInativos ? {} : { ativo: { $ne: false } }) }
   return (await Fornecedor.find(filtro).sort({ nome: 1 }).lean()).map(vistaFornecedor)
 }
 
@@ -42,6 +44,11 @@ export async function salvarFornecedor({ empresaId, id = null, dados }) {
     return vistaFornecedor(f)
   }
   const igual = await Fornecedor.findOne({ empresa_id: emp(empresaId), nome: new RegExp(`^${v.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }).lean()
+  // Só distribuidor de kit até aqui: não aparece nesta lista, então passa a ser loja também.
+  if (igual?.vende_material === false && igual.ativo !== false) {
+    return vistaFornecedor(await Fornecedor.findOneAndUpdate({ _id: igual._id, empresa_id: emp(empresaId) },
+      { $set: { ...Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== null && k !== 'nome')), vende_material: true } }, { returnDocument: 'after' }).lean())
+  }
   if (igual) throw new ErroCotacao(409, 'FORNECEDOR_DUPLICADO', `Já existe o fornecedor "${igual.nome}".`)
   return vistaFornecedor((await Fornecedor.create({ ...v, empresa_id: emp(empresaId) })).toObject())
 }
@@ -70,7 +77,7 @@ async function executivoVigente(projetoId) {
 
 /** Cotações da revisão vigente + quadro comparativo (e as de revisões antigas, só listadas). */
 export async function cotacoesDoProjeto({ projetoId, empresaId }) {
-  const todas = await CotacaoMaterial.find({ projeto_id: projetoId, empresa_id: emp(empresaId) }).sort({ criado_em: 1 }).lean()
+  const todas = await CotacaoMaterial.find({ ...MATERIAL, projeto_id: projetoId, empresa_id: emp(empresaId) }).sort({ criado_em: 1 }).lean()
   const rev = await CongelamentoTecnico.findOne({ projeto_id: projetoId, marco: 'executivo_emitido' }).sort({ revisao: -1 }).select('revisao lista_material').lean()
   const vigentes = todas.filter((c) => c.revisao === rev?.revisao && !c.revogado_em)
   return {
@@ -138,7 +145,7 @@ export async function pedirCotacoes({ projetoId, empresaId, fornecedorIds = [], 
 
 export async function revogarCotacao({ projetoId, cotacaoId }) {
   const id = oid(cotacaoId)
-  const c = id && await CotacaoMaterial.findOneAndUpdate({ _id: id, projeto_id: projetoId, revogado_em: null },
+  const c = id && await CotacaoMaterial.findOneAndUpdate({ ...MATERIAL, _id: id, projeto_id: projetoId, revogado_em: null },
     { $set: { revogado_em: new Date() } }, { returnDocument: 'after' }).lean()
   if (!c) throw new ErroCotacao(404, 'COTACAO_NAO_ENCONTRADA', 'Cotação não encontrada ou já cancelada.')
   return vistaCotacao(c)
@@ -146,7 +153,7 @@ export async function revogarCotacao({ projetoId, cotacaoId }) {
 
 // ─── Orçamento anexado (PDF ou foto da loja) — 2027-01-02 ──────────────────
 async function cotacaoDoProjeto({ projetoId, empresaId, cotacaoId }) {
-  const c = oid(cotacaoId) && await CotacaoMaterial.findOne({ _id: oid(cotacaoId), projeto_id: projetoId, empresa_id: emp(empresaId) }).lean()
+  const c = oid(cotacaoId) && await CotacaoMaterial.findOne({ ...MATERIAL, _id: oid(cotacaoId), projeto_id: projetoId, empresa_id: emp(empresaId) }).lean()
   if (!c) throw new ErroCotacao(404, 'COTACAO_NAO_ENCONTRADA', 'Cotação não encontrada.')
   if (c.revogado_em) throw new ErroCotacao(409, 'COTACAO_CANCELADA', 'Este pedido de cotação foi cancelado. Peça de novo para anexar o orçamento.')
   return c
@@ -222,7 +229,7 @@ export async function escolherLoja({ projetoId, empresaId, itemId, cotacaoId = n
 
 // ─── Link do fornecedor (sem login) ─────────────────────────────────────────
 async function cotacaoVigente(token) {
-  const c = await CotacaoMaterial.findOne({ token_hash: hashToken(String(token ?? '').slice(0, 200)) }).lean()
+  const c = await CotacaoMaterial.findOne({ ...MATERIAL, token_hash: hashToken(String(token ?? '').slice(0, 200)) }).lean()
   if (!c) throw new ErroCotacao(404, 'LINK_INVALIDO', 'Link inválido.')
   if (c.revogado_em) throw new ErroCotacao(410, 'LINK_REVOGADO', 'Este pedido de cotação foi cancelado.')
   if (new Date(c.expira_em) < new Date()) throw new ErroCotacao(410, 'LINK_VENCIDO', 'Este pedido de cotação venceu.')

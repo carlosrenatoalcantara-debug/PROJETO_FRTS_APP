@@ -57,6 +57,7 @@ import {
   restaurarProjetoFV,
   alterarStatusCiclo,
 } from '../controllers/projetosFVController.js'
+import { listarCotacoesKit, pedirCotacoesKit, mudarEstadoCotacaoKit, salvarDistribuidor, removerDistribuidor } from '../controllers/cotacaoKitController.js'
 import {
   prepararComFatura,
   finalizarComFatura,
@@ -155,6 +156,10 @@ router.post('/:id/cotacoes-material/escolha',              escolherLojaMaterial)
 router.post('/:id/cotacoes-material/:cotacaoId/ler',       uploadDatasheet('arquivo', 'orçamento'), lerOrcamentoMaterial)
 router.post('/:id/cotacoes-material/:cotacaoId/orcamento', confirmarOrcamentoMaterial)
 router.post('/:id/cotacoes-material/:cotacaoId/revogar',   revogarCotacaoMaterial)
+// P1-COT-KIT-01 — pedido de kit FV a distribuidor (antes do Executivo).
+router.get('/:id/cotacoes-kit',                     listarCotacoesKit)
+router.post('/:id/cotacoes-kit',                    pedirCotacoesKit)
+router.post('/:id/cotacoes-kit/:cotacaoId/estado',  mudarEstadoCotacaoKit)
 router.get('/:id/campo/ativos',                     listarAtivosCampo)
 // POST de propósito: exige Engenharia (editar) no RBAC; cada exibição vai ao histórico.
 router.post('/:id/campo/ativos/:ativoId/senha',     revelarSenhaCampo)
@@ -232,6 +237,9 @@ router.get('/fornecedores',          listarFornecedores)
 router.post('/fornecedores',         salvarFornecedor)
 router.put('/fornecedores/:fid',     salvarFornecedor)
 router.delete('/fornecedores/:fid',  desativarFornecedor)
+router.post('/distribuidores',         salvarDistribuidor)
+router.put('/distribuidores/:fid',     salvarDistribuidor)
+router.delete('/distribuidores/:fid',  removerDistribuidor)
 router.get('/:id',                 buscarProjetoFV)
 router.get('/:id/totais',          totaisProjetoFV)
 router.get('/:id/telhado',         obterTelhado)
