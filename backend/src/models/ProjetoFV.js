@@ -675,6 +675,19 @@ const projetoFVSchema = new mongoose.Schema({
   },
   opcao_numero: { type: Number, default: null },   // 1, 2, 3…
   opcao_rotulo: { type: String, default: null },   // "Opção 01"
+  // P1-COT-RESP-01: esta opção nasceu de um kit cotado e aprovado. Sem default: só existe em quem tem.
+  kit_cotado: {
+    type: new mongoose.Schema({
+      resposta_id: { type: mongoose.Schema.Types.ObjectId, ref: 'RespostaKit', required: true },
+      cotacao_id:  { type: mongoose.Schema.Types.ObjectId, ref: 'CotacaoMaterial', required: true },
+      codigo: String, distribuidor: String,
+      valor_r: Number,                                       // o que se paga, com frete quando informado
+      frete_informado: { type: Boolean, default: false },
+      validade_em: { type: String, default: null },          // AAAA-MM-DD
+      aplicado_em: { type: Date, default: null },
+    }, { _id: false }),
+    default: undefined,
+  },
 
   /**
    * Aceite da proposta — ato SEPARADO da aprovação do orçamento (regra 3).

@@ -17,7 +17,8 @@ export async function buscarFvPadroes() {
   const v = d?.config?.fv_padroes?.eficiencia_padrao
   return { eficiencia_padrao: typeof v === 'number' ? v : null,
     telhado_na_necessidade: d?.config?.fv_padroes?.telhado_na_necessidade === true,
-    cotacao_kit: d?.config?.fv_padroes?.cotacao_kit === true }
+    cotacao_kit: d?.config?.fv_padroes?.cotacao_kit === true,
+    resposta_kit: d?.config?.fv_padroes?.resposta_kit === true }
 }
 
 /** `eficiencia_padrao: null` limpa e volta ao padrão do sistema. */

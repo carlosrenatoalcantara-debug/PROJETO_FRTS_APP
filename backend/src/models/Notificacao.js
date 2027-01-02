@@ -11,7 +11,7 @@ import mongoose from 'mongoose'
 const notificacaoSchema = new mongoose.Schema({
   empresa_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Empresa', default: null, index: true },
   usuario_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-  tipo:       { type: String, enum: ['proposta_visualizada', 'safira_pendencias', 'etiqueta_divergente'], required: true },
+  tipo:       { type: String, enum: ['proposta_visualizada', 'safira_pendencias', 'etiqueta_divergente', 'resposta_kit'], required: true },
   titulo:     { type: String, required: true, maxlength: 200 },
   mensagem:   { type: String, default: null, maxlength: 500 },
   link:       { type: String, default: null, maxlength: 300 },   // rota interna do app

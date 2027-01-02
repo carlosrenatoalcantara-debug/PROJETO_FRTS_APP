@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useProjeto } from '../providers/ProjetoProvider'
 import {
   listarCotacoesKit, pedirCotacoesKit, mudarEstadoCotacaoKit, salvarDistribuidorKit, removerDistribuidorKit,
+  listarRespostasKit, novoLinkKit, anexarRespostaKit, digitarRespostaKit,
 } from '../api/agregadosFvApi'
 import {
   ESTADOS_KIT, TOPOLOGIAS_KIT, UFS, compatibilidadeDoDistribuidor, mensagemDoKit, pendenciasDoKit, requisitosDoKit, validarPedidoKit,
 } from '@fortesolar/fv-shared/projeto/cotacao-kit'
 import { textoDoTelhado } from '../telhado'
+import { avisarMudancaDeOpcoes } from '../eventosAceite'
+import RespostasKit, { esperando } from './RespostasKit'
 
 const inp = 'mt-0.5 w-full rounded border border-slate-300 px-2 py-1.5 text-sm'
 const botao = 'rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50'
@@ -66,10 +69,28 @@ const ACOES = {
   recusado: [['enviado_confirmado', 'Desfazer']],
 }
 
-function Pedido({ p, ocupado, aoMudar }) {
+/** Com o recurso de resposta ligado: link do distribuidor, anexo e digitação. */
+function RespostaDoPedido({ p, envio, ocupado, aoGerarLink, aoAnexar, aoDigitar }) {
+  return (
+    <>
+      <label className={`${botao} cursor-pointer ${ocupado ? 'opacity-50' : ''}`}>Anexar resposta
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.xlsx" className="sr-only" disabled={ocupado} aria-label={`Anexar resposta de ${p.distribuidor.nome}`}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) aoAnexar(p, f) }} />
+      </label>
+      <button type="button" disabled={ocupado} className={botao} onClick={() => aoDigitar(p)}>Digitar resposta</button>
+      {!envio && !['rascunho', 'whatsapp_aberto'].includes(p.estado) && <button type="button" disabled={ocupado} className={botao}
+        onClick={() => window.confirm('Gerar um link novo? O link que você já mandou deixa de funcionar.') && aoGerarLink(p)}>Mandar link de novo</button>}
+    </>
+  )
+}
+
+function Pedido({ p, ocupado, aoMudar, resposta = null }) {
+  const envio = resposta?.envio ?? null
+  const mensagem = envio?.mensagem ?? p.mensagem
+  const semEnviar = ['rascunho', 'whatsapp_aberto'].includes(p.estado)
   const vivo = p.estado !== 'cancelado'
   const [copiado, setCopiado] = useState(false)
-  const copiar = () => navigator.clipboard?.writeText(p.mensagem).then(() => setCopiado(true)).catch(() => {})
+  const copiar = () => navigator.clipboard?.writeText(mensagem).then(() => setCopiado(true)).catch(() => {})
   return (
     <li className="py-3" data-testid={`pedido-${p.codigo}`}>
       <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -80,12 +101,14 @@ function Pedido({ p, ocupado, aoMudar }) {
       {p.mudou.length > 0 && <p className="mt-1 text-xs text-red-700">⚠️ Desatualizada: mudou {p.mudou.join(', ')} depois deste pedido. Peça de novo.</p>}
       {vivo && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {['rascunho', 'whatsapp_aberto'].includes(p.estado) && (
-            <a href={p.whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => aoMudar(p, 'whatsapp_aberto')}
+          {resposta && !envio && semEnviar && <button type="button" disabled={ocupado} className="rounded bg-emerald-700 px-3 py-1.5 text-sm text-white disabled:opacity-50" onClick={() => resposta.aoGerarLink(p)}>{p.estado === 'rascunho' ? 'Preparar envio' : 'Gerar link novo'}</button>}
+          {(resposta ? envio : semEnviar) && (
+            <a href={envio?.whatsapp ?? p.whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => aoMudar(p, 'whatsapp_aberto')}
               className="rounded bg-emerald-700 px-3 py-1.5 text-sm text-white">{p.estado === 'rascunho' ? 'Enviar no WhatsApp' : 'Abrir de novo'}</a>
           )}
           {(ACOES[p.estado] ?? []).map(([e, r]) => <button key={e} type="button" disabled={ocupado} className={botao} onClick={() => aoMudar(p, e)}>{r}</button>)}
-          <button type="button" className={botao} onClick={copiar}>{copiado ? 'Copiado' : 'Copiar mensagem'}</button>
+          {(!resposta || envio) && <button type="button" className={botao} onClick={copiar}>{copiado ? 'Copiado' : 'Copiar mensagem'}</button>}
+          {resposta && <RespostaDoPedido p={p} ocupado={ocupado} {...resposta} />}
           <button type="button" disabled={ocupado} className="px-2 py-1.5 text-sm text-red-700 underline"
             onClick={() => window.confirm(`Cancelar o pedido ${p.codigo}? O distribuidor não é avisado.`) && aoMudar(p, 'cancelado')}>Cancelar</button>
         </div>
@@ -100,7 +123,7 @@ function Pedido({ p, ocupado, aoMudar }) {
  * equipamento. Não altera o projeto. Quem aperta enviar no WhatsApp é a pessoa.
  */
 export default function CotarKit({ projetoId }) {
-  const { projeto } = useProjeto()
+  const { projeto, recarregar } = useProjeto()
   const id = projetoId ?? projeto?._id
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState(null)
@@ -111,12 +134,28 @@ export default function CotarKit({ projetoId }) {
   const [chave, setChave] = useState(novaChave)  // uma por pedido: o segundo toque não duplica
   const [ocupado, setOcupado] = useState(false)
   const [editando, setEditando] = useState(null) // 'novo' | distribuidor
+  const comResposta = projeto?.recursos?.resposta_kit === true
+  const [respostas, setRespostas] = useState([])
+  const [abrirResposta, setAbrirResposta] = useState(null)
+  const [envios, setEnvios] = useState({})       // link por pedido: só existe aqui, o servidor guarda o hash
 
   const carregar = useCallback(async () => {
     try { setDados(await listarCotacoesKit(id)); setErro(null) } catch (e) { setErro(e.message) }
   }, [id])
   // `projeto` na lista: salvar a Necessidade ou o telhado pode deixar pedido desatualizado.
   useEffect(() => { if (id) carregar() }, [id, projeto, carregar])
+
+  const carregarRespostas = useCallback(async () => {
+    try { setRespostas((await listarRespostasKit(id)).respostas) } catch (e) { setErro(e.message) }
+  }, [id])
+  useEffect(() => { if (id && comResposta) carregarRespostas() }, [id, comResposta, projeto, carregarRespostas])
+  // Enquanto o servidor lê um arquivo, confere a cada poucos segundos.
+  const lendo = comResposta && esperando(respostas)
+  useEffect(() => {
+    if (!lendo) return undefined
+    const t = setInterval(carregarRespostas, 4000)
+    return () => clearInterval(t)
+  }, [lendo, carregarRespostas])
 
   if (!projeto) return null
   const requisitos = requisitosDoKit(projeto)
@@ -140,6 +179,7 @@ export default function CotarKit({ projetoId }) {
     try {
       const r = await pedirCotacoesKit(id, { ...f, distribuidor_ids: escolhidos.map(({ d }) => d._id), chave })
       setAviso(`Pedido pronto para ${r.pedidos.length} distribuidor${r.pedidos.length > 1 ? 'es' : ''}. Agora envie cada um pelo WhatsApp, logo abaixo.`)
+      if (comResposta) setEnvios((x) => ({ ...x, ...Object.fromEntries(r.pedidos.filter((y) => y.envio).map((y) => [y._id, y.envio])) }))
       setMarcados([]); setForm(null); setChave(novaChave()); setAberto(false)
       await carregar()
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
@@ -151,6 +191,21 @@ export default function CotarKit({ projetoId }) {
       setDados((x) => ({ ...x, pedidos: x.pedidos.map((y) => (y._id === r.pedido._id ? r.pedido : y)) }))
     } catch (e) { setErro(e.message) } finally { setOcupado(false) }
   }
+  async function comResultado(fn) {
+    if (ocupado) return
+    setOcupado(true); setErro(null); setAviso(null)
+    try { await fn() } catch (e) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  const daResposta = (p) => ({
+    envio: envios[p._id] ?? null,
+    aoGerarLink: (x) => comResultado(async () => { const r = await novoLinkKit(id, x._id); setEnvios((y) => ({ ...y, [x._id]: r.envio })); setAviso('Link pronto. Toque em "Enviar no WhatsApp".') }),
+    aoAnexar: (x, f) => comResultado(async () => {
+      if (f.size > 10 * 1024 * 1024) throw new Error('O arquivo passa de 10 MB.')
+      const r = await anexarRespostaKit(id, x._id, f); setRespostas(r.respostas); await carregar()
+      setAviso(r.repetida ? 'Este arquivo já tinha sido recebido.' : 'Arquivo recebido. Confira em "Propostas recebidas" quando a leitura terminar.')
+    }),
+    aoDigitar: (x) => comResultado(async () => { const r = await digitarRespostaKit(id, x._id, novaChave()); setRespostas(r.respostas); setAbrirResposta(r.resposta_id); await carregar() }),
+  })
   async function remover(d) {
     if (!window.confirm(`Tirar ${d.nome} da lista de distribuidores? Os pedidos antigos continuam.`)) return
     try { await removerDistribuidorKit(d._id); await carregar() } catch (e) { setErro(e.message) }
@@ -249,9 +304,11 @@ export default function CotarKit({ projetoId }) {
         {pedidos.length > 0 && (
           <div className="mt-4 border-t border-slate-100 pt-3">
             <h3 className="text-sm font-medium text-slate-900">Pedidos de kit ({pedidos.length})</h3>
-            <ul className="divide-y divide-slate-100">{pedidos.map((p) => <Pedido key={p._id} p={p} ocupado={ocupado} aoMudar={mudarEstado} />)}</ul>
+            <ul className="divide-y divide-slate-100">{pedidos.map((p) => <Pedido key={p._id} p={p} ocupado={ocupado} aoMudar={mudarEstado} resposta={comResposta ? daResposta(p) : null} />)}</ul>
           </div>
         )}
+        {comResposta && <RespostasKit projetoId={id} respostas={respostas} pedidos={pedidos} abrir={abrirResposta} aoMudar={setRespostas}
+          aoAplicar={() => { avisarMudancaDeOpcoes(); recarregar?.() }} />}
       </div>
     </section>
   )

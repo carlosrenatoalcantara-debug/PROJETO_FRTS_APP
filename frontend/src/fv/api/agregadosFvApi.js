@@ -301,6 +301,26 @@ export function pedirCotacoesKit(projetoId, corpo) {
 export function mudarEstadoCotacaoKit(projetoId, cotacaoId, estado) {
   return enviar(`${base(projetoId)}/cotacoes-kit/${cotacaoId}/estado`, { method: 'POST', body: json({ estado }) }, 'mudarEstadoCotacaoKit')
 }
+// ─── Resposta do distribuidor (P1-COT-RESP-01) ───
+const baseKit = (projetoId) => `${base(projetoId)}/cotacoes-kit`
+export function listarRespostasKit(projetoId) { return obterJson(`${baseKit(projetoId)}/respostas`, 'listarRespostasKit') }
+export function novoLinkKit(projetoId, cotacaoId) { return enviar(`${baseKit(projetoId)}/${cotacaoId}/link`, { method: 'POST' }, 'novoLinkKit') }
+export function digitarRespostaKit(projetoId, cotacaoId, chave) { return enviar(`${baseKit(projetoId)}/${cotacaoId}/digitar`, { method: 'POST', body: json({ chave }) }, 'digitarRespostaKit') }
+export function planilhaDaRespostaKit(projetoId, id) { return obterJson(`${baseKit(projetoId)}/respostas/${id}/planilha`, 'planilhaDaRespostaKit') }
+export async function anexarRespostaKit(projetoId, cotacaoId, arquivo) {
+  const fd = new FormData(); fd.append('arquivo', arquivo)
+  return lerOuErro(await apiFetch(`${baseKit(projetoId)}/${cotacaoId}/anexo`, { method: 'POST', body: fd }))
+}
+/** acao: salvar | aprovar | rejeitar | reabrir | outro-kit | aplicar. O erro leva o corpo: o servidor diz o que precisa de confirmação. */
+export async function acaoNaRespostaKit(projetoId, id, acao, corpo = {}) {
+  const salvar = acao === 'salvar'
+  return lerOuErro(await apiFetch(`${baseKit(projetoId)}/respostas/${id}${salvar ? '' : `/${acao}`}`, { method: salvar ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: json(corpo) }))
+}
+async function lerOuErro(r) {
+  const corpo = await r.json().catch(() => null)
+  if (!r.ok) throw Object.assign(new Error(corpo?.erro || `Não foi possível concluir (${r.status}).`), { corpo })
+  return corpo
+}
 export function salvarDistribuidorKit(dados, id = null) {
   return enviar(`/api/projetos-fv/distribuidores${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json(dados) }, 'salvarDistribuidorKit')
 }

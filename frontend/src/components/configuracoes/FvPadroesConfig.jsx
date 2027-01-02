@@ -20,6 +20,8 @@ const CHAVES = [
     'O telhado é escolhido uma vez e vale para todas as opções do cliente. Desligado, continua dentro de cada opção.'],
   ['cotacao_kit', 'Cotar kit com distribuidor',
     'Mostra, depois da Necessidade, o pedido de preço de kit FV pelo WhatsApp. Não envia dado do cliente.'],
+  ['resposta_kit', 'Receber a resposta do distribuidor',
+    'Ele manda o orçamento por um link, ou você anexa. O sistema lê, você confere e aprova. Precisa de "Cotar kit com distribuidor" ligado.'],
 ]
 
 export default function FvPadroesConfig() {
