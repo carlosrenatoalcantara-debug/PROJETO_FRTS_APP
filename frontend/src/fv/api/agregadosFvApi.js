@@ -271,6 +271,22 @@ export function listarCotacoesMaterial(projetoId) {
 export function pedirCotacoesMaterial(projetoId, corpo) {
   return enviar(`${base(projetoId)}/cotacoes-material`, { method: 'POST', body: json(corpo) }, 'pedirCotacoesMaterial')
 }
+/** Orçamento da loja (PDF ou foto): lê e sugere; não grava. */
+export async function lerOrcamentoMaterial(projetoId, cotacaoId, arquivo) {
+  const fd = new FormData()
+  fd.append('arquivo', arquivo)
+  const r = await apiFetch(`${base(projetoId)}/cotacoes-material/${cotacaoId}/ler`, { method: 'POST', body: fd })
+  const corpo = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(corpo?.erro || `Não consegui ler o arquivo (${r.status}).`)
+  return corpo
+}
+export function confirmarOrcamentoMaterial(projetoId, cotacaoId, corpo) {
+  return enviar(`${base(projetoId)}/cotacoes-material/${cotacaoId}/orcamento`, { method: 'POST', body: json(corpo) }, 'confirmarOrcamentoMaterial')
+}
+/** `cotacaoId` null = voltar ao mais barato. */
+export function escolherLojaMaterial(projetoId, itemId, cotacaoId) {
+  return enviar(`${base(projetoId)}/cotacoes-material/escolha`, { method: 'POST', body: json({ item_id: itemId, cotacao_id: cotacaoId }) }, 'escolherLojaMaterial')
+}
 export function revogarCotacaoMaterial(projetoId, cotacaoId) {
   return enviar(`${base(projetoId)}/cotacoes-material/${cotacaoId}/revogar`, { method: 'POST' }, 'revogarCotacaoMaterial')
 }

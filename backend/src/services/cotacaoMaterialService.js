@@ -12,10 +12,12 @@ import { CotacaoMaterial } from '../models/CotacaoMaterial.js'
 import { CongelamentoTecnico } from '../models/CongelamentoTecnico.js'
 import { ProjetoFV } from '../models/ProjetoFV.js'
 import { Empresa } from '../models/Empresa.js'
+import { Material } from '../models/Material.js'
+import { casarOrcamento } from '../dominio/cotacao/casarOrcamento.js'
 import { gerarToken, hashToken, enviarEmail } from './mailService.js'
 import { urlPublica } from '../config/origens.js'
 import {
-  ErroCotacao, itensParaCotar, fornecedorValido, linkWhatsApp, textoPedido, aplicarResposta, quadroComparativo,
+  ErroCotacao, itensParaCotar, fornecedorValido, linkWhatsApp, textoPedido, aplicarResposta, aplicarOrcamento, quadroComparativo, PRECO_VALE_DIAS,
 } from '../dominio/cotacao/cotacaoMaterial.js'
 
 export const VALIDADE_DIAS = 15
@@ -139,6 +141,82 @@ export async function revogarCotacao({ projetoId, cotacaoId }) {
   return vistaCotacao(c)
 }
 
+// ─── Orçamento anexado (PDF ou foto da loja) — 2027-01-02 ──────────────────
+async function cotacaoDoProjeto({ projetoId, empresaId, cotacaoId }) {
+  const c = oid(cotacaoId) && await CotacaoMaterial.findOne({ _id: oid(cotacaoId), projeto_id: projetoId, empresa_id: emp(empresaId) }).lean()
+  if (!c) throw new ErroCotacao(404, 'COTACAO_NAO_ENCONTRADA', 'Cotação não encontrada.')
+  if (c.revogado_em) throw new ErroCotacao(409, 'COTACAO_CANCELADA', 'Este pedido de cotação foi cancelado. Peça de novo para anexar o orçamento.')
+  return c
+}
+
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** Lê o arquivo e sugere o preço de cada item. NÃO grava: a pessoa confere. */
+export async function lerOrcamentoDaLoja({ projetoId, empresaId, cotacaoId, buffer }) {
+  const c = await cotacaoDoProjeto({ projetoId, empresaId, cotacaoId })
+  const { lerArquivoOrcamento } = await import('./orcamentoLojaService.js')
+  const lido = await lerArquivoOrcamento(buffer)
+  const nome = semAcento(c.fornecedor?.nome)
+  if (lido.loja && nome && !nome.includes(semAcento(lido.loja)) && !semAcento(lido.loja).includes(nome)) {
+    lido.avisos.unshift(`Este orçamento parece ser da ${lido.loja}, e você está anexando na cotação da ${c.fornecedor.nome}.`)
+  }
+  if (lido.emitido_em && Date.now() - new Date(lido.emitido_em) > PRECO_VALE_DIAS * 86400000) {
+    lido.avisos.unshift(`Este orçamento é de ${lido.emitido_em.split('-').reverse().join('/')}: tem mais de ${PRECO_VALE_DIAS} dias. Confirme o preço com a loja.`)
+  }
+  return { fornecedor: c.fornecedor?.nome ?? null, itens: c.itens, leitura: lido, sugestao: casarOrcamento(c.itens, lido.linhas),
+    atual: (c.resposta?.precos ?? []).filter((p) => p.valor_unitario != null), frete_atual: c.resposta?.frete ?? null }
+}
+
+const UN_MATERIAL = { pç: 'un', pc: 'un', und: 'un', mt: 'm', barra: 'barra' }
+const unidade = (u) => { const t = String(u ?? '').trim().toLowerCase(); return UN_MATERIAL[t] ?? t }
+
+/** Preço por loja no Catálogo Mestre (serve FV e EV); a referência vira o mais barato com até 30 dias. */
+async function atualizarCatalogo({ itens, resposta, fornecedor, empresaId, por }) {
+  const data = resposta.orcamento?.emitido_em ?? resposta.respondido_em
+  const atualizados = []; const fora = []
+  for (const p of resposta.precos) {
+    if (p.valor_unitario === null || p.alternativa) continue
+    const it = itens.find((i) => i.id === p.id)
+    const m = it.material_id && oid(it.material_id)
+      ? await Material.findOne({ _id: oid(it.material_id), empresa_id: emp(empresaId) })
+      : await Material.findOne({ empresa_id: emp(empresaId), descricao: it.descricao, status: 'ativo' })
+    if (!m) { fora.push(`${it.descricao}: não está no catálogo`); continue }
+    if (unidade(m.unidade) !== unidade(it.unidade)) { fora.push(`${it.descricao}: o catálogo usa "${m.unidade}" e o pedido "${it.unidade}"`); continue }
+    const antes = m.precosLojas.find((x) => x.fornecedor === fornecedor)
+    if (antes && antes.data > data) { fora.push(`${it.descricao}: o catálogo já tem preço mais novo desta loja`); continue }
+    m.precosLojas = [...m.precosLojas.filter((x) => x.fornecedor !== fornecedor), { fornecedor, valor: p.valor_unitario, data }]
+    const validos = m.precosLojas.filter((x) => Date.now() - x.data <= PRECO_VALE_DIAS * 86400000)
+    if (validos.length) {
+      const menor = validos.reduce((a, b) => (b.valor < a.valor ? b : a))
+      m.precoReferencia = { valor: Math.round(menor.valor * 100) / 100, moeda: 'BRL', atualizadoEm: menor.data, atualizadoPor: por }
+    } else fora.push(`${it.descricao}: preço com mais de ${PRECO_VALE_DIAS} dias, guardado só no histórico da loja`)
+    await m.save()
+    if (validos.length) atualizados.push(it.descricao)
+  }
+  return { atualizados, fora }
+}
+
+/** Grava o orçamento conferido pela pessoa. Diz o que a loja deixou de cotar. */
+export async function confirmarOrcamento({ projetoId, empresaId, cotacaoId, corpo = {}, atualizarPrecos = false, por = null }) {
+  const c = await cotacaoDoProjeto({ projetoId, empresaId, cotacaoId })
+  const resposta = aplicarOrcamento(c.itens, corpo, por)
+  await CotacaoMaterial.updateOne({ _id: c._id }, { $set: { resposta } })
+  const catalogo = atualizarPrecos ? await atualizarCatalogo({ itens: c.itens, resposta, fornecedor: c.fornecedor.nome, empresaId, por }) : null
+  const tem = new Set(resposta.precos.filter((p) => p.valor_unitario !== null && !p.alternativa).map((p) => p.id))
+  return { faltaram: c.itens.filter((i) => !tem.has(i.id)).map((i) => i.descricao), catalogo }
+}
+
+/** A pessoa escolhe de qual loja comprar um item (`cotacaoId` null = voltar ao mais barato). */
+export async function escolherLoja({ projetoId, empresaId, itemId, cotacaoId = null }) {
+  const item = String(itemId ?? '')
+  const alvo = cotacaoId ? await cotacaoDoProjeto({ projetoId, empresaId, cotacaoId }) : null
+  if (alvo && !(alvo.resposta?.precos ?? []).some((p) => p.id === item && p.valor_unitario != null)) throw new ErroCotacao(409, 'SEM_PRECO', 'Esta loja não cotou este item.')
+  const revisao = alvo?.revisao ?? (await executivoVigente(projetoId)).revisao
+  await CotacaoMaterial.updateMany({ projeto_id: projetoId, empresa_id: emp(empresaId), revisao }, { $pull: { escolhidos: item } })
+  if (alvo) await CotacaoMaterial.updateOne({ _id: alvo._id }, { $addToSet: { escolhidos: item } })
+  return cotacoesDoProjeto({ projetoId, empresaId })
+}
+
 // ─── Link do fornecedor (sem login) ─────────────────────────────────────────
 async function cotacaoVigente(token) {
   const c = await CotacaoMaterial.findOne({ token_hash: hashToken(String(token ?? '').slice(0, 200)) }).lean()
@@ -156,7 +234,8 @@ async function vistaPublica(c) {
     cidade_obra: [p?.localizacao?.cidade, p?.localizacao?.estado].filter(Boolean).join('/') || null,
     expira_em: c.expira_em,
     itens: c.itens,
-    resposta: c.resposta?.respondido_em ? c.resposta : null,
+    // O que a engenharia anotou do orçamento em papel não volta para o link da loja.
+    resposta: c.resposta?.respondido_em ? { ...c.resposta, orcamento: undefined } : null,
   }
 }
 

@@ -3624,6 +3624,25 @@ export const pedirCotacoesMaterial = (req, res) => _cotacao(req, res, async (svc
   auditarCiclo(req, 'COTACAO_MATERIAL_PEDIDA', p._id, `fornecedores=${r.pedidos.length}`)
   return r
 })
+export const lerOrcamentoMaterial = (req, res) => _cotacao(req, res, (svc, p) =>
+  svc.lerOrcamentoDaLoja({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, cotacaoId: req.params.cotacaoId, buffer: req.file?.buffer }))
+export const confirmarOrcamentoMaterial = (req, res) => _cotacao(req, res, async (svc, p) => {
+  // Mudar preço do catálogo é do bloco Catálogo, mesmo vindo pelo projeto.
+  const catalogo = req.body?.atualizar_catalogo === true
+  if (catalogo) {
+    const { permissoesDaRequisicao } = await import('../middleware/rbacMiddleware.js')
+    const { podeBloco } = await import('../services/rbacBlocos.js')
+    if (!podeBloco(await permissoesDaRequisicao(req), 'catalogo', 'editar')) {
+      throw Object.assign(new Error('Você não tem permissão para mudar preços do catálogo. Desmarque essa opção para salvar só a cotação.'), { status: 403, codigo: 'RBAC_NEGADO' })
+    }
+  }
+  const r = await svc.confirmarOrcamento({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, cotacaoId: req.params.cotacaoId,
+    corpo: req.body ?? {}, atualizarPrecos: catalogo, por: _quem(req) })
+  auditarCiclo(req, 'COTACAO_MATERIAL_ORCAMENTO', p._id, `cotacao=${req.params.cotacaoId} faltaram=${r.faltaram.length} catalogo=${r.catalogo?.atualizados.length ?? 0}`)
+  return r
+})
+export const escolherLojaMaterial = (req, res) => _cotacao(req, res, (svc, p) =>
+  svc.escolherLoja({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null, itemId: req.body?.item_id, cotacaoId: req.body?.cotacao_id ?? null }))
 export const revogarCotacaoMaterial = (req, res) => _cotacao(req, res, async (svc, p) =>
   ({ cotacao: await svc.revogarCotacao({ projetoId: p._id, cotacaoId: req.params.cotacaoId }) }))
 

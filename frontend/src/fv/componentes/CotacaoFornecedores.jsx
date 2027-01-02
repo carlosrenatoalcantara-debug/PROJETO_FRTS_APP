@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import QuadroCotacao from './QuadroCotacao'
+import ConferirOrcamento from './ConferirOrcamento'
 import {
   listarFornecedores, salvarFornecedor, desativarFornecedor,
   listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial,
+  lerOrcamentoMaterial, escolherLojaMaterial,
 } from '../api/agregadosFvApi'
 
 /**
@@ -10,12 +13,11 @@ import {
  * Marca os fornecedores (Lampadinha, Alphatronic, Ivanlux, Comcel…) e pede
  * cotação da lista da revisão vigente do Executivo. Cada um recebe um link
  * próprio: o WhatsApp abre com a mensagem pronta (quem envia é o operador) e o
- * e-mail sai pelo sistema. As respostas caem no quadro comparativo.
+ * e-mail sai pelo sistema. A resposta vem pelo link ou pelo orçamento em PDF/foto
+ * que a loja devolve (2027-01-02), e cai na comparação item a item.
  * Itens do kit FV não vão para cotação.
  */
-const moeda = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 const quando = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
-const qtd = (v) => (v === null || v === undefined ? '—' : String(v).replace('.', ','))
 const inp = 'rounded border border-slate-300 px-2 py-1 text-sm'
 const VAZIO = { nome: '', contato: '', whatsapp: '', email: '' }
 
@@ -44,54 +46,6 @@ function NovoFornecedor({ aoSalvar }) {
   )
 }
 
-function Quadro({ quadro }) {
-  if (!quadro?.fornecedores?.length) return null
-  const cols = quadro.fornecedores
-  return (
-    <div className="mt-4 overflow-x-auto">
-      <table className="min-w-full text-sm" aria-label="Quadro comparativo">
-        <thead>
-          <tr className="border-b border-slate-300 text-left text-xs text-slate-600">
-            <th className="py-1 pr-3">Item</th><th className="py-1 pr-3 text-right">Qtd</th>
-            {cols.map((c) => <th key={c.cotacao_id} className="py-1 pr-3 text-right">{c.fornecedor}{!c.respondeu && <span className="block font-normal text-amber-700">aguardando</span>}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {quadro.linhas.map((l) => (
-            <tr key={l.id} className="border-b border-slate-100">
-              <td className="py-1 pr-3">{l.descricao}</td>
-              <td className="py-1 pr-3 text-right whitespace-nowrap">{qtd(l.quantidade)} {l.unidade ?? ''}</td>
-              {l.valores.map((v) => (
-                <td key={v.cotacao_id} className={`py-1 pr-3 text-right whitespace-nowrap ${v.valor_unitario !== null && v.valor_unitario === l.menor ? 'font-semibold text-emerald-700' : ''}`}
-                  title={v.observacao ?? undefined}>
-                  {v.disponivel === false ? <span className="text-slate-500">não tem</span> : moeda(v.valor_unitario)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="text-sm">
-          {[
-            ['Subtotal (itens cotados)', (c) => moeda(c.subtotal)],
-            ['Frete', (c) => (c.respondeu ? moeda(c.frete) : '—')],
-            ['Total', (c) => <span className={c.melhor ? 'font-semibold text-emerald-700' : 'font-semibold'}>{moeda(c.total)}{c.melhor && ' ★'}</span>],
-            ['Itens sem preço', (c) => (c.faltando === null ? '—' : c.faltando)],
-            ['Prazo (dias)', (c) => c.prazo_dias ?? '—'],
-            ['Validade (dias)', (c) => c.validade_dias ?? '—'],
-          ].map(([rot, f]) => (
-            <tr key={rot} className="border-t border-slate-200">
-              <td className="py-1 pr-3 text-slate-600" colSpan={2}>{rot}</td>
-              {cols.map((c) => <td key={c.cotacao_id} className="py-1 pr-3 text-right">{f(c)}</td>)}
-            </tr>
-          ))}
-        </tfoot>
-      </table>
-      <p className="mt-1 text-xs text-slate-500">Verde = menor preço do item. ★ = menor total entre quem cotou todos os itens. Item sem preço não entra como zero.</p>
-      {cols.filter((c) => c.observacao).map((c) => <p key={c.cotacao_id} className="mt-1 text-xs text-slate-600"><strong>{c.fornecedor}:</strong> {c.observacao}</p>)}
-    </div>
-  )
-}
-
 export default function CotacaoFornecedores({ projetoId }) {
   const [fornecedores, setFornecedores] = useState(null)
   const [estado, setEstado] = useState(null)
@@ -100,6 +54,9 @@ export default function CotacaoFornecedores({ projetoId }) {
   const [enviando, setEnviando] = useState(false)
   const [pedidos, setPedidos] = useState(null)
   const [erro, setErro] = useState(null)
+  const [lendo, setLendo] = useState(null)
+  const [conferencia, setConferencia] = useState(null)
+  const [salvo, setSalvo] = useState(null)
 
   const carregar = useCallback(async () => {
     try {
@@ -122,6 +79,17 @@ export default function CotacaoFornecedores({ projetoId }) {
     if (!window.confirm('Cancelar este pedido de cotação? O link do fornecedor deixa de funcionar.')) return
     try { await revogarCotacaoMaterial(projetoId, id); await carregar() } catch (e) { setErro(e.message) }
   }
+  async function anexar(c, arquivo) {
+    if (!arquivo) return
+    setLendo(c._id); setErro(null); setSalvo(null); setConferencia(null)
+    try { setConferencia({ cotacaoId: c._id, ...(await lerOrcamentoMaterial(projetoId, c._id, arquivo)) }) }
+    catch (e) { setErro(e.message) } finally { setLendo(null) }
+  }
+  async function escolher(itemId, cotacaoId) {
+    setErro(null)
+    try { setEstado(await escolherLojaMaterial(projetoId, itemId, cotacaoId)) } catch (e) { setErro(e.message) }
+  }
+  const abertas = (estado?.cotacoes ?? []).filter((c) => !c.revogado_em && c.revisao === estado?.revisao)
   async function desativar(f) {
     if (!window.confirm(`Desativar ${f.nome}? Ele some da lista (as cotações antigas continuam).`)) return
     try { await desativarFornecedor(f._id); setMarcados((m) => m.filter((x) => x !== f._id)); await carregar() } catch (e) { setErro(e.message) }
@@ -180,7 +148,40 @@ export default function CotacaoFornecedores({ projetoId }) {
         </div>
       )}
 
-      <Quadro quadro={estado?.quadro} />
+      {abertas.length > 0 && (
+        <div className="mt-4" aria-label="Orçamentos das lojas">
+          <h4 className="text-sm font-medium text-slate-900">A loja devolveu o orçamento em PDF ou foto?</h4>
+          <ul className="mt-1 divide-y divide-slate-100">
+            {abertas.map((c) => (
+              <li key={c._id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                <span className="font-medium">{c.fornecedor.nome}</span>
+                <span className={`text-xs ${c.respondido_em ? 'text-emerald-700' : 'text-amber-700'}`}>{c.respondido_em ? `respondeu ${quando(c.respondido_em)}` : 'aguardando'}</span>
+                <label className={`ml-auto cursor-pointer rounded border border-slate-400 px-3 py-1 ${lendo ? 'opacity-50' : ''}`}>
+                  {lendo === c._id ? 'Lendo…' : 'Anexar orçamento'}
+                  <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={!!lendo}
+                    aria-label={`Anexar orçamento de ${c.fornecedor.nome}`} onChange={(e) => { anexar(c, e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+              </li>
+            ))}
+          </ul>
+          {lendo && <p className="text-xs text-slate-600" role="status">Lendo o orçamento. Foto pode levar até um minuto.</p>}
+        </div>
+      )}
+
+      {conferencia && (
+        <ConferirOrcamento key={`${conferencia.cotacaoId}-${conferencia.leitura?.numero ?? ''}-${conferencia.leitura?.soma}`} projetoId={projetoId} dados={conferencia}
+          aoCancelar={() => setConferencia(null)}
+          aoSalvar={async (r) => { setSalvo({ ...r, fornecedor: conferencia.fornecedor }); setConferencia(null); await carregar() }} />
+      )}
+      {salvo && (
+        <div className="mt-3 rounded border border-emerald-200 bg-emerald-50 p-3 text-sm" role="status">
+          <p>Orçamento de {salvo.fornecedor} salvo.{salvo.catalogo ? ` Preço atualizado no catálogo: ${salvo.catalogo.atualizados.length} item(ns).` : ''}</p>
+          {salvo.faltaram?.length > 0 && <p className="mt-1 font-medium text-red-700">⚠️ {salvo.fornecedor} não cotou {salvo.faltaram.length} item(ns): {salvo.faltaram.join('; ')}.</p>}
+          {salvo.catalogo?.fora?.length > 0 && <details className="mt-1 text-xs text-slate-700"><summary className="cursor-pointer">{salvo.catalogo.fora.length} item(ns) sem mudança no catálogo</summary>{salvo.catalogo.fora.map((x) => <p key={x}>{x}</p>)}</details>}
+        </div>
+      )}
+
+      <QuadroCotacao quadro={estado?.quadro} aoEscolher={escolher} />
 
       {estado?.cotacoes?.length > 0 && (
         <details className="mt-4">

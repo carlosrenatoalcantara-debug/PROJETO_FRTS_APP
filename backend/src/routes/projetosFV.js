@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { uploadDatasheet } from '../middleware/uploadDatasheet.js'
 import {
   listarProjetosFV,
   buscarProjetoFV,
@@ -42,7 +43,7 @@ import {
   anexarContaProjetoFV,       // 2026-12-22 — conta de energia do projeto
   obterParecerFV,
   listarInstaladoresCampo, listarEnviosCampo,
-  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, resolverDivergenciaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, pdfAsBuilt, reabrirListaObra,
+  listarFornecedores, salvarFornecedor, desativarFornecedor, listarCotacoesMaterial, pedirCotacoesMaterial, revogarCotacaoMaterial, lerOrcamentoMaterial, confirmarOrcamentoMaterial, escolherLojaMaterial, criarEnvioCampo, revogarEnvioCampo, listarAtivosCampo, revelarSenhaCampo, resolverDivergenciaCampo, obterEntrega, salvarExecucaoObra, comissionarAtivoObra, emitirAsBuilt, pdfAsBuilt, reabrirListaObra,
   confirmarParecerFV,
   obterConexaoFV,              // FV-DOM-047 — conexão física da usina
   registrarConexaoFV,
@@ -149,6 +150,10 @@ router.post('/:id/campo/envios',                   criarEnvioCampo)
 router.post('/:id/campo/envios/:envioId/revogar',  revogarEnvioCampo)
 router.get('/:id/cotacoes-material',                       listarCotacoesMaterial)
 router.post('/:id/cotacoes-material',                      pedirCotacoesMaterial)
+// 2027-01-02 — orçamento da loja em PDF/foto: lê (não grava), confirma e escolhe a loja do item.
+router.post('/:id/cotacoes-material/escolha',              escolherLojaMaterial)
+router.post('/:id/cotacoes-material/:cotacaoId/ler',       uploadDatasheet('arquivo', 'orçamento'), lerOrcamentoMaterial)
+router.post('/:id/cotacoes-material/:cotacaoId/orcamento', confirmarOrcamentoMaterial)
 router.post('/:id/cotacoes-material/:cotacaoId/revogar',   revogarCotacaoMaterial)
 router.get('/:id/campo/ativos',                     listarAtivosCampo)
 // POST de propósito: exige Engenharia (editar) no RBAC; cada exibição vai ao histórico.
