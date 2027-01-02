@@ -3620,7 +3620,7 @@ export const listarCotacoesMaterial = (req, res) => _cotacao(req, res, (svc, p) 
   svc.cotacoesDoProjeto({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null }))
 export const pedirCotacoesMaterial = (req, res) => _cotacao(req, res, async (svc, p) => {
   const r = await svc.pedirCotacoes({ projetoId: p._id, empresaId: req.auth?.empresa_id ?? null,
-    fornecedorIds: req.body?.fornecedor_ids, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) })
+    fornecedorIds: req.body?.fornecedor_ids, escolha: req.body?.itens ?? null, enviarPorEmail: req.body?.enviar_email === true, por: _quem(req) })
   auditarCiclo(req, 'COTACAO_MATERIAL_PEDIDA', p._id, `fornecedores=${r.pedidos.length}`)
   return r
 })

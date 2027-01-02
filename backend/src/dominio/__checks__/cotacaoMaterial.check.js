@@ -9,7 +9,7 @@
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import {
-  itensParaCotar, numeroWhatsApp, linkWhatsApp, fornecedorValido, aplicarResposta, quadroComparativo,
+  itensDaLista, itensParaCotar, numeroWhatsApp, linkWhatsApp, fornecedorValido, aplicarResposta, quadroComparativo,
 } from '../cotacao/cotacaoMaterial.js'
 
 let falhas = 0
@@ -27,6 +27,24 @@ const lista = { itens: [
 const itens = itensParaCotar(lista)
 ok(itens.length === 3 && !itens.some((i) => /solar/i.test(i.descricao)), 'item do kit FV não vai para cotação')
 ok(itens[0].descricao === 'Cabo 6 mm² 0,6/1 kV' && itens[0].id === 'i1', 'usa o material casado do catálogo')
+// Escolha do que pedir (2027-01-02)
+const tudo = itensDaLista({ itens: [{ ...lista.itens[0], nota: 'Vem no kit fotovoltaico (não comprar). 50 m vermelho.' }, ...lista.itens.slice(1)] })
+ok(tudo.length === 4 && tudo[0].id === 'k1' && tudo[0].kit && tudo[1].id === 'i1', 'lista completa: item do kit aparece, com id que não mexe nos outros')
+ok(tudo[0].nota === '50 m vermelho.', 'a loja não recebe a frase "não comprar"')
+ok(itensParaCotar(lista, [{ id: 'k1', quantidade: '12,5' }, { id: 'i3', quantidade: 10 }]).map((i) => `${i.id}:${i.quantidade}`).join() === 'k1:12.5,i3:10', 'pede só os escolhidos; do cabo CC do kit, só o que faltou')
+ok(tenta(() => itensParaCotar(lista, []))?.codigo === 'SEM_ITEM' && tenta(() => itensParaCotar(lista, [{ id: 'zz', quantidade: 1 }]))?.codigo === 'ITEM_INVALIDO', 'nada marcado ou item desconhecido: recusa')
+const av = (d, q = 4, unidade = 'un') => itensParaCotar(lista, [{ descricao: d, unidade, quantidade: q }])[0]
+ok(av('Perfil de alumínio', 6, 'barra').id === av('perfil  de aluminio', 2, 'barra').id && av('Perfil', 1).id !== av('Porca', 1).id, 'item acrescentado: mesmo nome, mesmo id nas lojas')
+ok(['', null, 0].every((q) => tenta(() => itensParaCotar(lista, [{ id: 'k1', quantidade: q }]))?.codigo === 'SEM_QUANTIDADE'), 'kit sem quantidade digitada: recusa')
+ok(tenta(() => itensParaCotar(lista, [{ descricao: 'Porca', quantidade: 1 }, { descricao: 'porca', quantidade: 2 }]))?.codigo === 'ITEM_REPETIDO', 'mesmo item acrescentado duas vezes: recusa')
+const resp = (o) => ({ respondido_em: new Date(), precos: Object.entries(o).map(([id, v]) => ({ id, valor_unitario: v })) })
+const qm = quadroComparativo([
+  { _id: 'a', fornecedor: { nome: 'A' }, itens: itensParaCotar(lista, [{ id: 'i1', quantidade: 75 }]), resposta: resp({ i1: 1 }) },
+  { _id: 'b', fornecedor: { nome: 'B' }, itens: itensParaCotar(lista, [{ id: 'i1', quantidade: 75 }, { id: 'i2', quantidade: 1 }]), resposta: resp({ i1: 2, i2: 80 }) },
+])
+ok(qm.linhas.length === 2 && qm.fornecedores[0].faltando === 0 && qm.fornecedores[0].nao_pedidos.length === 1 && qm.linhas[1].valores[0].motivo === 'nao_pedido', 'item não pedido à loja não é acusado como falta dela')
+ok(!qm.fornecedores[0].melhor && qm.fornecedores[1].melhor && qm.fornecedores[0].total_completado === 155 && qm.fornecedores[0].cobranca === null, 'loja com pedido menor não ganha no total')
+
 ok(numeroWhatsApp('(84) 99999-1234') === '5584999991234' && numeroWhatsApp('5584999991234') === '5584999991234' && numeroWhatsApp('') === null, 'WhatsApp: DDD+número ganha 55')
 ok(tenta(() => numeroWhatsApp('123'))?.codigo === 'WHATSAPP_INVALIDO', 'WhatsApp curto: recusa')
 ok(/^https:\/\/wa\.me\/5584999991234\?text=Ol%C3%A1/.test(linkWhatsApp('5584999991234', 'Olá')), 'link wa.me com texto')
@@ -83,6 +101,10 @@ try {
   await svc.responderCotacao(tokL, { precos: [{ id: 'i1', valor_unitario: '9,5' }, { id: 'i2', valor_unitario: '80' }, { id: 'i3', valor_unitario: '12' }], prazo_dias: 2 })
   const st = await svc.cotacoesDoProjeto({ projetoId: pid, empresaId: EMP })
   ok(st.revisao === 2 && st.quadro.fornecedores.length === 2 && st.quadro.fornecedores.find((f) => f.fornecedor === 'Lampadinha').total === 912.5, 'quadro da revisão vigente com a resposta')
+  ok(st.itens.length === 4 && st.itens.filter((i) => i.kit).length === 1 && st.ultimos_itens.map((i) => i.id).join() === 'i1,i2,i3', 'tela recebe a lista para escolher e o último pedido')
+  const so = await svc.pedirCotacoes({ projetoId: pid, empresaId: EMP, fornecedorIds: [lamp._id], escolha: [{ id: 'k1', quantidade: 8 }, { descricao: 'Terminal final 35 mm', unidade: 'un', quantidade: 4 }] })
+  ok((await svc.cotacaoPorToken(so.pedidos[0].link.split('/cotacao/')[1])).itens.map((i) => `${i.descricao}:${i.quantidade}`).join() === 'Cabo solar 6 mm²:8,Terminal final 35 mm:4', 'a loja só vê o que foi escolhido, com a quantidade a comprar')
+  await svc.revogarCotacao({ projetoId: pid, cotacaoId: so.pedidos[0].cotacao._id })
   await svc.revogarCotacao({ projetoId: pid, cotacaoId: pA.cotacao._id })
   e = await tentaA(() => svc.cotacaoPorToken(pA.link.split('/cotacao/')[1]))
   ok(e?.status === 410, 'cotação cancelada: link 410')

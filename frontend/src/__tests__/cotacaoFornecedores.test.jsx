@@ -48,6 +48,38 @@ describe('CotacaoFornecedores', () => {
     expect(screen.getByText(/e-mail não enviado/)).toBeTruthy()
   })
 
+  it('ao marcar a loja, escolhe o que pedir: kit começa fora', async () => {
+    api.listarCotacoesMaterial.mockResolvedValue({ revisao: 2, cotacoes: [], quadro: null, ultimos_itens: null, itens: [
+      { id: 'k1', kit: true, descricao: 'Cabo 6mm² solar', unidade: 'm', quantidade: 80 },
+      { id: 'i1', kit: false, descricao: 'Cabo 10mm²', unidade: 'm', quantidade: 75 },
+      { id: 'i2', kit: false, descricao: 'Disjuntor 1P 40 A', unidade: 'un', quantidade: 1 }] })
+    api.pedirCotacoesMaterial.mockResolvedValue({ pedidos: [] })
+    render(<CotacaoFornecedores projetoId="p1" />)
+    const loja = await screen.findByLabelText('Marcar Lampadinha')
+    expect(screen.queryByLabelText('Itens do pedido')).toBeNull()
+    fireEvent.click(loja)
+    expect(screen.getByLabelText('Itens do pedido').textContent).toMatch(/2 de 3 itens marcados/)
+    expect(screen.getByLabelText('Quantidade de Cabo 10mm²').value).toBe('75')
+    expect(screen.getByLabelText('Pedir Cabo 6mm² solar').checked).toBe(false)
+    fireEvent.click(screen.getByText('desmarcar tudo'))
+    expect(screen.getByText('Pedir cotação (1)').disabled).toBe(true)
+    fireEvent.click(screen.getByLabelText('Pedir Cabo 10mm²'))
+    fireEvent.change(screen.getByLabelText('Quantidade de Cabo 10mm²'), { target: { value: '30' } })
+    // Do kit, a pessoa digita só o que faltou.
+    fireEvent.click(screen.getByLabelText('Pedir Cabo 6mm² solar'))
+    expect(screen.getByLabelText('Quantidade de Cabo 6mm² solar').value).toBe('')
+    expect(screen.getByText('Pedir cotação (1)').disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Quantidade de Cabo 6mm² solar'), { target: { value: '12' } })
+    fireEvent.click(screen.getByText('+ Adicionar item'))
+    expect(screen.getByText('Pedir cotação (1)').disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Nome do item'), { target: { value: 'Terminal final' } })
+    fireEvent.change(screen.getByLabelText('Unidade de Terminal final'), { target: { value: 'pç' } })
+    fireEvent.change(screen.getByLabelText('Quantidade de Terminal final'), { target: { value: '4' } })
+    fireEvent.click(screen.getByText('Pedir cotação (1)'))
+    await waitFor(() => expect(api.pedirCotacoesMaterial).toHaveBeenCalledWith('p1', { fornecedor_ids: ['f1'], enviar_email: true, itens: [
+      { id: 'k1', quantidade: '12' }, { id: 'i1', quantidade: '30' }, { descricao: 'Terminal final', unidade: 'pç', quantidade: '4' }] }))
+  })
+
   it('quadro: menor total marcado só para quem cotou tudo', async () => {
     render(<CotacaoFornecedores projetoId="p1" />)
     const quadro = await screen.findByLabelText('Quadro comparativo')

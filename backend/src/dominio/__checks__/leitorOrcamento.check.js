@@ -92,6 +92,10 @@ ok(comparar('Cabo 10mm² 450/750', 'CABO FLEX 6MM2 PRETO').perigo && casarOrcame
 ok(comparar('Disjuntor 1P 25 A', 'DISJUNTOR 1PC 40A 3KA').perigo === true && comparar('Cabo 4mm²', 'Disjuntor 4A') === null, 'disjuntor de outra corrente: não sugere; outra família: não compara')
 ok(comparar('Cabo 10mm²', 'CABO ALUMINIO 10MM2').difere.length === 1, 'alumínio no lugar de cobre: diferente')
 ok(comparar('Quadro de sobrepor 8 posições', 'QUADRO SOBREPOR P/ 9 DIN').difere.length === 0 && comparar('Quadro de sobrepor 12 posições', 'QUADRO P/ 9 DIN').difere.length === 1, 'quadro maior serve, menor não')
+const EST = ['Perfil de alumínio', 'Terminal intermediário', 'Terminal final', 'Parafuso estrutural', 'Parafuso cabeça de martelo', 'Porca'].map((descricao, i) => ({ id: `x${i}`, descricao, unidade: 'un', quantidade: 1 }))
+const LOJA = ['PORCA SEXTAVADA FLANG M10', 'PARAFUSO CABECA DE MARTELO M10 X 30MM', 'PARAFUSO ESTRUTURAL P/ MADEIRA M10', 'TERMINAL FINAL 35 MM', 'TERMINAL INTERMEDIARIO 30-40MM', 'PERFIL UNIVERSAL 6,30MT'].map((descricao, n) => ({ n, descricao, unidade: 'UN', quantidade: 1, valor_unitario: 1, confere: true }))
+ok(casarOrcamento(EST, LOJA).itens.map((x) => x.linhas[0]).join() === '5,4,3,2,1,0', 'estrutura: cada peça liga à sua linha')
+ok(comparar('Calha zincada lisa', 'CALHA LISA ZINCADA 2M')?.conferir.length === 1 && comparar('Calha zincada', 'TORNEIRA') === null, 'item que o app não conhece: pelo nome, para conferir')
 ok(precoNaUnidade({ unidade: 'PÇ', descricao: 'CABO FLEX 4,0MM² PRETO', valor_unitario: 400, quantidade: 1 }, 'm').valor === null, 'peça sem metragem escrita: não inventa preço por metro')
 ok(precoNaUnidade({ unidade: 'RL', descricao: 'CABO FLEX 4,0MM PT ROLO 100M', valor_unitario: 400, quantidade: 1 }, 'm').valor === 4, 'rolo com 100 m escrito: R$ 4,00/m')
 
